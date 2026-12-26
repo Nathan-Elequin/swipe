@@ -12950,14 +12950,21 @@ func _will_tick(from: Vector2) -> void:
 
 func _will_chime() -> void:
 	_will_notes += 1
-	if sfx:
-		sfx.play("board_light_chime_%d" % mini(_will_notes, 5), -9.0, 1.0 + 0.06 * clampi(_will_notes - 5, 0, 6))
+	if sfx != null and sfx.has_method("play_event"):
+		var n: int = mini(_will_notes, 5)
+		sfx.play_event(StringName("board.light_chime_%d" % n), {
+			"db_offset": -9.0,
+			"pitch_mul": 1.0 + 0.06 * clampi(_will_notes - 5, 0, 6),
+		})
 
 
 ## A quarter of the bar passed: a peg clicks home, higher each time.
 func _will_checkpoint(leg: int) -> void:
-	if sfx:
-		sfx.play("board_badge_pop", -8.0, 0.92 + 0.1 * leg)
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"board.badge_pop", {
+			"db_offset": -8.0,
+			"pitch_mul": 0.92 + 0.1 * float(leg),
+		})
 
 
 ## A notch reached in the middle of a run: its first item and monster turn over in front of
@@ -16765,6 +16772,21 @@ func _grant_rubber_vest_bounce() -> bool:
 	var snap: int = int(wheel[src].get("atk", 0))
 	var hits: int = _hit_count(src)
 	_log("on_item_use", "Rubber Vest → %s attacks itself" % str(wheel[src].get("name", "?")))
+	## Auto bounce trigger: pulse every live Rubber Vest + audible cue before the self-hit.
+	for vest in hotbar:
+		if typeof(vest) != TYPE_DICTIONARY:
+			continue
+		if str(vest.get("card_id", "")) != "rubber_vest":
+			continue
+		if bool(vest.get("spent", false)):
+			continue
+		await _play_item_auto_trigger(vest, "Bounce", {
+			"tone": "gold",
+			"slash": true,
+			"ticker": true,
+			"sfx": "ui.confirm_soft",
+			"scale_pop": true,
+		})
 	_watch_thorns_seat = src
 	_show_hypno(src)
 	_show_fight_portrait()
@@ -20863,8 +20885,9 @@ func _apply_warhorn_mark(index: int) -> void:
 	await _flush_rust_from_block()
 	_log("on_item_use", str(it.get("name", "Warhorn")))
 	_log("on_resolve", "%s +3 Attack → %s; Block +%s → %s" % [who, new_atk, blk_got, blk])
-	if sfx:
-		sfx.play("confirm", -4.0, 0.92)
+	## Announce already pulsed/slashed; keep resolve audible via mapped cue (not legacy confirm).
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"ui.confirm_soft", {"db_offset": 6.0, "pitch_mul": 0.92})
 	it["spent"] = true
 	await _count_item_use()
 	_toss_item(int(it["uid"]), false)
@@ -21554,9 +21577,19 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 			elif back_card != null and back_card.has_method("bounce"):
 				back_card.bounce()
 	for rid4 in fire_uids:
-		var fire_card: Control = _hotbar_card_by_uid(int(rid4))
-		if fire_card != null and fire_card.has_method("bounce"):
-			fire_card.bounce()
+		var fire_it: Dictionary = _find_item(int(rid4))
+		if not fire_it.is_empty():
+			## Reclaim fire: pulse + ticker (SFX already played above). Never blink-and-miss.
+			_play_item_auto_trigger(fire_it, "Reclaim", {
+				"tone": "mint",
+				"slash": false,
+				"ticker": true,
+				"skip_sfx": true,
+			})
+		else:
+			var fire_card: Control = _hotbar_card_by_uid(int(rid4))
+			if fire_card != null and fire_card.has_method("bounce"):
+				fire_card.bounce()
 	var gone_snaps: Array = []
 	for rid_gone in fire_uids:
 		var gone: Dictionary = _find_item(int(rid_gone))
@@ -21623,6 +21656,12 @@ func _note_discard_for_knucklers(leaving_uid: int, also_leaving: Dictionary = {}
 		if uid == leaving_uid or also_leaving.has(uid):
 			continue
 		it["knucklers_n"] = _knucklers_n(it) + 1
+		## Auto On-Discard growth: pulse + SFX + ticker so the climb is audible/visible.
+		_play_item_auto_trigger(it, "Discard +1", {
+			"tone": "gold",
+			"slash": false,
+			"ticker": true,
+		})
 
 
 func _defeat_blocked(m: Dictionary) -> bool:
@@ -21699,11 +21738,12 @@ func _pulse_victory_flask_faces() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		var card: Control = _hotbar_card_by_uid(int(it.get("uid", -1)))
-		if card != null and card.has_method("play_update_pulse"):
-			card.play_update_pulse("mint")
-		elif card != null and card.has_method("bounce"):
-			card.bounce()
+		## Normal monster kills (and boss/special): pulse + SFX + ticker, not blink-and-miss.
+		_play_item_auto_trigger(it, "Kill", {
+			"tone": "mint",
+			"slash": false,
+			"ticker": true,
+		})
 	_sync_hotbar_formulas()
 
 
@@ -23220,6 +23260,13 @@ func _tick_hex_countdowns() -> void:
 			n -= 1
 			it["hex_n"] = n
 			_log("var", "Hex %s" % n)
+			## Ongoing tick feedback (not the fire slash) — pulse + ticker + soft SFX.
+			_play_item_auto_trigger(it, "Hex %s" % n, {
+				"tone": "gold",
+				"slash": false,
+				"ticker": true,
+				"sfx": "ui.slider_tick",
+			})
 
 
 func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
@@ -25103,9 +25150,13 @@ func _force_gain_rust() -> void:
 	_note_incoming_gain(it)
 	_sort_hotbar()
 	_log("on_draft", "gain %s" % it.get("name", "Rust"))
-	if sfx:
-		sfx.play("drop", -10.0)
 	_refresh()
+	## Rust spawn from Block: pulse the new card + authored item.use.rust (never silent drop-only).
+	await _play_item_auto_trigger(it, "Rust", {
+		"tone": "mint",
+		"slash": false,
+		"ticker": true,
+	})
 	if hotbar.size() > HAND_LIMIT:
 		await _enforce_hand_cap()
 
@@ -25212,7 +25263,11 @@ func _apply_death_bell_on_spin() -> void:
 		_sfx_ability("death_bell")
 		if sfx:
 			sfx.play("bong", -6.0, 0.7 + minf(float(bell_rep) * 0.06, 0.36))
-			sfx.play_event(&"hurt", {"monster_id": "death_bell", "tier": _tier_of(wheel[i])})
+			var hurt_ctx: Dictionary = {"monster_id": "death_bell", "tier": _tier_of(wheel[i])}
+			if sfx.has_method("resolve"):
+				sfx.play_event(sfx.resolve(&"hurt", hurt_ctx), hurt_ctx)
+			else:
+				sfx.play_event(&"hurt", hurt_ctx)
 		await _chip_hp(i, 2)
 		_log("on_spin", "Death Bell -2 HP")
 		await _show_hp_loss_pips(i, bell_before)
@@ -26255,6 +26310,12 @@ func _finish_homunculus() -> void:
 		call_deferred("_refresh")
 		return
 	_log("on_item_use", str(basket.get("name", "Homunculus")))
+	await _play_item_auto_trigger(basket, "Fuse", {
+		"tone": "gold",
+		"slash": false,
+		"ticker": true,
+		"scale_pop": true,
+	})
 	_abort_hotbar_insert_slide()
 	var fused_uids: Array = []
 	for uid_v in picks:
@@ -26632,6 +26693,78 @@ func _play_nebula_trigger(neb: Dictionary) -> void:
 	})
 
 
+## Shared auto-trigger feedback for passive / On-Spin / On-Discard / On-Hurt item fires.
+## Matches Hex / Venom Veins / Nebula: hotbar pulse + SFX + optional slash or cascade ticker.
+## Headless / qa_instant: SFX + pulse hooks only — no tween, slash, or null-tree awaits.
+func _play_item_auto_trigger(it: Dictionary, line: String = "", opts: Dictionary = {}) -> void:
+	if it.is_empty():
+		return
+	var iid: String = str(it.get("card_id", "")).strip_edges()
+	var tone: String = str(opts.get("tone", "gold"))
+	var show_slash: bool = bool(opts.get("slash", false))
+	var show_ticker: bool = bool(opts.get("ticker", true))
+	var scale_pop: bool = bool(opts.get("scale_pop", false))
+	var skip_sfx: bool = bool(opts.get("skip_sfx", false))
+	var sfx_cue: String = str(opts.get("sfx", "")).strip_edges()
+	if not skip_sfx:
+		if sfx_cue != "":
+			if sfx != null and sfx.has_method("play_event"):
+				var sfx_ctx: Dictionary = {}
+				if typeof(opts.get("sfx_ctx", null)) == TYPE_DICTIONARY:
+					sfx_ctx = opts["sfx_ctx"]
+				sfx.play_event(StringName(sfx_cue), sfx_ctx)
+		elif iid != "":
+			_sfx_item_use(iid)
+	var uid: int = int(it.get("uid", -1))
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card != null:
+		card.z_index = maxi(card.z_index, 28)
+		if card.has_method("play_update_pulse"):
+			card.play_update_pulse(tone)
+		elif card.has_method("bounce"):
+			card.bounce()
+		if scale_pop and not _qa_instant() and DisplayServer.get_name() != "headless" and get_tree():
+			var tw := card.create_tween()
+			tw.tween_property(card, "scale", Vector2(1.32, 1.32), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await tw.finished
+	var tex: Texture2D = _item_icon_tex(it)
+	if tex == null and art != null and iid != "":
+		tex = art.item_tex(iid)
+	if show_ticker and cascade_ticker != null and cascade_ticker.active:
+		var ticket_i: int = cascade_ticker.push(iid if iid != "" else "item", tex)
+		if ticket_i >= 0:
+			cascade_ticker.light(ticket_i)
+			cascade_ticker.stamp(ticket_i)
+	if not show_slash or ability_slash == null:
+		return
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	var title: String = str(it.get("name", iid)).strip_edges()
+	if title == "":
+		title = iid if iid != "" else "Item"
+	await ability_slash.play({
+		"title": title,
+		"call": "",
+		"line": line,
+		"tex": tex,
+		"is_item": true,
+		"card_id": iid,
+		"release_early": true,
+	})
+
+
+## Monster seat auto-trigger seat pulse when a slash is skipped (qa/headless).
+## Callers still own `_announce_slice` + `_sfx_ability` for the live path.
+func _pulse_monster_auto_trigger_seat(index: int) -> void:
+	if index < 0 or index >= wheel.size():
+		return
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	if wheel_view != null and wheel_view.has_method("pulse_seat"):
+		wheel_view.pulse_seat(index)
+
+
 func _wait_nebula_pick() -> void:
 	## Headless / QA: auto-pick the first eligible target so selftests stay awaitable.
 	if pending_nebula.is_empty():
@@ -26975,8 +27108,13 @@ func _apply_freeze_ray_on_spin() -> void:
 			target["petrify_source"] = "freeze_ray"
 			_log("on_spin", "Freeze Ray → %s" % str(target.get("name", "?")))
 		await _play_freeze_ray_beams(int(fire_uid), picks)
-		if sfx:
-			sfx.play_event(&"item.spin.freeze_ray")
+		await _play_item_auto_trigger(ray, "Freeze", {
+			"tone": "mint",
+			"slash": false,
+			"ticker": true,
+			"sfx": "item.spin.freeze_ray",
+			"scale_pop": true,
+		})
 		for pick_uid in picks:
 			var card = _hotbar_card_by_uid(int(pick_uid))
 			if card != null and card.has_method("set_petrified"):
@@ -27427,6 +27565,22 @@ func _grief_jar_on_hp_lost() -> void:
 				_play_grief_jar_card_fx(card)
 
 
+## Spiked Flail auto-grows on each HP-loss event — pulse + SFX + ticker.
+func _pulse_spiked_flail_faces() -> void:
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "spiked_flail":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		_play_item_auto_trigger(it, "Hurt +1", {
+			"tone": "gold",
+			"slash": false,
+			"ticker": true,
+		})
+
+
 func _play_grief_jar_card_fx(card: Control) -> void:
 	if card == null or not is_instance_valid(card):
 		return
@@ -27492,6 +27646,7 @@ func _croc_duster_on_move_step(leave: int) -> void:
 	if int(left.get("hp", 0)) <= 0:
 		return
 	var dose := 0
+	var fired: Array = []
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -27502,12 +27657,23 @@ func _croc_duster_on_move_step(leave: int) -> void:
 		if bool(it.get("petrified", false)) or _item_stoned(it):
 			continue
 		dose += 2
+		fired.append(it)
 	if dose <= 0:
 		return
 	_add_monster_poison(leave, dose)
 	_log("on_item_use", "Croc Duster → Poison +%d" % dose)
-	if sfx:
-		sfx.play_event(&"status.poison")
+	## Pulse every live copy; one slash + poison SFX for the batch (never silent).
+	var first := true
+	for dust in fired:
+		await _play_item_auto_trigger(dust, "Poison +%d" % dose, {
+			"tone": "mint",
+			"slash": first,
+			"ticker": first,
+			"sfx": "status.poison" if first else "",
+			"skip_sfx": not first,
+			"scale_pop": first,
+		})
+		first = false
 
 
 func _anchor_on_move_step() -> void:
@@ -27675,6 +27841,12 @@ func _flip_shield_faces() -> void:
 			continue
 		var nxt: String = "atk" if _shield_face(it) == "blk" else "blk"
 		_set_shield_face(it, nxt)
+		## Passive flip after an item use — pulse + SFX so Spiked Shield is never silent.
+		_play_item_auto_trigger(it, "Flip", {
+			"tone": "gold",
+			"slash": false,
+			"ticker": true,
+		})
 
 
 func _directed_neighbor_atk(ccw: bool) -> int:
@@ -28658,6 +28830,7 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 		wheel_view.play_hub_sting("hurt", n, true)
 	_tut_note_hp_change()
 	_grief_jar_on_hp_lost()
+	_pulse_spiked_flail_faces()
 	## Pain Mail: any real HP loss discards every copy (spent / Kept / Petrified OK).
 	await _pain_mail_discard_all()
 	## Glass Cannon / shards: snapshot then split or break (morph-only until Small).
@@ -29954,19 +30127,14 @@ func _play_hex_trigger(hex: Dictionary) -> void:
 	## Louder fire: hotbar card pops, Hex mark on the enemy, then strike flare.
 	if hex.is_empty():
 		return
-	var uid: int = int(hex.get("uid", -1))
-	var card: Control = _hotbar_card_by_uid(uid)
-	if card != null:
-		card.z_index = maxi(card.z_index, 28)
-		if card.has_method("play_update_pulse"):
-			card.play_update_pulse("gold")
-		elif card.has_method("bounce"):
-			card.bounce()
-		if not _qa_instant() and get_tree():
-			var tw := card.create_tween()
-			tw.tween_property(card, "scale", Vector2(1.32, 1.32), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			await tw.finished
+	## Pulse + ticker (SFX already fired by caller via `_sfx_item_use("hex")`).
+	await _play_item_auto_trigger(hex, "Defeat", {
+		"tone": "gold",
+		"slash": false,
+		"ticker": true,
+		"scale_pop": true,
+		"skip_sfx": true,
+	})
 	await _play_hex_mark_on_enemy()
 	await _play_item_strike_fx(hex)
 
@@ -30077,12 +30245,12 @@ func _step_spinning_tops() -> void:
 		if bool(it.get("spent", false)):
 			continue
 		it["spinning_top_n"] = _spinning_top_n(it) + 1
-		if cascade_ticker != null and cascade_ticker.active:
-			var tex: Texture2D = _item_icon_tex(it)
-			var ticket_i: int = cascade_ticker.push("spinning_top", tex)
-			if ticket_i >= 0:
-				cascade_ticker.light(ticket_i)
-				cascade_ticker.stamp(ticket_i)
+		## Auto On-Spin growth: pulse + SFX + ticker (ticker also stamped inside helper).
+		_play_item_auto_trigger(it, "Spin +1", {
+			"tone": "gold",
+			"slash": false,
+			"ticker": true,
+		})
 
 
 func _step_marbles() -> void:
@@ -33607,6 +33775,8 @@ func _apply_bookworm_on_discard(times: int = 1) -> void:
 				dest = _slice_from(idx)
 			if ability_slash != null:
 				await _announce_slice(idx, dest, false, true, ds)
+			else:
+				_pulse_monster_auto_trigger_seat(idx)
 			_sfx_ability("bookworm")
 			_log("on_resolve", "Paper Cut  →  −1 HP")
 			await _chip_hp(idx, 1)
@@ -38987,6 +39157,7 @@ func _use_steel_drum(it: Dictionary, _ops: Dictionary) -> void:
 		if to_pos == Vector2.ZERO:
 			to_pos = _slice_from(int(li))
 		to_positions.append(to_pos)
+	## Mallet juice plays item.use.steel_drum at strike (see JuiceItems.steel_drum_mallet_shatter).
 	await JUICE_ITEMS.steel_drum_mallet_shatter(self, from_pos, to_positions, art)
 	## 3) Deal exact Block amount to each snapshotted living Neighbor (never facing; never double-hit).
 	last_item_atk = dmg
@@ -40383,6 +40554,9 @@ func _grant_mimic_gift(from_index: int = -1) -> void:
 	var dest: Vector2 = _hotbar_card_global(int(gained.get("uid", -1)))
 	if from_index >= 0 and dest != Vector2.ZERO:
 		await _announce_slice(from_index, dest)
+	elif from_index >= 0:
+		_pulse_monster_auto_trigger_seat(from_index)
+		_sfx_ability("mimic")
 	var gid: String = str(gained.get("card_id", ""))
 	var tex: Texture2D = null
 	if art != null:
@@ -48444,7 +48618,7 @@ func _shift_facing(dir: int, spend_move: bool) -> bool:
 	await _headstrong_on_face(dest)
 	if dir == 1:
 		await _captain_wheel_on_left_step()
-	_croc_duster_on_move_step(leave)
+	await _croc_duster_on_move_step(leave)
 	await _anchor_on_move_step()
 	return true
 

@@ -1676,6 +1676,66 @@
         "release_s": "hold"
       }
     },
+    "ui.ticker_open": {
+      "files": [
+        "ui_tick"
+      ],
+      "bus": "UI",
+      "db": -12,
+      "pitch": [
+        0.98,
+        1.04
+      ],
+      "cooldown_ms": 80,
+      "max_voices": 1,
+      "priority": 1,
+      "doc": "Playtest goal ticker open (playtest_goal_icon.gd). Same stem as ui.slider_tick."
+    },
+    "ui.confirm_open": {
+      "files": [
+        "confirm"
+      ],
+      "bus": "UI",
+      "db": -10,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 2,
+      "priority": 1,
+      "doc": "Title Start Over / confirm dialog open (title_screen.gd). Same stem as ui.confirm_soft."
+    },
+    "ui.title_select": {
+      "files": [
+        "click2"
+      ],
+      "bus": "UI",
+      "db": -12,
+      "pitch": [
+        0.98,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 1,
+      "doc": "Title menu selection (title_screen.gd). Same stem as ui.click2."
+    },
+    "ui.start_over_confirm": {
+      "files": [
+        "question"
+      ],
+      "bus": "UI",
+      "db": -10,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "priority": 2,
+      "doc": "Start Over confirm press (title_screen.gd). Same stem as ui.question."
+    },
     "ui.slider_tick": {
       "files": [
         "ui_tick"
