@@ -207,8 +207,8 @@ const LOG_KIND := {
 	"on_place": {"hex": "#A3BE8C", "tag": "Placed"},
 	"on_bribe": {"hex": "#D19A66", "tag": "Bribe"},
 	"var": {"hex": "#C9A0FF", "tag": ""},
-	"atk": {"hex": "#E06C75", "tag": "ATK"},
-	"blk": {"hex": "#6BB3D9", "tag": "BLK"},
+	"atk": {"hex": "#E06C75", "tag": "Attack"},
+	"blk": {"hex": "#6BB3D9", "tag": "Block"},
 	"hp": {"hex": "#E8A0A0", "tag": "HP"},
 	"discard": {"hex": "#8A8178", "tag": "Gone"},
 	"keep": {"hex": "#A3BE8C", "tag": "Kept"},
@@ -10116,7 +10116,7 @@ func _delve_after_fight() -> void:
 	_discard_spent_items()
 	_bank_stone_wall()
 	blk = 0
-	_log("var", "BLK 0")
+	_log("var", "Block 0")
 	_log("var", "defeated %s" % mobs_defeated)
 	await _delve_resolve_holes(start)
 	if _undo_stale(token):
@@ -16476,8 +16476,8 @@ func _on_spin() -> void:
 		"player_hp": hp,
 		"hand": hotbar.size(),
 	})
-	_log("var", "enemy ATK %s   HP %s" % [m["atk"], m["hp"]])
-	_log("var", "BLK 0")
+	_log("var", "enemy Attack %s   HP %s" % [m["atk"], m["hp"]])
+	_log("var", "Block 0")
 	_log("var", "items this combat 0")
 	## Flare Gun: Wave 2 — no Draw after land.
 	if _chain_flee_draw_pending:
@@ -17407,12 +17407,12 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 		if _undo_stale(token):
 			return lost
 	if pierce:
-		_log("on_resolve", "hit %s  ATK %s  (ignores BLK)" % [hit_n, m.get("atk", 0)])
+		_log("on_resolve", "hit %s  Attack %s  (ignores Block)" % [hit_n, m.get("atk", 0)])
 		if at >= 0:
 			await _announce_slice(at, _hub_hp_pos(), false, true, swing_ds)
 	else:
-		_log("on_resolve", "hit %s  ATK %s − BLK" % [hit_n, m.get("atk", 0)])
-		_log("var", "BLK %s" % blk)
+		_log("on_resolve", "hit %s  Attack %s − Block" % [hit_n, m.get("atk", 0)])
+		_log("var", "Block %s" % blk)
 	if incoming > 0:
 		_log("hp", "take -%s  now %s" % [incoming, hp])
 		_play_take_overlay_for(str(m.get("card_id", "")))
@@ -17823,7 +17823,7 @@ func _clear_after_fight(_clockwork_split: bool = false) -> void:
 	blk = 0
 	JUICE.clear_block_ring_fx(self)
 	mobs_defeated += 1
-	_log("var", "BLK 0")
+	_log("var", "Block 0")
 	_log("var", "defeated %s" % mobs_defeated)
 	_trace_resolve("clear wicks")
 	await _collapse_dead_wicks()
@@ -18074,7 +18074,9 @@ func _capture_run() -> Dictionary:
 		"pending_homunculus": pending_homunculus.duplicate(true),
 		"beads_step": beads_step,
 		"reroll_skip": _reroll_skip,
-		"rng_state": rng.state,
+		## RNG state is an int in Godot 4.7 (value-copied). Store via int() so a
+		## Variant wrap cannot alias the live generator across Undo snaps.
+		"rng_state": int(rng.state),
 		"watch_thorns_seat": _watch_thorns_seat,
 		"watch_skip_thorns": _watch_skip_thorns,
 		"powder_keg_fuse_nest": _powder_keg_fuse_nest,
@@ -18101,6 +18103,44 @@ func _capture_run() -> Dictionary:
 		"moves_left": moves_left,
 		"rust_spawn_queue": _rust_spawn_queue,
 		"rust_listen_lock": _rust_listen_lock,
+		## Fight-mutable state (Audit #3). Arrays/Dicts deep-copied so Undo
+		## cannot share references with live board mutation after capture.
+		"bookworm_queued_discards": _bookworm_queued_discards,
+		"drink_hp_due": _drink_hp_due,
+		"pending_echo_snap": _pending_echo_snap.duplicate(true),
+		"martyr_after_item": _martyr_after_item.duplicate(true),
+		"brick_flood_from": _brick_flood_from,
+		"crab_pending_steps": _crab_pending_steps,
+		"lurker_pending_steps": _lurker_pending_steps,
+		"spin_land_uid": _spin_land_uid,
+		"flee_random_spin": _flee_random_spin,
+		"unspin_armed": _unspin_armed,
+		"ohhhhhgr_queue": _ohhhhhgr_queue.duplicate(true),
+		"sandbag_streak": _sandbag_streak,
+		"toll_death_armed": _toll_death_armed,
+		"fungal_stop_fight": _fungal_stop_fight,
+		"sling_aim": _sling_aim,
+		"hero_swipe_armed": _hero_swipe_armed,
+		"last_used_item_id": _last_used_item_id,
+		"goblin_riot_evasive_n": _goblin_riot_evasive_n,
+		"harpy_did_spin_hit": _harpy_did_spin_hit,
+		"lethal_atk_seat_uid": _lethal_atk_seat_uid,
+		"wrecking_track": _wrecking_track,
+		"wrecking_swing_defeat": _wrecking_swing_defeat,
+		"wrecking_swing_overkill": _wrecking_swing_overkill,
+		"incoming_gain_uids": _incoming_gain_uids.duplicate(true),
+		"junkie_suppress_copy": _junkie_suppress_copy,
+		"cube_curse_suppress_copy": _cube_curse_suppress_copy,
+		"skip_cube_curse_grow": _skip_cube_curse_grow,
+		"recycle_keep_uids": _recycle_keep_uids.duplicate(true),
+		"pending_goblin_riot_after_oligarch": _pending_goblin_riot_after_oligarch,
+		"phantom_skip_dark_matter": _phantom_skip_dark_matter,
+		"rust_block_hint": _rust_block_hint,
+		"chain_flee_draw_pending": _chain_flee_draw_pending,
+		"junkie_keep_armed": _junkie_keep_armed,
+		"junkie_keep_uid": _junkie_keep_uid,
+		"junkie_use_spin_gen": _junkie_use_spin_gen,
+		"junkie_use_fight_epoch": _junkie_use_fight_epoch,
 	}
 
 
@@ -18138,6 +18178,17 @@ func _undo_invalidate_inflight() -> void:
 	_flushing_holes = false
 	_move_busy = false
 	_delve_busy = false
+	## Transient UI / in-flight leftovers (Audit #3). Not restored from snaps.
+	_touch_armed_uid = -1
+	_hold_holes = 0
+	_shadow_fx_pending.clear()
+	_shadow_fx_busy = false
+	_cheer_wait.clear()
+	if moment_callout != null and is_instance_valid(moment_callout):
+		if moment_callout.has_method("hide_now"):
+			moment_callout.hide_now()
+		else:
+			moment_callout.visible = false
 	if ability_slash != null and ability_slash.has_method("abort_all"):
 		ability_slash.abort_all()
 	if combat_stage != null:
@@ -18514,7 +18565,9 @@ func _restore_run(snap: Dictionary) -> void:
 	pending_homunculus = _undo_dup(snap.get("pending_homunculus", {}))
 	beads_step = clampi(int(snap.get("beads_step", 1)), 1, BEADS_CYCLE)
 	_reroll_skip = int(snap.get("reroll_skip", -1))
-	rng.state = snap.get("rng_state", rng.state)
+	## Restore RNG by value (Godot 4.7: state is int).
+	if snap.has("rng_state"):
+		rng.state = int(snap.get("rng_state", rng.state))
 	_watch_thorns_seat = int(snap.get("watch_thorns_seat", -1))
 	_watch_skip_thorns = bool(snap.get("watch_skip_thorns", false))
 	_powder_keg_fuse_nest = int(snap.get("powder_keg_fuse_nest", 0))
@@ -18541,6 +18594,42 @@ func _restore_run(snap: Dictionary) -> void:
 	moves_left = int(snap.get("moves_left", moves_left))
 	_rust_spawn_queue = int(snap.get("rust_spawn_queue", 0))
 	_rust_listen_lock = bool(snap.get("rust_listen_lock", false))
+	_bookworm_queued_discards = int(snap.get("bookworm_queued_discards", 0))
+	_drink_hp_due = bool(snap.get("drink_hp_due", false))
+	_pending_echo_snap = _undo_dup(snap.get("pending_echo_snap", {}))
+	_martyr_after_item = _undo_dup(snap.get("martyr_after_item", {}))
+	_brick_flood_from = int(snap.get("brick_flood_from", -1))
+	_crab_pending_steps = int(snap.get("crab_pending_steps", 0))
+	_lurker_pending_steps = int(snap.get("lurker_pending_steps", 0))
+	_spin_land_uid = int(snap.get("spin_land_uid", -1))
+	_flee_random_spin = bool(snap.get("flee_random_spin", false))
+	_unspin_armed = bool(snap.get("unspin_armed", false))
+	_ohhhhhgr_queue = _undo_dup(snap.get("ohhhhhgr_queue", []))
+	_sandbag_streak = int(snap.get("sandbag_streak", 0))
+	_toll_death_armed = bool(snap.get("toll_death_armed", false))
+	_fungal_stop_fight = bool(snap.get("fungal_stop_fight", false))
+	_sling_aim = int(snap.get("sling_aim", -1))
+	_hero_swipe_armed = bool(snap.get("hero_swipe_armed", false))
+	_last_used_item_id = str(snap.get("last_used_item_id", ""))
+	_goblin_riot_evasive_n = int(snap.get("goblin_riot_evasive_n", 0))
+	_harpy_did_spin_hit = bool(snap.get("harpy_did_spin_hit", false))
+	_lethal_atk_seat_uid = int(snap.get("lethal_atk_seat_uid", -1))
+	_wrecking_track = bool(snap.get("wrecking_track", false))
+	_wrecking_swing_defeat = bool(snap.get("wrecking_swing_defeat", false))
+	_wrecking_swing_overkill = int(snap.get("wrecking_swing_overkill", 0))
+	_incoming_gain_uids = _undo_dup(snap.get("incoming_gain_uids", []))
+	_junkie_suppress_copy = bool(snap.get("junkie_suppress_copy", false))
+	_cube_curse_suppress_copy = bool(snap.get("cube_curse_suppress_copy", false))
+	_skip_cube_curse_grow = bool(snap.get("skip_cube_curse_grow", false))
+	_recycle_keep_uids = _undo_dup(snap.get("recycle_keep_uids", {}))
+	_pending_goblin_riot_after_oligarch = bool(snap.get("pending_goblin_riot_after_oligarch", false))
+	_phantom_skip_dark_matter = bool(snap.get("phantom_skip_dark_matter", false))
+	_rust_block_hint = bool(snap.get("rust_block_hint", false))
+	_chain_flee_draw_pending = bool(snap.get("chain_flee_draw_pending", false))
+	_junkie_keep_armed = bool(snap.get("junkie_keep_armed", false))
+	_junkie_keep_uid = int(snap.get("junkie_keep_uid", -1))
+	_junkie_use_spin_gen = int(snap.get("junkie_use_spin_gen", -1))
+	_junkie_use_fight_epoch = int(snap.get("junkie_use_fight_epoch", -1))
 	_rust_skip_uids.clear()
 	if wheel_view:
 		wheel_view.selected_index = delve_aim if phase == "ready" else -1
@@ -18560,6 +18649,15 @@ func _restore_run(snap: Dictionary) -> void:
 	if speech_box:
 		speech_box.hide_speech()
 	var kept_portrait: int = _watch_portrait
+	## `_hide_hypno` (direct, and again via `_refresh` → `_refresh_face` when
+	## phase is not fighting/slaying) clears ohhhhhgr / powder / watch seats.
+	## Stash after snap apply; re-apply once after the final `_refresh`.
+	var kept_ohhhhhgr: Array = _ohhhhhgr_queue.duplicate(true)
+	var kept_powder_nest: int = _powder_keg_fuse_nest
+	var kept_powder_blasts: int = _powder_keg_fuse_blasts
+	var kept_powder_skip: bool = _powder_keg_fuse_skip
+	var kept_watch_thorns: int = _watch_thorns_seat
+	var kept_watch_skip: bool = _watch_skip_thorns
 	if _hypno_src >= 0:
 		_show_hypno(_hypno_src)
 	else:
@@ -18581,6 +18679,14 @@ func _restore_run(snap: Dictionary) -> void:
 		else:
 			sfx.set_combat_music(want_combat)
 	_refresh()
+	## Re-apply after refresh — `_refresh_face` may have called `_hide_hypno`.
+	_watch_portrait = kept_portrait
+	_ohhhhhgr_queue = kept_ohhhhhgr.duplicate(true)
+	_powder_keg_fuse_nest = kept_powder_nest
+	_powder_keg_fuse_blasts = kept_powder_blasts
+	_powder_keg_fuse_skip = kept_powder_skip
+	_watch_thorns_seat = kept_watch_thorns
+	_watch_skip_thorns = kept_watch_skip
 
 
 func _undo_play_fx(is_redo: bool) -> void:
@@ -19775,7 +19881,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				_sync_wheel_stats()
 				m = wheel[facing_index]
 				_log("on_item_use", str(it["name"]))
-				_log("atk", "facing ATK 0")
+				_log("atk", "facing Attack 0")
 			if sfx:
 				sfx.play("metal_latch", -8.0)
 				sfx.play("scratch", -12.0, 1.1)
@@ -19791,7 +19897,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				_sync_wheel_stats()
 				m = wheel[facing_index]
 				_log("on_item_use", str(it["name"]))
-				_log("atk", "facing ATK −%s  →  %s" % [drop, m["atk"]])
+				_log("atk", "facing Attack −%s  →  %s" % [drop, m["atk"]])
 			if sfx:
 				sfx.play("metal_latch", -8.0)
 				sfx.play("scratch", -12.0, 1.1)
@@ -20448,7 +20554,7 @@ func _grant_trapper_growth(index: int) -> void:
 	_apply_formulas_to(s)
 	wheel[index] = s
 	_sfx_ability("kobold_trapper")
-	_log("on_resolve", "Trapper +2 HP +2 ATK → %s / %s" % [int(s.get("hp", 0)), int(s.get("atk", 0))])
+	_log("on_resolve", "Trapper +2 HP +2 Attack → %s / %s" % [int(s.get("hp", 0)), int(s.get("atk", 0))])
 	if wheel_view:
 		wheel_view.hit_feedback(index, -2, 2)
 
@@ -21997,7 +22103,7 @@ func _bag_remove_facing() -> void:
 		_discard_spent_items()
 		_bank_stone_wall()
 		blk = 0
-		_log("var", "BLK 0")
+		_log("var", "Block 0")
 		await _delve_resolve_holes(start)
 		if _undo_stale(token):
 			return
@@ -22018,7 +22124,7 @@ func _bag_remove_facing() -> void:
 		_bank_stone_wall()
 		blk = 0
 		mobs_defeated += 1
-		_log("var", "BLK 0")
+		_log("var", "Block 0")
 		_log("var", "defeated %s" % mobs_defeated)
 		await _collapse_dead_wicks()
 		if _undo_stale(token):
@@ -27598,7 +27704,7 @@ func _grief_jar_on_hp_lost() -> void:
 		if bool(it.get("spent", false)):
 			continue
 		it["siphon_blk"] = int(it.get("siphon_blk", 0)) + 2
-		_log("var", "Grief Jar BLK %s" % it["siphon_blk"])
+		_log("var", "Grief Jar Block %s" % it["siphon_blk"])
 		grew = true
 		grown_uids.append(int(it.get("uid", -1)))
 	if grew:
@@ -27658,7 +27764,7 @@ func _captain_wheel_on_left_step() -> void:
 		if bool(it.get("spent", false)):
 			continue
 		it["shard_blk"] = int(it.get("shard_blk", 0)) + 2
-		_log("var", "Captain's Wheel BLK %s" % it["shard_blk"])
+		_log("var", "Captain's Wheel Block %s" % it["shard_blk"])
 		grew = true
 		grown_uids.append(int(it.get("uid", -1)))
 	if not grew:
@@ -27770,7 +27876,7 @@ func _anchor_grow_on_petrify(it: Dictionary) -> bool:
 	if str(it.get("card_id", "")) != "anchor" or bool(it.get("spent", false)) or _item_stoned(it):
 		return false
 	it["anchor_blk"] = int(it.get("anchor_blk", 0)) + 3
-	_log("var", "Anchor BLK %s (Freeze)" % it["anchor_blk"])
+	_log("var", "Anchor Block %s (Freeze)" % it["anchor_blk"])
 	return true
 
 
@@ -27937,7 +28043,7 @@ func _sync_dire_wolves() -> void:
 		wheel[i] = s
 		changed.append(i)
 		from_n[i] = before
-		_log("var", "Dire Wolf ATK %s  →  %s" % [before, want])
+		_log("var", "Dire Wolf Attack %s  →  %s" % [before, want])
 	if changed.is_empty():
 		return
 	_refresh()
@@ -28152,7 +28258,7 @@ func _grow_vampires() -> void:
 		wheel[i] = s
 		await _play_stat_count(i, true, hp_before, hp_before + 1, hub)
 		await _play_stat_count(i, false, atk_before, atk_before + 1, hub)
-		_log("var", "Vampire +1 HP +1 ATK  →  %s/%s  ATK %s" % [s["hp"], s["hp_max"], s["atk"]])
+		_log("var", "Vampire +1 HP +1 Attack  →  %s/%s  Attack %s" % [s["hp"], s["hp_max"], s["atk"]])
 		vamp_rep += 1
 	if any:
 		_refresh()
@@ -28927,7 +29033,7 @@ func _amalgam_after_use() -> void:
 	s["atk_innate"] = int(s["atk"])
 	wheel[seat] = s
 	_sync_wheel_stats()
-	_log("on_resolve", "Amalgam doubles  →  %s/%s  ATK %s" % [s["hp"], s["hp_max"], s["atk"]])
+	_log("on_resolve", "Amalgam doubles  →  %s/%s  Attack %s" % [s["hp"], s["hp_max"], s["atk"]])
 	var origin: Vector2 = _slice_from(seat)
 	await _play_stat_count(seat, true, hp_before, int(s.get("hp", 0)), origin)
 	await _play_stat_count(seat, false, atk_before, int(s.get("atk", 0)), origin)
@@ -30574,7 +30680,7 @@ func _apply_queen_eggs_on_spin() -> void:
 				var atk1: int = int(wheel[qi].get("atk", 0))
 				await _play_stat_count(qi, true, hp0, hp0 + bonus * 2, from)
 				await _play_stat_count(qi, false, atk0, atk1, from)
-			_log("var", "Queen +%s HP +%s ATK" % [2 * bonus, 2 * bonus])
+			_log("var", "Queen +%s HP +%s Attack" % [2 * bonus, 2 * bonus])
 			var bandit_from: Vector2 = egg_from[0] if not egg_from.is_empty() else Vector2.ZERO
 			await _echo_bandits(bandit_from)
 		_refresh()
@@ -34777,7 +34883,7 @@ func _hydra_even_killer() -> void:
 	wheel[facing_index]["atk"] = _card_base_atk("hydra") + int(wheel[facing_index].get("hydra_bonus", 0))
 	if wheel[facing_index].has("atk_innate"):
 		wheel[facing_index]["atk_innate"] = int(wheel[facing_index]["atk"])
-	_log("on_spin", "hydra freeze %s  +%s ATK  →  %s" % [hits.size(), gain, wheel[facing_index]["atk"]])
+	_log("on_spin", "hydra freeze %s  +%s Attack  →  %s" % [hits.size(), gain, wheel[facing_index]["atk"]])
 	if wheel_view != null and wheel_view.has_method("punch_atk"):
 		wheel_view.punch_atk(facing_index)
 	var first: Dictionary = hits[0]
@@ -36624,7 +36730,7 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 				_log("var", "no Attack dmg")
 				_sfx_ability("oddjob")
 			else:
-				_log("var", "no ATK dmg")
+				_log("var", "no Attack dmg")
 			var immune_ds: float = 1.0
 			if _goblin_riot_active and immune_goblin:
 				immune_ds = _goblin_riot_evasive_ds
@@ -36988,7 +37094,7 @@ func _flee_spin(_shuffle: bool = false) -> bool:
 	_discard_spent_items()
 	_bank_stone_wall()
 	blk = 0
-	_log("var", "BLK 0")
+	_log("var", "Block 0")
 	facing_index = -1
 	_sync_wheel_stats()
 	await _maybe_leech_takeovers()
@@ -41378,7 +41484,7 @@ func _bushido_dance_swap(index: int) -> void:
 	m["atk_locked"] = true
 	m["atk_innate"] = int(m["atk"])
 	wheel[index] = m
-	_log("on_resolve", "Bushido Stance Swap  →  HP %s  ATK %s" % [m["hp"], m["atk"]])
+	_log("on_resolve", "Bushido Stance Swap  →  HP %s  Attack %s" % [m["hp"], m["atk"]])
 	if sfx:
 		sfx.play("whoosh", -12.0, 1.1)
 	if wheel_view:
@@ -43971,8 +44077,13 @@ func _format_keyword_token(tok: String) -> String:
 	if core == "":
 		return tok
 	var low: String = core.to_lower()
-	if low == "atk" or low == "blk" or low == "hp":
-		return prefix + low.to_upper() + suffix
+	## Player-facing words (Audit #4). Catalog may still store ATK/BLK; paint expands them.
+	if low == "atk":
+		return prefix + "Attack" + suffix
+	if low == "blk":
+		return prefix + "Block" + suffix
+	if low == "hp":
+		return prefix + "HP" + suffix
 	if low == "always":
 		return prefix + "Always" + suffix
 	if low == "unplayable":
@@ -44291,7 +44402,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — no enemy HP equals this number."
 		"atk_if_enemy_atk_even":
 			out["value"] = _value_bb("Attack", str(live if fighting else 4), atk_c)
-			out["equation"] = "(%s) or (%s if %s)" % [_bb(cream, "2"), _bb(atk_c, "4"), _bb(gold, "Even ATK")]
+			out["equation"] = "(%s) or (%s if %s)" % [_bb(cream, "2"), _bb(atk_c, "4"), _bb(gold, "Even Attack")]
 			out["body"] = str(it.get("ability", ""))
 		"blk_from_hp":
 			out["value"] = _value_bb("Block", str(live), blk_c)
@@ -44404,7 +44515,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"blk_neighbor":
 			out["value"] = _value_bb("Block", str(live) if live >= 0 else "—", blk_c)
 			var side_word: String = "Left" if str(_ops_of(it).get("side", "")) == "left" else "Right"
-			out["equation"] = "(%s)" % _bb(atk_c, "%s Neighbor ATK" % side_word)
+			out["equation"] = "(%s)" % _bb(atk_c, "%s Neighbor Attack" % side_word)
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
@@ -44422,7 +44533,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"defeat_atk":
 			out["value"] = _value_bb("Defeat", "", var_c)
-			out["equation"] = "(%s ≥ %s)" % [_bb(atk_c, "Enemy ATK"), _bb(cream, "6")]
+			out["equation"] = "(%s ≥ %s)" % [_bb(atk_c, "Enemy Attack"), _bb(cream, "6")]
 			out["body"] = str(it.get("ability", ""))
 			if fighting and _defeat_blocked(m if fighting else {}):
 				out["warn"] = "Can't — this enemy cannot be Defeated."
@@ -44430,13 +44541,13 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = PLAYER_COPY.text("warn.sledge", "Can't — they don't hit hard enough.")
 		"atk_last":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
-			out["equation"] = "(%s)" % _bb(atk_c, "Last Spun ATK")
+			out["equation"] = "(%s)" % _bb(atk_c, "Last Spun Attack")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and last_mob_atk <= 0:
 				out["warn"] = "Can't — no last monster yet."
 		"atk_strong_neighbor":
 			out["value"] = _value_bb("Attack", str(live) if live >= 0 else "—", atk_c)
-			out["equation"] = "(%s)" % _bb(atk_c, "Highest Neighbor ATK")
+			out["equation"] = "(%s)" % _bb(atk_c, "Highest Neighbor Attack")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.neighbor", "Can't — no neighboring enemy.")
@@ -44514,7 +44625,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"magnet":
 			out["value"] = _value_bb("Spin", str(view.get("number", "Off")), gold)
-			out["equation"] = "(%s) or (%s) or (%s)" % [_bb(atk_c, "Highest ATK"), _bb(atk_c, "Lowest ATK"), _bb(gold, "Off")]
+			out["equation"] = "(%s) or (%s) or (%s)" % [_bb(atk_c, "Highest Attack"), _bb(atk_c, "Lowest Attack"), _bb(gold, "Off")]
 			out["body"] = str(it.get("ability", ""))
 		"hypnotize":
 			out["value"] = _value_bb("Hypnotize", "", gold)
@@ -44532,19 +44643,19 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — no living monster."
 		"blk_siphon":
 			out["value"] = _value_bb("Block", str(live), blk_c)
-			out["equation"] = "(%s) +2 per Lose HP" % _bb(blk_c, "BLK")
+			out["equation"] = "(%s) +2 per Lose HP" % _bb(blk_c, "Block")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
 		"shardplate":
 			out["value"] = _value_bb("Block", str(live), blk_c)
-			out["equation"] = "(%s) +2 per Move Left" % _bb(blk_c, "BLK")
+			out["equation"] = "(%s) +2 per Move Left" % _bb(blk_c, "Block")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
 		"anchor":
 			out["value"] = _value_bb("Block", str(live), blk_c)
-			out["equation"] = "(%s) +3 per Move" % _bb(blk_c, "BLK")
+			out["equation"] = "(%s) +3 per Move" % _bb(blk_c, "Block")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no block stored yet."
@@ -44560,7 +44671,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"blk_from_atk":
 			out["value"] = _value_bb("Block", str(live), blk_c)
-			out["equation"] = "(%s)" % _bb(atk_c, "Facing ATK")
+			out["equation"] = "(%s)" % _bb(atk_c, "Facing Attack")
 			out["body"] = str(it.get("ability", ""))
 		"atk_zero":
 			out["value"] = _value_bb("Attack", "0", atk_c)
@@ -44629,7 +44740,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"marble":
 			var marble_n: int = int(it.get("marble_n", 0))
 			out["value"] = "%s    %s" % [_value_bb("Attack", str(marble_n), atk_c), _value_bb("Block", str(marble_n), blk_c)]
-			out["equation"] = "(N ATK or N BLK)"
+			out["equation"] = "(N Attack or N Block)"
 			out["body"] = str(it.get("ability", ""))
 		"chakram":
 			var halves_r: Dictionary = _chakram_halves(it)
@@ -44679,7 +44790,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"discard_blk":
 			out["value"] = _value_bb("Block", "3", blk_c)
-			out["equation"] = "up to 3 × (BLK 3)"
+			out["equation"] = "up to 3 × (Block 3)"
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no other Items."
@@ -44729,7 +44840,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Waiting for the next Spin."
 		"atk_echo":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
-			out["equation"] = "(%s)" % _bb(atk_c, "Last Item ATK")
+			out["equation"] = "(%s)" % _bb(atk_c, "Last Item Attack")
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — you have not dealt attack with an item this fight."
@@ -44827,7 +44938,13 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["value"] = _value_bb("Flee", "", var_c)
 			out["body"] = str(it.get("ability", ""))
 		_:
-			out["value"] = str(view.get("kind", ""))
+			## Map internal ATK/BLK badge kinds to player-facing Attack/Block.
+			var fallback_k: String = str(view.get("kind", ""))
+			if fallback_k == "ATK":
+				fallback_k = "Attack"
+			elif fallback_k == "BLK":
+				fallback_k = "Block"
+			out["value"] = fallback_k
 			out["body"] = str(it.get("ability", ""))
 	if it.get("spent", false):
 		out["warn"] = PLAYER_COPY.text("warn.spent", "Already used this fight.")

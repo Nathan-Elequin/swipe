@@ -827,8 +827,7 @@ func _paint(raw: String) -> String:
 	## Already painted (color chip and/or keyword icon). Calling again must be a no-op.
 	if t == "" or t.find("[color") >= 0 or t.find("[img") >= 0 or t.find("[url=kw:") >= 0:
 		return t
-	t = _color_word(t, "ATK", "#E06C75")
-	t = _color_word(t, "BLK", "#6BB3D9")
+	t = _color_word(t, "Attack", "#E06C75")
 	t = _color_word(t, "HP", "#E8A0A0")
 	t = _color_word(t, "Block", "#6BB3D9")
 	t = _color_word(t, "Heal", "#7dba7d")
@@ -892,7 +891,7 @@ func _color_word(t: String, word: String, hex: String) -> String:
 			break
 		out += t.substr(i, at - i)
 		var shown: String = t.substr(at, needle.length())
-		if word == "ATK":
+		if word == "Attack":
 			out += UX.outline_wrap(hex, "[color=%s][b][img=18x18]res://assets/ui/icons/atk_burst_18.png[/img] %s[/b][/color]" % [hex, shown])
 		else:
 			out += UX.chip(shown, hex)
