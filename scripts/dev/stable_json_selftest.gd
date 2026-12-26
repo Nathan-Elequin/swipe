@@ -5,6 +5,8 @@ extends SceneTree
 ## Expect STABLE_JSON_OK.
 
 const STABLE := preload("res://scripts/stable_json.gd")
+## recent-edits.json is a live editor ledger (timestamps / float ids churn) — not a
+## frozen content fixture. Keep it out of the byte-stable round-trip check.
 const FILES := [
 	"res://data/catalog.json",
 	"res://data/content-board.json",
@@ -12,7 +14,6 @@ const FILES := [
 	"res://data/author-locks.json",
 	"res://data/player-copy.json",
 	"res://data/lore.json",
-	"res://data/recent-edits.json",
 	"res://data/editor-pending.json",
 ]
 

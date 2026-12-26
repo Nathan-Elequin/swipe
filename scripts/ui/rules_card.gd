@@ -233,6 +233,14 @@ func setup() -> void:
 	_kw_box.add_theme_constant_override("separation", 10)
 	_kw_box.visible = false
 	content.add_child(_kw_box)
+	## Sibling of Keywords (not a child) so A→Z / category child-count checks stay stable.
+	## Lets the last keyword (Spin) sit fully above Close / the scroll clip edge.
+	var kw_pad := Control.new()
+	kw_pad.name = "KwCloseClearance"
+	kw_pad.custom_minimum_size = Vector2(0, 72.0)
+	kw_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kw_pad.visible = false
+	content.add_child(kw_pad)
 
 	## Dedicated footer BELOW the scroll — Close can never overlap the keyword list / Spin.
 	var foot := HBoxContainer.new()
@@ -463,6 +471,9 @@ func show_page(which: String) -> void:
 	_kw_filters.visible = _page == "keywords"
 	_body.visible = _page == "basics"
 	_kw_box.visible = _page == "keywords"
+	var kw_pad: Control = _scroll.get_node_or_null("ScrollContent/KwCloseClearance") as Control
+	if kw_pad != null:
+		kw_pad.visible = _page == "keywords"
 	_sync_filter_buttons()
 	_hide_tips()
 	for c in _kw_box.get_children():

@@ -52,33 +52,40 @@ func _check(name: String, ok: bool) -> bool:
 
 
 func _player_facing_petrif_hits(path: String) -> Array:
-	## Hits of Petrify/Petrifies/Petrified/Unpetrify inside JSON string values.
+	## Only scan player-facing Ability / explainer / keyword title+body / player-copy text.
+	## Freeze Ray keeps intentional internal keys (`petrified`, `petrify_source`) in Flow/Notes.
 	var out: Array = []
 	if not FileAccess.file_exists(path):
 		return [["missing", path]]
-	var txt := FileAccess.get_file_as_string(path)
-	var re := RegEx.new()
-	re.compile("\"([^\"]*[Pp]etrif[^\"]*)\"")
-	for m in re.search_all(txt):
-		var s: String = m.get_string(1)
-		## JSON keys are "petrify" with no other letters after — skip pure keys.
-		## A key looks like: "petrify":  — our regex captures the key content too.
-		## Distinguish: if match is exactly petrify/petrifies/petrified as a key (followed by ":"), skip.
-		var full: String = m.get_string()
-		var after_idx: int = m.get_end()
-		var after: String = txt.substr(after_idx, 8).strip_edges()
-		if after.begins_with(":") and s.to_lower() in ["petrify", "petrifies", "petrified", "unpetrify"]:
-			continue
-		## Compat copy keys / alias ids (not player-visible words).
-		if s in ["log.petrified", "petrify", "petrifies", "petrified", "unpetrify", "hand.petrified", "status.petrify", "anchor_petrify_crack"]:
-			continue
-		if s.find("alias of") >= 0:
-			continue
-		## Fail if the value still uses the old English words as prose.
-		var low := s.to_lower()
-		if low.find("petrify") >= 0 or low.find("petrifies") >= 0 or low.find("petrified") >= 0 or low.find("unpetrify") >= 0:
-			out.append([path, s.substr(0, 100)])
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed == null:
+		return [["unparsed", path]]
+	var face_keys: Array = ["ability", "explainer", "reminder", "call_name", "title", "body", "text"]
+	_collect_petrif_in_player_fields(parsed, path, face_keys, out)
 	return out
+
+
+func _collect_petrif_in_player_fields(node: Variant, path: String, face_keys: Array, out: Array) -> void:
+	if typeof(node) == TYPE_DICTIONARY:
+		var d: Dictionary = node
+		for k in d.keys():
+			var key: String = str(k)
+			var v: Variant = d[k]
+			if typeof(v) == TYPE_STRING and face_keys.has(key):
+				var s: String = str(v)
+				## Compat copy keys / alias ids (not player-visible words).
+				if s in ["log.petrified", "petrify", "petrifies", "petrified", "unpetrify", "hand.petrified", "status.petrify", "anchor_petrify_crack"]:
+					continue
+				if s.find("alias of") >= 0:
+					continue
+				var low := s.to_lower()
+				if low.find("petrify") >= 0 or low.find("petrifies") >= 0 or low.find("petrified") >= 0 or low.find("unpetrify") >= 0:
+					out.append([path, s.substr(0, 100)])
+			elif typeof(v) == TYPE_DICTIONARY or typeof(v) == TYPE_ARRAY:
+				_collect_petrif_in_player_fields(v, path, face_keys, out)
+	elif typeof(node) == TYPE_ARRAY:
+		for item in node:
+			_collect_petrif_in_player_fields(item, path, face_keys, out)
 
 
 func _check_player_facing_copy() -> bool:

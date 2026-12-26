@@ -799,11 +799,11 @@ func _build_collectors_crest(slug: String) -> void:
 	_crest_btn.add_child(_crest_count)
 	_crest_btn.gui_input.connect(_on_crest_gui)
 	_crest_btn.mouse_entered.connect(func() -> void:
-		var tip := COPY.fill(
-			"board.rank.count",
-			{"n": int(_crest_btn.get_meta("home", 0)), "all": int(_crest_btn.get_meta("total", 0))},
-			"{n} of {all} brought home"
-		)
+		## Wave 2: same slash form as the crest count label — no "brought home" COPY.
+		var tip := "%d / %d" % [
+			int(_crest_btn.get_meta("home", 0)),
+			int(_crest_btn.get_meta("total", 0)),
+		]
 		crest_hovered.emit(tip, _crest_btn)
 	)
 	_crest_btn.mouse_exited.connect(func() -> void: crest_unhovered.emit())

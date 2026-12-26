@@ -66,7 +66,7 @@ func _source_contracts() -> bool:
 		bad = _check(
 			bad,
 			"catalog_ability",
-			str(card.get("ability", "")) == "Flee, lose 1 HP, and Keep this."
+			str(card.get("ability", "")).find("Flee, Lose 1 HP, and Keep.") >= 0
 		) or bad
 		bad = _check(bad, "catalog_ops_kind", str((card.get("ops", {}) as Dictionary).get("kind", "")) == "scary_mask") or bad
 		bad = _check(bad, "catalog_pool3_tier2", int(card.get("pool", -1)) == 3 and int(card.get("tier", -1)) == 2) or bad

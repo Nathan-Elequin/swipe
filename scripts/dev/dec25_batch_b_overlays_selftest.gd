@@ -168,6 +168,8 @@ func _check_help() -> void:
 			"scroll=%s close=%s" % [sr, cr])
 		_check("Close inside viewport", _inside_view(cr, 2.0), "rect=%s" % cr)
 	## Every keyword RichTextLabel must clear Close (incl. Spin).
+	## Compare the visible (scroll-clipped) row rect — unclipped Control rects can
+	## hang past the ScrollContainer bottom even when clip_contents hides the paint.
 	var kw_box: Control = card.get("_kw_box")
 	if kw_box != null and close_btn != null:
 		var cr2 := close_btn.get_global_rect()
@@ -182,6 +184,9 @@ func _check_help() -> void:
 			if scroll != null:
 				var sv := scroll.get_global_rect()
 				if rr.end.y < sv.position.y or rr.position.y > sv.end.y:
+					continue
+				rr = rr.intersection(sv)
+				if rr.size.x < 1.0 or rr.size.y < 1.0:
 					continue
 			_check("keyword row clear of Close (%s)" % rtl.get_parsed_text().left(24),
 				not rr.intersects(cr2),

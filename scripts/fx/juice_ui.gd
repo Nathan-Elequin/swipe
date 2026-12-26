@@ -20,9 +20,9 @@ const RELEASE_S := 0.08
 static func reduce_motion_enabled(host: Node = null) -> bool:
 	var n: Node = host
 	while n != null:
-		if "reduce_motion" in n and bool(n.get("reduce_motion")):
+		if "reduce_motion" in n and _truthy(n.get("reduce_motion")):
 			return true
-		if "_reduce_motion" in n and bool(n.get("_reduce_motion")):
+		if "_reduce_motion" in n and _truthy(n.get("_reduce_motion")):
 			return true
 		n = n.get_parent()
 	if host == null or not is_instance_valid(host) or not host.is_inside_tree():
@@ -35,11 +35,26 @@ static func reduce_motion_enabled(host: Node = null) -> bool:
 		return false
 	var settings = main.get("settings_ui")
 	if settings != null and "reduce_motion" in settings:
-		return bool(settings.reduce_motion)
+		return _truthy(settings.reduce_motion)
 	var cabin = main.get("home_cabin")
 	if cabin != null and "reduce_motion" in cabin:
-		return bool(cabin.reduce_motion)
+		return _truthy(cabin.reduce_motion)
 	return false
+
+
+## Godot 4.7.2: `bool(Variant)` is not a valid constructor for null/loose Variants.
+static func _truthy(v: Variant) -> bool:
+	match typeof(v):
+		TYPE_BOOL:
+			return v
+		TYPE_NIL:
+			return false
+		TYPE_INT, TYPE_FLOAT:
+			return int(v) != 0
+		TYPE_STRING:
+			return str(v) != "" and str(v) != "0" and str(v).to_lower() != "false"
+		_:
+			return v != null
 
 
 ## create_tween + TWEEN_PAUSE_PROCESS so paused menus still animate.
@@ -62,7 +77,7 @@ static func await_tween(host: Node, tw: Tween, max_frames: int = 600) -> void:
 static func hook_button(b: BaseButton, force_reduce: Variant = null) -> void:
 	if b == null or not is_instance_valid(b):
 		return
-	if bool(b.get_meta("juice_ui_hooked", false)):
+	if _truthy(b.get_meta("juice_ui_hooked", false)):
 		return
 	b.set_meta("juice_ui_hooked", true)
 	b.set_meta("juice_ui_base_scale", b.scale)
@@ -76,7 +91,7 @@ static func hook_button(b: BaseButton, force_reduce: Variant = null) -> void:
 		, CONNECT_ONE_SHOT)
 	var reduce_fn := func() -> bool:
 		if force_reduce != null:
-			return bool(force_reduce)
+			return _truthy(force_reduce)
 		return reduce_motion_enabled(b)
 	b.mouse_entered.connect(func() -> void:
 		if reduce_fn.call() or b.disabled:
