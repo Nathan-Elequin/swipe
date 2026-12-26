@@ -225,18 +225,11 @@
 		"pincushion": {
 			"id": "pincushion",
 			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
+			"at": "2026-12-26T03:50:00Z",
 			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
+				"atk_base"
 			],
-			"note": "Stick Up Pool 3 Minion shipped"
+			"note": "Editor Save ATK 1\u21922 applied with Pass 2"
 		},
 		"monster:pincushion": 1798256294.6672244,
 		"powder_keg": {

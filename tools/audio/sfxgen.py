@@ -216,6 +216,9 @@ reg("ui_hover_soft_a", ui_hover_soft, 1400); reg("ui_hover_soft_b", ui_hover_sof
 reg("smoke_poof", smoke_poof); reg("heal_sparkle", heal_sparkle); reg("status_poison", poison_bubbles)
 # Dedicated Poison suite stems are built by tools/audio/make_poison_sfx.py
 # (status_poison_apply / status_poison_tick / status_poison_clear).
+# Pass-2 combat suite stems are built by tools/audio/make_pass2_sfx.py
+# (status_thorns / status_lifelink / status_infinite / item_use_ouroboros_band /
+# chaos_transform / status_decay / item_spin_marble).
 reg("status_hypnotize", hypno_wobble); reg("cabin_glint", glint_ting); reg("mon_leech_pulse", leech_pulse)
 reg("gob_oof_a", gob_oof, 210); reg("gob_oof_b", gob_oof, 235); reg("mon_hornet_buzz", hornet_buzz)
 reg("util_magnet", magnet_zing)
