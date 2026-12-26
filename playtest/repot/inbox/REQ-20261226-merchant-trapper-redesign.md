@@ -2,7 +2,7 @@
 id: REQ-20261226-merchant-trapper-redesign
 status: open
 priority: high
-branch: feat/merchant-trapper-redesign
+branch: cursor/merchant-trapper-redesign-dec5
 created: 2026-12-26T05:30:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
