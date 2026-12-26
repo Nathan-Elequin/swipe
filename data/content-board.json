@@ -1398,7 +1398,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "grief_jar",
-			"locked_at": "2026-11-08",
+			"locked_at": "2026-12-26",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -1418,7 +1418,7 @@
 			],
 			"log_hint": "Lose HP → +2 Block",
 			"mode_pool": "all",
-			"name": "Grief Jar",
+			"name": "Swear Jar",
 			"notes": "",
 			"ops": {
 				"kind": "blk_siphon"

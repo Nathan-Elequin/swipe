@@ -274,7 +274,7 @@ func _combat_log_no_atk_blk() -> int:
 		"Block 0",
 		"enemy Attack 5   HP 3",
 		"facing Attack −2  →  1",
-		"Grief Jar Block 4",
+		"Swear Jar Block 4",
 	]
 	var rx := RegEx.new()
 	rx.compile("\\b(ATK|BLK)\\b")

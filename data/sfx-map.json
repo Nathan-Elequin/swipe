@@ -411,7 +411,9 @@
         "use": "item.use.flying_saucer"
       },
       "grief_jar": {
-        "use": "item.use.grief_jar"
+        "use": "item.use.grief_jar",
+        "swear": "item.fx.swear_jar_swear",
+        "clink": "item.fx.swear_jar_clink"
       },
       "grimoire": {
         "use": "item.use.grimoire",
@@ -9718,6 +9720,34 @@
       "max_voices": 2,
       "priority": 2,
       "doc": "Rubber Vest: elastic boing when the Flee Spin lands and the faced enemy is about to attack itself."
+    },
+    "item.fx.swear_jar_swear": {
+      "synth": "comic_bleep",
+      "pick": 1,
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.04
+      ],
+      "cooldown_ms": 30,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Swear Jar beat 1: comic grawlix / swear bleep when the jar face animates on HP loss."
+    },
+    "item.fx.swear_jar_clink": {
+      "synth": "coin_clink",
+      "pick": 1,
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.98,
+        1.03
+      ],
+      "cooldown_ms": 30,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Swear Jar beat 2: metallic silver-coin-in-jar clink after the swear beat."
     },
     "item.use.ouroboros_band": {
       "files": [

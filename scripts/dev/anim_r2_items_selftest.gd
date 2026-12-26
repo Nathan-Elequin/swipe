@@ -51,6 +51,7 @@ func _check_helpers() -> bool:
 	var failed := false
 	failed = _check(failed, "JuiceItems.coin_flip exists", (JUICE_ITEMS as Script).has_method("coin_flip")) or failed
 	failed = _check(failed, "JuiceItems.grief_tear_mote exists", (JUICE_ITEMS as Script).has_method("grief_tear_mote")) or failed
+	failed = _check(failed, "JuiceItems.swear_jar_grow_fx exists", (JUICE_ITEMS as Script).has_method("swear_jar_grow_fx")) or failed
 	failed = _check(failed, "JuiceItems.bell_shockwaves exists", (JUICE_ITEMS as Script).has_method("bell_shockwaves")) or failed
 	failed = _check(failed, "JuiceCombat.bezier2 exists", (JUICE as Script).has_method("bezier2")) or failed
 	failed = _check(failed, "JuiceCombat.reduce_motion_on exists", (JUICE as Script).has_method("reduce_motion_on")) or failed
@@ -105,6 +106,7 @@ func _check_methods_exist() -> bool:
 			"class_name JuiceItems",
 			"func coin_flip(",
 			"func grief_tear_mote(",
+			"func swear_jar_grow_fx(",
 			"func bell_shockwaves(",
 		],
 	}

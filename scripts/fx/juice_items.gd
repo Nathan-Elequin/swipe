@@ -11,8 +11,11 @@ const JUICE := preload("res://scripts/fx/juice_combat.gd")
 
 const COIN_COPPER := Color("c27a3a")
 const COIN_GOLD := Color("ffd84a")
+const COIN_SILVER := Color("c8d0dc")
 const ICE_TEAR := Color("9fd3ff")
 const BELL_PURPLE := Color("9a5cff")
+const GRAWLIX_INK := Color("100e0c")
+const GRAWLIX_BLOOD := Color("b01a2a")
 const BOULDER_INK := Color("100e0c")
 const BOULDER_ROCK := Color("5a5348")
 
@@ -62,6 +65,7 @@ static func coin_flip(host: Node, card_pos: Vector2, coin: int, art = null) -> v
 
 
 ## Ice-blue 4×6 teardrop mote from hub HP into the grief-jar card (bezier 0.3s).
+## Kept for anim_r2 / older callers; Swear Jar grow now uses swear_jar_grow_fx.
 static func grief_tear_mote(host: Node, from: Vector2, to: Vector2) -> void:
 	if host == null or not is_instance_valid(host):
 		return
@@ -94,6 +98,160 @@ static func grief_tear_mote(host: Node, from: Vector2, to: Vector2) -> void:
 		0.3
 	)
 	tw.tween_callback(JUICE.queue_free_id.bind(mote_id))
+
+
+## Swear Jar (id grief_jar): two-beat grow FX on the hotbar card.
+## Beat 1 — jar swears (angry jiggle + grawlix + comic bleep).
+## Beat 2 — silver coin drops into the jar + metallic clink.
+## Fire-and-forget; never blocks combat. Headless / Reduce Motion: SFX only.
+static func swear_jar_grow_fx(host: Node, card: Control, card_at: Vector2) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if card == null or not is_instance_valid(card):
+		return
+	_pass3_sfx(host, &"item.fx.swear_jar_swear")
+	if _pass3_headless(host):
+		## Still play the clink so audio contracts stay audible in RM / headless.
+		_pass3_sfx(host, &"item.fx.swear_jar_clink")
+		return
+	var at: Vector2 = card_at
+	if at == Vector2.ZERO:
+		at = card.global_position + card.size * 0.5
+	await _swear_jar_swear_beat(host, card, at)
+	if host == null or not is_instance_valid(host):
+		return
+	if card == null or not is_instance_valid(card):
+		return
+	_pass3_sfx(host, &"item.fx.swear_jar_clink")
+	await _swear_jar_coin_beat(host, card, at)
+
+
+static func _swear_jar_swear_beat(host: Node, card: Control, at: Vector2) -> void:
+	if host == null or not is_instance_valid(host) or card == null or not is_instance_valid(card):
+		return
+	var base_rot: float = card.rotation_degrees
+	var base_scale: Vector2 = card.scale
+	_swear_jar_spawn_grawlix(host, at)
+	var tw: Tween = host.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(card, "scale", base_scale * Vector2(1.1, 0.92), 0.07)
+	tw.tween_property(card, "rotation_degrees", base_rot + 8.0, 0.05)
+	tw.set_parallel(false)
+	tw.tween_property(card, "rotation_degrees", base_rot - 9.0, 0.05)
+	tw.tween_property(card, "rotation_degrees", base_rot + 5.0, 0.045)
+	tw.tween_property(card, "rotation_degrees", base_rot - 3.0, 0.04)
+	tw.tween_property(card, "rotation_degrees", base_rot, 0.04)
+	tw.parallel().tween_property(card, "scale", base_scale, 0.1)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(card):
+		card.rotation_degrees = base_rot
+		card.scale = base_scale
+
+
+static func _swear_jar_spawn_grawlix(host: Node, at: Vector2) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	var wrap := Control.new()
+	wrap.name = "JuiceSwearGrawlix"
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.z_index = 60
+	wrap.top_level = true
+	wrap.size = Vector2(72, 28)
+	host.add_child(wrap)
+	wrap.global_position = at + Vector2(-36.0, -54.0)
+	var border := ColorRect.new()
+	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	border.color = GRAWLIX_BLOOD
+	border.set_anchors_preset(Control.PRESET_FULL_RECT)
+	border.offset_left = -2.0
+	border.offset_top = -2.0
+	border.offset_right = 2.0
+	border.offset_bottom = 2.0
+	wrap.add_child(border)
+	var fill := ColorRect.new()
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.color = Color("f4efe4")
+	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(fill)
+	var lab := Label.new()
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.text = "#!@$"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.add_theme_color_override("font_color", GRAWLIX_INK)
+	lab.add_theme_font_size_override("font_size", 18)
+	lab.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(lab)
+	wrap.pivot_offset = wrap.size * 0.5
+	wrap.scale = Vector2(0.35, 0.35)
+	wrap.modulate.a = 0.0
+	var wrap_id: int = wrap.get_instance_id()
+	var tw: Tween = host.create_tween()
+	tw.tween_property(wrap, "scale", Vector2(1.15, 1.15), 0.08)
+	tw.parallel().tween_property(wrap, "modulate:a", 1.0, 0.06)
+	tw.tween_property(wrap, "scale", Vector2(1.0, 1.0), 0.06)
+	tw.tween_interval(0.12)
+	tw.tween_property(wrap, "modulate:a", 0.0, 0.1)
+	tw.tween_callback(JUICE.queue_free_id.bind(wrap_id))
+
+
+static func _swear_jar_coin_beat(host: Node, card: Control, at: Vector2) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	var coin: Sprite2D = _make_silver_coin_disk(host, at + Vector2(0.0, -72.0))
+	if coin == null:
+		return
+	var coin_id: int = coin.get_instance_id()
+	var land: Vector2 = at + Vector2(0.0, -6.0)
+	var tw: Tween = host.create_tween()
+	tw.set_trans(Tween.TRANS_QUAD)
+	tw.set_ease(Tween.EASE_IN)
+	tw.tween_property(coin, "global_position", land, 0.22)
+	tw.parallel().tween_property(coin, "rotation_degrees", 340.0, 0.22)
+	await AwaitUtil.bound_tween(host, tw)
+	if not is_instance_valid(host):
+		return
+	var live := instance_from_id(coin_id)
+	if live != null and is_instance_valid(live):
+		live.queue_free()
+	_spawn_ring(host, land, COIN_SILVER, 0.16)
+	if card != null and is_instance_valid(card):
+		var base_scale: Vector2 = card.scale
+		var settle: Tween = host.create_tween()
+		settle.tween_property(card, "scale", base_scale * Vector2(1.1, 0.9), 0.06)
+		settle.tween_property(card, "scale", base_scale, 0.1)
+		await AwaitUtil.bound_tween(host, settle)
+		if is_instance_valid(card):
+			card.scale = base_scale
+
+
+## Procedural silver quarter disk (no PNG). Used by Swear Jar coin-drop beat.
+static func _make_silver_coin_disk(host: Node, at: Vector2) -> Sprite2D:
+	if host == null or not is_instance_valid(host):
+		return null
+	var spr := Sprite2D.new()
+	spr.name = "JuiceSwearCoin"
+	spr.centered = true
+	spr.z_index = 55
+	spr.top_level = true
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in 16:
+		for x in 16:
+			var d: float = Vector2(x - 7.5, y - 7.5).length()
+			if d <= 7.0:
+				var edge: float = clampf((7.0 - d) / 2.0, 0.0, 1.0)
+				var col: Color = COIN_SILVER.lerp(Color("8a93a2"), 1.0 - edge)
+				if d <= 4.2:
+					col = Color("e8eef6")
+				img.set_pixel(x, y, col)
+			elif d <= 7.6:
+				img.set_pixel(x, y, Color("100e0c"))
+	spr.texture = ImageTexture.create_from_image(img)
+	spr.scale = Vector2(2.6, 2.6)
+	host.add_child(spr)
+	spr.global_position = at
+	return spr
 
 
 ## Death Bell / Toll: 3 expanding purple shockwave rings at body center.
