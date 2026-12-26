@@ -3,8 +3,9 @@ extends RefCounted
 ## nickname in its catalog row as "designed_with" (an optional text field; no field, or an
 ## empty one, means an ordinary card). This script reads it; nothing else needs a copy:
 ##   - the journal adds "Designed with {name}." under the card's entry,
-##   - the workshop door / cabinet opens the Co-Designer Credits room
-##     (scripts/cabin/room_codesigner.gd), which shelves every such card.
+##   - the workshop door / cabinet (and title Credits → Designed with Friends)
+##     opens the Godhome Co-Designer Credits Hall (scripts/cabin/room_codesigner.gd),
+##     which places every such card on a stone plinth in the matching wing.
 ## Pure: no scene, so scripts/dev/designed_with_selftest.gd checks it headless.
 
 const COPY := preload("res://scripts/player_copy.gd")

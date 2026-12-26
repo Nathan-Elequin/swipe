@@ -343,8 +343,14 @@ func _check_codesigner() -> void:
 		if tr != null and tr.texture != null:
 			portrait_hits += 1
 	_check("no single-letter curio glyphs", letter_hits == 0, "hits=%d" % letter_hits)
-	_check("curio portraits wired", portrait_hits >= 4, "portraits=%d" % portrait_hits)
-	## Shelf displays stay inside the viewport.
+	## Godhome hall: populated plinths show real card art (Fungal Colony); empties have no Figure.
+	_check("populated figure art wired", portrait_hits >= 1, "portraits=%d" % portrait_hits)
+	var future_n := 0
+	for n in room.find_children("PlaqueName", "Label", true, false):
+		if n is Label and str((n as Label).text) == "Future Co-Designer":
+			future_n += 1
+	_check("future co-designer placards", future_n >= 14, "n=%d" % future_n)
+	## Plinth displays stay inside the viewport.
 	for n in room.find_children("Display_*", "", true, false):
 		if n is Control:
 			var r: Rect2 = (n as Control).get_global_rect()
