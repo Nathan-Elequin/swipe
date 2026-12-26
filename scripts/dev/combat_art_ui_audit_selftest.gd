@@ -1,6 +1,7 @@
 extends SceneTree
-## Combat art-UI audit (Nathan-approved 2026-12-25): horizontal leather hotbar,
-## Pick-2 Option A relic slabs, Combat Log Option C compact feed, deck shoe + Safe.
+## Combat art-UI audit (Nathan-approved 2026-12-25): Pick-2 Option A relic slabs,
+## Combat Log Option C compact feed, deck shoe + Safe. The single-row leather hotbar
+## from the same batch was reverted to the two-row item bar on 2026-12-26.
 ## Viewport 1680×1040. Wheel layout must not move. Never invent "Tier".
 ## Run: godot --headless --path . --script res://scripts/dev/combat_art_ui_audit_selftest.gd
 ## Expect: COMBAT_ART_UI_AUDIT_OK
@@ -13,8 +14,9 @@ const COMBAT_LOG := preload("res://scripts/combat_log.gd")
 const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
 const TAKE_ARC := preload("res://scripts/ui/take_arc.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
-## Locked combat wheel footprint — must stay unchanged.
-const WHEEL_RECT := Rect2(520.0, 120.0, 640.0, 640.0)
+## Combat wheel footprint with the two-row item bar, measured in the real game at
+## 1680×1040 (f5_ui_fixes_selftest checks the live one never moves).
+const WHEEL_RECT := Rect2(543.0, 16.0, 594.0, 594.0)
 
 var failed := false
 
@@ -27,7 +29,7 @@ func _run() -> void:
 	DisplayServer.window_set_size(Vector2i(int(VIEW.x), int(VIEW.y)))
 	await process_frame
 	_check_src_contracts()
-	await _check_horizontal_hotbar()
+	await _check_two_row_hotbar()
 	await _check_pick2_relic_slabs()
 	await _check_combat_log_compact()
 	await _check_deck_and_safe()
@@ -62,11 +64,11 @@ func _check_src_contracts() -> void:
 	var log := _src("res://scripts/combat_log.gd")
 	var deck := _src("res://scripts/dungeon_deck.gd")
 	var draft := _src("res://scripts/delve_draft.gd")
-	_check("hotbar CARD_W 156", card.find("const CARD_W := 156.0") >= 0)
-	_check("hotbar CARD_H 88", card.find("const CARD_H := 88.0") >= 0)
-	_check("hotbar hide rank pips", card.find("HOTBAR_HIDE_RANK_PIPS") >= 0)
-	_check("main leather belt", main.find("func _leather_hotbar_style") >= 0)
-	_check("main columns 10", main.find("hotbar_box.columns = 10") >= 0)
+	_check("hotbar CARD_W 172", card.find("const CARD_W := 172.0") >= 0)
+	_check("hotbar CARD_H 148", card.find("const CARD_H := 148.0") >= 0)
+	_check("hotbar keeps rank pips", card.find("HOTBAR_HIDE_RANK_PIPS") < 0)
+	_check("main two-row plate", main.find("func _hotbar_plate_style") >= 0 and main.find("_leather_hotbar_style") < 0)
+	_check("main seated columns 5", main.find("hotbar_box.columns = 5 if seated_hand else 12") >= 0)
 	_check("relic slab API", card.find("func set_relic_slab") >= 0)
 	_check("relic rarity ribbon", card.find("RarityRibbon") >= 0 or card.find("_rarity_ribbon") >= 0)
 	_check("relic Pick button", card.find("PickButton") >= 0)
@@ -84,7 +86,7 @@ func _check_src_contracts() -> void:
 	_check("wheel lock comment preserved", main.find("_wheel_rect_locked") >= 0)
 
 
-func _check_horizontal_hotbar() -> void:
+func _check_two_row_hotbar() -> void:
 	var host := Control.new()
 	host.size = VIEW
 	root.add_child(host)
@@ -96,21 +98,22 @@ func _check_horizontal_hotbar() -> void:
 
 	var belt := PanelContainer.new()
 	var hsb := StyleBoxFlat.new()
-	hsb.bg_color = Color("241810f2")
+	hsb.bg_color = Color("14100ce8")
 	hsb.border_color = Color("c4a574")
-	hsb.set_border_width_all(3)
-	hsb.set_corner_radius_all(10)
-	hsb.content_margin_left = 6
-	hsb.content_margin_right = 6
-	hsb.content_margin_top = 6
-	hsb.content_margin_bottom = 8
+	hsb.set_border_width_all(2)
+	hsb.set_corner_radius_all(8)
+	hsb.content_margin_left = 4
+	hsb.content_margin_right = 4
+	hsb.content_margin_top = 4
+	hsb.content_margin_bottom = 4
 	belt.add_theme_stylebox_override("panel", hsb)
-	belt.position = Vector2(24.0, 900.0)
+	## Two rows of five sit centred under the wheel (bar is 910×308), as in the real game.
+	belt.position = Vector2(385.0, 702.0)
 	host.add_child(belt)
 	var grid := GridContainer.new()
-	grid.columns = 10
-	grid.add_theme_constant_override("h_separation", 4)
-	grid.add_theme_constant_override("v_separation", 0)
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 4)
 	belt.add_child(grid)
 
 	var cards: Array = []
@@ -131,7 +134,11 @@ func _check_horizontal_hotbar() -> void:
 	for _i in 4:
 		await process_frame
 
-	_check("10 seats in one row", grid.get_child_count() == 10)
+	_check("10 seats", grid.get_child_count() == 10)
+	var row_ys := {}
+	for c in cards:
+		row_ys[int(round((c as Control).global_position.y))] = true
+	_check("two rows of five", row_ys.size() == 2 and grid.columns == 5, "rows=%s" % str(row_ys.keys()))
 	var belt_r := Rect2(belt.global_position, belt.size)
 	_check("belt inside 1680×1040", _rect_inside(belt_r, VIEW, 2.0), "belt=%s" % belt_r)
 	_check("belt does not overlap wheel", not _overlaps(belt_r, Rect2(wheel.global_position, wheel.size)))
@@ -140,19 +147,15 @@ func _check_horizontal_hotbar() -> void:
 	for i in cards.size():
 		var a: Control = cards[i]
 		var ar := Rect2(a.global_position, a.size)
-		_check("card %d is 156×88" % i, is_equal_approx(a.custom_minimum_size.x, 156.0) and is_equal_approx(a.custom_minimum_size.y, 88.0),
+		_check("card %d is 172×148" % i, is_equal_approx(a.custom_minimum_size.x, 172.0) and is_equal_approx(a.custom_minimum_size.y, 148.0),
 			"min=%s" % a.custom_minimum_size)
 		for j in range(i + 1, cards.size()):
 			var b: Control = cards[j]
 			var br := Rect2(b.global_position, b.size)
 			_check("no overlap %d↔%d" % [i, j], not ar.intersects(br))
-	## Rank pips hidden on hotbar.
-	if cards[0].has_method("_sync_rank_pips") or true:
-		var pips: Node = cards[0].get("_rank_pips")
-		if pips != null and pips is CanvasItem:
-			_check("rank pips hidden on hotbar", not (pips as CanvasItem).visible)
-		else:
-			_check("rank pips path present", _src("res://scripts/item_card.gd").find("HOTBAR_HIDE_RANK_PIPS") >= 0)
+	## Rank pips are back on the two-row bar.
+	var pips: Variant = cards[0].get("_rank_pips")
+	_check("rank pips shown on hotbar", pips != null and pips is CanvasItem and (pips as CanvasItem).visible)
 	## Block item keeps ice-blue fill motif.
 	var blk_fill: Color = cards[0].get("_fill") as Color
 	_check("block item ice-blue fill", blk_fill.b > blk_fill.r and blk_fill.b > 0.25,

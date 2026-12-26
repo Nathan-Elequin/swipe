@@ -1,5 +1,11 @@
 # Experiment: Horizontal Recessed-Leather Hotbar
 
+> **Reverted 2026-12-26.** Nathan played it and did not like the single row: "I don't like
+> the single row item bar, so I want to revert to the two row item bar." The game is back on
+> two rows of five (`scripts/dev/two_row_hotbar_selftest.gd`). The rest of this page is history.
+> One thing the sample got wrong: the shorter bar did let the wheel grow (594 → 789 px wide
+> at 1680×1040), so going back to two rows returns the wheel to its earlier size.
+
 Branch: `exp/horizontal-leather-hotbar` (from `playtest/latest`)  
 Date: 2026-12-24  
 Source: Nathan's Visual Picker Batch 2 notes (Hotbar & Item Cards)

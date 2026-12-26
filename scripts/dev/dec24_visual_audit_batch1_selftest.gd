@@ -319,15 +319,17 @@ func _check_combat_log_capsules() -> void:
 		_check("leaf has detail_text meta", leaf.has_meta("detail_text"))
 		var body: RichTextLabel = leaf.get_meta("kw_body") as RichTextLabel if leaf.has_meta("kw_body") else null
 		if body != null and leaf.has_meta("detail_text"):
-			## Expand path — richer than compact skim for short messages.
+			## A one-row event has nothing hidden: no arrow, and a click changes nothing
+			## (Nathan, 2026-12-26). Its fuller wording is still kept for nested rows.
 			var ev := InputEventMouseButton.new()
 			ev.button_index = MOUSE_BUTTON_LEFT
 			ev.pressed = true
-			lg._on_leaf_click(ev, leaf, body)
+			leaf.gui_input.emit(ev)
 			await process_frame
-			_check("leaf expanded", bool(leaf.get_meta("expanded", false)))
+			_check("one-row leaf has no arrow", not leaf.has_meta("chevron"))
+			_check("one-row leaf does not toggle", not bool(leaf.get_meta("expanded", false)))
 			var detail: String = str(leaf.get_meta("detail_text", ""))
-			_check("expanded detail richer/nonempty", detail.strip_edges() != "", detail)
+			_check("detail wording kept/nonempty", detail.strip_edges() != "", detail)
 	## Item capsule without icon still gets a fallback sprite.
 	lg.begin_proc({"kind": "item", "title": "Net", "tier": 1, "used": true})
 	lg.push_line("on_item_use", "strip 2 Attack")

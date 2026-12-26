@@ -1,7 +1,9 @@
 extends ScrollContainer
 ## Fight log — Batch 5 Option C compact scannable capsules + click-to-expand Option A detail.
-## Icon-first rows hug the left gutter; click a capsule or event row to uncollapse the fuller
-## sentence/breakdown. Newest entries auto-scroll to the bottom. Wheel layout is untouched.
+## Icon-first rows hug the left gutter. Every capsule starts collapsed; one that holds
+## hidden detail rows shows an arrow and opens on a click. An entry with nothing hidden
+## (a plain event row, or a capsule with no rows under it) has no arrow and does not toggle.
+## Newest entries auto-scroll to the bottom. Wheel layout is untouched.
 
 signal hover_changed(highlight: Dictionary)
 
@@ -152,23 +154,24 @@ func flush() -> void:
 func end_proc() -> void:
 	if _stack.is_empty():
 		return
+	## Capsules are collapsed from the moment they are made (Nathan, 2026-12-26), so there
+	## is nothing to fold here. One the player opened while it was being written stays open.
 	var kids: Variant = _stack.pop_back()
-	## Finished writing: collapse back to compact Option C so chains stay scannable.
 	if kids is Node and is_instance_valid(kids):
-		var wrap: Node = (kids as Node).get_parent()
-		if wrap != null:
-			var cap: Node = wrap.get_parent()
-			if cap is PanelContainer and is_instance_valid(cap):
-				_set_capsule_expanded(cap as PanelContainer, false)
+		_sync_capsule_toggle(_capsule_of(kids as Node))
 
 
 func begin_proc(data: Dictionary) -> void:
 	var cap := _proc_capsule(data)
-	_host().add_child(cap)
+	var parent_host: VBoxContainer = _host()
+	parent_host.add_child(cap)
+	## A capsule nested in another is one more hidden row of the outer one.
+	_sync_capsule_toggle(_capsule_of(parent_host))
 	var kids: VBoxContainer = cap.get_meta("kids")
 	_stack.append(kids)
-	## Live resolve stays open so knock-ons appear as they fire; end_proc collapses.
-	_set_capsule_expanded(cap, true)
+	## Collapsed by default: knock-ons land in the hidden rows and the arrow appears.
+	_set_capsule_expanded(cap, false)
+	_sync_capsule_toggle(cap)
 	_line_count += 1
 	_trim()
 	var head: String = str(data.get("title", "")).strip_edges()
@@ -200,7 +203,10 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 		if titled != "" and titled == _strip_bb(msg).strip_edges().to_lower():
 			return
 	var row := _leaf_row(kind, msg, highlight)
-	_host().add_child(row)
+	var row_host: VBoxContainer = _host()
+	row_host.add_child(row)
+	## The capsule being written just gained a hidden row: it can be opened now.
+	_sync_capsule_toggle(_capsule_of(row_host))
 	_line_count += 1
 	_trim()
 	var info: Dictionary = TAG.get(kind, TAG["var"])
@@ -315,7 +321,8 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
-	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	## Not clickable until it holds hidden rows (_sync_capsule_toggle).
+	p.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	var tier: int = int(data.get("tier", 1))
 	var is_item: bool = str(data.get("kind", "")) == "item"
 	var item_used: bool = is_item and bool(data.get("used", false))
@@ -358,11 +365,18 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(head)
 	## Drawn chevron — never a unicode glyph that fonts render as a missing-box tofu.
+	## It sits in a fixed slot so sprites line up whether or not the arrow is shown,
+	## and stays hidden until the capsule has hidden rows to open.
+	var slot := _chevron_slot()
+	head.add_child(slot)
 	var chev := LogChevron.new()
+	chev.name = "Chevron"
 	chev.custom_minimum_size = Vector2(12, 12)
 	chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(chev)
+	chev.visible = false
+	slot.add_child(chev)
 	p.set_meta("chevron", chev)
+	p.set_meta("expandable", false)
 	var card_id: String = str(hl.get("card_id", "")).strip_edges()
 	if card_id == "":
 		card_id = str(data.get("card_id", "")).strip_edges()
@@ -611,9 +625,70 @@ func _ability_chip(name: String, special_id: String) -> PanelContainer:
 	return chip
 
 
+## The empty 12px gutter an arrow sits in. Rows without an arrow keep the gutter so
+## every sprite in the feed starts at the same x.
+func _chevron_slot() -> Control:
+	var slot := Control.new()
+	slot.name = "ChevronSlot"
+	slot.custom_minimum_size = Vector2(12, 12)
+	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return slot
+
+
+## The capsule that owns a "kids" column (kids -> wrap -> capsule), or null for the feed itself.
+func _capsule_of(kids: Node) -> PanelContainer:
+	if kids == null or not is_instance_valid(kids) or kids == _col:
+		return null
+	var wrap: Node = kids.get_parent()
+	if wrap == null:
+		return null
+	var cap: Node = wrap.get_parent()
+	if cap is PanelContainer and is_instance_valid(cap) and cap.has_meta("kids"):
+		return cap as PanelContainer
+	return null
+
+
+## Detail rows a capsule keeps hidden while collapsed.
+func hidden_row_count(p: PanelContainer) -> int:
+	if p == null or not is_instance_valid(p) or not p.has_meta("kids"):
+		return 0
+	var kids: Variant = p.get_meta("kids")
+	if not (kids is Node) or not is_instance_valid(kids):
+		return 0
+	var n := 0
+	for ch in (kids as Node).get_children():
+		if not ch.is_queued_for_deletion():
+			n += 1
+	return n
+
+
+## True when a click on this capsule opens or closes something.
+func is_expandable(p: PanelContainer) -> bool:
+	return p != null and is_instance_valid(p) and bool(p.get_meta("expandable", false))
+
+
+## Arrow, hand cursor and click only when the capsule has hidden rows to show.
+func _sync_capsule_toggle(p: PanelContainer) -> void:
+	if p == null or not is_instance_valid(p):
+		return
+	var can: bool = hidden_row_count(p) > 0
+	p.set_meta("expandable", can)
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can else Control.CURSOR_ARROW
+	if p.has_meta("chevron"):
+		var chev: Variant = p.get_meta("chevron")
+		if chev is CanvasItem and is_instance_valid(chev):
+			(chev as CanvasItem).visible = can
+	if not can and bool(p.get_meta("expanded", false)):
+		_set_capsule_expanded(p, false)
+
+
 func _set_capsule_expanded(p: PanelContainer, on: bool) -> void:
 	if p == null or not is_instance_valid(p):
 		return
+	## Nothing hidden means nothing to open.
+	if on and hidden_row_count(p) <= 0:
+		on = false
 	p.set_meta("expanded", on)
 	if p.has_meta("kids"):
 		var kids: Variant = p.get_meta("kids")
@@ -633,8 +708,12 @@ func _on_capsule_click(event: InputEvent, p: PanelContainer) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			## A capsule with no hidden rows is not a button.
+			if not is_expandable(p):
+				return
 			_set_capsule_expanded(p, not bool(p.get_meta("expanded", false)))
 			accept_event()
+			_scroll_end()
 
 
 func _on_capsule_hover(p: PanelContainer, enter: bool) -> void:
@@ -722,13 +801,10 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 		nest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(nest)
 	else:
-		## Top-level compact event: drawn chevron (never unicode tofu).
-		var chev := LogChevron.new()
-		chev.custom_minimum_size = Vector2(12, 12)
-		chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(chev)
-		row.set_meta("chevron", chev)
-		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		## Top-level event: one row, nothing hidden under it, so no arrow and no click.
+		## The empty gutter keeps its sprite in line with the capsules.
+		row.add_child(_chevron_slot())
+		row.set_meta("expandable", false)
 	## Prefer the associated item/monster sprite when highlight carries a card_id.
 	var leaf_icon: Texture2D = null
 	var leaf_entity := false
@@ -754,11 +830,11 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GAME_FONTS.dress_rtl(body, 12)
 	body.add_theme_color_override("default_color", Color("d8cbb8"))
-	## Compact skim vs Option A detail: keep both so expand is richer than a one-word chip.
+	## Compact skim vs Option A detail: a row nested in a capsule reads as the fuller line.
 	var compact_txt: String = _paint(msg)
 	var detail_txt: String = compact_txt
 	if tag != "" and compact_txt.strip_edges() != "":
-		## Expanded detail leads with the event tag in a full sentence when the body is thin.
+		## Detail leads with the event tag in a full sentence when the body is thin.
 		var bare: String = _strip_bb(compact_txt).strip_edges()
 		if bare.length() <= 18:
 			detail_txt = _paint("%s — %s" % [tag, bare])
@@ -774,13 +850,12 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 		body.text = detail_txt
 		body.clip_contents = false
 	else:
-		## Compact skim wraps cleanly (2 lines max); click expands full Option A detail.
+		## The whole line is always shown, wrapped. Nothing is hidden, so it never toggles.
 		## Never AUTOWRAP_OFF + clip — that was the right-edge "soaks it firs" cut.
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.custom_minimum_size = Vector2(0, 16)
 		body.clip_contents = false
 		row.set_meta("expanded", false)
-		row.gui_input.connect(_on_leaf_click.bind(row, body))
 	if str(body.text).find("[url=") >= 0:
 		body.mouse_filter = Control.MOUSE_FILTER_PASS
 		## Word hover highlights the matching card; the line hover opens the stack.
@@ -813,37 +888,6 @@ func _kind_chip(tag: String, ink: Color) -> PanelContainer:
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(lab)
 	return chip
-
-
-func _on_leaf_click(event: InputEvent, row: HBoxContainer, body: RichTextLabel) -> void:
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var on: bool = not bool(row.get_meta("expanded", false))
-			row.set_meta("expanded", on)
-			if on:
-				body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				body.custom_minimum_size = Vector2(0, 0)
-				body.clip_contents = false
-				## Option A expanded detail (richer than the compact one-liner).
-				if row.has_meta("detail_text"):
-					body.text = str(row.get_meta("detail_text"))
-			else:
-				body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				body.custom_minimum_size = Vector2(0, 16)
-				body.clip_contents = false
-				if row.has_meta("compact_text"):
-					body.text = str(row.get_meta("compact_text"))
-			if row.has_meta("chevron"):
-				var chev: Variant = row.get_meta("chevron")
-				if chev is LogChevron and is_instance_valid(chev):
-					(chev as LogChevron).open = on
-					(chev as LogChevron).queue_redraw()
-				elif chev is Label and is_instance_valid(chev):
-					(chev as Label).text = "v" if on else ">"
-			accept_event()
-			_scroll_end()
-
 
 
 func _web_safe(t: String) -> String:
@@ -1135,10 +1179,10 @@ class LogChevron extends Control:
 		var cy: float = s.y * 0.5
 		var pts := PackedVector2Array()
 		if nested:
-			## Small right-pointing nest marker.
-			pts.append(Vector2(cx - 2.0, cy - 4.0))
-			pts.append(Vector2(cx + 3.0, cy))
-			pts.append(Vector2(cx - 2.0, cy + 4.0))
+			## Nest marker: a small dot, never an arrow. A row under a capsule does not
+			## open, so it must not look like something that does.
+			draw_circle(Vector2(cx, cy), 2.0, ink)
+			return
 		elif open:
 			## Open: point down.
 			pts.append(Vector2(cx - 4.0, cy - 2.0))
