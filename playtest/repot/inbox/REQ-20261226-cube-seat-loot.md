@@ -2,7 +2,7 @@
 id: REQ-20261226-cube-seat-loot
 status: open
 priority: high
-tip_sha: c20ca9967
+tip_sha: 924bb94ce
 branch: cursor/gelatinous-cube-seat-loot-9019
 created: 2026-12-26T01:50:00Z
 created_by: cloud-agent
