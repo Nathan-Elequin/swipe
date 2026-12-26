@@ -293,6 +293,28 @@ func take_hit(heavy: bool = false) -> void:
 	_run_take_hit_motion(heavy)
 
 
+## Rubber Vest: brief elastic rebound on the faced foe (attack bounced back at them).
+## Fire-and-forget; safe under reduce-motion / headless (no awaits).
+func play_bounce_deflect() -> void:
+	if not is_instance_valid(self) or not visible:
+		return
+	pivot_offset = size * 0.5
+	_flash = 0.85
+	if JUICE.reduce_motion_on(self):
+		var fade := create_tween()
+		fade.tween_property(self, "_flash", 0.0, 0.12)
+		return
+	var tw := create_tween()
+	## Compress toward the player, then spring back (self-hit tease).
+	tw.tween_property(self, "_lunge_x", -14.0 * lunge_dir, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "_squash", Vector2(1.22, 0.78), 0.06)
+	tw.parallel().tween_property(self, "_flash", 0.0, 0.18)
+	tw.tween_property(self, "_lunge_x", 10.0 * lunge_dir, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "_squash", Vector2(0.88, 1.16), 0.09)
+	tw.tween_property(self, "_lunge_x", 0.0, 0.12).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(self, "_squash", Vector2.ONE, 0.12)
+
+
 func _run_take_hit_motion(heavy: bool) -> void:
 	# Fire-and-forget async so callers keep the old sync contract.
 	_take_hit_async(heavy)

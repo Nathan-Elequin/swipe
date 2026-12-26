@@ -9653,6 +9653,20 @@
       "priority": 2,
       "doc": "One steel-pan ping per Neighbor when a blue Block shard arrives."
     },
+    "item.bounce.rubber_vest": {
+      "synth": "rubber_bounce",
+      "pick": 1,
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.98,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Rubber Vest: elastic boing when the Flee Spin lands and the faced enemy is about to attack itself."
+    },
     "item.use.ouroboros_band": {
       "files": [
         "item_use_hex"

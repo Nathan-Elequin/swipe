@@ -16960,21 +16960,8 @@ func _grant_rubber_vest_bounce() -> bool:
 	var snap: int = int(wheel[src].get("atk", 0))
 	var hits: int = _hit_count(src)
 	_log("on_item_use", "Rubber Vest → %s attacks itself" % str(wheel[src].get("name", "?")))
-	## Auto bounce trigger: pulse every live Rubber Vest + audible cue before the self-hit.
-	for vest in hotbar:
-		if typeof(vest) != TYPE_DICTIONARY:
-			continue
-		if str(vest.get("card_id", "")) != "rubber_vest":
-			continue
-		if bool(vest.get("spent", false)):
-			continue
-		await _play_item_auto_trigger(vest, "Bounce", {
-			"tone": "gold",
-			"slash": true,
-			"ticker": true,
-			"sfx": "ui.confirm_soft",
-			"scale_pop": true,
-		})
+	## Vest is already tossed on use — dedicated bounce beat (not hotbar auto-trigger).
+	await _play_rubber_vest_bounce_fx(src)
 	_watch_thorns_seat = src
 	_show_hypno(src)
 	_show_fight_portrait()
@@ -16997,6 +16984,38 @@ func _grant_rubber_vest_bounce() -> bool:
 		return true
 	_refresh()
 	return true
+
+
+## Bounce SFX + hub/enemy juice + Rubber Vest slash, right before the self-attack.
+## Vest is already off the hotbar — never look for a live card. Headless / qa_instant: SFX only.
+func _play_rubber_vest_bounce_fx(seat: int) -> void:
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"item.bounce.rubber_vest")
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	## Coral flash reads "rubber" without inventing new art.
+	_flash_screen(Color("e07a6a"), 0.28, 0.22)
+	## Player hub: elastic squash-and-spring (attack bounced off Sprout).
+	if wheel_view != null and wheel_view.has_method("play_hub_bounce"):
+		await wheel_view.play_hub_bounce(true)
+	## Faced foe: brief rebound toward self-hit.
+	if combat_stage != null and is_instance_valid(combat_stage) and combat_stage.has_method("play_bounce_deflect"):
+		combat_stage.play_bounce_deflect()
+	_pulse_monster_auto_trigger_seat(seat)
+	if ability_slash == null:
+		return
+	var tex: Texture2D = null
+	if art != null:
+		tex = art.item_tex("rubber_vest")
+	await ability_slash.play({
+		"title": "Rubber Vest",
+		"call": "",
+		"line": "Bounce",
+		"tex": tex,
+		"is_item": true,
+		"card_id": "rubber_vest",
+		"release_early": true,
+	})
 
 
 func _clear_fight_input_lock(flush: bool = true) -> void:

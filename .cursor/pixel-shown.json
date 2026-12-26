@@ -45,8 +45,13 @@
     "why": "Merged; leave chat (Batch 4 ship)"
   },
   "989": {
-    "shown": 1,
+    "shown": 2,
     "retired": false,
     "why": "First Ready to test show after Cuphead Option B cloud ship"
+  },
+  "996": {
+    "shown": 1,
+    "retired": false,
+    "why": "First Ready to test show after Rubber Vest bounce cloud ship"
   }
 }
