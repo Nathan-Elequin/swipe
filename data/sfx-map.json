@@ -9718,6 +9718,51 @@
       "priority": 2,
       "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.ohhhhhgr; if the file is missing it plays that one."
     },
+    "mon.slash.poison_frog": {
+      "paths": [
+        "res://assets/sfx/poison_frog_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.poison_frog; if the file is missing it plays that one."
+    },
+    "mon.slash.fungal_colony": {
+      "paths": [
+        "res://assets/sfx/fungal_colony_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.fungal_colony; if the file is missing it plays that one."
+    },
+    "mon.slash.rust_bucket": {
+      "paths": [
+        "res://assets/sfx/rust_bucket_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.rust_bucket; if the file is missing it plays that one."
+    },
     "item.use.steel_drum": {
       "synth": "steel_pan",
       "pick": 1,
