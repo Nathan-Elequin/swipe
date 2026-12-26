@@ -204,7 +204,7 @@ func _check_timing_source() -> void:
 		""
 	)
 	_check("timing.unit.hold_ms", is_equal_approx(SLASH.DAMSEL_HOLD_MS, 220.0), "")
-	slash_node.card_id = "goblin"
+	slash_node.card_id = "ogre"
 	_check("timing.unit.default_frame", is_equal_approx(slash_node._slash_frame_ms(0), SLASH.FRAME_MS), "")
 	if slash_node.get_parent() != null:
 		slash_node.get_parent().remove_child(slash_node)

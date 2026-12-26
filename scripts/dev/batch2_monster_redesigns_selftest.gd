@@ -176,7 +176,7 @@ func _check_timing() -> void:
 	)
 
 	## Default monsters keep FRAME_MS.
-	slash_node.card_id = "goblin"
+	slash_node.card_id = "ogre"
 	_check(
 		"timing.unit.default_frame",
 		is_equal_approx(slash_node._slash_frame_ms(0), SLASH.FRAME_MS),

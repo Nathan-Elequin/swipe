@@ -280,7 +280,7 @@ func _check_timing() -> void:
 	_check("timing.damsel_hold", is_equal_approx(SLASH.DAMSEL_HOLD_MS, 220.0), str(SLASH.DAMSEL_HOLD_MS))
 
 	## Every other monster keeps FRAME_MS on every frame.
-	for other in ["goblin", "ogre", "vampire", "devoted", "god_of_empathy"]:
+	for other in ["skeleton", "ogre", "vampire", "devoted", "god_of_empathy"]:
 		slash_node.card_id = other
 		for i in range(0, 6):
 			_check(
@@ -413,7 +413,7 @@ func _check_sfx_playback() -> void:
 		_check("cue.fallback.file_missing.%s" % id, SLASH.snap_cue(id, fx) == old, "")
 		fx._cue_streams[String(own)] = kept
 	## Monsters without their own cut-in sound keep their ability sound.
-	for other in ["goblin", "merchant", "damsel_in_distress", "devoted", "god_of_empathy"]:
+	for other in ["skeleton", "merchant", "damsel_in_distress", "devoted", "god_of_empathy"]:
 		_check(
 			"cue.others_untouched.%s" % other,
 			SLASH.snap_cue(other, fx) == StringName("mon.ability.%s" % other),
