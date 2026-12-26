@@ -237,6 +237,7 @@ const ITEM_PNG := {
 	"mute_stone": "res://assets/dungeon/items/mute_stone.png",
 	"sai": "res://assets/dungeon/items/sai.png",
 	"fangs": "res://assets/dungeon/items/fangs.png",
+	"freeze_ray": "res://assets/dungeon/items/freeze_ray.png",
 	"knucklers": "res://assets/dungeon/items/knucklers.png",
 	"crossbow": "res://assets/dungeon/items/crossbow.png",
 	"spiked_shield": "res://assets/dungeon/items/spiked_shield.png",

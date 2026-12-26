@@ -396,6 +396,10 @@
       "fangs": {
         "use": "item.use.fangs"
       },
+      "freeze_ray": {
+        "spin": "item.spin.freeze_ray",
+        "use": "item.use.freeze_ray"
+      },
       "flying_saucer": {
         "use": "item.use.flying_saucer"
       },
@@ -6888,6 +6892,48 @@
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2
+    },
+    "item.spin.freeze_ray": {
+      "files": [
+        "status_freeze"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "layers": [
+        {
+          "cue": "status.freeze",
+          "db_offset": -2,
+          "delay_ms": 0
+        }
+      ]
+    },
+    "item.use.freeze_ray": {
+      "files": [
+        "status_thaw"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "layers": [
+        {
+          "cue": "status.thaw",
+          "db_offset": -2,
+          "delay_ms": 0
+        }
+      ]
     },
     "item.use.flying_saucer": {
       "files": [
