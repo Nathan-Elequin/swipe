@@ -2,7 +2,7 @@
 id: REQ-20261226-batch2-monster-redesigns
 status: open
 priority: high
-tip_sha: pending
+tip_sha: 610a7ccb0
 branch: feat/martyr-fairy-prism-barkeep-redesign
 created: 2026-12-26T05:35:00Z
 created_by: cursor-cloud
