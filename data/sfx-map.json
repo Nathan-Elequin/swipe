@@ -8148,6 +8148,66 @@
       "priority": 1,
       "doc": "Paper tag pinned (0.20 s). Replaces placeholder alias of cabin.map_pin."
     },
+    "will.tick": {
+      "files": [
+        "will_tick"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 18,
+      "max_voices": 4,
+      "priority": 2,
+      "doc": "Crisp woody/chime tick for each small Grandpa's Will bar mark. Play with rising pitch_mul across consecutive ticks (combat + shelf)."
+    },
+    "will.burst_launch": {
+      "files": [
+        "will_burst_launch"
+      ],
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.98,
+        1.02
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 3,
+      "doc": "Bright chime/pop when a newly shelved unique item rings out +8/+12/+16 and launches golden points."
+    },
+    "will.impact": {
+      "files": [
+        "will_impact"
+      ],
+      "bus": "SFX",
+      "db": -5,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 50,
+      "max_voices": 2,
+      "priority": 3,
+      "doc": "Warm resonant thump-shimmer when flying Will points slam into Grandpa's Will."
+    },
+    "will.checkpoint": {
+      "files": [
+        "board_badge_pop"
+      ],
+      "bus": "UI",
+      "db": -4,
+      "pitch": [
+        0.95,
+        1.08
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Quarter/notch checkpoint on Grandpa's Will — louder so thresholds read clearly."
+    },
     "nib.react": {
       "files": [
         "nib_gasp"

@@ -656,6 +656,7 @@ func _play_one_item(card_id: String, deposit_n: int = 1) -> void:
 	_claim_item(card_id)
 	placed_order.append(card_id)
 	item_placed.emit(card_id)
+	await _will_shelf_hook(card_id)
 	var lights_after: int = _lights_lit_now(face_i)
 	var quota: int = CAMPAIGN_SHELL.quota_of(_rules())
 	if lights_after > lights_before and lights_after <= quota:
@@ -733,6 +734,7 @@ func _place_reduce_motion(card_id: String, face_i: int, lights_before: int, meta
 	_claim_item(card_id)
 	placed_order.append(card_id)
 	item_placed.emit(card_id)
+	await _will_shelf_hook(card_id)
 	var lights_after: int = _lights_lit_now(face_i)
 	var quota_rm: int = CAMPAIGN_SHELL.quota_of(_rules())
 	if lights_after > lights_before and lights_after <= quota_rm:
@@ -782,6 +784,7 @@ func _land_fx_crossfade(at_local: Vector2, metal: String, spr: Sprite2D) -> void
 
 func _skip_rest(pending: Array) -> void:
 	## Instant-claim remaining; jump board to last item's face; one poof + one chime if lights changed.
+	## Will shelf bursts are skipped here — main._will_shelf_finish snaps remaining points.
 	var any_light := false
 	var last_face := 0
 	var lights_snap: Dictionary = {}
@@ -813,6 +816,19 @@ func _skip_rest(pending: Array) -> void:
 	## Save once on skip (acks already saved per item; final sync).
 	if cabin.has_method("_save"):
 		cabin.call("_save")
+
+
+## Await main's shelf→Will burst when this item earned home points.
+func _will_shelf_hook(card_id: String) -> void:
+	if cabin == null:
+		return
+	var main_n = null
+	if cabin.has_method("_main_ref"):
+		main_n = cabin._main_ref()
+	elif "main" in cabin:
+		main_n = cabin.get("main")
+	if main_n != null and main_n.has_method("_will_shelf_burst"):
+		await main_n._will_shelf_burst(card_id)
 
 
 func _claim_item(card_id: String) -> void:

@@ -12852,6 +12852,14 @@ var _will_notes: int = 0
 var _will_tick_queued: bool = false
 var _will_busy: bool = false
 var _will_room_done: bool = false
+## Per-item home Will points from `_will_close(true)` — card_id → pts (0 for already-paid).
+var _will_shelf_pts: Dictionary = {}
+## Points already in will.points but held off the visual strip until shelf bursts land.
+var _will_visual_hold: int = 0
+## Hall homecoming ceremony: keep WillStrip slid in at cabin dock despite hall hide.
+var _will_hall_ceremony: bool = false
+## Rising pitch step across consecutive will.tick marks (combat + shelf).
+var _will_tick_rise: int = 0
 
 
 func _will_on() -> bool:
@@ -12878,9 +12886,15 @@ func _will_scroll():
 		will_strip = WILL_STRIP.new()
 		add_child(will_strip)
 		will_strip.setup()
+		will_strip.fx_host = self
 		will_strip.add_to_group(MODAL_DIM.DIM_GROUP)
-		_will_seen = int(_will_now().get("points", 0))
+		_will_seen = int(_will_now().get("points", 0)) - _will_visual_hold
 	return will_strip
+
+
+## Points the strip is allowed to show (true total minus unreleased shelf holds).
+func _will_display_points() -> int:
+	return maxi(0, int(_will_now().get("points", 0)) - _will_visual_hold)
 
 
 ## What the scroll shows at `points`: the bar toward the next notch the player has not
@@ -12953,46 +12967,58 @@ func _will_tick_when_still() -> void:
 			break
 		await get_tree().process_frame
 	_will_tick_queued = false
-	if not is_inside_tree() or int(_outing["will"]["points"]) <= _will_seen:
+	if not is_inside_tree() or _will_display_points() <= _will_seen:
 		return
 	_will_busy = true
+	_will_tick_rise = 0
 	var strip = _will_scroll()
 	strip.show_state(_will_face(_will_seen))
 	strip.go("endless" if _endless_run() else "fight")
 	var was: int = _will_seen
-	await _will_tick(wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5)
+	var gain: int = _will_display_points() - was
+	await _will_tick(wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5, gain)
+	if strip.has_method("impact_shake") and gain > 0:
+		strip.impact_shake(0.22)
 	await _will_flip_due(was)
 	await _will_pause(1.0)
 	_will_busy = false
 	if phase != "rest" and strip.dock() != "cabin":
 		strip.go("off")
-	if _will_live() and int(_outing["will"]["points"]) > _will_seen:
+	if _will_live() and _will_display_points() > _will_seen:
 		_will_tick_soon()
 
 
-## The bar grows from what was last shown to what is true now.
-func _will_tick(from: Vector2) -> void:
-	var now: int = int(_will_now().get("points", 0))
+## The bar grows from what was last shown to what is true now (shelf holds stay back).
+func _will_tick(from: Vector2, combat_gain: int = 0) -> void:
+	var now: int = _will_display_points()
 	if now > _will_seen:
-		await _will_scroll().tick(_will_face(now), from, _will_chime, _will_checkpoint)
+		var strip = _will_scroll()
+		await strip.tick(_will_face(now), from, _will_chime, _will_checkpoint, _will_mark_tick)
+		if combat_gain > 0 and strip.has_method("spawn_combat_plus"):
+			strip.spawn_combat_plus(combat_gain)
+		if strip.has_method("pulse_glow"):
+			strip.pulse_glow(0.55 if combat_gain > 0 and combat_gain < 4 else 1.0)
 	_will_seen = now
 
 
+## Legacy once-per-gain landing note (kept soft; per-mark `will.tick` carries the juice).
 func _will_chime() -> void:
 	_will_notes += 1
+
+
+## Each small bar tick crossed — rising woody/chime tick (combat + shelf).
+func _will_mark_tick(_mark: int = 0) -> void:
+	_will_tick_rise += 1
 	if sfx != null and sfx.has_method("play_event"):
-		var n: int = mini(_will_notes, 5)
-		sfx.play_event(StringName("board.light_chime_%d" % n), {
-			"db_offset": -9.0,
-			"pitch_mul": 1.0 + 0.06 * clampi(_will_notes - 5, 0, 6),
+		sfx.play_event(&"will.tick", {
+			"pitch_mul": 1.0 + 0.045 * float(mini(_will_tick_rise - 1, 12)),
 		})
 
 
 ## A quarter of the bar passed: a peg clicks home, higher each time.
 func _will_checkpoint(leg: int) -> void:
 	if sfx != null and sfx.has_method("play_event"):
-		sfx.play_event(&"board.badge_pop", {
-			"db_offset": -8.0,
+		sfx.play_event(&"will.checkpoint", {
 			"pitch_mul": 0.92 + 0.1 * float(leg),
 		})
 
@@ -13224,12 +13250,13 @@ func _will_cabin_sync(idle: bool) -> void:
 	if calm and home_cabin != null and home_cabin.has_method("_cabin_overlay_visible") \
 			and home_cabin._cabin_overlay_visible():
 		calm = false
-	## Trophy Wall (hall): tuck Grandpa's Will HUD so the Collector's Crest stays clear.
-	if calm and home_cabin != null and str(home_cabin.get("_current_room")) == "hall":
+	## Trophy Wall (hall): tuck Grandpa's Will HUD so the Collector's Crest stays clear —
+	## unless the shelf→Will ceremony has slid it in on purpose.
+	if calm and home_cabin != null and str(home_cabin.get("_current_room")) == "hall" and not _will_hall_ceremony:
 		calm = false
 	if not calm:
 		## Instant hide — never leave a dimmed strip bleeding through Journal / Will.
-		if will_strip != null and (will_strip.dock() != "off" or will_strip.visible):
+		if will_strip != null and (will_strip.dock() != "off" or will_strip.visible) and not _will_hall_ceremony:
 			will_strip.go("off", true)
 		return
 	## Only block *showing* while a tick/reveal is mid-flight — never skip the hide path above.
@@ -13240,9 +13267,10 @@ func _will_cabin_sync(idle: bool) -> void:
 		strip.show_state(_will_face(_will_seen))
 		strip.go("cabin")
 	var will: Dictionary = _will_now()
-	var due: bool = int(will.get("points", 0)) > _will_seen or int(will.get("shown", 0)) < int(will.get("notches", 0))
+	## Do not auto-catch shelf holds — homecoming bursts release those one item at a time.
+	var due: bool = _will_display_points() > _will_seen or int(will.get("shown", 0)) < int(will.get("notches", 0))
 	var reading: bool = _postcard_auto_armed or (postcard_card != null and postcard_card.visible) or (whats_new_card != null and whats_new_card.is_open())
-	if due and not reading:
+	if due and not reading and not _will_hall_ceremony:
 		_will_busy = true
 		_will_cabin_show.call_deferred()
 
@@ -13315,18 +13343,133 @@ func _will_dungeon_clear() -> void:
 
 ## The outing is over. Points stay whether it ended at home or not; items only pay if
 ## they came home, and in full only if they were never used.
+## Home shelf points are recorded per card and held off the visual strip until
+## homecoming `item_placed` bursts release them (`_will_shelf_burst`).
 func _will_close(home: bool) -> void:
 	if not _will_live():
 		return
 	if home:
+		_will_shelf_pts.clear()
+		_will_visual_hold = 0
 		var used: Dictionary = _outing.get("used", {})
 		for it in _home_haul_raw():
 			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)) or used.has(str(int(it.get("uid", -1)))):
 				continue
 			var id: String = str(it.get("card_id", ""))
-			_will_note("home", WILL_RULES.bring_home(_campaign.rules, _outing["will"], id, _will_item_rank(id)))
+			var pts: int = WILL_RULES.bring_home(_campaign.rules, _outing["will"], id, _will_item_rank(id))
+			if id != "":
+				_will_shelf_pts[id] = pts
+			if pts > 0:
+				_will_visual_hold += pts
+			## Tally + save without kicking the mid-fight tick queue (shelf owns the juice).
+			WILL_TALLY.add(_outing["will_from"], "home", pts)
+			_will_save()
 	_will_note("first", WILL_RULES.keep_first_promise(_outing["will"], _will_plan()))
 	_will_reveal()
+
+
+## True when at least one unused unique item will ring shelf Will points.
+func _will_shelf_has_scoring() -> bool:
+	for k in _will_shelf_pts.keys():
+		if int(_will_shelf_pts[k]) > 0:
+			return true
+	return false
+
+
+## Slide WillStrip into the Hall before the first scoring shelf item lands.
+func _will_shelf_prepare() -> void:
+	if not _will_on() or not _will_shelf_has_scoring():
+		return
+	_will_hall_ceremony = true
+	_will_busy = true
+	_will_tick_rise = 0
+	var strip = _will_scroll()
+	strip.show_state(_will_face(_will_seen), true)
+	strip.go("cabin")
+	## Let the slide finish before the first burst.
+	await _will_pause(0.34)
+	## Catch non-shelf gains (e.g. first-promise) while shelf holds stay back.
+	if _will_display_points() > _will_seen:
+		await _will_tick(size * 0.5)
+
+
+## One shelved item: ring +N, fly gold, impact shake, tick the bar by exact pts.
+## Already-paid / used items (pts == 0) skip cleanly.
+func _will_shelf_burst(card_id: String) -> void:
+	var pts: int = int(_will_shelf_pts.get(card_id, 0))
+	if pts <= 0:
+		return
+	if not _will_hall_ceremony:
+		await _will_shelf_prepare()
+	var strip = _will_scroll()
+	var from: Vector2 = size * 0.5
+	if home_cabin != null and "_trophy_board" in home_cabin and home_cabin._trophy_board != null \
+			and home_cabin._trophy_board.has_method("slot_global_center"):
+		from = home_cabin._trophy_board.slot_global_center(card_id)
+	## Ring out the literal point number over the shelf slot.
+	if strip.has_method("spawn_float_plus"):
+		strip.spawn_float_plus(pts, from, true)
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"will.burst_launch")
+	## Release this item's hold so the bar may advance by exact pts.
+	_will_visual_hold = maxi(0, _will_visual_hold - pts)
+	_will_shelf_pts[card_id] = 0
+	var target: int = mini(_will_seen + pts, _will_display_points())
+	var still: bool = JuiceUi.reduce_motion_enabled(self)
+	if still:
+		strip.show_state(_will_face(target), true)
+		_will_seen = target
+		if strip.has_method("impact_shake"):
+			strip.impact_shake(0.12)
+		if sfx != null and sfx.has_method("play_event"):
+			sfx.play_event(&"will.impact")
+		await _will_pause(0.2)
+		return
+	## Fly a richer golden burst along an arc, then impact + tick.
+	await strip.tick(_will_face(target), from, Callable(), _will_checkpoint, _will_mark_tick)
+	if strip.has_method("impact_shake"):
+		strip.impact_shake(0.32)
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"will.impact")
+	_will_seen = target
+	await _will_pause(0.18)
+
+
+## After homecoming (or Skip): release any leftover hold, catch the bar up, tuck the strip.
+## Notch flip cards wait for normal cabin sync (not Hall) so Skip/headless never hang on
+## an unlock modal.
+func _will_shelf_finish() -> void:
+	## Any remaining shelf holds (skip / 0-pt leftovers) snap onto the strip.
+	if _will_visual_hold > 0:
+		_will_visual_hold = 0
+	for k in _will_shelf_pts.keys():
+		_will_shelf_pts[k] = 0
+	var strip = _will_scroll() if will_strip != null or _will_hall_ceremony else null
+	var was_ceremony: bool = _will_hall_ceremony
+	if strip != null:
+		var now: int = _will_display_points()
+		if now > _will_seen:
+			strip.show_state(_will_face(now), true)
+			_will_seen = now
+		## Tuck away — Hall normally keeps the strip hidden for the Crest.
+		_will_hall_ceremony = false
+		_will_busy = false
+		if home_cabin != null and str(home_cabin.get("_current_room")) == "hall":
+			strip.go("off")
+			## Restore exact dock math for next fight/cabin show.
+			if strip.has_method("_kill_shake"):
+				strip._kill_shake(true)
+		elif _cabin_up():
+			strip.go("cabin")
+	else:
+		_will_hall_ceremony = false
+		_will_busy = false
+	_will_tick_rise = 0
+	## When we leave Hall for main/study later, `_will_cabin_sync` turns over notches.
+	if was_ceremony and _cabin_up() and home_cabin != null \
+			and str(home_cabin.get("_current_room")) != "hall":
+		_will_busy = true
+		_will_cabin_show.call_deferred()
 
 
 ## Write the outing into the journal. Runs once per outing, from the two places every
@@ -17148,12 +17291,13 @@ func _play_ended_visuals(banner: String = "slay") -> void:
 func _will_sparkles_after_defeat(from: Vector2) -> void:
 	if not _will_live() or not in_delve:
 		return
-	if int(_outing["will"]["points"]) <= _will_seen:
+	if _will_display_points() <= _will_seen:
 		return
 	## Pause slash / other cut-ins so they never cover the Will celebration.
 	if ability_slash != null and ability_slash.has_method("abort_all"):
 		ability_slash.abort_all()
 	_will_busy = true
+	_will_tick_rise = 0
 	var strip = _will_scroll()
 	if strip == null:
 		_will_busy = false
@@ -17162,7 +17306,10 @@ func _will_sparkles_after_defeat(from: Vector2) -> void:
 	strip.go("endless" if _endless_run() else "fight")
 	var origin: Vector2 = from if from.is_finite() and from != Vector2.ZERO else (wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5)
 	var was: int = _will_seen
-	await _will_tick(origin)
+	var gain: int = _will_display_points() - was
+	await _will_tick(origin, gain)
+	if strip.has_method("impact_shake") and gain > 0:
+		strip.impact_shake(0.22)
 	await _will_flip_due(was)
 	_will_busy = false
 	if phase != "rest" and strip.dock() != "cabin":

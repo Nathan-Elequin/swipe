@@ -3792,7 +3792,13 @@ func _play_bank_sequence(_ceremony_gen: int = -1) -> void:
 		_trophy_board.set_campaign_state(_campaign_shell_live_state())
 	if _board_sequences != null and is_instance_valid(_board_sequences):
 		_board_sequences.reduce_motion = reduce_motion
+	## Grandpa's Will shelf→strip ceremony: slide in before scoring items, burst on place.
+	var main_n = _main_ref()
+	if main_n != null and main_n.has_method("_will_shelf_prepare"):
+		await main_n._will_shelf_prepare()
 	await HOMECOMING_SCR.run(_trophy_board, self, sfx)
+	if main_n != null and main_n.has_method("_will_shelf_finish"):
+		await main_n._will_shelf_finish()
 	_bank_played = true
 	_bank_fresh = ""
 	if _trophy_board != null and is_instance_valid(_trophy_board) and _trophy_board.has_method("board_viewed"):
