@@ -13876,6 +13876,8 @@ func _hotbar_click_ok(ignore_item_busy: bool = false) -> bool:
 		return true
 	if not pending_feed.is_empty():
 		return true
+	## Nebula mid-Spin Swap must stay clickable while Spin locks (`_item_hold` /
+	## `_spin_inflight` / `_walker_busy`) are still held — same as toss-feed.
 	if not pending_nebula.is_empty():
 		return true
 	if _undo_busy:
@@ -18601,6 +18603,11 @@ func _use_item(uid: int) -> void:
 		await _feed_cube(uid)
 		_undo_arm()
 		return
+	## Nebula mid-Spin Swap: same as toss-feed — must win over `_item_hold` /
+	## `_spin_inflight` / `_walker_busy` before those gates swallow the click.
+	if not pending_nebula.is_empty():
+		await _nebula_pick(uid)
+		return
 	if _undo_busy:
 		return
 	if _item_hold and not _oligarch_forcing:
@@ -18636,9 +18643,6 @@ func _use_item(uid: int) -> void:
 		return
 	if not pending_chaos.is_empty():
 		await _chaos_pick(uid)
-		return
-	if not pending_nebula.is_empty():
-		await _nebula_pick(uid)
 		return
 	# Fight plate is up: do not swallow hotbar clicks because Spin still
 	# has `_walker_busy` / `_spin_inflight` / beggar intro stuck on.
@@ -26503,6 +26507,8 @@ func _apply_nebula_on_spin() -> void:
 	neb["nebula_n"] = n
 	_log("var", "Nebula %s" % n)
 	_log("on_spin", str(neb.get("name", "Nebula")))
+	## Announce before Silence / Swap pick so the player sees Nebula fire.
+	await _play_nebula_trigger(neb)
 	## 2) Silence facing — always spend charge, even if ability-less / already Silenced.
 	if facing_index >= 0 and facing_index < wheel.size():
 		var m: Dictionary = wheel[facing_index]
@@ -26535,6 +26541,45 @@ func _apply_nebula_on_spin() -> void:
 		_toss_item(fire_uid, false)
 		_log("discard", str(neb.get("name", "Nebula")))
 	_refresh()
+
+
+## Hotbar pulse + slash portrait when Nebula fires On Spin (Hex / Venom Veins style).
+func _play_nebula_trigger(neb: Dictionary) -> void:
+	if neb.is_empty():
+		return
+	_sfx_item_use("nebula")
+	var uid: int = int(neb.get("uid", -1))
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card != null:
+		card.z_index = maxi(card.z_index, 28)
+		if card.has_method("play_update_pulse"):
+			card.play_update_pulse("gold")
+		elif card.has_method("bounce"):
+			card.bounce()
+		if not _qa_instant() and DisplayServer.get_name() != "headless" and get_tree():
+			var tw := card.create_tween()
+			tw.tween_property(card, "scale", Vector2(1.32, 1.32), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await tw.finished
+	if ability_slash == null:
+		return
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	var tex: Texture2D = _item_icon_tex(neb)
+	if tex == null and art != null:
+		tex = art.item_tex("nebula")
+	var title: String = str(neb.get("name", "Nebula")).strip_edges()
+	if title == "":
+		title = "Nebula"
+	await ability_slash.play({
+		"title": title,
+		"call": "",
+		"line": "Silence + Swap",
+		"tex": tex,
+		"is_item": true,
+		"card_id": "nebula",
+		"release_early": true,
+	})
 
 
 func _wait_nebula_pick() -> void:
@@ -27708,6 +27753,16 @@ func _sync_hub_cue() -> void:
 			"Pick 1–3 items to discard (click/key again to unselect) · Take to confirm",
 			"waste"
 		)
+		return
+	if not pending_nebula.is_empty() and phase == "fighting":
+		hub_cue.show_hold("Nebula — pick an Item to Swap", "nebula")
+		return
+	if not pending_chaos.is_empty() and phase == "fighting":
+		var chaos_need: int = int(pending_chaos.get("need", 1))
+		if chaos_need <= 1:
+			hub_cue.show_hold("Click the other item to reroll it.", "chaos")
+		else:
+			hub_cue.show_hold("Click two other items to reroll them.", "chaos")
 		return
 	if delve_draft_ui != null and delve_draft_ui.visible and _draft_final_item:
 		hub_cue.show_hold(PLAYER_COPY.text("challenge.final_item", "Final Item"), "final_item")
@@ -46899,7 +46954,7 @@ func _cue_text() -> String:
 					return "Click the other item to reroll it."
 				return "Click two other items to reroll them."
 			if not pending_nebula.is_empty():
-				return "Click another Item to Swap."
+				return "Nebula — pick an Item to Swap"
 			if not pending_mark.is_empty():
 				if str(pending_mark.get("kind", "")) == "hypnotize" or str(pending_mark.get("kind", "")) == "defeat_double_hp" or str(pending_mark.get("kind", "")) == "defeat_spins" or str(pending_mark.get("kind", "")) == "sling_any":
 					return "Click any monster."
