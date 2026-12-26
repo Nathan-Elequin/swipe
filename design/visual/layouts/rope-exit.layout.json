@@ -99,7 +99,21 @@
    ],
    "z": 1,
    "asset": "overlays/rope_exit_gate_frame.png (384×512; posts floor-planted — bottom ≈ 891)",
-   "note": "Measured plant: (1180,379). Draws ABOVE GatePortal so posts+lintel alpha-clip the spiral. Tip (1168,180) bottoms at 692 and floats.",
+   "note": "Measured plant: (1180,379). Draws ABOVE GatePortal so posts+lintel alpha-clip the spiral. Tip (1168,180) bottoms at 692 and floats. Wooden lintel outline at y≈395.",
+   "mouse_filter": "IGNORE"
+  },
+  {
+   "id": "BiomeSign",
+   "kind": "sprite",
+   "rect": [
+    1184,
+    243,
+    376,
+    140
+   ],
+   "z": 2,
+   "asset": "overlays/rest_portal_sign_{verdant,crystal,ashen,cinder,shadow}.png (376×140 Option A carved dark-oak hanging signs)",
+   "note": "Hung from ceiling on two forged-iron chains (portal_sign_chain_strip_320.png). Bottom y=383 leaves ≥8px gap above lintel y=395. ChainLeft/ChainRight: local (34,-243,24,279) and (314,-243,24,279) so strips reach screen y=0.",
    "mouse_filter": "IGNORE"
   },
   {

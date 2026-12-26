@@ -183,9 +183,17 @@ const TITHE_POST_TEX := "res://assets/dungeon/rest/tithe_lantern_post.png"
 const TITHE_POST_FLICKER := "res://assets/dungeon/rest/tithe_lantern_post_flicker.png"
 const TITHE_POST_FLICKER_S := 0.32
 const LANTERN_SWING := Rect2(1032, 560, 80, 96)
-## Biome name sign mounted on the portal lintel (replaces 5 gold lights).
-## Wave 2 Priority 2 mounted signs (384×112), aligned with GATE_PLATE x.
-const BIOME_SIGN := Rect2(1180, 304, 384, 112)
+## Biome name sign hung from the ceiling on forged-iron chains (Option A).
+## 376×140 carved dark-oak hanging signs; bottom at y=383 leaves ~12px gap
+## above the wooden lintel outline at y=395 (never touches the doorframe).
+const BIOME_SIGN := Rect2(1184, 243, 376, 140)
+## Gate lintel outline (wood doorframe top) — used for gap assertions.
+const GATE_LINTEL_Y := 395.0
+## Chain strips: screen centers 1230 / 1510 → local x 34 / 314 inside BiomeSign.
+## From ceiling (screen y=0 → local -243) down into the sign's top rings (local y=36).
+const CHAIN_LEFT := Rect2(34, -243, 24, 279)
+const CHAIN_RIGHT := Rect2(314, -243, 24, 279)
+const CHAIN_STRIP := "overlays/portal_sign_chain_strip_320.png"
 ## Spill grid sits on the floor plane in front of the satchel (screen space).
 ## ≤5 items: Wave 1 double-size row under the portal foot. >5 items: shrink so both
 ## rows clear GATE_PLATE (never overlap the portal footprint).
@@ -575,14 +583,18 @@ func _set_arch_lights(_lit: int) -> void:
 func _build_biome_sign(_gate_rect: Rect2) -> void:
 	if _biome_sign != null and is_instance_valid(_biome_sign):
 		_biome_sign.queue_free()
-	## Wave 2 Priority 2: painted rest_portal_sign_* at fixed rect; no separate text label.
+	## Option A: carved hanging signs + full-height ceiling chains; no text label.
 	_biome_sign = Control.new()
 	_biome_sign.name = "BiomeSign"
 	_biome_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_biome_sign.z_index = 2
 	_biome_sign.position = BIOME_SIGN.position
 	_biome_sign.size = BIOME_SIGN.size
+	_biome_sign.clip_contents = false
 	add_child(_biome_sign)
+	## Chains behind SignArt (added first so they draw under the board).
+	_biome_sign.add_child(_make_sign_chain("ChainLeft", CHAIN_LEFT))
+	_biome_sign.add_child(_make_sign_chain("ChainRight", CHAIN_RIGHT))
 	var art := TextureRect.new()
 	art.name = "SignArt"
 	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -595,11 +607,25 @@ func _build_biome_sign(_gate_rect: Rect2) -> void:
 	_biome_sign.visible = false
 
 
+func _make_sign_chain(node_name: String, r: Rect2) -> TextureRect:
+	var chain := TextureRect.new()
+	chain.name = node_name
+	chain.texture = KIT.load_tex(CHAIN_STRIP)
+	chain.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	chain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	chain.stretch_mode = TextureRect.STRETCH_SCALE
+	chain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chain.position = r.position
+	chain.size = r.size
+	return chain
+
+
 func set_biome_sign(_area_name: String, biome_id: String = "") -> void:
 	if _biome_sign == null:
 		return
 	var art: TextureRect = _biome_sign.get_node_or_null("SignArt") as TextureRect
 	var slug: String = str({
+		"b1": "verdant",
 		"b2": "crystal",
 		"b3": "ashen",
 		"b4": "cinder",
@@ -611,6 +637,7 @@ func set_biome_sign(_area_name: String, biome_id: String = "") -> void:
 	if art != null and tex != null:
 		art.texture = tex
 		art.visible = true
+		## Chains are children of _biome_sign — hide/show with the parent.
 		_biome_sign.visible = true
 	else:
 		if art:
