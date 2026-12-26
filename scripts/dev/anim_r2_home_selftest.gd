@@ -141,8 +141,10 @@ func _run() -> void:
 		cabin_src.find("HearthEmbers") >= 0) or failed
 	failed = _check(rows, failed, "cabin_nib_watch",
 		cabin_src.find("_wire_nib_watch_slots") >= 0) or failed
-	failed = _check(rows, failed, "cabin_pan_settle",
-		cabin_src.find("TRANS_BACK") >= 0 and cabin_src.find("0.39") >= 0) or failed
+	## Cabin slice 1 (Nathan, 2026-12-26): the room pan is a soft ease with no overshoot
+	## and no settle bounce. It used to be 0.39 s plus a TRANS_BACK settle.
+	failed = _check(rows, failed, "cabin_pan_soft",
+		cabin_src.find("const PAN_SIDE_S := 0.6") >= 0 and cabin_src.find("func _pan_tween_to") >= 0) or failed
 
 	var hs_src := FileAccess.get_file_as_string("res://scripts/cabin/cabin_hotspot.gd")
 	failed = _check(rows, failed, "hotspot_play_rattle",

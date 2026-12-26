@@ -4553,17 +4553,161 @@
     },
     "cabin.pan": {
       "files": [
-        "whoosh"
+        "cabin_step_1",
+        "cabin_step_2",
+        "cabin_step_3",
+        "cabin_step_4"
       ],
       "bus": "SFX",
-      "db": -12,
+      "db": -17,
       "pitch": [
-        0.9,
-        0.9
+        0.78,
+        0.88
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 2,
+      "priority": 1,
+      "repeat": {
+        "count": 2,
+        "interval_ms": 240
+      },
+      "doc": "Walking through a cabin door: two soft low wooden footsteps. The door itself is cabin.door_creak. Was the rising whoosh."
+    },
+    "cabin.ladder_climb": {
+      "files": [
+        "cab_rope_climb_1",
+        "cab_rope_climb_2"
+      ],
+      "bus": "SFX",
+      "db": -13,
+      "pitch": [
+        1.0,
+        1.1
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 2,
+      "priority": 1,
+      "repeat": {
+        "count": 2,
+        "interval_ms": 190
+      },
+      "doc": "Workshop ladder up to the Loft and back down: two rung grips. Sideways doors use cabin.pan."
+    },
+    "amb.will_hall": {
+      "files": [
+        "amb_trophy_room"
+      ],
+      "bus": "Ambience",
+      "db": -14,
+      "pitch": [
+        1.0,
+        1.0
       ],
       "cooldown_ms": 0,
       "max_voices": 1,
-      "priority": 1
+      "priority": 0,
+      "loop": true,
+      "doc": "Will Hall room tone, low. The same bed as the old amb.trophy_room, 14 dB quieter; only plays in the Will Hall, where the fire loop is faded out."
+    },
+    "cabin.arrive.main": {
+      "files": [
+        "smoke_poof"
+      ],
+      "bus": "Ambience",
+      "db": -25,
+      "pitch": [
+        0.48,
+        0.54
+      ],
+      "cooldown_ms": 2500,
+      "max_voices": 1,
+      "priority": 0,
+      "doc": "Arriving in the Front Room: a faint low hearth breath under the fire fading back in."
+    },
+    "cabin.arrive.study": {
+      "files": [
+        "cab_page_flip_1",
+        "cab_page_flip_2",
+        "cab_page_flip_3"
+      ],
+      "bus": "Ambience",
+      "db": -22,
+      "pitch": [
+        0.82,
+        0.92
+      ],
+      "cooldown_ms": 2500,
+      "max_voices": 1,
+      "priority": 0,
+      "doc": "Arriving in the Study: one soft page."
+    },
+    "cabin.arrive.workshop": {
+      "files": [
+        "cab_gear_hang"
+      ],
+      "bus": "Ambience",
+      "db": -22,
+      "pitch": [
+        0.78,
+        0.88
+      ],
+      "cooldown_ms": 2500,
+      "max_voices": 1,
+      "priority": 0,
+      "doc": "Arriving in the Workshop: a faint wooden tool knock."
+    },
+    "cabin.arrive.loft": {
+      "files": [
+        "cab_loft_night_air"
+      ],
+      "bus": "Ambience",
+      "db": -10,
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "cooldown_ms": 2500,
+      "max_voices": 1,
+      "priority": 0,
+      "doc": "Arriving in the Loft: two seconds of quiet night air (soft filtered noise, about -30 dB average in the file)."
+    },
+    "cabin.arrive.hall": {
+      "files": [],
+      "bus": "Ambience",
+      "db": -20,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 2500,
+      "max_voices": 1,
+      "priority": 0,
+      "doc": "Arriving in the Will Hall: no one-shot; amb.will_hall room tone fades in instead."
+    },
+    "cabin.designed_with_enter": {
+      "files": [],
+      "bus": "UI",
+      "db": -12,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 300,
+      "max_voices": 1,
+      "priority": 1,
+      "layers": [
+        {
+          "cue": "cabin.room_sign",
+          "db_offset": -2,
+          "delay_ms": 0
+        },
+        {
+          "cue": "cabin.shelf_chime",
+          "db_offset": -9,
+          "delay_ms": 90
+        }
+      ],
+      "doc": "Entering Designed with Friends: a wooden plaque knock and a gentle chime."
     },
     "cabin.step": {
       "files": [
@@ -4952,12 +5096,12 @@
         "cab_door_creak"
       ],
       "bus": "SFX",
-      "db": -10,
+      "db": -16,
       "pitch": [
         0.95,
         1.02
       ],
-      "cooldown_ms": 0,
+      "cooldown_ms": 500,
       "max_voices": 1,
       "priority": 1
     },

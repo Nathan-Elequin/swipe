@@ -386,6 +386,8 @@ func open_will() -> void:
 		_veil.modulate.a = 1.0
 	JuiceHome.overlay_open(self, _root, _veil)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.scroll")
+	## Cabin slice 1: a soft page turn as the Will opens (the wax seal has its own stamp).
+	KIT.cue(cabin.sfx if cabin else null, &"cabin.page_flip")
 
 
 func _fill_cover_text() -> void:

@@ -577,7 +577,9 @@ func _case_keyring_arrows_blocked_during_dialog(cabin) -> bool:
 	var nav_room_before: String = str(cabin._current_room)
 	_dispatch_cabin_action(cabin, "ui_right")
 	var nav_moved := false
-	for _k in range(120):
+	## 300 frames: the room pan is 0.6 s since cabin slice 1 (was 0.45 s), and a headless
+	## frame can be under 5 ms, so 120 frames ran out just before the pan landed.
+	for _k in range(300):
 		await process_frame
 		if str(cabin._current_room) != nav_room_before and not cabin._pan_busy:
 			nav_moved = true
@@ -719,7 +721,8 @@ func _case_escape_blocked_during_keyring_unlock(cabin) -> bool:
 	cabin._current_room = "study"
 	_dispatch_cabin_action(cabin, "ui_cancel")
 	var escaped_home := false
-	for _k in range(120):
+	## 300 frames: see after_keyring_arrow_nav_works (the pan is 0.6 s now).
+	for _k in range(300):
 		await process_frame
 		if str(cabin._current_room) == "main" and not cabin._pan_busy:
 			escaped_home = true
