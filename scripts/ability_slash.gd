@@ -22,6 +22,9 @@ const VIEW_H := 1040.0
 const SNAP_MS := 120.0
 const FRAME_MS := 70.0
 const HOLD_MS := 120.0
+## Damsel rework: linger on clutch (f3) + warning finger-point (f4) so the peak
+## pose is still up when `_damsel_resolve` fires neighbor link lines.
+const DAMSEL_HOLD_MS := 220.0
 ## Dropped during combat (Feel pass A). Kept as 0 so first-cutin no longer pads.
 const FIRST_HOLD_BONUS_MS := 0.0
 const OUT_MS := 160.0
@@ -466,6 +469,24 @@ func _dur(ms: float, fast: bool, dur_scale: float = 1.0) -> float:
 	return maxf(0.025, sec * maxf(0.0, dur_scale))
 
 
+## Per-frame slash portrait dwell (ms). Default is FRAME_MS; Damsel lingers on
+## the earnest clutch + warning finger-point (f3/f4) that telegraphs her links.
+func _slash_frame_ms(frame_i: int) -> float:
+	if card_id != "damsel_in_distress":
+		return FRAME_MS
+	match frame_i:
+		0, 1:
+			return 50.0
+		2:
+			return 60.0
+		3:
+			return 130.0
+		4:
+			return 160.0
+		_:
+			return FRAME_MS
+
+
 func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
 	if OS.has_feature("editor"):
 		print("[resolve] slash.show ", payload.get("card_id", ""), " tex=", payload.get("tex", null) != null)
@@ -684,7 +705,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 				continue
 			_frame_i = i
 			_portrait.texture = tex
-			await get_tree().create_timer(_dur(FRAME_MS, fast, dur_scale), false).timeout
+			await get_tree().create_timer(_dur(_slash_frame_ms(i), fast, dur_scale), false).timeout
 	else:
 		await _punch_shake(fast, dur_scale)
 	# Portrait tell is up — let passives apply damage during hold/slash-out
@@ -694,6 +715,8 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 		ticket_finished.emit(ticket)
 	_start_family_motion(fast, dur_scale)
 	var hold_ms: float = (COMPACT_HOLD_MS if compact else HOLD_MS) + (FIRST_HOLD_BONUS_MS if first else 0.0)
+	if card_id == "damsel_in_distress" and not compact:
+		hold_ms = maxf(hold_ms, DAMSEL_HOLD_MS)
 	if _line != "" and _line_host:
 		hold_ms = maxf(hold_ms, LINE_DISSOLVE_MS)
 		var line_tw := create_tween()

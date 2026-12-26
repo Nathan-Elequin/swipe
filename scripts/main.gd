@@ -30184,9 +30184,18 @@ func _damsel_resolve() -> void:
 	_refresh()
 	_bleed_begin()
 	if facing_index >= 0:
+		# release_early: portrait frames finish, then hold/slash-out overlap resolve.
+		# Damsel's f3/f4 peak dwell + DAMSEL_HOLD_MS keep the warning finger-point up
+		# while neighbor link lines fire next — wheel geometry stays locked.
 		await _announce_slice(facing_index, _hub_hp_pos())
 		if combat_stage:
 			_stage_show(wheel[facing_index])
+		var damsel_step: int = 0
+		var nbs: Array[int] = _damsel_neighbors(facing_index)
+		for j in nbs:
+			var neigh_ds: float = JUICE.repeat_dur_scale(damsel_step)
+			await _radiate_line(_slice_from(facing_index), _slice_from(j), _link_color("two_items"), 0.06, false, false, damsel_step, "", -1.0, neigh_ds)
+			damsel_step += 1
 		var self_hits: int = _hit_count(facing_index)
 		for h in range(self_hits):
 			if hp <= 0:
@@ -30205,13 +30214,12 @@ func _damsel_resolve() -> void:
 			await _bleed_end()
 			_player_down()
 			return
-		var damsel_step: int = 0
+		damsel_step = 0
 		for j in _damsel_neighbors(facing_index):
 			var nm: Dictionary = wheel[j]
-			var neigh_ds: float = JUICE.repeat_dur_scale(damsel_step)
-			await _radiate_line(_slice_from(facing_index), _slice_from(j), _link_color("two_items"), 0.06, false, false, damsel_step, "", -1.0, neigh_ds)
+			var neigh_ds2: float = JUICE.repeat_dur_scale(damsel_step)
 			damsel_step += 1
-			await _announce_slice(j, _hub_hp_pos(), false, true, neigh_ds)
+			await _announce_slice(j, _hub_hp_pos(), false, true, neigh_ds2)
 			if combat_stage:
 				_stage_show(nm)
 			if get_tree():
