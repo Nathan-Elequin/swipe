@@ -2,8 +2,9 @@ extends SceneTree
 ## F9 Review Reel selftest. Loads the real game, turns the reel on with F9, walks every
 ## stop (staging, then R), and leaves with Esc and with F9.
 ## Fails on: a stop that does not stage, a script error while the reel is up, Space
-## starting a Spin, a save file that differs after leaving, or shipped code that
-## preloads anything under scripts/dev.
+## starting a Spin, the caption bar touching the hotbar or the Feedback button on a fight
+## stop, a save file that differs after leaving, or shipped code that preloads anything
+## under scripts/dev.
 ##
 ## Run with the save folder pointed somewhere else (see AGENTS.md "Save safety"):
 ##   godot --headless --path . --script res://scripts/dev/review_reel_selftest.gd
@@ -137,6 +138,8 @@ func _run() -> void:
 			why = "the reel is on stop %d" % (int(reel.index) + 1)
 		if why == "":
 			why = _staged_check(id)
+		if why == "" and str(stop.get("scene", "")) == "fight":
+			why = _hotbar_clear_check()
 		if why == "":
 			var look: Label = reel.get_node("Bar").find_child("Look", true, false) as Label
 			if look.get_line_count() > 1:
@@ -147,6 +150,8 @@ func _run() -> void:
 			why = await _replay_stop(i, stop)
 		if why == "":
 			why = _replayed_check(id)
+		if why == "" and str(stop.get("scene", "")) == "fight":
+			why = _hotbar_clear_check()
 		var script_errs: Array = errs.script_errors(from)
 		if why == "" and not script_errs.is_empty():
 			why = "script error: " + str(script_errs[0])
@@ -173,12 +178,30 @@ func _run() -> void:
 	_key(KEY_T)
 	await _frames(3)
 	_check("T moves the bar back down", not bool(reel.bar_on_top) and absf(reel.bar_rect().end.y - _view().y) <= 1.0)
+	_check("a stop that is not a fight leaves the game screen at full height", _game_full_height(), _game_height_text())
+
+	## --- T on a fight stop: the game gets its full height back, then gives it up again ---
+	_settled.erase(0)
+	reel.goto_stop(0)
+	await _wait_settled(0)
+	await _frames(6)
+	var lifted_y: float = main.hotbar_panel.get_global_rect().position.y
+	_check("on a fight stop the bar at the bottom clears the hotbar", _hotbar_clear_check() == "", _hotbar_clear_check())
+	_key(KEY_T)
+	await _frames(6)
+	_check("T on a fight stop gives the game screen its full height back", bool(reel.bar_on_top) and _game_full_height(), _game_height_text())
+	_check("with the bar on top the hotbar is back where the game puts it", main.hotbar_panel.get_global_rect().position.y > lifted_y + 1.0,
+		"y %s -> %s" % [lifted_y, main.hotbar_panel.get_global_rect().position.y])
+	_key(KEY_T)
+	await _frames(6)
+	_check("T again clears the hotbar again", not bool(reel.bar_on_top) and _hotbar_clear_check() == "", _hotbar_clear_check())
 
 	## --- Esc leaves; the save is as it was ---
 	var from_leave: int = errs.count()
 	_key(KEY_ESCAPE)
 	_check("Esc turns the reel off", not reel.active and not reel.visible)
 	_check("after Esc the game is back on the Title", await _wait_title())
+	_check("after Esc the game screen is at full height", _game_full_height(), _game_height_text())
 	_check("Esc put the save files back byte for byte", _restore_checks == 1)
 	_check("the backup is gone after leaving", not FileAccess.file_exists(REEL.MANIFEST))
 	_check("no script error while leaving", errs.script_errors(from_leave).is_empty(), str(errs.script_errors(from_leave)))
@@ -228,11 +251,6 @@ func _staged_check(id: String) -> String:
 				return "Hide log or ? overlaps the goal ring"
 			if main.reroll_badge != null and main.reroll_badge.visible:
 				return "the blue reroll counter is showing beside the deck"
-			## The bar may sit on the belt's bottom lip, never on an item.
-			for c in main._hotbar_all_cards():
-				var card := c as Control
-				if card != null and card.is_visible_in_tree() and card.get_global_rect().grow(-1.0).intersects(reel.bar_rect()):
-					return "the caption bar covers a hotbar item (bar %s, item %s)" % [str(reel.bar_rect()), str(card.get_global_rect())]
 		"pick2_slabs":
 			var draft = main.delve_draft_ui
 			if draft == null or not draft.visible:
@@ -374,6 +392,45 @@ func _replay_stop(i: int, stop: Dictionary) -> String:
 		if sign == null or not (sign as CanvasItem).visible:
 			return "the area sign went away when the game redrew the rest room"
 	return ""
+
+
+## A fight stop with the bar at the bottom: the bar touches no hotbar item, not the leather
+## belt, not the Feedback button, and the game screen ends where the bar begins.
+func _hotbar_clear_check() -> String:
+	if bool(reel.bar_on_top):
+		return "the bar is on top"
+	var bar: Rect2 = reel.bar_rect()
+	if absf(bar.end.y - _view().y) > 1.0:
+		return "the bar is not at the bottom edge (%s)" % str(bar)
+	var seen := 0
+	for c in main._hotbar_all_cards():
+		var card := c as Control
+		if card == null or not card.is_visible_in_tree():
+			continue
+		seen += 1
+		if card.get_global_rect().intersects(bar):
+			return "the caption bar covers a hotbar item (bar %s, item %s)" % [str(bar), str(card.get_global_rect())]
+	if seen == 0:
+		return "no hotbar item is showing"
+	if main.hotbar_panel == null or not main.hotbar_panel.is_visible_in_tree():
+		return "the hotbar is not showing"
+	var belt: Rect2 = main.hotbar_panel.get_global_rect()
+	if belt.intersects(bar):
+		return "the caption bar covers the hotbar's belt (bar %s, belt %s)" % [str(bar), str(belt)]
+	var fab: Control = main.playtest_fab as Control
+	if fab != null and fab.is_visible_in_tree() and fab.get_global_rect().intersects(bar):
+		return "the caption bar covers the Feedback button (bar %s, button %s)" % [str(bar), str(fab.get_global_rect())]
+	if absf((main as Control).get_global_rect().end.y - bar.position.y) > 1.0:
+		return "the game screen does not end where the bar begins (%s)" % _game_height_text()
+	return ""
+
+
+func _game_full_height() -> bool:
+	return main != null and absf((main as Control).get_global_rect().end.y - _view().y) <= 0.5 and absf(float(reel.lift())) <= 0.01
+
+
+func _game_height_text() -> String:
+	return "game %s, bar %s, lift %s" % [str((main as Control).get_global_rect()) if main != null else "gone", str(reel.bar_rect()), str(reel.lift())]
 
 
 func _space_does_not_spin() -> void:

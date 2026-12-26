@@ -9,6 +9,11 @@ extends CanvasLayer
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
 ##   T  move the bar top/bottom    Esc or F9  leave
 ##
+## The bar never sits on the game. On a fight stop with the bar at the bottom, the whole
+## game screen ends where the bar begins (as if the window were that much shorter), so the
+## leather hotbar and the Feedback button stand clear above it. T, a stop that is not a
+## fight, and leaving all give the game its full height back.
+##
 ## Save safety. On entry every file under user:// is copied to user://_review_reel_backup
 ## (manifest written last). On exit the game scene is unloaded, the files are put back
 ## byte for byte, and the game is loaded again, so it lands on the Title with nothing the
@@ -63,6 +68,11 @@ var _cycle_i: int = 0
 var _rest_stop: Dictionary = {}
 var _rail_here: int = 0
 var _scene_path: String = MAIN_SCENE
+## How many px the game screen is held off the bottom edge right now (0 = untouched), the
+## game it was done to, and that game's own bottom offset to give back.
+var _lift: float = 0.0
+var _lift_main: Node = null
+var _lift_base: float = 0.0
 
 var _bar: PanelContainer
 var _title: Label
@@ -150,6 +160,7 @@ func _process(_delta: float) -> void:
 		get_tree().paused = false
 	## A caption that wraps makes the bar taller; keep it hugging its edge.
 	_fit_bar()
+	_sync_lift()
 	_keep_rest_rail()
 
 
@@ -194,6 +205,7 @@ func leave() -> void:
 	_gen += 1
 	_fx_gen += 1
 	visible = false
+	_sync_lift()
 	var tree: SceneTree = get_tree()
 	tree.paused = false
 	if _main_ok() and main.ability_slash != null and main.ability_slash.has_method("abort_all"):
@@ -237,6 +249,7 @@ func goto_stop(i: int) -> void:
 func move_bar() -> void:
 	bar_on_top = not bar_on_top
 	_place_bar()
+	_sync_lift()
 
 
 func replay() -> void:
@@ -273,6 +286,7 @@ func _show_stop(i: int, gen: int) -> void:
 	replay_error = ""
 	_cycle_i = 0
 	_paint_bar(stop, "")
+	_sync_lift()
 	var err: String = await _stage(stop)
 	if not active or gen != _gen:
 		return
@@ -1158,6 +1172,46 @@ func _paint_bar(stop: Dictionary, problem: String) -> void:
 
 func bar_rect() -> Rect2:
 	return _bar.get_global_rect() if _bar != null else Rect2()
+
+
+## --- keeping the hotbar clear of the bar ---
+
+## How far the game screen should end above the bottom edge: the bar's height on a fight
+## stop while the bar is at the bottom, otherwise nothing.
+func _lift_wanted() -> float:
+	if not active or _leaving or bar_on_top or _bar == null:
+		return 0.0
+	if index < 0 or index >= stops.size() or str(stops[index].get("scene", "")) != "fight":
+		return 0.0
+	return ceilf(_bar.get_combined_minimum_size().y)
+
+
+## The game lays itself out inside its own root; pull that root's bottom edge up and the
+## game's own layout code does the rest. Nothing in the game is edited or moved by hand.
+func _sync_lift() -> void:
+	var want: float = _lift_wanted()
+	if _lift_main != null and (not is_instance_valid(_lift_main) or _lift_main != main):
+		## The game was reloaded: the new one starts untouched.
+		_lift_main = null
+		_lift = 0.0
+	if not _main_ok() or not (main is Control):
+		return
+	if is_equal_approx(want, _lift):
+		return
+	var game := main as Control
+	if _lift_main == null:
+		_lift_main = main
+		_lift_base = game.offset_bottom
+	game.offset_bottom = _lift_base - want
+	_lift = want
+	if want <= 0.0:
+		_lift_main = null
+	if main.has_method("_layout_play_field"):
+		main._layout_play_field()
+
+
+func lift() -> float:
+	return _lift
 
 
 ## --- save guard ---
