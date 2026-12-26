@@ -11,12 +11,14 @@ const MARGIN := 8.0
 ## Log button can sit higher in the left gutter.
 const LOG_W := 240.0
 const LOG_BTN_GAP := 8.0
-const LOG_BTN_Y := 72.0  ## Wave 2: clear of playtest Goal badge
-## Wave 2 Batch C-2: ? sits on the same row as Log (same Y), clear of the Goal badge.
-const RULES_BTN_Y := 72.0
+## Playtest Goal ring is CanvasLayer 220 at y=16 size 78 → bottom at 94.
+## Keep Hide log [L] / ? at y = 16 + 78 + 10 so Rect2 never overlaps the ring.
+const LOG_BTN_Y := 104.0
+## ? sits on the same row as Log (same Y), clear of the Goal ring.
+const RULES_BTN_Y := 104.0
 ## Log and ? are at least this tall and wide: a fingertip-sized target.
 const TOUCH_MIN := 44.0
-## Just under the 44-tall Log button.
+## Just under the 44-tall Log / Hide log button (104 + 44 + gap).
 const LOG_Y := 166.0
 const CALLOUT_RIGHT_MARGIN := 12.0
 const ARROW_CALLOUT_GAP := 16.0
