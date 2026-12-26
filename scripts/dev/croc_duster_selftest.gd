@@ -1,6 +1,7 @@
 extends SceneTree
 ## Croc Duster: unplayable Move Poison passive. Each _shift_facing step Poisons the
-## living Enemy left behind (Poison 2 per non-Frozen copy). Spin/Flee do not fire.
+## living Enemy left behind (Poison 2 per unspent copy, even while Frozen).
+## Spin/Flee do not fire.
 ## Run: godot --headless --path . --script res://scripts/dev/croc_duster_selftest.gd
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
@@ -26,7 +27,7 @@ func _initialize() -> void:
 	code = maxi(code, await _manual_move_poisons_left_behind())
 	code = maxi(code, await _multi_step_poisons_each_leave())
 	code = maxi(code, await _two_copies_stack_poison_4())
-	code = maxi(code, await _frozen_copy_suppressed())
+	code = maxi(code, await _frozen_copy_still_fires())
 	code = maxi(code, await _spin_and_flee_do_not_fire())
 	code = maxi(code, await _empty_or_dead_leave_skips())
 	code = maxi(code, await _arrow_move_undo_reverts_poison())
@@ -251,7 +252,8 @@ func _two_copies_stack_poison_4() -> int:
 	return 0
 
 
-func _frozen_copy_suppressed() -> int:
+func _frozen_copy_still_fires() -> int:
+	## Frozen only blocks manual Use — Move listeners still stack Poison.
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["croc_duster", "croc_duster"]):
 		return _fail("frozen: could not stage")
 	var main: Node = lib.main
@@ -268,9 +270,9 @@ func _frozen_copy_suppressed() -> int:
 	var stuck: String = await lib.act(func() -> void: await main._try_move(1))
 	if stuck != "":
 		return _fail("frozen: Move stuck (%s)" % stuck)
-	if _poison(main, leave) != 2:
-		return _fail("frozen: 1 Frozen + 1 live want Poison 2, got %d" % _poison(main, leave))
-	print("  ok  frozen_copy_suppressed")
+	if _poison(main, leave) != 4:
+		return _fail("frozen: 1 Frozen + 1 live want Poison 4, got %d" % _poison(main, leave))
+	print("  ok  frozen_copy_still_fires")
 	return 0
 
 

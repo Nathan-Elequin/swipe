@@ -84,7 +84,7 @@ func _initialize() -> void:
 	code = maxi(code, await _move_does_not_trigger())
 	code = maxi(code, await _auto_kill_skips())
 	code = maxi(code, await _before_ice_queen())
-	code = maxi(code, await _frozen_ray_skips_on_spin())
+	code = maxi(code, await _frozen_ray_still_fires_on_spin())
 	code = maxi(code, await _two_rays_second_hits_remaining())
 	code = maxi(code, await _twins_doubles_even_block())
 	code = maxi(code, await _use_gates_and_unfreezes())
@@ -265,7 +265,8 @@ func _before_ice_queen() -> int:
 	return _ok("before_ice_queen")
 
 
-func _frozen_ray_skips_on_spin() -> int:
+func _frozen_ray_still_fires_on_spin() -> int:
+	## Frozen Freeze Ray still fires On Spin; only manual Use is blocked.
 	if not lib.stage(["goblin", "wizard"], "goblin", ["freeze_ray", "shield", "helmet", "net", "throwing_knife"]):
 		return _fail("frozen_ray: stage")
 	main.blk = 0
@@ -273,19 +274,28 @@ func _frozen_ray_skips_on_spin() -> int:
 	var ray: Dictionary = _hand("freeze_ray")
 	ray["petrified"] = true
 	ray["petrify_source"] = "ice_queen"
+	## 4 eligible non-ray items → floor(4/2)=2 Freezes + 2 Block.
 	if not await lib.run(func() -> void: await main._apply_freeze_ray_on_spin()):
 		return _fail("frozen_ray: stuck")
-	## Only the ray itself is Frozen; nothing else, no Block.
-	if int(main.blk) != 0:
-		return _fail("frozen_ray: must not grant Block")
+	if int(main.blk) != 2:
+		return _fail("frozen_ray: want Block 2, got %d" % int(main.blk))
+	var frozen_others := 0
 	for it in main.hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
 		if str(it.get("card_id", "")) == "freeze_ray":
 			continue
 		if main._item_stoned(it):
-			return _fail("frozen_ray: must not Freeze others")
-	return _ok("frozen_ray_skips_on_spin")
+			frozen_others += 1
+	if frozen_others != 2:
+		return _fail("frozen_ray: want 2 Frozen others, got %d" % frozen_others)
+	ray = _hand("freeze_ray")
+	if ray.is_empty() or not main._item_stoned(ray):
+		return _fail("frozen_ray: ray must stay Frozen after On Spin")
+	## Manual Use still blocked while Frozen.
+	if bool(main._item_view(ray).get("can_use", true)):
+		return _fail("frozen_ray: can_use must stay false while Frozen")
+	return _ok("frozen_ray_still_fires_on_spin")
 
 
 func _two_rays_second_hits_remaining() -> int:

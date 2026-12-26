@@ -745,6 +745,10 @@
       "rubber_vest": {
         "use": "item.use.rubber_vest",
         "bounce": "item.bounce.rubber_vest"
+      },
+      "blood_bank": {
+        "use": "item.use.blood_bank",
+        "grow": "item.grow.blood_bank"
       }
     },
     "special_id": {
@@ -9748,6 +9752,32 @@
       "max_voices": 3,
       "priority": 2,
       "doc": "Swear Jar beat 2: metallic silver-coin-in-jar clink after the swear beat."
+    },
+    "item.use.blood_bank": {
+      "synth": "blood_vault_slam",
+      "bus": "SFX",
+      "db": -4,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "doc": "Blood Bank Defeat vault slam (procedural crimson hit)."
+    },
+    "item.grow.blood_bank": {
+      "synth": "blood_vault_deposit",
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.98,
+        1.05
+      ],
+      "cooldown_ms": 30,
+      "max_voices": 3,
+      "priority": 2,
+      "doc": "Blood Bank deposit dial tick when HP lost grows the bank."
     },
     "item.use.ouroboros_band": {
       "files": [

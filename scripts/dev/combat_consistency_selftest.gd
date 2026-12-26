@@ -43,7 +43,7 @@ func _initialize() -> void:
 	code = maxi(code, await _use_item_picker_before_hold())
 	code = maxi(code, await _spent_discard_hooks_echo())
 	code = maxi(code, await _recycler_fire_remembers_discard())
-	code = maxi(code, await _freeze_guards_skip_stoned())
+	code = maxi(code, await _freeze_guards_listeners_keep_ticking())
 	code = maxi(code, await _mimic_silence_blocks_gift())
 	code = maxi(code, _basilisk_release_preserves_freeze_ray())
 	code = maxi(code, _reset_run_clears_spin_locks())
@@ -117,29 +117,29 @@ func _source_contracts() -> int:
 		var rec_chunk: String = src.substr(rec_idx, rec_end - rec_idx)
 		failed += _check("recycler fire remembers discard", rec_chunk.find("_remember_discard(gs") >= 0 \
 			or rec_chunk.find("_remember_discard(gs as Dictionary)") >= 0)
-	## Audit #5 — _item_stoned replaces raw petrified on Hex / Boulder / Top / Marble / Boomerang.
-	failed += _check("hex countdown uses _item_stoned", src.find("func _tick_hex_countdowns()") >= 0)
+	## Audit #5 — Frozen only blocks manual Use. Counters / On-Spin listeners still fire.
+	failed += _check("hex countdown exists", src.find("func _tick_hex_countdowns()") >= 0)
 	var hex_tick: int = src.find("func _tick_hex_countdowns()")
 	if hex_tick >= 0:
 		var hex_chunk: String = src.substr(hex_tick, 500)
-		failed += _check("hex tick skips via _item_stoned", hex_chunk.find("_item_stoned(it)") >= 0)
+		failed += _check("hex tick does not skip Frozen", hex_chunk.find("_item_stoned(it)") < 0)
 		failed += _check("hex tick no raw petrified-only", hex_chunk.find("bool(it.get(\"petrified\"") < 0)
 	var hex_step: int = src.find("func _step_hexs()")
 	if hex_step >= 0:
 		var hex_fire: String = src.substr(hex_step, 700)
-		failed += _check("hex fire skips via _item_stoned", hex_fire.find("_item_stoned(it)") >= 0)
+		failed += _check("hex fire does not skip Frozen", hex_fire.find("_item_stoned(it)") < 0)
 	var top_idx: int = src.find("func _step_spinning_tops()")
 	if top_idx >= 0:
-		failed += _check("spinning top skips stoned", src.substr(top_idx, 400).find("_item_stoned(it)") >= 0)
+		failed += _check("spinning top does not skip Frozen", src.substr(top_idx, 400).find("_item_stoned(it)") < 0)
 	var mar_idx: int = src.find("func _step_marbles()")
 	if mar_idx >= 0:
-		failed += _check("marble skips stoned", src.substr(mar_idx, 400).find("_item_stoned(it)") >= 0)
+		failed += _check("marble does not skip Frozen", src.substr(mar_idx, 400).find("_item_stoned(it)") < 0)
 	var boom_idx: int = src.find("func _apply_boomerang_on_spin()")
 	if boom_idx >= 0:
-		failed += _check("boomerang skips stoned", src.substr(boom_idx, 900).find("_item_stoned(it)") >= 0)
+		failed += _check("boomerang does not skip Frozen", src.substr(boom_idx, 900).find("_item_stoned(it)") < 0)
 	var bould_idx: int = src.find("func _apply_big_boulder_on_spin()")
 	if bould_idx >= 0:
-		failed += _check("boulder skips stoned", src.substr(bould_idx, 700).find("_item_stoned(it)") >= 0)
+		failed += _check("boulder does not skip Frozen", src.substr(bould_idx, 700).find("_item_stoned(it)") < 0)
 	## Mimic silence + basilisk preserve.
 	failed += _check("mimic gift gated by silence", src.find("mimic") >= 0 and src.find("not _is_silenced(m)") >= 0)
 	failed += _check("basilisk_release preserves freeze_ray", src.find("Preserve non-Basilisk Freeze") >= 0 \
@@ -339,14 +339,17 @@ func _recycler_fire_remembers_discard() -> int:
 	return failed
 
 
-func _freeze_guards_skip_stoned() -> int:
+func _freeze_guards_listeners_keep_ticking() -> int:
+	## Nathan 2026-12-26: Frozen only blocks manual Use. Counters / On-Spin still fire.
 	if not lib.stage(
 		["golem", "wizard", "golem", "wizard", "golem", "wizard"],
 		"golem",
 		["hex", "spinning_top", "marble", "boomerang", "big_boulder"]
 	):
 		return _fail("freeze guards: stage")
-	## Marble needs marble_n fields.
+	main.hp = 20
+	main.blk = 0
+	lib.set_face(20, 1)
 	for it in main.hotbar:
 		match str(it.get("card_id", "")):
 			"hex":
@@ -367,14 +370,22 @@ func _freeze_guards_skip_stoned() -> int:
 	var hex_before: int = -1
 	var top_before: int = -1
 	var marble_before: int = -1
+	var boom_uid: int = -1
+	var boulder_uid: int = -1
+	var top_uid: int = -1
 	for it in main.hotbar:
 		match str(it.get("card_id", "")):
 			"hex":
 				hex_before = int(it.get("hex_n", 0))
 			"spinning_top":
 				top_before = int(it.get("spinning_top_n", 0))
+				top_uid = int(it.get("uid", -1))
 			"marble":
 				marble_before = int(it.get("marble_n", 0))
+			"boomerang":
+				boom_uid = int(it.get("uid", -1))
+			"big_boulder":
+				boulder_uid = int(it.get("uid", -1))
 	main._tick_hex_countdowns()
 	main._step_spinning_tops()
 	main._step_marbles()
@@ -384,15 +395,21 @@ func _freeze_guards_skip_stoned() -> int:
 	for it in main.hotbar:
 		match str(it.get("card_id", "")):
 			"hex":
-				failed += _check("frozen hex did not tick", int(it.get("hex_n", 0)) == hex_before)
+				failed += _check("frozen hex still ticks", int(it.get("hex_n", 0)) == hex_before - 1)
 			"spinning_top":
-				failed += _check("frozen spinning top did not grow", int(it.get("spinning_top_n", 0)) == top_before)
+				failed += _check("frozen spinning top still grows", int(it.get("spinning_top_n", 0)) == top_before + 1)
 			"marble":
-				failed += _check("frozen marble did not grow", int(it.get("marble_n", 0)) == marble_before)
-			"boomerang":
-				failed += _check("frozen thrown boomerang still thrown", bool(it.get("thrown", false)))
-			"big_boulder":
-				failed += _check("frozen boulder still in hand", not bool(it.get("spent", false)))
+				failed += _check("frozen marble still grows", int(it.get("marble_n", 0)) == marble_before + 1)
+	var boom: Dictionary = main._find_item(boom_uid)
+	## Thrown Boomerang fires On Spin even while Frozen → Thrown clears (Keep or spent).
+	failed += _check("frozen thrown boomerang still fires", boom.is_empty() or not bool(boom.get("thrown", false)))
+	var boulder: Dictionary = main._find_item(boulder_uid)
+	## Boulder On Spin still fires while Frozen → spent / tossed.
+	failed += _check("frozen boulder still fires", boulder.is_empty() or bool(boulder.get("spent", false)))
+	## Manual Use stays blocked while Frozen.
+	var top: Dictionary = main._find_item(top_uid)
+	if not top.is_empty():
+		failed += _check("frozen top can_use false", not bool(main._item_view(top).get("can_use", true)))
 	return failed
 
 

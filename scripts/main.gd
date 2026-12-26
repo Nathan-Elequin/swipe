@@ -229,6 +229,8 @@ const ITEM_OPS := {
 	"medallion": {"kind": "blk_from_hp"},
 	"helmet": {"kind": "blk_min_hp"},
 	"da_boot": {"kind": "defeat_hp"},
+	## Blood Bank: Defeat when facing HP < blood_bank_n (lost-HP bank).
+	"blood_bank": {"kind": "defeat_lost_hp"},
 	"orb": {"kind": "orb"},
 	"bag_of_holding": {"kind": "bag_hold"},
 	"gelatinous_cube_curse": {"kind": "cube_devour"},
@@ -1672,6 +1674,7 @@ func _load_textures() -> void:
 		"polymorph": _tex("res://assets/icons/rotate.svg"),
 		"stone_wall": tex_shield,
 		"blood_chalice": _tex("res://assets/icons/droplet.svg"),
+		"blood_bank": _tex("res://assets/icons/droplet.svg"),
 		"chakram": _tex("res://assets/icons/swords.svg"),
 		"signpost": tex_shield,
 		"sling": _tex("res://assets/icons/swords.svg"),
@@ -6792,6 +6795,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 			it["nebula_n"] = 2
 		if str(it.get("card_id", "")) == "spinning_top":
 			it["spinning_top_n"] = 0
+		if str(it.get("card_id", "")) == "blood_bank":
+			it["blood_bank_n"] = 0
 		if str(it.get("card_id", "")) == "knucklers":
 			it["knucklers_n"] = 0
 		if str(it.get("card_id", "")) == "iron_chain":
@@ -11166,6 +11171,7 @@ func _make_item(id: String) -> Dictionary:
 		"nebula_n": 2 if id == "nebula" else 0,
 		"tesla_n": 0,
 		"spinning_top_n": 0,
+		"blood_bank_n": 0,
 		"marble_n": 0,
 		"marble_monster": "",
 		"cats_eye": false,
@@ -20519,6 +20525,38 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			await _leave_after_item_use(it, false)
 			await _begin_slay()
 			return
+		"defeat_lost_hp":
+			## Blood Bank: Defeat when facing HP < blood_bank_n (strict). Homunculus ignored.
+			var bank_n: int = _blood_bank_n(it)
+			if _monster_shrouded(m) or _defeat_blocked(m):
+				_log("on_item_use", "cannot")
+				if sfx:
+					sfx.play("error", -10.0)
+					sfx.play("metal_latch", -14.0)
+				return
+			if int(m.get("hp", 99)) >= bank_n:
+				_log("on_item_use", "cannot")
+				if sfx:
+					sfx.play("error", -10.0)
+				return
+			if _undying(m):
+				_log("on_item_use", str(it["name"]))
+				_log("on_resolve", "undying")
+				await _lich_keep_defeat_item(it)
+				if await _lich_chip_defeat(facing_index):
+					await _begin_slay()
+				return
+			## Crimson vault-slam cue before the shared Defeat path.
+			if sfx != null and sfx.has_method("play_event"):
+				sfx.play_event(&"item.use.blood_bank", {"card_id": "blood_bank"})
+			await _play_item_strike_fx(it)
+			it["spent"] = true
+			await _count_item_use()
+			_log("on_item_use", str(it["name"]))
+			_log("on_resolve", "defeat")
+			await _leave_after_item_use(it, false)
+			await _begin_slay()
+			return
 		"defeat_spins":
 			## Spinning Top: Defeat when facing HP equals the Spin counter (starts 0).
 			var top_n: int = int(it.get("spinning_top_n", 0))
@@ -21389,8 +21427,6 @@ func _apply_venom_veins_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if bool(it.get("petrified", false)) or _item_stoned(it):
-			continue
 		var uid: int = int(it.get("uid", -1))
 		if uid >= 0:
 			uids.append(uid)
@@ -21402,7 +21438,7 @@ func _apply_venom_veins_on_spin() -> void:
 		var it: Dictionary = _find_item(int(uid_v))
 		if it.is_empty() or str(it.get("card_id", "")) != "venom_veins":
 			continue
-		if bool(it.get("spent", false)) or bool(it.get("petrified", false)) or _item_stoned(it):
+		if bool(it.get("spent", false)):
 			continue
 		var seats: Array[int] = _venom_living_monster_seats()
 		if seats.is_empty():
@@ -21891,8 +21927,6 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 		if typeof(r) != TYPE_DICTIONARY:
 			continue
 		if str(r.get("card_id", "")) != "recycler":
-			continue
-		if _item_stoned(r):
 			continue
 		var rid: int = int(r.get("uid", -1))
 		if rid == leaving_uid:
@@ -23711,8 +23745,6 @@ func _tick_hex_countdowns() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
 		var n: int = int(it.get("hex_n", 4))
 		if n > 0:
 			n -= 1
@@ -24568,7 +24600,7 @@ func _junkie_fresh_from_last_common() -> Dictionary:
 		return {}
 	## Prefer a real mint so counters / ops match catalog, then overlay frozen echo fields.
 	var copy: Dictionary = _make_item(cid)
-	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier", "pain_n", "blight_n", "homunculus_mult", "fused_donor_id"]:
+	for k in ["ops", "ability", "explainer", "name", "shield_face", "siphon_blk", "shard_blk", "move_dir", "echo_frozen_n", "pack_tier", "pain_n", "blight_n", "homunculus_mult", "fused_donor_id", "spinning_top_n", "blood_bank_n", "marble_n"]:
 		if last_common_copy.has(k):
 			copy[k] = last_common_copy[k]
 	copy["spent"] = false
@@ -25265,8 +25297,6 @@ func _apply_boomerang_on_spin() -> void:
 			continue
 		if not bool(it.get("thrown", false)):
 			continue
-		if _item_stoned(it):
-			continue
 		if str(it.get("card_id", "")) != "boomerang" and str(_ops_of(it).get("kind", "")) != "atk_next_spin_keep":
 			continue
 		uids.append(int(it.get("uid", -1)))
@@ -25275,8 +25305,6 @@ func _apply_boomerang_on_spin() -> void:
 			return
 		var it: Dictionary = _find_item(int(uid))
 		if it.is_empty() or not bool(it.get("thrown", false)):
-			continue
-		if _item_stoned(it):
 			continue
 		## No living facing when the 3 would fire: Keep (clear Thrown), stay in hand.
 		if not living or facing_index < 0 or facing_index >= wheel.size() or int(wheel[facing_index].get("hp", 0)) <= 0:
@@ -25406,8 +25434,6 @@ func _apply_big_boulder_on_spin() -> bool:
 		if str(it.get("card_id", "")) != "big_boulder":
 			continue
 		if bool(it.get("spent", false)):
-			continue
-		if _item_stoned(it):
 			continue
 		## Wave 2: drafted mid-spin via on-spin effect → wait until the next Spin.
 		if bool(it.get("boulder_defer", false)):
@@ -27092,9 +27118,7 @@ func _apply_nebula_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen: skip this copy, keep its charge (like Hex).
-		if _item_stoned(it):
-			continue
+		## Frozen still fires On Spin (Nathan 2026-12-26): only manual Use is blocked.
 		fire_uid = int(it.get("uid", -1))
 		break
 	if fire_uid < 0:
@@ -27413,15 +27437,13 @@ func _apply_ouroboros_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen Band: skip its On Spin.
-		if _item_stoned(it):
-			continue
+		## Frozen Band still fires On Spin; Frozen targets stay ineligible for Infinite.
 		band_uids.append(int(it.get("uid", -1)))
 	for band_uid in band_uids:
 		if phase != "fighting" or not _facing_can_act():
 			return
 		var band: Dictionary = _find_item(int(band_uid))
-		if band.is_empty() or bool(band.get("spent", false)) or _item_stoned(band):
+		if band.is_empty() or bool(band.get("spent", false)):
 			continue
 		await _play_ouroboros_trigger(band)
 		## Cleanse marks granted by THIS Band, then pick a new target.
@@ -27602,9 +27624,7 @@ func _apply_freeze_ray_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen Freeze Ray skips On Spin (Hex / Nebula / Venom Veins).
-		if _item_stoned(it):
-			continue
+		## Frozen Freeze Ray still fires On Spin; only manual Use is blocked.
 		var uid: int = int(it.get("uid", -1))
 		if uid >= 0:
 			fire_uids.append(uid)
@@ -27614,7 +27634,7 @@ func _apply_freeze_ray_on_spin() -> void:
 		if phase != "fighting" or not _facing_can_act():
 			return
 		var ray: Dictionary = _find_item(int(fire_uid))
-		if ray.is_empty() or bool(ray.get("spent", false)) or _item_stoned(ray):
+		if ray.is_empty() or bool(ray.get("spent", false)):
 			continue
 		var eligible: Array = _freeze_ray_eligible_uids(int(fire_uid))
 		var n: int = int(floor(float(eligible.size()) / 2.0))
@@ -28169,7 +28189,7 @@ func _captain_wheel_on_left_step() -> void:
 
 func _croc_duster_on_move_step(leave: int) -> void:
 	## Every wheel Move (_shift_facing step) Poisons the living Enemy left behind.
-	## Spin and Flee do not call this. Each non-Frozen copy adds Poison 2 (stacks).
+	## Spin and Flee do not call this. Each live (unspent) copy adds Poison 2 (stacks), even while Frozen.
 	if leave < 0 or leave >= wheel.size():
 		return
 	var left: Dictionary = wheel[leave]
@@ -28188,8 +28208,7 @@ func _croc_duster_on_move_step(leave: int) -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if bool(it.get("petrified", false)) or _item_stoned(it):
-			continue
+		## Frozen copies still listen on Move (Nathan 2026-12-26).
 		dose += 2
 		fired.append(it)
 	if dose <= 0:
@@ -29373,6 +29392,9 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	_tut_note_hp_change()
 	_grief_jar_on_hp_lost()
 	_pulse_spiked_flail_faces()
+	## Blood Bank: +lost hearts on every copy (Frozen OK — counters never pause).
+	var bank_lost: int = hearts if hearts >= 0 else n
+	_blood_bank_on_hp_lost(bank_lost)
 	## Pain Mail: any real HP loss discards every copy (spent / Kept / Petrified OK).
 	await _pain_mail_discard_all()
 	## Glass Cannon / shards: snapshot then split or break (morph-only until Small).
@@ -30182,9 +30204,18 @@ func _damsel_resolve() -> void:
 	_refresh()
 	_bleed_begin()
 	if facing_index >= 0:
+		# release_early: portrait frames finish, then hold/slash-out overlap resolve.
+		# Damsel's f3/f4 peak dwell + DAMSEL_HOLD_MS keep the warning finger-point up
+		# while neighbor link lines fire next — wheel geometry stays locked.
 		await _announce_slice(facing_index, _hub_hp_pos())
 		if combat_stage:
 			_stage_show(wheel[facing_index])
+		var damsel_step: int = 0
+		var nbs: Array[int] = _damsel_neighbors(facing_index)
+		for j in nbs:
+			var neigh_ds: float = JUICE.repeat_dur_scale(damsel_step)
+			await _radiate_line(_slice_from(facing_index), _slice_from(j), _link_color("two_items"), 0.06, false, false, damsel_step, "", -1.0, neigh_ds)
+			damsel_step += 1
 		var self_hits: int = _hit_count(facing_index)
 		for h in range(self_hits):
 			if hp <= 0:
@@ -30203,13 +30234,12 @@ func _damsel_resolve() -> void:
 			await _bleed_end()
 			_player_down()
 			return
-		var damsel_step: int = 0
+		damsel_step = 0
 		for j in _damsel_neighbors(facing_index):
 			var nm: Dictionary = wheel[j]
-			var neigh_ds: float = JUICE.repeat_dur_scale(damsel_step)
-			await _radiate_line(_slice_from(facing_index), _slice_from(j), _link_color("two_items"), 0.06, false, false, damsel_step, "", -1.0, neigh_ds)
+			var neigh_ds2: float = JUICE.repeat_dur_scale(damsel_step)
 			damsel_step += 1
-			await _announce_slice(j, _hub_hp_pos(), false, true, neigh_ds)
+			await _announce_slice(j, _hub_hp_pos(), false, true, neigh_ds2)
 			if combat_stage:
 				_stage_show(nm)
 			if get_tree():
@@ -30631,8 +30661,6 @@ func _step_hexs() -> bool:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
 		if int(it.get("hex_n", 4)) <= 0:
 			fire_uid = int(it.get("uid", -1))
 			break
@@ -30782,6 +30810,38 @@ func _spinning_top_n(it: Dictionary) -> int:
 	return maxi(0, int(it.get("spinning_top_n", 0)))
 
 
+func _blood_bank_n(it: Dictionary) -> int:
+	## Defeat threshold = total HP lost while held. Starts 0; +lost hearts.
+	return maxi(0, int(it.get("blood_bank_n", 0)))
+
+
+func _blood_bank_on_hp_lost(lost: int) -> void:
+	## Grows by actual hearts lost. Blocked 0-loss and healing do not touch it.
+	## Frozen only blocks playing — counters and listeners still fire.
+	if lost <= 0:
+		return
+	var grew := false
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "blood_bank":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		it["blood_bank_n"] = _blood_bank_n(it) + lost
+		_log("var", "Blood Bank %s" % it["blood_bank_n"])
+		grew = true
+		_play_item_auto_trigger(it, "Bank +%d" % lost, {
+			"tone": "toll",
+			"slash": false,
+			"ticker": true,
+			"sfx": "item.grow.blood_bank",
+		})
+	if grew:
+		_hotbar_sig = ""
+		_refresh()
+
+
 func _step_spinning_tops() -> void:
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -30790,8 +30850,7 @@ func _step_spinning_tops() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
+		## Frozen Top still grows; Frozen only blocks manual Use.
 		it["spinning_top_n"] = _spinning_top_n(it) + 1
 		## Auto On-Spin growth: pulse + SFX + ticker (ticker also stamped inside helper).
 		_play_item_auto_trigger(it, "Spin +1", {
@@ -30809,8 +30868,7 @@ func _step_marbles() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
+		## Frozen Marble still grows; Frozen only blocks manual Use.
 		it["marble_n"] = int(it.get("marble_n", 0)) + 1
 		# Quiet counter bump — still stamp the cascade when the step fires.
 		if cascade_ticker != null and cascade_ticker.active:
@@ -33420,6 +33478,8 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 		"pain_n": frozen_n if oid == "pain_mail" else int(it.get("pain_n", 0)),
 		"blight_n": frozen_n if oid == "blight_flight" else int(it.get("blight_n", 0)),
 		"anchor_blk": frozen_n if kind == "anchor" else int(it.get("anchor_blk", 0)),
+		"spinning_top_n": int(it.get("spinning_top_n", 0)),
+		"blood_bank_n": _blood_bank_n(it) if oid == "blood_bank" or kind == "defeat_lost_hp" else int(it.get("blood_bank_n", 0)),
 		"move_dir": int(it.get("move_dir", -1)),
 		"echo_silent": true,
 		"echo_frozen_n": frozen_n,
@@ -33447,7 +33507,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight", "steel_drum":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "blood_bank", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight", "steel_drum":
 			return true
 	return false
 
@@ -36330,6 +36390,7 @@ func _barkeep_make_drink(drink: String) -> Dictionary:
 		"nebula_n": 0,
 		"tesla_n": 0,
 		"spinning_top_n": 0,
+		"blood_bank_n": 0,
 		"marble_n": 0,
 		"marble_monster": "",
 		"cats_eye": false,
@@ -42330,6 +42391,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("icon", "", "", "", "", "question")]]
 		"da_boot", "sledgehammer", "last_match", "measuring_tape", "tithe_lantern":
 			return [[_fg("skull")]]
+		"blood_bank":
+			## Live bank number on the Defeat glyph (same counter readout as Spinning Top).
+			return [[_fg("skull", n), _fg("heart")]]
 		"napalm":
 			return [[_fg("icon", "", "", "", "", "target_either"), _fg("icon", "", "", "", "", "you"), _fg("heart", "=1")]]
 		"rust":
@@ -42503,6 +42567,13 @@ func _item_view(it: Dictionary) -> Dictionary:
 						top_ok = true
 						break
 			out["can_use"] = top_ok
+		"defeat_lost_hp":
+			## Blood Bank: live lost-HP bank. Greyed when facing HP >= bank (strict <).
+			out["kind"] = "DEFEAT"
+			out["n"] = _blood_bank_n(it)
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting and (not _monster_shrouded(m)) and (not _defeat_blocked(m)) and int(m.get("hp", 99)) < int(out["n"])
 		"choose":
 			out["kind"] = "ATK"
 			var drop_v := false
@@ -44188,7 +44259,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 					p[oi]["kill"] = true
 				if str(wheel[oi].get("card_id", "")) == "slime_boss":
 					p[oi]["atk"] = -od
-		"defeat_hp", "defeat_atk", "fangs", "defeat_only_item", "bag_hold", "cube_devour":
+		"defeat_hp", "defeat_atk", "fangs", "defeat_only_item", "bag_hold", "cube_devour", "defeat_lost_hp":
 			if bool(view.get("can_use", false)):
 				p[facing_index] = {"hp": -int(wheel[facing_index].get("hp", 0)), "kill": true}
 		"defeat_spins":
@@ -44320,7 +44391,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 			var cur3: Dictionary = p.get(i2, {})
 			cur3["atk"] = int(cur3.get("atk", 0)) - 1
 			p[i2] = cur3
-	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "cube_devour" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
+	if kind != "defeat_hp" and kind != "defeat_atk" and kind != "defeat_spins" and kind != "defeat_lost_hp" and kind != "fangs" and kind != "defeat_only_item" and kind != "bag_hold" and kind != "cube_devour" and kind != "defeat_double_hp" and kind != "tithe_lantern" and kind != "skip_swing":
 		for pk in p.keys():
 			if typeof(p[pk]) != TYPE_DICTIONARY:
 				continue
@@ -44975,6 +45046,14 @@ func _item_rule(it: Dictionary) -> Dictionary:
 				out["warn"] = "Can't — this enemy cannot be Defeated."
 			elif fighting and not bool(view.get("can_use", false)):
 				out["warn"] = PLAYER_COPY.text("warn.boot", "Can't — this enemy has as much HP as you, or more.")
+		"defeat_lost_hp":
+			out["value"] = _value_bb("Defeat", str(live), var_c)
+			out["equation"] = "(%s < %s)" % [_bb(hp_c, "Enemy HP"), _bb(var_c, str(live))]
+			out["body"] = str(it.get("ability", ""))
+			if fighting and _defeat_blocked(m if fighting else {}):
+				out["warn"] = "Can't — this enemy cannot be Defeated."
+			elif fighting and not bool(view.get("can_use", false)):
+				out["warn"] = "Can't — this enemy has as much HP as the bank, or more."
 		"cube_devour":
 			var cube_atk_v: int = _cube_curse_atk(it)
 			var cube_hp_v: int = _cube_curse_hp(it)
@@ -49571,13 +49650,13 @@ func _note_item_update_pulse(card, it: Dictionary, petrify_n: int, can_click: bo
 	var edge: Dictionary = card.take_value_edge()
 	var id := str(it.get("card_id", ""))
 	var legal := false
-	if id in ["da_boot", "sledgehammer", "orb", "tesla_coil", "last_match"] and card.has_method("mark_became_legal"):
+	if id in ["da_boot", "sledgehammer", "orb", "tesla_coil", "last_match", "blood_bank"] and card.has_method("mark_became_legal"):
 		legal = card.mark_became_legal(can_click and not bool(it.get("spent", false)) and petrify_n <= 0)
 	if bool(it.get("shrouded", false)) or bool(it.get("spent", false)):
 		return
 	var tone := ""
 	if not edge.is_empty():
-		if id == "toll":
+		if id == "toll" or id == "blood_bank":
 			tone = "toll"
 		elif id in ["hex", "recycler", "spinning_top"]:
 			tone = "mint"
