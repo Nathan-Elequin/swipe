@@ -26,6 +26,7 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const BEGGAR_HOLD := preload("res://scripts/fx/beggar_hold.gd")
 const CUES := preload("res://scripts/ui/colour_cues.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 const INK_ON_DARK := Color("f0e6d8")
@@ -116,6 +117,9 @@ var tex_by_id: Dictionary = {}
 var tex_special: Dictionary = {}
 var tex_portraits: Dictionary = {}
 var tex_wheel_frames: Dictionary = {}
+## Picture for an item a monster holds (Beggar's stolen item): main.gd hands in
+## `func(item: Dictionary) -> Texture2D`. Without it the plain item art is used.
+var held_tex_source: Callable
 ## Seat index → slash frames, while Straight Shot is adding to Take.
 var _seat_slash: Dictionary = {}
 var _seat_slash_sig: String = ""
@@ -2590,6 +2594,11 @@ func _wheel_tex(i: int) -> Texture2D:
 	var vis: int = _shadow_display_index(i)
 	var pid: String = str(slices[vis].get("card_id", ""))
 	var frames: Array = tex_wheel_frames.get(pid, [])
+	## Holding a stolen item: the held-item pose strip, when its art exists.
+	if BEGGAR_HOLD.holding(slices[vis]):
+		var hold: Array = tex_wheel_frames.get(BEGGAR_HOLD.frames_key(pid), [])
+		if not hold.is_empty():
+			frames = hold
 	if frames.is_empty():
 		if tex_portraits.has(pid):
 			return tex_portraits[pid]
@@ -2597,7 +2606,32 @@ func _wheel_tex(i: int) -> Texture2D:
 	var fi: int = seat_frame_index(vis)
 	if fi < 0:
 		return frames[0]
-	return frames[fi]
+	return frames[fi % frames.size()]
+
+
+func _held_item_tex(held: Dictionary) -> Texture2D:
+	if held_tex_source.is_valid():
+		var got: Variant = held_tex_source.call(held)
+		if got is Texture2D:
+			return got
+	if _art != null and _art.has_method("item_tex"):
+		return _art.item_tex(str(held.get("card_id", "")))
+	return null
+
+
+## The stolen item in Beggar's hands, at this frame's hand anchor. Drawn inside the
+## sprite's own flip transform, so it mirrors and bobs with him.
+func _draw_held_item(i: int, s: Dictionary, dest: Rect2, mod: Color, outline: Color) -> void:
+	var held: Dictionary = BEGGAR_HOLD.item_of(s)
+	if held.is_empty() or _seat_slash.has(i):
+		return
+	var tex: Texture2D = _held_item_tex(held)
+	if tex == null:
+		return
+	var at: Rect2 = BEGGAR_HOLD.held_rect(dest, maxi(0, seat_frame_index(i)))
+	for k in 4:
+		draw_texture_rect(tex, Rect2(at.position + Vector2.from_angle(float(k) * TAU / 4.0) * WHEEL_SPRITE_SCALE, at.size), false, outline)
+	draw_texture_rect(tex, at, false, mod)
 
 
 ## Pure idle frame index for seat i. Matches `_wheel_tex` (sans slash overlay).
@@ -4922,6 +4956,7 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 	if card_id == "shadow_puppet":
 		mod = Color(0, 0, 0, dim)
 	draw_texture_rect_region(tex, dest, src, mod)
+	_draw_held_item(_i, s, dest, mod, outline)
 	if flip:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# R2-B #79: petrified stone glint every 2.8s (per-index). RM: none.

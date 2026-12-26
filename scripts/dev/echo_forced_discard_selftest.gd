@@ -22,7 +22,7 @@ func _initialize() -> void:
 	main = lib.main
 	await _feed_case("hired_hand", "hired_bribe", func(uid: int) -> void: await main._pay_hired_hand(uid))
 	await _feed_case("almighty_worm", "worm_hunger", func(uid: int) -> void: await main._feed_worm(uid))
-	await _spin_case("beggar", "shield")
+	await _steal_case()
 	## Gelatinous Cube no longer eats an Item on Spin (Boss Enter → Curse Item rework).
 	if failed:
 		print("ECHO_FORCED_DISCARD_FAIL")
@@ -45,18 +45,18 @@ func _feed_case(face: String, kind: String, pay: Callable) -> void:
 	await _shows(face, "shield")
 
 
-## Spinning the monster takes an Item by itself.
-func _spin_case(face: String, taken: String) -> void:
-	if not _stage(face, ["echo_bell", "shield", "longbow"]):
+## Beggar steals an Item when he enters and holds it. That is not a Discard: Echo Bell
+## must not copy it.
+func _steal_case() -> void:
+	if not _stage("beggar", ["echo_bell", "shield", "longbow"]):
 		return
-	main.hp = 3
-	if face == "beggar":
-		main._find_item(lib.uid_of("longbow"))["spent"] = false
-	await lib.spin_onto(face)
-	if lib.uid_of(taken) >= 0:
-		print("  note %s did not take the %s here; skipped" % [face, taken])
+	main.set_meta("qa_beggar_uid", lib.uid_of("shield"))
+	main._refresh()
+	await lib.settle()
+	if lib.uid_of("shield") >= 0:
+		_bad("beggar", "Beggar should be holding the Shield")
 		return
-	await _shows(face, taken)
+	await _shows("beggar steal is not a Discard", "")
 
 
 func _stage(face: String, hand: Array) -> bool:

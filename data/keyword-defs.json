@@ -167,12 +167,6 @@
     "player_show": true,
     "category": "items"
   },
-  "beggar": {
-    "title": "Beggar",
-    "body": "Marks a random Item. Spinning this Beggar discards it.",
-    "player_show": true,
-    "category": "monsters"
-  },
   "neighbor": {
     "title": "Neighbor",
     "body": "Adjacent on the wheel.",

@@ -6050,6 +6050,12 @@
 		},
 		{
 			"cat": "Combat",
+			"key": "state.holding",
+			"text": "Holding: {item}",
+			"where": "Monster hover plate: Beggar is holding an item he stole ({item} = its name)"
+		},
+		{
+			"cat": "Combat",
 			"key": "state.immune",
 			"text": "Immune. Attacks and Defeat items do nothing to it.",
 			"where": "Monster hover plate: Blood Diamond has turned Immune"
