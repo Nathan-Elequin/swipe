@@ -482,9 +482,9 @@ func _slash_frame_ms(frame_i: int) -> float:
 				return 160.0
 			_:
 				return FRAME_MS
-	## Batch 2 redesigns (Martyr / Fairy / Prism / Barkeep): 6-frame slash,
-	## smooth 60 ms on f0–f4, then hold the peak pose on f5.
-	if card_id in ["martyr", "fairy", "prism", "barkeep"]:
+	## 6-frame redesigns: smooth 60 ms on f0–f4, then hold the peak pose on f5.
+	## Batch 2: Martyr / Fairy / Prism / Barkeep. Batch 3: Merchant / Trapper.
+	if card_id in ["martyr", "fairy", "prism", "barkeep", "merchant", "kobold_trapper"]:
 		match frame_i:
 			0, 1, 2, 3, 4:
 				return 60.0
