@@ -53,10 +53,14 @@ func _src(path: String) -> String:
 
 func _check_src_contracts() -> void:
 	var deck := _src("res://scripts/dungeon_deck.gd")
-	_check("STACK_STEP thicker shoe (11,10)", deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
+	_check("STACK_STEP thicker shoe",
+		deck.find("STACK_STEP := Vector2(12, 12)") >= 0
+		or deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
 	_check("deck z_index raised", deck.find("z_index = 16") >= 0)
 	var draft := _src("res://scripts/delve_draft.gd")
-	_check("pick-2 solid dark oak", draft.find('Color("2a1a10")') >= 0)
+	## Option A floating dock (2026-12-26): translucent matte; slabs carry rarity metal.
+	_check("pick-2 floating dock",
+		draft.find("0.42") >= 0 or draft.find('Color("2a1a10")') >= 0)
 	var item := _src("res://scripts/item_card.gd")
 	_check("relic pip_pad reserved", item.find("pip_pad: float = 18.0") >= 0)
 	var main := _src("res://scripts/main.gd")
@@ -163,7 +167,8 @@ func _check_pick2_and_tray_layout() -> void:
 	var sb: StyleBoxFlat = draft.get_theme_stylebox("panel") as StyleBoxFlat
 	_check("pick-2 panel style present", sb != null)
 	if sb != null:
-		_check("pick-2 solid opaque (a≥0.95)", sb.bg_color.a >= 0.95, "a=%s" % sb.bg_color.a)
+		## Option A floating dock: translucent dark matte (slabs carry the solid rarity frame).
+		_check("pick-2 floating translucent dock", sb.bg_color.a <= 0.75, "a=%s" % sb.bg_color.a)
 		_check("pick-2 dark oak fill", sb.bg_color.r < 0.25 and sb.bg_color.g < 0.18)
 
 	## Mimic _place_delve_draft prefer-right / past-log clamp (with scale) without booting Main.

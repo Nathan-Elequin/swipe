@@ -231,6 +231,7 @@ func _loot_is_one_and_two() -> void:
 func _arrows_move_and_z_undoes() -> void:
 	await _stage(SEVEN)
 	## The staged fight is outside an outing, where there are no Moves.
+	## Dec 24 audit: Move defaults are A / D (not arrow glyphs). Arrows step the cursor.
 	main.in_delve = true
 	main.moves_left = 3
 	main._undo_arm()
@@ -238,9 +239,9 @@ func _arrows_move_and_z_undoes() -> void:
 	await process_frame
 	var face: int = int(main.facing_index)
 	var moves: int = int(main.moves_left)
-	await _key(KEY_RIGHT)
+	await _key(KEY_D)
 	if int(main.facing_index) == face or int(main.moves_left) >= moves:
-		lib.fail("move", "the right arrow did not Move")
+		lib.fail("move", "D did not Move")
 	await _key(KEY_Z)
 	if int(main.facing_index) != face or int(main.moves_left) != moves:
 		lib.fail("undo", "Z did not undo the Move")

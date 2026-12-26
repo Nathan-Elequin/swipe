@@ -15947,18 +15947,22 @@ func _dress_showcase_card(card: Control, it: Dictionary, can_pass: bool, guard_t
 			## prefer Ability (locked catalog text) without inventing new mechanics.
 			if body == "" or _is_formula_placeholder_explainer(body):
 				body = str(it.get("ability", "")).strip_edges()
-			if body == "":
-				body = str(rule.get("equation", "")).strip_edges()
+			## Never fall back to equation shorthand like "(BLK 7)" or "(Right Neighbor Attack)".
 		else:
 			body = str(it.get("ability", "")).strip_edges()
 		card.set_ability_bb(_paint_explainer(body) if body != "" else "")
 	if card.has_method("set_formula"):
-		card.set_formula(str(rule.get("equation", "")))
-		card.show_formula(_shift_held)
+		## Relic slabs keep Shift formula off — body is the full explainer / Ability line.
+		if relic_slab:
+			card.set_formula("")
+			card.show_formula(false)
+		else:
+			card.set_formula(str(rule.get("equation", "")))
+			card.show_formula(_shift_held)
 	if card.has_method("set_glyphs"):
 		var pn_offer: int = int(it.get("petrify_n", 0))
 		card.set_glyphs([] if pn_offer > 0 else _face_rows(it, view))
-	## Same gold star as the hotbar: this card is not on the trophy cabinet yet.
+	## Pick-2 / offers: no collection star (see _apply_collection_item_badge).
 	_apply_collection_item_badge(card, it, true)
 
 
@@ -48442,6 +48446,9 @@ func _sync_take_arc(hit: int, busy: bool, word_override: String = "", mystery: b
 	var lethal: bool = phase == "fighting" and hit > 0 and hit >= hp and word_override == "" and not mystery
 	## Item-card Block pip (ItemFace.SHIELD), not the arc-only variant.
 	take_arc.set_combat(blk, shown_n, word, burst, pip, tex_shield, font, mystery, lethal)
+	## Safe on the stone arc: boost cream-on-dark contrast so it does not wash into the texture.
+	if take_arc.has_method("set_safe_contrast"):
+		take_arc.set_safe_contrast(word.strip_edges().to_lower() == "safe" and shown_n <= 0 and not mystery)
 	## Keep the hub HP telegraph lit for lethal Take even without hovering the button,
 	## so Scary Mask's −1 HP face and the heart bar agree at a glance.
 	if lethal:
@@ -48476,12 +48483,15 @@ func _sync_take_arc_safe_idle() -> void:
 	var fresh: bool = not take_arc.visible
 	take_arc.visible = true
 	take_arc.disabled = true
-	take_arc.self_modulate = Color(1, 1, 1, 0.55)
+	## Keep Safe readable on the stone arc (was washing out at 0.55).
+	take_arc.self_modulate = Color(1, 1, 1, 0.92)
 	var word: String = PLAYER_COPY.text("combat.safe", "Safe")
 	var font: Font = btn_done.get_theme_font("font") if btn_done != null else null
 	if font == null:
 		font = ThemeDB.fallback_font
 	take_arc.set_combat(blk, 0, word, null, "", tex_shield, font, false, false)
+	if take_arc.has_method("set_safe_contrast"):
+		take_arc.set_safe_contrast(true)
 	if wheel_view != null and "hub_lethal" in wheel_view:
 		wheel_view.hub_lethal = false
 	_place_take_arc()
@@ -49513,11 +49523,16 @@ func _sync_hotbar() -> void:
 ## Gold star on unique items that are not on the trophy cabinet yet.
 ## Combat use, seeing a draft, and extracting without unpacking do not clear it.
 ## Tokens and curses never get the star (includes Exhaustion / Cube Curse).
-func _apply_collection_item_badge(card: Control, it: Dictionary, _as_offer: bool = false) -> void:
+func _apply_collection_item_badge(card: Control, it: Dictionary, as_offer: bool = false) -> void:
 	var cid: String = str(it.get("card_id", ""))
 	## Always clear legacy New! text badge — star replaces it.
 	if card.has_method("set_cabinet_badge"):
 		card.set_cabinet_badge(false, "", "")
+	## Pick-2 / soup offers: never stamp the collection star (stray gold star outside the frame).
+	if as_offer or (card.has_method("is_relic_slab") and bool(card.call("is_relic_slab"))):
+		if card.has_method("set_new_star"):
+			card.set_new_star(false)
+		return
 	var dud: bool = cid == "" or _item_is_token_or_curse_dud(it)
 	var on_cabinet: bool = false
 	if not dud and home_cabin != null:

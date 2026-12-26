@@ -39,8 +39,8 @@ func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = false
 	z_index = 20
-	## Compact floating host — cards carry rarity framing; panel is a soft dock only.
-	custom_minimum_size = Vector2(420, 0)
+	## Floating host — cards carry rarity framing + Pick; panel is a soft dock only.
+	custom_minimum_size = Vector2(450, 0)
 	_skin_panel(1)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
@@ -545,24 +545,24 @@ func _metal(tier: int) -> Color:
 
 
 func _skin_panel(tier: int) -> void:
-	## Shared rarity framing (Common copper / Uncommon silver / Rare gold).
-	## Dec 24 audit: host must be solid opaque dark-oak — never a translucent wash
-	## that lets brick art bleed through the draft slabs.
+	## Option A floating dock: soft translucent matte so the two relic slabs read as
+	## the framed cards (each carries its own Common / Uncommon / Rare metal).
+	## Never a heavy opaque oak tray that cramps two narrow blue cards.
 	var metal: Color = _metal(tier)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("2a1a10") ## solid dark oak (a = 1)
-	sb.border_color = Color(metal.r, metal.g, metal.b, 1.0)
+	sb.bg_color = Color(0.10, 0.07, 0.05, 0.42)
+	sb.border_color = Color(metal.r, metal.g, metal.b, 0.55)
 	var breath: float = 0.5 + 0.5 * sin(_aura_t * 2.4)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(14)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(16)
 	sb.anti_aliasing = true
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 14
-	sb.shadow_color = Color(0.02, 0.01, 0.0, 0.55)
-	sb.shadow_size = 12 + int(breath * 4.0)
-	sb.shadow_offset = Vector2(0, 5)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 16
+	sb.shadow_color = Color(0.02, 0.01, 0.0, 0.40)
+	sb.shadow_size = 10 + int(breath * 3.0)
+	sb.shadow_offset = Vector2(0, 4)
 	add_theme_stylebox_override("panel", sb)
 	if _row:
 		for c in _row.get_children():

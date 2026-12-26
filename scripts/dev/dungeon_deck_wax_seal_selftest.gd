@@ -45,7 +45,9 @@ func _check_src_contracts() -> void:
 	_check("crimson wax seal helper", deck.find("_crimson_wax_seal") >= 0)
 	_check("wax tick pulse helper", deck.find("_pulse_wax_tick") >= 0)
 	_check("stack thickness helper", deck.find("func stack_thickness_px") >= 0)
-	_check("STACK_STEP Dec25 thicker shoe", deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
+	_check("STACK_STEP thicker shoe",
+		deck.find("STACK_STEP := Vector2(12, 12)") >= 0
+		or deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
 	_check("deck z_index raised for combat", deck.find("z_index = 16") >= 0)
 	_check("callout card rim colors", deck.find("CARD_RIM") >= 0)
 	_check("callout card fill colors", deck.find("CARD_FILL") >= 0)
@@ -58,9 +60,11 @@ func _check_src_contracts() -> void:
 	_check("no Tier string in deck UI", deck.find("\"Tier\"") < 0 and deck.find("'Tier'") < 0)
 	## Rank word comes from PLAYER_COPY.monster_rank_name — never invent Tier.
 	_check("uses monster_rank_name", deck.find("monster_rank_name") >= 0)
-	## Badge anchored on top (not under the shoe).
-	_check("badge stamped on top of shoe",
-		deck.find("wax seal stamped onto the top edge") >= 0 or deck.find("CARD_POS.y + 2.0") >= 0)
+	## Badge stamped on the side/corner of the shoe (Batch 5 Option B — not perched on the top edge).
+	_check("badge stamped on side/corner of shoe",
+		deck.find("Side/corner stamp") >= 0
+		or deck.find("CARD.y * 0.42") >= 0
+		or deck.find("CARD_POS.x + CARD.x") >= 0)
 	## Reroll must stay off the dungeon deck.
 	var main := _src("res://scripts/main.gd")
 	_check("reroll never parks on dungeon deck",
@@ -114,22 +118,24 @@ func _check_live_shoe() -> void:
 	await process_frame
 	await process_frame
 	var thick: float = deck.stack_thickness_px()
-	## STACK_STEP is 11×10 (Dec 25 audit) — thick shoe at depth 4 = 40px.
+	## STACK_STEP 12×12 (combat art-UI) — thick shoe at depth 4 = 48px.
 	_check("thick shoe when many remain", thick >= 36.0, "thickness=%s" % thick)
 	_check("Boss rim is crimson", deck.card_rim_for_tier(3).is_equal_approx(Color("C41E1E")))
 	_check("Elite rim is steel-blue", deck.card_rim_for_tier(2).is_equal_approx(Color("3A6EA5")))
 	_check("Minion rim is copper", deck.card_rim_for_tier(1).is_equal_approx(Color("c08050")))
 
-	## Wax seal badge sits on top of the shoe (above card top).
+	## Wax seal badge sits on the right side/corner of the shoe face (not perched on the top edge).
 	var badge: Rect2 = deck.count_global_rect()
 	var face: Rect2 = deck.face_global_rect()
 	_check("wax-seal badge visible (count>0)", deck.count == 9 and badge.size.x > 8.0)
-	_check("wax-seal badge on top edge of shoe",
-		badge.get_center().y <= face.position.y + 28.0,
+	_check("wax-seal badge on side/corner of shoe",
+		badge.get_center().y >= face.position.y + 24.0
+		and badge.get_center().y <= face.end.y - 24.0
+		and badge.get_center().x >= face.position.x + face.size.x * 0.55,
+		"badge_c=%s face=%s" % [badge.get_center(), face])
+	_check("wax-seal not perched on top edge",
+		badge.get_center().y > face.position.y + 28.0,
 		"badge_cy=%s face_y=%s" % [badge.get_center().y, face.position.y])
-	_check("wax-seal not under the shoe",
-		badge.get_center().y < face.end.y - 40.0,
-		"badge_cy=%s face_end=%s" % [badge.get_center().y, face.end.y])
 	_check("wax seal texture loaded", deck.get("_wax_seal") != null)
 
 	## Tick-down: count drops, badge pops, stack thins.

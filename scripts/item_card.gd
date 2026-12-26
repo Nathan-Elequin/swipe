@@ -33,14 +33,17 @@ const SHOW_W := 236.0
 ## Draft / soup pick plates: tall enough for the longest catalog Ability lines
 ## (keyword icons + wrap) at 1680×1040 without clipping past the gold rim.
 const SHOW_H := 400.0
-## Pick-2 relic slabs (Visual Picker Option A, 2026-12-24): compact floating cards.
-## Art → Crimson title → hotbar glyph row → Shift explainer. Never the word "Tier".
-const RELIC_W := 200.0
-const RELIC_H := 280.0
-const RELIC_ICON := 64.0
+## Pick-2 relic slabs (Visual Picker Option A, 2026-12-24): floating cards.
+## Art → rarity ribbon → Crimson title → hotbar glyph row → Shift explainer → Pick.
+## Never the locked player-facing rank word (Common / Uncommon / Rare on copper / silver / gold).
+const RELIC_W := 210.0
+const RELIC_H := 300.0
+const RELIC_ICON := 96.0
 const RELIC_TITLE_H := 36.0
-const RELIC_FACE_H := 50.0
-const RELIC_BODY_W := 176.0
+const RELIC_FACE_H := 46.0
+const RELIC_BODY_W := 186.0
+const RELIC_RIBBON_H := 26.0
+const RELIC_PICK_H := 36.0
 ## Idle horizontal stack: icon left, title + face glyphs right.
 ## Brand New / uncollected draft_glow shine is OFF (matte plates; aura kit stays).
 const IDLE_CONTENT_MARGIN_TOP := 1
@@ -126,6 +129,11 @@ var _hover_lift: bool = true
 var _rest_scale: Vector2 = Vector2.ONE
 var _pass_swipe: bool = false
 var _ability: RichTextLabel
+## Pick-2 rarity ribbon (Common / Uncommon / Rare) — never the locked rank word.
+var _rarity_ribbon: PanelContainer
+var _rarity_lab: Label
+## Pick-2 explicit Pick button under the explainer.
+var _pick_btn: Button
 var _col: VBoxContainer
 ## Horizontal hotbar row host (icon | text column). Null on legacy vertical-only paths.
 var _hot_row: HBoxContainer
@@ -1601,6 +1609,10 @@ func set_showcase(on: bool) -> void:
 	var plate_h: float = RELIC_H if slab else SHOW_H
 	var body_w: float = RELIC_BODY_W if slab else 196.0
 	custom_minimum_size = Vector2(plate_w, plate_h) if on else Vector2(CARD_W, CARD_H)
+	## Relic slabs never wear the hotbar "new" star — it floated outside the outer frame.
+	if slab:
+		set_new_star(false)
+	_ensure_relic_chrome(slab)
 	if _title:
 		_title.max_font_size = 20 if slab else (22 if on else IDLE_TITLE_FONT_MAX)
 		_title.min_font_size = 12 if on else IDLE_TITLE_FONT_MIN
@@ -1632,6 +1644,12 @@ func set_showcase(on: bool) -> void:
 		_rank.visible = false
 		_rank.add_theme_font_size_override("font_size", 15 if on else 11)
 		_rank.custom_minimum_size = Vector2(body_w if on else CARD_W - 14.0, 0)
+	if _rarity_ribbon != null:
+		_rarity_ribbon.visible = slab
+		_rarity_ribbon.custom_minimum_size = Vector2(body_w, RELIC_RIBBON_H) if slab else Vector2.ZERO
+	if _pick_btn != null:
+		_pick_btn.visible = slab
+		_pick_btn.custom_minimum_size = Vector2(body_w, RELIC_PICK_H) if slab else Vector2.ZERO
 	if _icon:
 		_icon.custom_minimum_size = (
 			Vector2(RELIC_ICON, RELIC_ICON) if slab
@@ -1712,20 +1730,111 @@ func set_showcase(on: bool) -> void:
 func _order_relic_slab_col() -> void:
 	if _col == null:
 		return
-	## icon → title → face host → ability (Shift explainer).
+	## art → rarity ribbon → title → hotbar icons → Shift explainer → Pick.
 	var seq: Array = []
 	if _icon != null and _icon.get_parent() == _col:
 		seq.append(_icon)
+	if _rarity_ribbon != null and _rarity_ribbon.get_parent() == _col:
+		seq.append(_rarity_ribbon)
 	if _title != null and _title.get_parent() == _col:
 		seq.append(_title)
 	if _num_host != null and _num_host.get_parent() == _col:
 		seq.append(_num_host)
 	if _ability != null and _ability.get_parent() == _col:
 		seq.append(_ability)
+	if _pick_btn != null and _pick_btn.get_parent() == _col:
+		seq.append(_pick_btn)
 	var i := 0
 	for n in seq:
 		_col.move_child(n, i)
 		i += 1
+
+
+## Build Pick-2 rarity ribbon + Pick button once; hide off relic mode.
+func _ensure_relic_chrome(slab: bool) -> void:
+	if _col == null:
+		return
+	if _rarity_ribbon == null:
+		_rarity_ribbon = PanelContainer.new()
+		_rarity_ribbon.name = "RarityRibbon"
+		_rarity_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_rarity_ribbon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_rarity_lab = Label.new()
+		_rarity_lab.name = "RarityLabel"
+		_rarity_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_rarity_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		GameFonts.dress_body(_rarity_lab, 13, true)
+		_rarity_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+		_rarity_lab.add_theme_constant_override("outline_size", 3)
+		_rarity_ribbon.add_child(_rarity_lab)
+		_col.add_child(_rarity_ribbon)
+	if _pick_btn == null:
+		_pick_btn = Button.new()
+		_pick_btn.name = "PickButton"
+		_pick_btn.text = COPY.text("picker.pick.quick", "Pick")
+		_pick_btn.focus_mode = Control.FOCUS_NONE
+		_pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_pick_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		GameFonts.dress_body(_pick_btn, 16, true)
+		_pick_btn.add_theme_color_override("font_color", Color("f4ede3"))
+		_pick_btn.add_theme_color_override("font_hover_color", Color("fff6dc"))
+		_pick_btn.add_theme_color_override("font_outline_color", Color("100e0c"))
+		_pick_btn.add_theme_constant_override("outline_size", 3)
+		_pick_btn.pressed.connect(func() -> void:
+			if _playable:
+				picked.emit()
+		)
+		_col.add_child(_pick_btn)
+	_rarity_ribbon.visible = slab
+	_pick_btn.visible = slab
+	if slab:
+		_skin_relic_pick_btn()
+		_skin_rarity_ribbon(_tier)
+
+
+func _skin_rarity_ribbon(tier: int) -> void:
+	if _rarity_ribbon == null or _rarity_lab == null:
+		return
+	var t: int = clampi(tier, 1, 3)
+	var metal: Color = preload("res://scripts/ui/rank_colors.gd").metal(t)
+	var name_s: String = COPY.item_rank_name(t)
+	## Never invent the locked rank word — Common / Uncommon / Rare only.
+	if name_s.findn("tier") >= 0:
+		name_s = ["Common", "Uncommon", "Rare"][t - 1]
+	_rarity_lab.text = name_s
+	_rarity_lab.add_theme_color_override("font_color", metal.lightened(0.12))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(metal.r, metal.g, metal.b, 0.22)
+	sb.border_color = metal
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	_rarity_ribbon.add_theme_stylebox_override("panel", sb)
+
+
+func _skin_relic_pick_btn() -> void:
+	if _pick_btn == null:
+		return
+	var metal: Color = preload("res://scripts/ui/rank_colors.gd").metal(clampi(_tier, 1, 3))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("2a1a10")
+	sb.border_color = metal
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	_pick_btn.add_theme_stylebox_override("normal", sb)
+	var hot := sb.duplicate() as StyleBoxFlat
+	hot.bg_color = Color("3a2818")
+	hot.border_color = metal.lightened(0.15)
+	_pick_btn.add_theme_stylebox_override("hover", hot)
+	_pick_btn.add_theme_stylebox_override("pressed", hot)
+	_pick_btn.add_theme_stylebox_override("focus", sb)
 
 
 func _order_classic_showcase_col() -> void:
@@ -2424,6 +2533,11 @@ func new_star_control() -> Control:
 
 
 func set_new_star(on: bool) -> void:
+	## Pick-2 relic slabs: never show the collection star (it floated outside the outer frame).
+	if _relic_slab:
+		if _new_star != null:
+			_new_star.visible = false
+		return
 	if not on:
 		if _new_star != null:
 			_new_star.visible = false
@@ -2495,8 +2609,14 @@ func _new_star_host() -> Control:
 func _place_new_star() -> void:
 	if _new_star == null or not is_instance_valid(_new_star) or not _new_star.visible:
 		return
+	if _relic_slab:
+		_new_star.visible = false
+		return
 	var star_sz := 28.0
-	var host_w: float = SHOW_W if _showcase else (size.x if size.x > 8.0 else CARD_W)
+	var host_w: float = (
+		RELIC_W if _relic_slab
+		else (SHOW_W if _showcase else (size.x if size.x > 8.0 else CARD_W))
+	)
 	## Card-root top-right overhang (slot_w − 24, −4), converted into holder space.
 	## Holder fills the panel stylebox content rect, so subtract content margins.
 	var inset := Vector2.ZERO
@@ -2539,6 +2659,10 @@ func set_palette(fill: Color, metal: Color, tier: int = 1) -> void:
 	_apply_style(_hot)
 	_tick_shimmer()
 	_sync_rank_pips()
+	## Relic ribbon tracks tier so Common / Uncommon / Rare stays current.
+	if _relic_slab:
+		_skin_rarity_ribbon(_tier)
+		_skin_relic_pick_btn()
 
 
 func set_curse(on: bool) -> void:
@@ -2592,7 +2716,8 @@ func _ensure_dud_badge() -> void:
 func _sync_rank_pips() -> void:
 	if _rank_pips == null:
 		_rank_pips = CUES.put_on(self)
-	if HOTBAR_HIDE_RANK_PIPS and not _showcase:
+	## Hotbar + Pick-2 relic slabs: rarity is rim metal / ribbon only — never pips.
+	if (HOTBAR_HIDE_RANK_PIPS and not _showcase) or _relic_slab:
 		_rank_pips.show_rank(0, _rim, false)
 		_rank_pips.visible = false
 		return

@@ -23,6 +23,9 @@ const ICON_MAX := 64.0
 const WORD_INK := Color("1c120c")
 const WORD_HOVER := Color("100e0c")
 const WORD_PRESS := Color("4a0808")
+## Idle Safe on the stone arc — cream fill + dark outline so it does not wash out.
+const SAFE_INK := Color("f4ebe0")
+const SAFE_LETTERPRESS := Color("100e0c")
 ## 1px letterpress under each arced glyph (radially outward in local +Y).
 const WORD_LETTERPRESS := Color("f0e6d0")
 const WORD_FS := 26
@@ -69,6 +72,8 @@ var word_font: Font
 var mystery_take: bool = false
 ## True when Take would drop Sprout to 0 HP (same math as Scary Mask / Death Ask).
 var lethal_warn: bool = false
+## Idle Safe on the stone arc: use high-contrast cream lettering.
+var safe_contrast: bool = false
 ## Wastebasket live preview: Block that will be gained if Take confirms (≥1 when picks ≥1).
 var block_preview_gain: int = 0
 var _down: bool = false
@@ -149,7 +154,15 @@ func play_pop() -> void:
 	_pop_tw = tw
 
 
+func set_safe_contrast(on: bool) -> void:
+	safe_contrast = on
+	queue_redraw()
+
+
 func set_combat(block_amt: int, net_take: int, word: String, burst: Texture2D, pip: String, blk_tex: Texture2D, font: Font, mystery: bool = false, lethal: bool = false) -> void:
+	## Live Take clears the Safe high-contrast path unless the word is still Safe.
+	if word.strip_edges().to_lower() != "safe":
+		safe_contrast = false
 	block_n = maxi(block_amt, 0)
 	take_n = maxi(net_take, 0)
 	take_word = word
@@ -740,7 +753,11 @@ func _draw_take_side(press: Vector2) -> void:
 	if font != null and word != "":
 		var ink: Color
 		var press_hi: Color = WORD_LETTERPRESS
-		if disabled:
+		if safe_contrast or (disabled and word.strip_edges().to_lower() == "safe"):
+			## High-contrast Safe: cream fill + dark letterpress so it pops on stone.
+			ink = SAFE_INK
+			press_hi = SAFE_LETTERPRESS
+		elif disabled:
 			ink = Color("4a4640")
 			press_hi = Color("9a9286")
 		elif _down:
