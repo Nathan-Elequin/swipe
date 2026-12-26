@@ -3,7 +3,7 @@ id: REQ-20261226-restyle-portal-doorframe
 status: open
 priority: high
 branch: cursor/restyle-portal-doorframe-e5c8
-tip_sha: 3cfdf2036
+tip_sha: 5ebef4b44
 created: 2026-12-26T01:56:00Z
 created_by: cloud-agent
 viewport: 1680x1040
