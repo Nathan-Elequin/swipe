@@ -2,7 +2,7 @@
 id: REQ-20261226-will-shelf-burst-sfx
 status: open
 priority: high
-tip_sha: bd82b4f2c
+tip_sha: 1eaa4d4a0
 branch: cursor/will-shelf-burst-sfx-753d
 created: 2026-12-26T02:45:00Z
 created_by: cursor-cloud
