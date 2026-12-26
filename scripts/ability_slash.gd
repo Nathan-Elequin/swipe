@@ -473,15 +473,26 @@ func _dur(ms: float, fast: bool, dur_scale: float = 1.0) -> float:
 ## gasp-to-mouth-cover sequence (right hand clenching over chest, left hand
 ## covering mouth in shock — no pointing) runs f0–f7 smooth, then f8 settles.
 func _slash_frame_ms(frame_i: int) -> float:
-	if card_id != "damsel_in_distress":
-		return FRAME_MS
-	match frame_i:
-		0, 1, 2, 3, 4, 5, 6, 7:
-			return 50.0
-		8:
-			return 160.0
-		_:
-			return FRAME_MS
+	## Damsel 9-frame gasp→mouth-cover: smooth 50 ms, then f8 settle hold.
+	if card_id == "damsel_in_distress":
+		match frame_i:
+			0, 1, 2, 3, 4, 5, 6, 7:
+				return 50.0
+			8:
+				return 160.0
+			_:
+				return FRAME_MS
+	## Batch 2 redesigns (Martyr / Fairy / Prism / Barkeep): 6-frame slash,
+	## smooth 60 ms on f0–f4, then hold the peak pose on f5.
+	if card_id in ["martyr", "fairy", "prism", "barkeep"]:
+		match frame_i:
+			0, 1, 2, 3, 4:
+				return 60.0
+			5:
+				return 160.0
+			_:
+				return FRAME_MS
+	return FRAME_MS
 
 
 func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
