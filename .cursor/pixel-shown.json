@@ -45,13 +45,13 @@
     "why": "Merged; leave chat (Batch 4 ship)"
   },
   "989": {
-    "shown": 2,
-    "retired": false,
-    "why": "First Ready to test show after Cuphead Option B cloud ship"
+    "shown": 3,
+    "retired": true,
+    "why": "Third Ready to test show"
   },
   "996": {
     "shown": 1,
-    "retired": false,
-    "why": "First Ready to test show after Rubber Vest bounce cloud ship"
+    "retired": true,
+    "why": "Merged into playtest/latest by Nathan 2026-12-26; leave chat"
   }
 }
