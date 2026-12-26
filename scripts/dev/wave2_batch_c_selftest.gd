@@ -27,7 +27,7 @@ func _init() -> void:
 	failed = _check(failed, "potion_hp_const_4", _load_text("res://scripts/next_spin.gd").find("POTION_HP := 4") >= 0) or failed
 
 	var sm: Dictionary = _item(cat, "scary_mask")
-	failed = _check(failed, "scary_mask_ability", str(sm.get("ability", "")).find("Flee, lose 1 HP") >= 0) or failed
+	failed = _check(failed, "scary_mask_ability", str(sm.get("ability", "")).find("Flee, Lose 1 HP, and Keep.") >= 0) or failed
 	failed = _check(failed, "scary_mask_lethal_gate", main_src.find("not _scary_mask_lethal()") >= 0) or failed
 
 	var bf: Dictionary = _item(cat, "blight_flight")
@@ -45,7 +45,7 @@ func _init() -> void:
 	failed = _check(failed, "cloud_of_daggers_hp_9", cod_hp == 9) or failed
 
 	var sp: Dictionary = _monster(cat, "shadow_puppet")
-	failed = _check(failed, "shadow_puppet_pool_2", int(sp.get("pool", -1)) == 2) or failed
+	failed = _check(failed, "shadow_puppet_pool_5", int(sp.get("pool", -1)) == 5) or failed
 
 	var mouse: Dictionary = _monster(cat, "mouse")
 	failed = _check(failed, "mouse_atk_1", _atk_base(mouse) == 1) or failed

@@ -26,27 +26,50 @@ static func queue_free_id(id: int) -> void:
 
 
 ## Walk ancestors / current scene for settings.reduce_motion.
+## Safe on detached nodes (no tree): never touch get_tree() when null.
 static func reduce_motion_on(from: Node) -> bool:
+	if from == null or not is_instance_valid(from):
+		return false
 	var n: Node = from
 	var guard := 0
 	while n != null and is_instance_valid(n) and guard < 24:
 		guard += 1
-		if "reduce_motion" in n and bool(n.get("reduce_motion")):
+		if "reduce_motion" in n and _truthy(n.get("reduce_motion")):
 			return true
 		var settings: Variant = n.get("settings_ui") if "settings_ui" in n else null
 		if settings != null and typeof(settings) == TYPE_OBJECT and "reduce_motion" in settings:
-			if bool(settings.get("reduce_motion")):
+			if _truthy(settings.get("reduce_motion")):
 				return true
 		n = n.get_parent()
-	if from != null and is_instance_valid(from) and from.get_tree() != null:
-		var scene: Node = from.get_tree().current_scene
-		if scene != null and scene != from:
-			if "reduce_motion" in scene and bool(scene.get("reduce_motion")):
-				return true
-			var su: Variant = scene.get("settings_ui") if "settings_ui" in scene else null
-			if su != null and typeof(su) == TYPE_OBJECT and "reduce_motion" in su:
-				return bool(su.get("reduce_motion"))
+	## Godot 4.7.2 logs ERROR if get_tree() is called while detached — gate first.
+	if not from.is_inside_tree():
+		return false
+	var tree := from.get_tree()
+	if tree == null:
+		return false
+	var scene: Node = tree.current_scene
+	if scene != null and scene != from:
+		if "reduce_motion" in scene and _truthy(scene.get("reduce_motion")):
+			return true
+		var su: Variant = scene.get("settings_ui") if "settings_ui" in scene else null
+		if su != null and typeof(su) == TYPE_OBJECT and "reduce_motion" in su:
+			return _truthy(su.get("reduce_motion"))
 	return false
+
+
+static func _truthy(v: Variant) -> bool:
+	## Avoid `bool(...)` as a constructor — Godot 4.7.2 SCRIPT ERRORs on some Variant shapes.
+	match typeof(v):
+		TYPE_BOOL:
+			return v
+		TYPE_NIL:
+			return false
+		TYPE_INT, TYPE_FLOAT:
+			return int(v) != 0
+		TYPE_STRING:
+			return str(v) != "" and str(v) != "0" and str(v).to_lower() != "false"
+		_:
+			return v != null
 
 
 ## Hold a float flash property at 1 for `frames` process frames (local hit-stop).
@@ -421,7 +444,7 @@ const SLASH_FULL_REPEAT_MAX := 3
 
 
 static func portrait_once_per_chain(card_id: String) -> bool:
-	return bool(PORTRAIT_ONCE_PER_CHAIN.get(card_id, false))
+	return _truthy(PORTRAIT_ONCE_PER_CHAIN.get(card_id, false))
 
 
 ## True when a repeating follow-up (Wrecking Ball cap 10, Shambling chain, …)

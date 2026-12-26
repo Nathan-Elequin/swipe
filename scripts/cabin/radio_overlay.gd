@@ -557,7 +557,7 @@ func _build_station_chrome() -> void:
 func _start_firefly_bob() -> void:
 	if _gloria == null:
 		return
-	if JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion"))):
+	if JuiceUi.reduce_motion_enabled(self) or _cabin_flag("reduce_motion"):
 		_gloria.position = _gloria_base
 		return
 	if _firefly_tw != null and is_instance_valid(_firefly_tw):
@@ -707,7 +707,7 @@ func _refresh() -> void:
 
 func _refresh_knob(i: int) -> void:
 	var frame: int = clampi(int(round(_vol(i) * 8.0)), 0, 8)
-	var hovered: bool = bool(_knob_hover.get(i, false))
+	var hovered: bool = _flag(_knob_hover.get(i, false))
 	var rel: String = "overlays/radio_knob_hover_f%d.png" % frame if hovered else "overlays/radio_knob_f%d.png" % frame
 	var tex: Texture2D = KIT.load_tex(rel)
 	if tex == null and hovered:
@@ -737,7 +737,7 @@ func _place_needle(animate: bool = false) -> void:
 	if not animate or _needle == null:
 		_needle.position = dest
 		return
-	var rm := JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))
+	var rm := JuiceUi.reduce_motion_enabled(self) or _cabin_flag("reduce_motion")
 	var tw := JuiceUi.process_tween(self)
 	if tw == null:
 		_needle.position = dest
@@ -755,7 +755,7 @@ func _place_needle(animate: bool = false) -> void:
 func _knob_input(i: int, ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
 		var dir: float = 1.0 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else (-1.0 if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN else 0.0)
-		if cabin != null and bool(cabin.get("invert_scroll")):
+		if _cabin_flag("invert_scroll"):
 			dir = -dir
 		if dir != 0.0:
 			_nudge(i, dir)
@@ -794,7 +794,7 @@ func _select_station(st: int) -> void:
 	if _now_playing != null:
 		_now_playing.text = name_txt
 	_refresh_track_styles()
-	if not (JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))):
+	if not (JuiceUi.reduce_motion_enabled(self) or _cabin_flag("reduce_motion")):
 		var tw := JuiceUi.process_tween(self)
 		if tw != null and _now_playing != null:
 			tw.tween_property(_now_playing, "modulate:a", 0.3, 0.05)
@@ -848,7 +848,7 @@ func _step_station(dir: int) -> void:
 		_now_playing.text = name_txt
 	_refresh_track_styles()
 	## Station label static flicker synced to burst (skip on RM).
-	if not (JuiceUi.reduce_motion_enabled(self) or (cabin != null and bool(cabin.get("reduce_motion")))):
+	if not (JuiceUi.reduce_motion_enabled(self) or _cabin_flag("reduce_motion")):
 		var tw := JuiceUi.process_tween(self)
 		if tw != null and _now_playing != null:
 			tw.tween_property(_now_playing, "modulate:a", 0.3, 0.05)
@@ -857,6 +857,25 @@ func _step_station(dir: int) -> void:
 			tw.tween_property(_now_playing, "modulate:a", 1.0, 0.07)
 	if cabin.sfx and cabin.sfx.has_method("music_to"):
 		cabin.sfx.music_to(StringName(BEDS[cabin.radio_station]), 0.6)
+
+
+## Godot 4.7.2: `bool(Variant)` is not a valid constructor for null/loose Variants.
+func _flag(v: Variant) -> bool:
+	match typeof(v):
+		TYPE_BOOL:
+			return v
+		TYPE_NIL:
+			return false
+		TYPE_INT, TYPE_FLOAT:
+			return int(v) != 0
+		TYPE_STRING:
+			return str(v) != "" and str(v) != "0" and str(v).to_lower() != "false"
+		_:
+			return v != null
+
+
+func _cabin_flag(key: String) -> bool:
+	return cabin != null and _flag(cabin.get(key))
 
 
 func _next_station() -> void:

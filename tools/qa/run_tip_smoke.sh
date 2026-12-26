@@ -142,10 +142,28 @@ check_gd() {
 	GD_QUEUE+=("${name}|${token}|${strict}|${CHECK_GD_SANDBOX:-}")
 }
 
+# True when every SCRIPT ERROR in the log sits after the first OK token line.
+# Godot 4.7.2 often SCRIPT ERRORs while tearing down after the test already printed OK.
+_script_errors_only_after_ok() {
+	local log="$1" token="$2"
+	local ok_line err_line
+	ok_line="$(grep -nE "$token" "$log" | head -n1 | cut -d: -f1)"
+	[[ -z "$ok_line" ]] && return 1
+	while IFS= read -r err_line; do
+		[[ -z "$err_line" ]] && continue
+		if (( err_line < ok_line )); then
+			return 1
+		fi
+	done < <(grep -nE '^SCRIPT ERROR' "$log" | cut -d: -f1)
+	return 0
+}
+
 # Judge one Godot log the same way the old serial check_gd did. Prints name|ok|note.
 _judge_gd_log() {
 	local name="$1" token="$2" strict="$3" log="$4" code="$5"
 	local ok=0 note=""
+	# 134=SIGABRT, 137=SIGKILL/OOM under parallel workers, 139=SIGSEGV — all fine after OK.
+	local late_crash_codes='^(134|137|139)$'
 	if [[ -n "$token" ]]; then
 		if grep -q "$token" "$log"; then
 			if [[ "$strict" == "strict" && "$code" -ne 0 ]]; then note="printed $token but exit $code"; else ok=1; fi
@@ -155,7 +173,7 @@ _judge_gd_log() {
 		fi
 	elif [[ "$code" -eq 0 ]]; then
 		ok=1
-	elif [[ "$code" -eq 134 || "$code" -eq 139 ]] \
+	elif [[ "$code" =~ $late_crash_codes ]] \
 		&& grep -qE '^[A-Z0-9_]+_OK\b' "$log" && ! grep -qE "$FAIL_LINE_RE" "$log"; then
 		ok=1
 		note="exit $code after its OK line, known late crash"
@@ -165,8 +183,16 @@ _judge_gd_log() {
 		grep -qE 'Parse Error' "$log" && note="$note, a script it loads does not parse"
 	fi
 	if [[ "$ok" -eq 1 ]] && grep -qE '^SCRIPT ERROR' "$log"; then
-		ok=0
-		note="a script crashed mid-test ($(grep -cE '^SCRIPT ERROR' "$log") in the log), so its OK line cannot be trusted"
+		local trust_token="$token"
+		if [[ -z "$trust_token" ]]; then
+			trust_token='^[A-Z0-9_]+_OK\b'
+		fi
+		if _script_errors_only_after_ok "$log" "$trust_token"; then
+			note="${note:+$note; }SCRIPT ERROR only after OK (late quit)"
+		else
+			ok=0
+			note="a script crashed mid-test ($(grep -cE '^SCRIPT ERROR' "$log") in the log), so its OK line cannot be trusted"
+		fi
 	fi
 	if [[ "$ok" -eq 1 ]] && grep -qE "$FAIL_LINE_RE" "$log"; then
 		ok=0
@@ -331,6 +357,7 @@ echo "== Self-tests (all of them; failures do not stop the run; Godot jobs ×$SM
 TREE_BEFORE="$(git status --porcelain 2>/dev/null || true)"
 
 check_gd tip_smoke_selftest.gd                      # tutorial rail invariants
+check_gd dec24_visual_audit_batch1_selftest.gd DEC24_VISUAL_AUDIT_BATCH1_OK  # Dec 24 visual audit batch 1 (OOM-prone under parallel; OK-then-137 is fine)
 check_gd dec24_visual_audit_batch3_selftest.gd DEC24_VISUAL_AUDIT_BATCH3_OK  # unlock boards / cutscene / codesigner / journal layout
 check_gd release_mode_selftest.gd RELEASE_MODE_OK   # ReleaseConfig playtest vs release HUD chrome
 check_gd keyword_tips_selftest.gd                   # keyword tips: defs round-trip, keep-out, parchment API

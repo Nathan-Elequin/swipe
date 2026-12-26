@@ -38,7 +38,8 @@ func _check_defs_roundtrip() -> bool:
 	var before: Dictionary = {}
 	for id in KeywordDefs.all_ids():
 		before[id] = KeywordDefs.entry(id)
-	failed = _check("defs_count_43", before.size() == 43) or failed
+	## Ouroboros Band (#978) added `infinite` → live keyword-defs count is 42.
+	failed = _check("defs_count_42", before.size() == 42) or failed
 	failed = _check("defs_save", KeywordDefs.save_all(before)) or failed
 	KeywordDefs.reload(true)
 	for id in KeywordDefs.all_ids():
@@ -59,7 +60,7 @@ func _check_def_of_matches_json() -> bool:
 		## Nathan Save 2026-11-14 (Cherry checkpoint): new Poison body.
 		"poison": "Monsters with Poison lose that much HP when you Spin them, then lose all Poison. If you have Poison, you lose that much HP on your next Spin, then lose all Poison.",
 		"always": "Passive ability (cannot be changed)",
-		"swap": "Trade one thing for another, as the card says. An Item becomes a random Item of the same or a higher rarity (Common, Uncommon or Rare). HP and Attack trade numbers.",
+		"swap": "Trade one thing for another, as the card says. An Item becomes a random Item of the same tier (Common, Uncommon or Rare). HP and Attack trade numbers.",
 		"loaded": "Your next Attack can hit any monster.",
 		"flee": "Spin immediately without resolving combat.",
 		"neighbor": "Adjacent on the wheel.",

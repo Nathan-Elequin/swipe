@@ -4479,6 +4479,15 @@ func play_sai(old_n: int, new_n: int) -> void:
 		return
 	if _sai_busy or old_n == new_n:
 		return
+	## Detached / not-in-tree cards (headless fuse helpers) skip juice timers.
+	## Godot 4.7.2 ERROR-logs get_tree() when detached — gate with is_inside_tree().
+	if not is_inside_tree():
+		set_sai_static(new_n == 4)
+		return
+	var tree := get_tree()
+	if tree == null:
+		set_sai_static(new_n == 4)
+		return
 	_sai_busy = true
 	clip_contents = false
 	_ensure_sai_fx()
@@ -4493,7 +4502,7 @@ func play_sai(old_n: int, new_n: int) -> void:
 	# R2-B #89: ghost blade copies slide apart/together. RM: frames only.
 	if not JUICE.reduce_motion_on(self):
 		_play_sai_ghosts(splitting)
-	await get_tree().create_timer(0.12).timeout
+	await tree.create_timer(0.12).timeout
 	if not is_instance_valid(self):
 		return
 	if _pending_live != "":
@@ -4502,16 +4511,26 @@ func play_sai(old_n: int, new_n: int) -> void:
 		_sai_busy = false
 		set_live(nxt, "", _playable)
 		_sai_busy = true
-	await get_tree().create_timer(0.24).timeout
+	if not is_inside_tree():
+		_sai_busy = false
+		set_sai_static(new_n == 4)
+		return
+	tree = get_tree()
+	if tree == null:
+		_sai_busy = false
+		set_sai_static(new_n == 4)
+		return
+	await tree.create_timer(0.24).timeout
 	if not is_instance_valid(self):
 		return
 	_sai_busy = false
 	set_sai_static(new_n == 4)
-	if not JUICE.reduce_motion_on(self) and _icon != null:
+	if is_inside_tree() and not JUICE.reduce_motion_on(self) and _icon != null:
 		var glint := create_tween()
 		_icon.modulate = Color(1.5, 1.5, 1.5, 1.0)
 		glint.tween_property(_icon, "modulate", Color.WHITE, 0.1)
-	bounce()
+	if is_inside_tree():
+		bounce()
 
 
 func _play_sai_ghosts(splitting: bool) -> void:

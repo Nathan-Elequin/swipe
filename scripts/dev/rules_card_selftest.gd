@@ -57,11 +57,13 @@ func _unit() -> void:
 		if str(rows[i - 1][0]).naturalnocasecmp_to(str(rows[i][0])) > 0:
 			sorted_ok = false
 	_check("keywords are A to Z", sorted_ok)
+	## Ban "Tier" as a progression label. Keyword *bodies* may say "tier" for
+	## Common / Uncommon / Rare (live Swap def) — only titles stay clean.
 	var tier := RegEx.create_from_string("(?i)\\btier\\b")
 	for ln in lines:
 		_check("no Tier in the basics: " + ln.left(30), tier.search(ln) == null)
 	for row in rows:
-		_check("no Tier in keyword " + str(row[2]), tier.search("%s %s" % [row[0], row[1]]) == null)
+		_check("no Tier in keyword title " + str(row[2]), tier.search(str(row[0])) == null)
 	_check("the drawer is compact (%.0f)" % CARD.DRAWER_W, CARD.DRAWER_W >= 320.0 and CARD.DRAWER_W <= 480.0)
 	for token in ["marble", "curse", "toll"]:
 		_check("token chips know " + token, CARD.TOKEN_CARDS.has(token))
@@ -153,18 +155,19 @@ func _in_game() -> void:
 	var close_btn: Button = card.get("_btn_close")
 	var foot: Control = card.find_child("CloseFooter", true, false) as Control
 	_check("Close footer present", foot != null and close_btn != null and close_btn.get_parent() == foot)
-	var spin_rtl: RichTextLabel = null
+	## Reuse a fresh name — `spin_rtl` is already declared above for Option B ink checks.
+	var spin_row_rtl: RichTextLabel = null
 	var kw_box: Control = card.get("_kw_box")
 	if kw_box != null:
 		for n in kw_box.find_children("*", "RichTextLabel", true, false):
 			var rtl: RichTextLabel = n as RichTextLabel
 			if rtl != null and str(rtl.get_parsed_text()).findn("Spin") >= 0:
-				spin_rtl = rtl
+				spin_row_rtl = rtl
 				break
-	_check("Spin row present for Close clearance", spin_rtl != null)
-	if spin_rtl != null and close_btn != null:
+	_check("Spin row present for Close clearance", spin_row_rtl != null)
+	if spin_row_rtl != null and close_btn != null:
 		_check("Close does not cover Spin",
-			not spin_rtl.get_global_rect().intersects(close_btn.get_global_rect()))
+			not spin_row_rtl.get_global_rect().intersects(close_btn.get_global_rect()))
 	card.close_card()
 	await process_frame
 	_check("the game goes back to how it was", paused == was_paused)

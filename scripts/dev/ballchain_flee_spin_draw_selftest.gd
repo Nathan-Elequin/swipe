@@ -64,12 +64,12 @@ func _contracts() -> bool:
 		src.find('"flare_gun":') >= 0
 		and src.find(', "", "", "", "draw")') >= 0
 	) or failed
+	## Live gate is its own `if kind == "chain_flee":` arm (any living monster HP > 0).
+	## Do not pin the shared mark-kind or-chain — that line still moves when new picks land.
 	failed = _check(
 		failed,
 		"living_any_monster_gate",
-		src.find("## Wave 2 Flare Gun: any living monster.") >= 0
-		and src.find('or kind == "atk_pick_n" or kind == "chain_flee":') >= 0
-		and src.find('if kind == "chain_flee":') >= 0
+		_chain_flee_living_gate_ok(src)
 	) or failed
 
 	var cat: Dictionary = _load_json("res://data/catalog.json")
@@ -127,6 +127,19 @@ func _consume_and_cancel_contracts() -> bool:
 		and src.find('kind == "chain_flee"', use_arm - 800) >= 0
 	) or failed
 	return failed
+
+
+func _chain_flee_living_gate_ok(src: String) -> bool:
+	## Prefer the Wave 2 comment + immediate living-HP check under `if kind == "chain_flee":`.
+	var comment_i: int = src.find("## Wave 2 Flare Gun: any living monster.")
+	if comment_i < 0:
+		return false
+	var arm_i: int = src.rfind('if kind == "chain_flee":', comment_i)
+	if arm_i < 0:
+		return false
+	var window: String = src.substr(arm_i, mini(220, src.length() - arm_i))
+	return window.find('if kind == "chain_flee":') >= 0 \
+		and window.find("int(wheel[index].get(\"hp\", 0)) > 0") >= 0
 
 
 func _apply_block_contains(src: String, needle: String) -> bool:
