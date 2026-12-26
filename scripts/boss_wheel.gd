@@ -284,6 +284,8 @@ var _scale_note: Dictionary = {}
 var _ability_avoids: Array = []
 var hub_poison: int = 0
 var hub_poison_locked: bool = false
+## Hub Poison badge pop scale (1.0 idle). Popped by hub_poison_badge_gain.
+var _hub_poison_scale: float = 1.0
 ## The line under the Poison drop ("Next Spin: -3 HP"), kept until the numbers change.
 var _poison_cap_key: String = ""
 var _poison_cap: String = ""
@@ -754,6 +756,8 @@ func _heart_arc_global_rect() -> Rect2:
 
 
 func _draw_hub_poison_badge(font: Font, dim: float) -> void:
+	if hub_poison <= 0 and _hub_poison_scale <= 1.01:
+		return
 	if hub_poison <= 0:
 		return
 	_ensure_poison_drip()
@@ -763,7 +767,8 @@ func _draw_hub_poison_badge(font: Font, dim: float) -> void:
 		anchor = pts[int(pts.size() / 2)] + Vector2(54, 0)
 	var bob: float = 0.0 if hub_poison_locked else (2.0 * sin(_glow_t * 4.0))
 	anchor.y += bob
-	var sz := Vector2(40, 40)
+	var sc: float = maxf(0.01, _hub_poison_scale)
+	var sz := Vector2(40, 40) * sc
 	# PixelLab drip/burst art already has its purple ramp — draw unmodulated.
 	var art_col := Color(1, 1, 1, dim)
 	var legacy_col := Color("7dba7d", dim)
@@ -773,17 +778,17 @@ func _draw_hub_poison_badge(font: Font, dim: float) -> void:
 		drip_tex = _poison_drip[fi]
 	if drip_tex != null:
 		var ink := Color("100e0c", dim)
-		var rim: Vector2 = sz + Vector2(4, 4)
+		var rim: Vector2 = sz + Vector2(4, 4) * sc
 		draw_texture_rect(drip_tex, Rect2(anchor - rim * 0.5, rim), false, ink)
 		draw_texture_rect(drip_tex, Rect2(anchor - sz * 0.5, sz), false, art_col)
 	else:
 		var tex: Texture2D = _poison_tex()
 		if tex != null:
-			draw_texture_rect(tex, Rect2(anchor - Vector2(12, 12), Vector2(24, 24)), false, Color("100e0c", dim))
-			draw_texture_rect(tex, Rect2(anchor - Vector2(10, 10), Vector2(20, 20)), false, legacy_col)
+			draw_texture_rect(tex, Rect2(anchor - Vector2(12, 12) * sc, Vector2(24, 24) * sc), false, Color("100e0c", dim))
+			draw_texture_rect(tex, Rect2(anchor - Vector2(10, 10) * sc, Vector2(20, 20) * sc), false, legacy_col)
 		else:
-			draw_circle(anchor, 8.0, Color("100e0c", dim))
-			draw_circle(anchor, 6.0, legacy_col)
+			draw_circle(anchor, 8.0 * sc, Color("100e0c", dim))
+			draw_circle(anchor, 6.0 * sc, legacy_col)
 	_draw_bold_num(font, anchor, str(hub_poison), 14, Color("d8f0d0", dim))
 	if hub_poison_locked and _poison_lock_tex != null:
 		draw_texture_rect(_poison_lock_tex, Rect2(anchor + Vector2(10, 8), Vector2(12, 12)), false, Color(1, 1, 1, dim))
@@ -4169,8 +4174,8 @@ func set_facing_for_bonds(index: int) -> void:
 
 
 func poison_badge_gain(index: int, loud: bool = false) -> void:
-	var peak: float = 2.05 if loud else 1.2
-	var dur: float = 0.28 if loud else 0.10
+	var peak: float = 2.05 if loud else 1.35
+	var dur: float = 0.28 if loud else 0.14
 	_poison_badge_scale[index] = peak
 	queue_redraw()
 	var tw := create_tween()
@@ -4184,6 +4189,22 @@ func poison_badge_gain(index: int, loud: bool = false) -> void:
 	)
 
 
+func hub_poison_badge_gain(amount: int = 1) -> void:
+	## Crisp hub Poison badge pop when the player gains Poison.
+	var peak: float = 1.85 if amount >= 2 else 1.55
+	_hub_poison_scale = peak
+	queue_redraw()
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			_hub_poison_scale = v
+			queue_redraw(),
+		peak,
+		1.0,
+		0.18
+	)
+
+
 func poison_badge_clear(index: int) -> void:
 	_poison_clear_t[index] = 1.0
 	queue_redraw()
@@ -4194,7 +4215,7 @@ func poison_badge_clear(index: int) -> void:
 			queue_redraw(),
 		1.0,
 		0.0,
-		0.12
+		0.18
 	)
 
 

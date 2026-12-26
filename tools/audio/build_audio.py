@@ -67,6 +67,8 @@ add("player_oof_a", "sfx", L("synth", "gob_oof_a.wav"))
 add("player_oof_b", "sfx", L("synth", "gob_oof_b.wav"))
 add("status_petrify", "sfx", L("impact", "impactMining_001.ogg", 0, 0.8))
 add("status_poison", "sfx", L("synth", "status_poison.wav"))
+# status_poison_apply / status_poison_tick / status_poison_clear are drop-ins from
+# tools/audio/make_poison_sfx.py (not rebuilt here — same pattern as freeze/thaw).
 add("status_hypnotize", "sfx", L("synth", "status_hypnotize.wav"))
 add("status_silence", "sfx", L("impact", "impactBell_heavy_004.ogg", 0, 1.1), lowpass=900, maxlen=0.6)
 add("mon_leech_pulse", "sfx", L("synth", "mon_leech_pulse.wav"))
