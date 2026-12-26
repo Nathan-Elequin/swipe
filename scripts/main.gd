@@ -1009,6 +1009,9 @@ var _cube_curse_suppress_copy: bool = false
 var _skip_cube_curse_grow: bool = false
 ## Non-reentrant copy depth (Discard/Transform → grant copy).
 var _cube_curse_copy_depth: int = 0
+## After Cube jumps to hotbar, nested hole-fill already ran seating + pick-2 for the
+## replacement. Outer `_fill_delve_hole` must not offer a second pick for that seat.
+var _cube_leave_skip_loot_at: int = -1
 var _flee_random_spin: bool = false
 var _spin_land_uid: int = -1
 ## Flare Gun: after Flee+Spin lands on the selected Neighbor, Draw one Item once.
@@ -9476,6 +9479,11 @@ func _fill_delve_hole(i: int) -> void:
 	## Hole-fill already seated them from the deck; skip the pick-2 loot draft.
 	var arriver_id: String = str(arriver.get("card_id", ""))
 	if BucketRules.is_token(monsters_by_id.get(arriver_id, {})):
+		_deck_draw_fx_armed_pick = false
+		return
+	## Cube leave already ran this seat's full seating + pick-2 via nested fill.
+	if i == _cube_leave_skip_loot_at:
+		_cube_leave_skip_loot_at = -1
 		_deck_draw_fx_armed_pick = false
 		return
 	## Headless / Logic QA: seat the monster; skip the pick-2 wait so combat
@@ -18125,6 +18133,7 @@ func _undo_invalidate_inflight() -> void:
 	_cube_enter_cleanup_fx()
 	_cube_enter_mouth = Vector2.ZERO
 	_cube_enter_speech_on = false
+	_cube_leave_skip_loot_at = -1
 	_item_hold = false
 	_queued_click_uid = -1
 	_beggar_hold = false
@@ -35056,7 +35065,8 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 		_log("on_place", "Gelatinous Cube silenced")
 		return
 	## One-shot Enter: Phantom-style slash → high leap into hotbar → thud + speech.
-	## Not a Defeat — do not use `_delve_vacate` / loot draft (that stuck soup_pot in phase draft).
+	## Not a Defeat — do not use `_delve_vacate` (no beaten / mobs_defeated bookkeeping).
+	## After the leap, open a normal delve hole so the replacement gets seating + pick-2.
 	var from: Vector2 = _cube_enter_origin(index)
 	var look_snap: Dictionary = m.duplicate(true)
 	m["cube_entered"] = true
@@ -35079,6 +35089,7 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 			wheel_view.selected_index = -1
 			wheel_view.facing_index = -1
 	## Leave the seat as the leap begins so the Cube visibly vacates the wheel / deck.
+	## Keep it a plain empty until after the leap so mid-FX hole flush cannot steal it.
 	wheel[seat] = {"kind": "empty", "slot": slot}
 	_sync_wheel_stats()
 	if play_fx:
@@ -35116,20 +35127,20 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 		_hotbar_sig = ""
 		_refresh()
 		_cube_enter_cleanup_fx()
-	## Quiet leave refill: (in delve) pull the next deck monster with starter seating.
-	if in_delve and not delve_deck.is_empty() and not _brick_blocks_entry():
-		var raw: Variant = delve_deck.pop_front()
-		var nid: String = _deck_card_id(raw)
-		if dungeon_deck_ui and not dungeon_deck_ui.is_busy():
-			dungeon_deck_ui.set_count(delve_deck.size())
-		if nid != "":
-			await _seat_opener(seat, nid, "starter")
-			if typeof(raw) == TYPE_DICTIONARY:
-				_apply_deck_scars(seat, raw)
-			if wheel_view and not _phantom_hold_enter:
-				_stamp_atk_variants()
-				wheel_view.set_slices(wheel, facing_index if facing_index >= 0 else -1, "none")
-				wheel_view.pulse_arrive(seat)
+	## Replacement seating: same delve hole fill as a normal Defeat refill (pick-2 + On-Seat).
+	if in_delve and seat >= 0 and seat < wheel.size() and str(wheel[seat].get("kind", "")) == "empty":
+		_hole_serial += 1
+		wheel[seat] = {
+			"kind": "empty",
+			"slot": slot,
+			"delve_hole": true,
+			"mimic_gift": false,
+			"hole_id": _hole_serial,
+		}
+		await _fill_delve_hole(seat)
+		## Always arm: even if the hole collapsed (empty deck), an outer `_fill_delve_hole`
+		## that seated this Cube must not continue into a second pick on a shifted seat.
+		_cube_leave_skip_loot_at = seat
 	if _monsters_left() == 0:
 		if await _try_release_bag():
 			_refresh()
