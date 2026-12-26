@@ -3095,10 +3095,10 @@
 			"card_color": "defeat",
 			"count": 1,
 			"defined": "Per-card counter blood_bank_n starts at 0 when gained and resets to 0 at the start of each new dungeon. Whenever the player loses actual HP (lost > 0), every Blood Bank in hand increments blood_bank_n by lost — including while Frozen. Frozen only blocks playing. On Use: if facing enemy HP < blood_bank_n, standard Defeat & Discard via _begin_slay (Phoenix, Wick, Toll, Blood Diamond Immune, Lich Keep). Homunculus does not scale the threshold or the increment. Copies (Echo Bell / Infinite / Recycler) and Undo preserve blood_bank_n.",
-			"exceptions": "2026-12-26 locked Blood Bank. Art PNG via Pixel pipeline (not in this PR).",
+			"exceptions": "2026-12-26 locked Blood Bank. Pixel PNG wired at assets/dungeon/items/blood_bank.png.",
 			"explainer": "Starts at 0. Grows by the HP you lose. Defeat if their HP is less than this number.",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": false,
 				"hide": false
 			},
@@ -3131,7 +3131,7 @@
 			"log_hint": "Defeat if HP < lost-HP bank",
 			"mode_pool": "all",
 			"name": "Blood Bank",
-			"notes": "Pool 2 T2 Cheese Defeat. Art: assets/dungeon/items/blood_bank.png lands via Pixel/Mint; guard until then.",
+			"notes": "Pool 2 T2 Cheese Defeat. Pixel art wired at assets/dungeon/items/blood_bank.png.",
 			"ops": {
 				"kind": "defeat_lost_hp"
 			},

@@ -11,7 +11,7 @@ entry: F5 playtest hub → Brand New / Middle Progress → enter a dungeon fight
 
 # Blood Bank item
 
-New Pool 2 T2 Defeat item: bank of HP you've lost; Defeat when facing HP is strictly less than the bank. Pixel PNG may still be landing (`assets/dungeon/items/blood_bank.png`); until then the droplet icon fallback is fine.
+New Pool 2 T2 Defeat item: bank of HP you've lost; Defeat when facing HP is strictly less than the bank. Pixel PNG is wired at `assets/dungeon/items/blood_bank.png`.
 
 ## What to verify
 

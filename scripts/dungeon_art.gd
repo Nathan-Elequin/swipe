@@ -271,7 +271,6 @@ const ITEM_PNG := {
 	"polymorph": "res://assets/dungeon/items/polymorph.png",
 	"stone_wall": "res://assets/dungeon/items/stone_wall.png",
 	"blood_chalice": "res://assets/dungeon/items/blood_chalice.png",
-	## Pixel/Mint lands blood_bank.png; _load_tex returns null until then (icon SVG fallback).
 	"blood_bank": "res://assets/dungeon/items/blood_bank.png",
 	"chakram": "res://assets/dungeon/items/chakram.png",
 	"fairy_in_a_bottle": "res://assets/dungeon/items/fairy_in_a_bottle.png",

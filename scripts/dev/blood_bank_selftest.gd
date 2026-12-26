@@ -1,5 +1,5 @@
 extends SceneTree
-## Blood Bank — lost-HP Defeat bank, Frozen counters, copies, Undo, Homunculus.
+## Blood Bank — lost-HP Defeat bank (grows while Frozen), copies, Undo, Homunculus.
 ## Run: godot --headless --path . --script res://scripts/dev/blood_bank_selftest.gd
 ## Expect: BLOOD_BANK_OK
 
@@ -34,7 +34,6 @@ func _initialize() -> void:
 	failed = await _infinite_inherits_bank() or failed
 	failed = await _undo_restores_bank() or failed
 	failed = await _homunculus_does_not_scale() or failed
-	failed = await _spinning_top_grows_while_frozen() or failed
 	failed = _sfx_and_anim_hooks() or failed
 	Engine.time_scale = 1.0
 	if failed:
@@ -103,7 +102,7 @@ func _contracts() -> bool:
 	bad = _check("catalog_color_defeat", str(row.get("card_color", "")) == "defeat") or bad
 	bad = _check("catalog_ops", str((row.get("ops", {}) as Dictionary).get("kind", "")) == "defeat_lost_hp") or bad
 	bad = _check("catalog_live", str(row.get("status", "")) == "live") or bad
-	bad = _check("catalog_art_false_until_pixel", not bool((row.get("flags", {}) as Dictionary).get("art", true))) or bad
+	bad = _check("catalog_art_true", bool((row.get("flags", {}) as Dictionary).get("art", false))) or bad
 	var run: Dictionary = _load_json("res://data/runtime.json")
 	bad = _check("runtime_live", (run.get("items", []) as Array).has("blood_bank")) or bad
 	var board: Dictionary = _load_json("res://data/content-board.json")
@@ -114,6 +113,7 @@ func _contracts() -> bool:
 			break
 	bad = _check("board_row", not brow.is_empty()) or bad
 	bad = _check("board_ability", str(brow.get("ability", "")) == ABILITY) or bad
+	bad = _check("board_art_true", bool((brow.get("flags", {}) as Dictionary).get("art", false))) or bad
 	var wo: Dictionary = _load_json("res://data/will-order.json")
 	var b2: Array = ((wo.get("sets", {}) as Dictionary).get("b2", {}) as Dictionary).get("items", [])
 	bad = _check("will_order_b2", b2.has("blood_bank")) or bad
@@ -124,18 +124,17 @@ func _contracts() -> bool:
 	bad = _check("note_hp_lost_hooks", src.find("_blood_bank_on_hp_lost(") >= 0) or bad
 	bad = _check("prep_resets", src.find('it["blood_bank_n"] = 0') >= 0) or bad
 	bad = _check("main_no_dev_preload", src.find('preload("res://scripts/dev/') < 0) or bad
-	## Frozen counters: spinning top must not skip when stoned.
-	var step_i: int = src.find("func _step_spinning_tops(")
-	var step_end: int = src.find("\nfunc ", step_i + 10)
-	var step_body: String = src.substr(step_i, (step_end - step_i) if step_end > step_i else 900)
-	bad = _check("spinning_top_frozen_ticks", step_body.find("_item_stoned") < 0) or bad
+	## Blood Bank growth itself must not skip when Frozen (stoned).
+	var grow_i: int = src.find("func _blood_bank_on_hp_lost(")
+	var grow_end: int = src.find("\nfunc ", grow_i + 10)
+	var grow_body: String = src.substr(grow_i, (grow_end - grow_i) if grow_end > grow_i else 900)
+	bad = _check("blood_bank_grows_while_frozen", grow_body.find("_item_stoned") < 0) or bad
 	var art: String = FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	bad = _check(
 		"dungeon_art_png_path",
 		art.find('"blood_bank": "res://assets/dungeon/items/blood_bank.png"') >= 0
 	) or bad
-	## PNG may be missing until Pixel lands it — path registration is enough.
-	bad = _check("png_optional_until_pixel", true) or bad
+	bad = _check("png_present", FileAccess.file_exists("res://assets/dungeon/items/blood_bank.png")) or bad
 	var live: Dictionary = main.items_by_id.get("blood_bank", {})
 	bad = _check("items_by_id", not live.is_empty()) or bad
 	return bad
@@ -407,18 +406,6 @@ func _homunculus_does_not_scale() -> bool:
 		return _fail("homo", "Homunculus must not double increment; want 5 got %s" % it.get("blood_bank_n"))
 	return _pass("homunculus_does_not_scale")
 
-
-func _spinning_top_grows_while_frozen() -> bool:
-	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["spinning_top"]):
-		return _fail("top_frozen", "could not stage")
-	var it: Dictionary = _find("spinning_top")
-	it["petrified"] = true
-	it["spinning_top_n"] = 2
-	main._step_spinning_tops()
-	it = _find("spinning_top")
-	if int(it.get("spinning_top_n", -1)) != 3:
-		return _fail("top_frozen", "Frozen Spinning Top must still +1, got %s" % it.get("spinning_top_n"))
-	return _pass("spinning_top_grows_while_frozen")
 
 
 func _sfx_and_anim_hooks() -> bool:

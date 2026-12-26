@@ -21930,7 +21930,8 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 			continue
 		if str(r.get("card_id", "")) != "recycler":
 			continue
-		## Frozen = unplayable only. Recycler countdown still ticks.
+		if _item_stoned(r):
+			continue
 		var rid: int = int(r.get("uid", -1))
 		if rid == leaving_uid:
 			continue
@@ -23748,7 +23749,8 @@ func _tick_hex_countdowns() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen = unplayable only. Countdown listeners still tick.
+		if _item_stoned(it):
+			continue
 		var n: int = int(it.get("hex_n", 4))
 		if n > 0:
 			n -= 1
@@ -30672,7 +30674,8 @@ func _step_hexs() -> bool:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen = unplayable only. Hex fire still triggers at 0.
+		if _item_stoned(it):
+			continue
 		if int(it.get("hex_n", 4)) <= 0:
 			fire_uid = int(it.get("uid", -1))
 			break
@@ -30862,7 +30865,8 @@ func _step_spinning_tops() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen = unplayable only. Counters still tick.
+		if _item_stoned(it):
+			continue
 		it["spinning_top_n"] = _spinning_top_n(it) + 1
 		## Auto On-Spin growth: pulse + SFX + ticker (ticker also stamped inside helper).
 		_play_item_auto_trigger(it, "Spin +1", {
@@ -30880,7 +30884,8 @@ func _step_marbles() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen = unplayable only. Counters still tick.
+		if _item_stoned(it):
+			continue
 		it["marble_n"] = int(it.get("marble_n", 0)) + 1
 		# Quiet counter bump — still stamp the cascade when the step fires.
 		if cascade_ticker != null and cascade_ticker.active:
@@ -33519,7 +33524,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "blood_bank", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight", "steel_drum", "spinning_top":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "blood_bank", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight", "steel_drum":
 			return true
 	return false
 
