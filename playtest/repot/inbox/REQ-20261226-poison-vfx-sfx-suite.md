@@ -2,7 +2,7 @@
 id: REQ-20261226-poison-vfx-sfx-suite
 status: open
 priority: high
-tip_sha: 65d91273d
+tip_sha: d4b576067
 branch: cursor/poison-vfx-sfx-suite-4010
 created: 2026-12-26T03:45:00Z
 created_by: cloud-agent
