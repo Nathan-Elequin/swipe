@@ -180,6 +180,7 @@ func _marks_on_spin() -> int:
 
 
 func _skips_frozen_band_and_target() -> int:
+	## Frozen Band still fires On Spin. Frozen targets stay ineligible for Infinite.
 	if not lib.stage(["goblin"], "goblin", ["ouroboros_band", "shield", "arrow_head"]):
 		return _fail("frozen: stage")
 	lib.set_face(4, 1)
@@ -187,12 +188,20 @@ func _skips_frozen_band_and_target() -> int:
 	band["petrified"] = true
 	if not await lib.run(func() -> void: await main._apply_ouroboros_on_spin()):
 		return _fail("frozen: band spin stuck")
-	if not _infinite_items().is_empty():
-		return _fail("frozen: Frozen Band should not mark")
+	var inf_band: Array = _infinite_items()
+	if inf_band.is_empty():
+		return _fail("frozen: Frozen Band should still mark")
+	## Clear Infinite marks, thaw Band, freeze shield — only arrow_head eligible.
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		it["infinite"] = false
+		it["infinite_band_uid"] = -1
+	band = _hand("ouroboros_band")
 	band["petrified"] = false
+	band["ouroboros_last_id"] = ""
 	var shield: Dictionary = _hand("shield")
 	shield["petrified"] = true
-	## Only arrow_head eligible.
 	if not await lib.run(func() -> void: await main._apply_ouroboros_on_spin()):
 		return _fail("frozen: target spin stuck")
 	var inf: Array = _infinite_items()
