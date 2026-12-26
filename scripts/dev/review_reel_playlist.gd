@@ -150,7 +150,7 @@ const STOPS := [
 	{
 		"id": "compass_rail",
 		"title": "Compass Rail Run Tracker",
-		"look": "Top of the rest room: the dark-oak and brass rail with the five area icons centered. R makes Sprout hop from the area just cleared to the next one.",
+		"look": "Top-left of the rest room: the dark-oak and brass rail with the five area icons in a row. R makes Sprout hop from the area just cleared to the next one.",
 		"scene": "rest",
 		"areas": AREAS,
 		"here": 0,
