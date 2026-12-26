@@ -19479,7 +19479,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = false
 			it["keep_after"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), true)
+			await _leave_after_item_use(it, true)
 			_refresh()
 			return
 		"shield_alt":
@@ -19492,7 +19492,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 					_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [sn, wheel[facing_index]["hp"]])
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				if shield_ended:
 					return
 				_sync_wheel_stats()
@@ -19619,7 +19619,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				if await _bleed(1):
 					it["spent"] = true
 					await _count_item_use()
-					_toss_item(int(it["uid"]), false)
+					await _leave_after_item_use(it, false)
 					return
 		"atk_move":
 			var mv_dir: int = _shuriken_dir_of(it)
@@ -19640,7 +19640,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			it["keep_after"] = false
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			## Shuriken Move counts for Crab even if the Attack ends the fight.
 			await _flush_crab_move_tax()
 			if move_ended:
@@ -19662,7 +19662,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				it["spent"] = true
 				it["keep_after"] = hp > 0
 				await _count_item_use()
-				_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
+				await _leave_after_item_use(it, bool(it.get("keep_after", false)))
 				return
 			_log("on_item_use", str(it["name"]))
 			var live_hp: int = int(wheel[facing_index].get("hp", 0)) if facing_index >= 0 and facing_index < wheel.size() else 0
@@ -19670,7 +19670,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			if live_hp <= 0:
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				_sync_wheel_stats()
 				if facing_index >= 0 and not _wick_waiting(facing_index):
 					await _begin_slay()
@@ -19680,7 +19680,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 					await _maybe_slay_down(last_atk_index)
 			it["keep_after"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), true)
+			await _leave_after_item_use(it, true)
 			if last_atk_index == facing_index or _sling_aim < 0:
 				_pending_item_flee = true
 			return
@@ -19699,7 +19699,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			it["keep_after"] = false
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			if hp <= 0:
 				return
 			## Distinct Flee beat after the Heal (item.use.hammock already fired on announce).
@@ -19734,7 +19734,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			it["keep_after"] = false
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
 				await _begin_slay()
 				return
@@ -19765,7 +19765,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			it["keep_after"] = false
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0 and not _wick_waiting(facing_index):
 				await _begin_slay()
 				return
@@ -19792,7 +19792,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var keep_echo: bool = str(it.get("card_id", "")) != "echo_bell"
 			it["keep_after"] = keep_echo
 			await _count_item_use()
-			_toss_item(int(it["uid"]), keep_echo)
+			await _leave_after_item_use(it, keep_echo)
 			var fled: bool = await _flee_spin()
 			if not fled:
 				_drink_hp_due = false
@@ -19834,7 +19834,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			it["keep_after"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), true)
+			await _leave_after_item_use(it, true)
 			if await _bleed(1):
 				return
 			await _flee_spin()
@@ -19872,7 +19872,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 					if str(it.get("card_id", "")) == "echo_bell":
 						it["keep_after"] = false
 					await _count_item_use()
-					_toss_item(int(it["uid"]), false)
+					await _leave_after_item_use(it, false)
 					return
 			elif atk_ended:
 				it["spent"] = true
@@ -19881,20 +19881,20 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				if str(it.get("card_id", "")) == "echo_bell":
 					it["keep_after"] = false
 				await _count_item_use()
-				_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
+				await _leave_after_item_use(it, bool(it.get("keep_after", false)))
 				return
 			if atk_ended:
 				it["spent"] = true
 				if str(it.get("card_id", "")) == "echo_bell":
 					it["keep_after"] = false
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 		"atk_cleave":
 			if await _apply_cleave(int(ops.get("n", 2)), _item_card_global(int(it.get("uid", -1)))):
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 			_log("on_item_use", str(it["name"]))
 		"atk_opposite":
@@ -19908,14 +19908,14 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if await _deal_atk_at(opp, n4):
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 			_log("on_item_use", str(it["name"]))
 			if last_atk_line != "":
 				_log("atk", last_atk_line)
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			_sync_wheel_stats()
 			var bow_at: int = last_atk_index if last_atk_index >= 0 else opp
 			if bow_at >= 0 and bow_at < wheel.size() and int(wheel[bow_at].get("hp", 0)) <= 0:
@@ -19939,7 +19939,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 							it["spent"] = true
 							it["keep_after"] = bool(extra["keep"]) if extra.has("keep") else ITEM_RECIPE.keeps(ops)
 							await _count_item_use()
-							_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
+							await _leave_after_item_use(it, bool(it.get("keep_after", false)))
 							return
 						_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [step_n, wheel[facing_index]["hp"]])
 					"block":
@@ -19951,7 +19951,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 						## Last step by rule: the item leaves the hand first to make room.
 						it["spent"] = true
 						await _count_item_use()
-						_toss_item(int(it["uid"]), false)
+						await _leave_after_item_use(it, false)
 						for _d in step_n:
 							await _draw_unseen_item()
 						_undo_no_rewind = true
@@ -19975,7 +19975,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			await _count_item_use()
 			await _draw_unseen_item()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			_undo_no_rewind = true
 			return
 		"heal_kills":
@@ -19991,7 +19991,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			await _apply_egg_hurt(egg_atk)
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			return
 		"blk_siphon":
 			var n: int = _homunculus_scale(it, int(it.get("siphon_blk", 0)))
@@ -20036,7 +20036,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			facing_index = -1
 			blk = 0
 			pending_mark.clear()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			_discard_spent_items()
 			_sync_wheel_stats()
 			phase = "ready"
@@ -20142,7 +20142,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			it["keep_after"] = false
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 		"blood_pact":
 			_log("on_item_use", str(it["name"]))
 			if facing_index >= 0 and facing_index < wheel.size():
@@ -20150,12 +20150,12 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if await _bleed(int(ops.get("n", 2))):
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				await _maybe_slay_down(facing_index)
 				return
 		"blk_last":
@@ -20211,7 +20211,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if bola_ended:
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 			if facing_index >= 0 and facing_index < wheel.size() and hp > 0 and phase == "fighting":
 				var after: Dictionary = wheel[facing_index]
@@ -20241,7 +20241,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				it["keep_after"] = false
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
+			await _leave_after_item_use(it, bool(it.get("keep_after", false)))
 			if chain_ended:
 				return
 			_sync_wheel_stats()
@@ -20252,7 +20252,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if await _deal_atk(bead_n):
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 			_log("on_item_use", str(it["name"]))
 			_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [bead_n, wheel[facing_index]["hp"]])
@@ -20273,7 +20273,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var old_ended: bool = await _apply_cleaver_until(cleaver_n, int(ops.get("cap", 10)))
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			if old_ended:
 				return
 			_sync_wheel_stats()
@@ -20287,7 +20287,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var cleave_ended: bool = await _apply_cleaver_until(cleave_n, cleave_cap)
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			if cleave_ended:
 				return
 			_sync_wheel_stats()
@@ -20302,7 +20302,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var wreck_ended: bool = await _apply_wrecking_ball(wreck_n, wreck_cap)
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			if wreck_ended:
 				return
 			_sync_wheel_stats()
@@ -20320,7 +20320,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				_log("atk", last_atk_line if last_atk_line != "" else "%s  →  enemy HP %s" % [crow_n, wheel[facing_index]["hp"]])
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			if crow_ended:
 				return
 			if crow_kill:
@@ -20369,7 +20369,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("on_resolve", "defeat")
 			# item.use.* already fired in _announce_item_use (replaces defeat.use).
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			await _begin_slay()
 			return
 		"skip_swing":
@@ -20395,7 +20395,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				if hp <= 0:
 					it["spent"] = true
 					await _count_item_use()
-					_toss_item(int(it["uid"]), false)
+					await _leave_after_item_use(it, false)
 					_player_down()
 					return
 				_log("on_resolve", "undying")
@@ -20409,20 +20409,20 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if hp <= 0:
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				_player_down()
 				return
 			# His Attack resolved (Mockery). Do not also Defeat him.
 			if phase != "fighting":
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 			it["spent"] = true
 			await _count_item_use()
 			# Heal while Fangs is still in the hotbar and the owner is still on the wheel.
 			await _present_player_heal(stored, it, false)
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			await _play_ended_visuals()
 			await _clear_after_fight(false)
 			## Must wait. A fire-and-forget Spin races the item unlock and can
@@ -20454,7 +20454,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("on_resolve", "defeat")
 			# item.use.* already fired in _announce_item_use (replaces defeat.use).
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			await _begin_slay()
 			return
 		"defeat_spins":
@@ -20483,7 +20483,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			await _count_item_use()
 			_log("on_item_use", str(it["name"]))
 			_log("on_resolve", "defeat")
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			await _begin_slay()
 			return
 		"orb":
@@ -20520,7 +20520,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it["name"]))
 			_log("on_resolve", "defeat")
 			# item.use.* already fired in _announce_item_use (replaces defeat.use).
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			await _begin_slay()
 			return
 		"heal_last_loss":
@@ -20544,7 +20544,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			it["spent"] = true
 			await _count_item_use()
 			_log("on_item_use", str(it["name"]))
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			_undo_no_rewind = true
 			await _apply_catapult()
 			return
@@ -20560,11 +20560,11 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if await _apply_napalm():
 				it["spent"] = true
 				await _count_item_use()
-				_toss_item(int(it["uid"]), false)
+				await _leave_after_item_use(it, false)
 				return
 			it["spent"] = true
 			await _count_item_use()
-			_toss_item(int(it["uid"]), false)
+			await _leave_after_item_use(it, false)
 			_sync_wheel_stats()
 			if facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
 				if not _wick_waiting(facing_index):
@@ -20632,10 +20632,6 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		_:
 			return
-	## Snapshot Infinite before spend/toss so the post-Use copy inherits live state.
-	var infinite_snap: Dictionary = {}
-	if bool(it.get("infinite", false)) and int(it.get("infinite_band_uid", -1)) >= 0:
-		infinite_snap = it.duplicate(true)
 	it["spent"] = true
 	# Stone Wall's leftover is a one-shot rule, not a live counter. Echo plays it too.
 	if _echo_played_id(it) == "stone_wall":
@@ -20652,28 +20648,25 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		it["keep_after"] = true
 	if str(it.get("card_id", "")) == "echo_bell":
 		it["keep_after"] = false
+	## Infinite (Nathan 2026-12-25): Used originals are Kept; mint path owns the unused copy.
+	if _item_is_infinite(it):
+		it["keep_after"] = true
 	var coin_bleed: int = int(it.get("_coin_bleed", 0))
 	if it.has("_coin_bleed"):
 		it.erase("_coin_bleed")
 	if coin_bleed > 0 and await _bleed(coin_bleed):
 		await _count_item_use()
-		_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
-		if not infinite_snap.is_empty():
-			_ouroboros_mint_infinite_copy(infinite_snap)
-			await _ouroboros_check_full_hand()
+		await _leave_after_item_use(it, bool(it.get("keep_after", false)))
 		return
 	await _count_item_use()
 	var kept_now: bool = bool(it.get("keep_after", false))
 	if kept_now:
-		_toss_item(int(it["uid"]), true)
+		await _leave_after_item_use(it, true)
 	elif kind == "heal_keep" or kind == "blk_even_keep":
-		_discard_from_hand(int(it["uid"]))
+		## Non-Infinite failed Keep → Discard. Infinite already forced Keep above.
+		await _discard_from_hand(int(it["uid"]))
 	else:
-		_toss_item(int(it["uid"]), false)
-	## Infinite: after normal Keep/Discard, mint a stateful copy that inherits Infinite.
-	if not infinite_snap.is_empty():
-		_ouroboros_mint_infinite_copy(infinite_snap)
-		await _ouroboros_check_full_hand()
+		await _leave_after_item_use(it, false)
 	_sync_wheel_stats()
 	await _slay_dead_after_watch()
 
@@ -22991,11 +22984,11 @@ func _lich_keep_defeat_item(it: Dictionary) -> void:
 	var echo: bool = str(it.get("card_id", "")) == "echo_bell"
 	it["keep_after"] = not echo
 	await _count_item_use()
-	if echo:
+	if echo and not _item_is_infinite(it):
 		_log("discard", str(it.get("name", "Echo Bell")))
 	else:
 		_log("keep", str(it.get("name", "?")))
-	_toss_item(int(it.get("uid", -1)), not echo)
+	await _leave_after_item_use(it, not echo)
 
 
 ## True when the 1 HP chip dropped them to 0.
@@ -27378,8 +27371,27 @@ func _apply_ouroboros_on_spin() -> void:
 			sfx.play("pluck", -9.0, 1.05)
 
 
+## After a successful Item Use: leave the seat (Keep or Discard). Infinite Use always
+## Keeps the Used original and mints an unused stateful copy (Nathan 2026-12-25).
+## Real Discard paths (Wastebasket, full-hand Band pop, Swap-out) call `_toss_item` /
+## `_discard_from_hand` directly and must not go through here.
+func _leave_after_item_use(it: Dictionary, keep: bool) -> void:
+	if it.is_empty() or int(it.get("uid", -1)) < 0:
+		return
+	var infinite_snap: Dictionary = {}
+	if _item_is_infinite(it):
+		## Snapshot post-effect state; copy is unused. Original stays Used + Kept.
+		infinite_snap = it.duplicate(true)
+		keep = true
+		it["keep_after"] = true
+	await _toss_item(int(it["uid"]), keep)
+	if not infinite_snap.is_empty():
+		_ouroboros_mint_infinite_copy(infinite_snap)
+		await _ouroboros_check_full_hand()
+
+
 func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
-	## Stateful copy that inherits Infinite + parent Band UID (Sai face, Homunculus, etc.).
+	## Stateful unused copy that inherits Infinite + parent Band UID (Sai face, Homunculus, etc.).
 	if src.is_empty() or not bool(src.get("infinite", false)):
 		return
 	var band_uid: int = int(src.get("infinite_band_uid", -1))
@@ -27397,6 +27409,7 @@ func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
 	hotbar.append(copy)
 	_sort_hotbar()
 	_log("on_draft", "Infinite copy %s" % copy.get("name", "?"))
+	## Preserve working hand-gain cue when Infinite spawns the unused copy.
 	if sfx:
 		sfx.play_event(&"hand.gain", {"card_id": str(copy.get("card_id", ""))})
 	_hotbar_sig = ""

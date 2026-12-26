@@ -1,7 +1,8 @@
 extends SceneTree
 ## Ouroboros Band (id ouroboros_band): unplayable Chaos passive.
-## On Spin marks Infinite; Infinite Use mints stateful copies; at 10 items leftmost
-## Band auto-discards (Recycler may reclaim once). Undo restores state.
+## On Spin marks Infinite; Infinite Use Keeps the Used original and mints an unused
+## stateful copy; at 10 items leftmost Band auto-discards (Recycler may reclaim once).
+## Undo restores state.
 ##
 ## Run: godot --headless --path . --script res://scripts/dev/ouroboros_band_selftest.gd
 ## Expect: OUROBOROS_BAND_OK
@@ -147,7 +148,7 @@ func _source_and_catalog() -> int:
 	if dung.find('"ouroboros_band": "res://assets/dungeon/items/ouroboros_band.png"') < 0:
 		return _fail("dungeon_art: ITEM_PNG ouroboros_band")
 	var kw := FileAccess.get_file_as_string("res://data/keyword-defs.json")
-	if kw.find('"infinite"') < 0 or kw.find("On Use, Gain a Copy") < 0:
+	if kw.find('"infinite"') < 0 or kw.find("Keep this Used and Gain an unused Copy") < 0:
 		return _fail("keyword-defs: Infinite missing")
 	var made: Dictionary = main._make_item("ouroboros_band")
 	if bool(made.get("infinite", true)):
@@ -243,67 +244,126 @@ func _different_card_id_next_spin() -> int:
 	return _ok("different_card_id_next_spin")
 
 
+func _count_all(cid: String) -> int:
+	var n: int = 0
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) == cid:
+			n += 1
+	return n
+
+
 func _infinite_use_stateful_copy() -> int:
+	## Nathan 2026-12-25: Infinite Use → original Used+Kept, unused stateful copy.
+	## Sai has no Keep of its own — Infinite still Keeps the Used original.
 	if not lib.stage(["goblin"], "goblin", ["ouroboros_band", "sai", "shield"]):
 		return _fail("use: stage")
 	lib.set_face(4, 1)
 	var sai: Dictionary = _hand("sai")
+	var orig_uid: int = int(sai.get("uid", -1))
 	sai["alt_n"] = 4
 	sai["homunculus_mult"] = 2
 	sai["infinite"] = true
 	sai["infinite_band_uid"] = int(_hand("ouroboros_band").get("uid", -1))
 	var before: int = main.hotbar.size()
-	## Use Sai via _apply_ops path.
-	if not await lib.run(func() -> void: await main._use_item(int(sai.get("uid", -1)))):
+	main._bookworm_queued_discards = 0
+	if not await lib.run(func() -> void: await main._use_item(orig_uid)):
 		return _fail("use: use stuck")
-	## Non-Keep: original discarded, Infinite copy added → same hand size (Band + shield + copy).
-	var sais: Array = _hand_all("sai")
-	if sais.size() != 1:
-		return _fail("use: expected 1 Sai copy in hand, got %d" % sais.size())
-	var copy: Dictionary = sais[0]
+	## Original stays Used+Kept; fresh unused Copy joins the hand (+1).
+	if main.hotbar.size() != before + 1:
+		return _fail("use: hand should grow by +1 (Kept original + unused copy), got %d from %d" % [main.hotbar.size(), before])
+	if _count_all("sai") != 2:
+		return _fail("use: expected Used original + unused Sai copy, got %d" % _count_all("sai"))
+	var orig: Dictionary = main._find_item(orig_uid)
+	if orig.is_empty() or not bool(orig.get("spent", false)):
+		return _fail("use: original must stay Used in hand")
+	if not bool(orig.get("infinite", false)):
+		return _fail("use: original must keep Infinite")
+	var copy: Dictionary = {}
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "sai":
+			continue
+		if int(it.get("uid", -1)) == orig_uid:
+			continue
+		copy = it
+		break
+	if copy.is_empty():
+		return _fail("use: missing unused Sai copy")
+	if bool(copy.get("spent", false)):
+		return _fail("use: copy must be unused")
 	if not bool(copy.get("infinite", false)):
 		return _fail("use: copy must inherit Infinite")
-	## Sai flips 4→2 on Use (including the Infinite copy sitting in hand).
+	## Sai flips 4→2 on Use (stateful stats ride onto the unused copy).
 	if int(copy.get("alt_n", 0)) != 2:
 		return _fail("use: copy must keep Sai face after flip (alt_n=2), got %d" % int(copy.get("alt_n", 0)))
 	if int(copy.get("homunculus_mult", 1)) != 2:
 		return _fail("use: copy must keep Homunculus 2×")
-	if main.hotbar.size() != before:
-		pass
+	## Bookworm must not Paper Cut — Infinite Use Keeps, it does not Discard.
+	if int(main._bookworm_queued_discards) != 0:
+		return _fail("use: Bookworm should not queue on Infinite Keep-Use")
+	## Use the fresh copy → it becomes Used+Kept and spawns a third unused copy.
+	var copy_uid: int = int(copy.get("uid", -1))
+	if not await lib.run(func() -> void: await main._use_item(copy_uid)):
+		return _fail("use: second use stuck")
+	if _count_all("sai") != 3:
+		return _fail("use: expected 3 Sai seats after second Infinite Use, got %d" % _count_all("sai"))
+	var copy_after: Dictionary = main._find_item(copy_uid)
+	if copy_after.is_empty() or not bool(copy_after.get("spent", false)):
+		return _fail("use: second original (first copy) must stay Used+Kept")
+	var unused_n: int = 0
+	for it2 in main.hotbar:
+		if typeof(it2) != TYPE_DICTIONARY:
+			continue
+		if str(it2.get("card_id", "")) != "sai":
+			continue
+		if not bool(it2.get("spent", false)) and bool(it2.get("infinite", false)):
+			unused_n += 1
+	if unused_n != 1:
+		return _fail("use: expected exactly 1 unused Infinite Sai after second Use, got %d" % unused_n)
 	return _ok("infinite_use_stateful_copy")
 
 
 func _keep_infinite_adds_copy() -> int:
-	## lucky_nickel is blk_coin_keep — always Keeps. Infinite Use → original + copy.
+	## lucky_nickel is blk_coin_keep — always Keeps. Infinite Use → Used original + unused copy.
 	if not lib.stage(["goblin"], "goblin", ["ouroboros_band", "lucky_nickel"]):
 		return _fail("keep: stage")
 	var keep_it: Dictionary = _hand("lucky_nickel")
 	if keep_it.is_empty():
 		return _fail("keep: no lucky_nickel")
 	var cid: String = "lucky_nickel"
+	var orig_uid: int = int(keep_it.get("uid", -1))
 	keep_it["infinite"] = true
 	keep_it["infinite_band_uid"] = int(_hand("ouroboros_band").get("uid", -1))
 	var before: int = main.hotbar.size()
 	lib.set_face(5, 1)
-	if not await lib.run(func() -> void: await main._use_item(int(keep_it.get("uid", -1)))):
+	if not await lib.run(func() -> void: await main._use_item(orig_uid)):
 		return _fail("keep: use stuck")
-	## Kept original may still be spent=true until end-of-fight cleanup — count all seats.
-	var after_count: int = 0
+	var after_count: int = _count_all(cid)
 	var inf_n: int = 0
+	var unused_inf: int = 0
 	for it in main.hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
 		if str(it.get("card_id", "")) != cid:
 			continue
-		after_count += 1
 		if bool(it.get("infinite", false)):
 			inf_n += 1
+			if not bool(it.get("spent", false)):
+				unused_inf += 1
 	if after_count < 2:
 		return _fail("keep: expected original+copy of %s, got %d" % [cid, after_count])
 	if main.hotbar.size() < before + 1:
 		return _fail("keep: hand should grow by +1")
 	if inf_n < 2:
-		return _fail("keep: both copies should be Infinite (got %d)" % inf_n)
+		return _fail("keep: both seats should be Infinite (got %d)" % inf_n)
+	var orig: Dictionary = main._find_item(orig_uid)
+	if orig.is_empty() or not bool(orig.get("spent", false)):
+		return _fail("keep: original must be Used+Kept")
+	if unused_inf < 1:
+		return _fail("keep: copy must be unused")
 	return _ok("keep_infinite_adds_copy")
 
 
@@ -464,4 +524,27 @@ func _undo_restores() -> int:
 	main._restore_run(snap2)
 	if not bool(_hand("shield").get("infinite", false)):
 		return _fail("undo: restore must bring Infinite back from capture")
+	## Infinite Use then Undo: hand returns to pre-Use (no leftover Used+copy).
+	if not lib.stage(["goblin"], "goblin", ["ouroboros_band", "sai", "shield"]):
+		return _fail("undo-use: stage")
+	lib.set_face(4, 1)
+	var sai: Dictionary = _hand("sai")
+	sai["infinite"] = true
+	sai["infinite_band_uid"] = int(_hand("ouroboros_band").get("uid", -1))
+	var before_n: int = main.hotbar.size()
+	var snap_use: Dictionary = main._capture_run()
+	if not await lib.run(func() -> void: await main._use_item(int(sai.get("uid", -1)))):
+		return _fail("undo-use: use stuck")
+	if main.hotbar.size() != before_n + 1:
+		return _fail("undo-use: expected +1 after Infinite Use before restore")
+	main._restore_run(snap_use)
+	if main.hotbar.size() != before_n:
+		return _fail("undo-use: Undo must restore pre-Use hand size")
+	if _count_all("sai") != 1:
+		return _fail("undo-use: Undo must leave a single Sai")
+	var restored: Dictionary = _hand("sai")
+	if restored.is_empty() or bool(restored.get("spent", false)):
+		return _fail("undo-use: restored Sai must be unused")
+	if not bool(restored.get("infinite", false)):
+		return _fail("undo-use: restored Sai must still be Infinite")
 	return _ok("undo_restores")

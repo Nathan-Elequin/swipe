@@ -81,7 +81,8 @@ func _catalog_contracts() -> bool:
 	bad = _check("catalog_no_ATK", str(row.get("ability", "")).find("ATK") < 0) or bad
 	bad = _check("catalog_explainer_no_ATK", str(row.get("explainer", "")).find("ATK") < 0) or bad
 	bad = _check("catalog_hp4", int(row.get("hp_base", 0)) == 4) or bad
-	bad = _check("catalog_atk1", int(row.get("atk_base", 0)) == 1) or bad
+	## Editor Save 2026-12-26: atk_base 1 → 2 (pending applied).
+	bad = _check("catalog_atk2", int(row.get("atk_base", 0)) == 2) or bad
 	bad = _check("catalog_tier1", int(row.get("tier", 0)) == 1) or bad
 	bad = _check("catalog_pool3", int(row.get("pool", 0)) == 3) or bad
 	bad = _check("catalog_live", str(row.get("status", "")) == "live") or bad
