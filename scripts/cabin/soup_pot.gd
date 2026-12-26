@@ -39,8 +39,11 @@ const SLOTS := 6 ## hearts and feet that fit across the health board
 const HEART_Y := 4.0
 const FOOT_Y := 50.0
 const REROLL_X := 300.0 ## its own column, right of the hearts and boots
-## Hang above the portal plate (GATE_PLATE.y = 379). Wave 2 row height needs a higher seat.
-const BOSSES_AT := Vector2(1172, 130)
+## The "Waiting in ..." stack owns the strip of wall above the hanging area sign
+## (rope_exit.BIOME_SIGN starts at y = 243). It starts at the top of the screen and
+## boss_preview.MAX_STACK_H keeps its bottom at y = 235, clear of the sign (Nathan F5,
+## 2026-12-26: the second card used to sit on top of the sign).
+const BOSSES_AT := Vector2(1166, 6)
 const CAPTION := Rect2(24, 904, 700, 64) ## under the pot, clear of the haul
 const TOKEN := 96.0
 const TOKEN_Y := 236.0

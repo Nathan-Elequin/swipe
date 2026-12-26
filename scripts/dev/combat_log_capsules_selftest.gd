@@ -130,7 +130,8 @@ func _unit_log() -> void:
 				break
 		_check("item.entity_readable min=%s" % ent_sz, ent_sz >= 26.0)
 
-	## Top-level compact event row: click expands wrap.
+	## Top-level event row: one row with nothing hidden, so no arrow and no toggle
+	## (Nathan, 2026-12-26). The whole line is always shown, wrapped.
 	lg.push_line("on_resolve", "defeat")
 	await process_frame
 	var leaf: HBoxContainer = lg._col.get_child(lg._col.get_child_count() - 1) as HBoxContainer
@@ -139,9 +140,11 @@ func _unit_log() -> void:
 		_check("leaf.compact", not bool(leaf.get_meta("expanded", true)))
 		var body: RichTextLabel = leaf.get_meta("kw_body") as RichTextLabel
 		_check("leaf.body", body != null)
+		_check("leaf.no_arrow", not leaf.has_meta("chevron"))
+		_check("leaf.not_a_button", leaf.mouse_default_cursor_shape != Control.CURSOR_POINTING_HAND)
 		_emit_click(lg, leaf)
 		await process_frame
-		_check("leaf.expanded", bool(leaf.get_meta("expanded", false)))
+		_check("leaf.click_does_nothing", not bool(leaf.get_meta("expanded", false)))
 		if body != null:
 			_check("leaf.wrap_on", body.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART)
 
@@ -293,8 +296,6 @@ func _emit_click(lg: Node, ctrl: Control) -> void:
 	ev.position = Vector2(8, 8)
 	if ctrl is PanelContainer and ctrl.has_meta("kids"):
 		lg._on_capsule_click(ev, ctrl as PanelContainer)
-	elif ctrl is HBoxContainer and ctrl.has_meta("kw_body"):
-		lg._on_leaf_click(ev, ctrl as HBoxContainer, ctrl.get_meta("kw_body") as RichTextLabel)
 	else:
 		ctrl.gui_input.emit(ev)
 

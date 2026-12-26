@@ -26,7 +26,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	await _numbers_use_the_top_row()
-	await _six_uses_the_sixth_seat()
+	await _shift_uses_the_bottom_row()
 	await _e_explains_and_shift_does_not()
 	await _stray_key_shows_labels_and_does_nothing()
 	await _space_takes_the_hit_but_not_at_once()
@@ -49,7 +49,7 @@ func _has(card_id: String) -> bool:
 	return lib.uid_of(card_id) >= 0
 
 
-## The item on a numbered seat (0–9 along the single leather belt), or "" when it is empty.
+## The item on a numbered seat (0-4 top row, 5-9 bottom row), or "" when it is empty.
 func _seat_card(i: int) -> String:
 	var s: Array = keys.fight.seats()
 	if i >= s.size() or s[i] == null:
@@ -62,7 +62,7 @@ func _seat_card(i: int) -> String:
 
 func _stage(items: Array) -> void:
 	keys.put_away()
-	## exp/horizontal-leather-hotbar: a seated outing is one row of up to 10.
+	## A real outing seats the hand in two rows of five.
 	main._dev_session = true
 	await lib.stage(["golem", "wizard", "ogre"], "golem", items)
 	main._dev_session = true
@@ -114,25 +114,28 @@ func _numbers_use_the_top_row() -> void:
 		lib.fail("top row", "3 used %d items, not 1" % (n - main.hotbar.size()))
 
 
-func _six_uses_the_sixth_seat() -> void:
-	## Single leather belt: seats keep numbering past 5 (6 uses the sixth item).
+func _shift_uses_the_bottom_row() -> void:
+	## Every seat full, with a helmet first on the bottom row.
 	await _stage(["medallion", "arrow_head", "double_axe", "shield", "sai", "helmet", "crossbow"])
 	var want := _seat_card(5)
 	if want == "":
-		lib.fail("six", "nothing sits in the sixth seat to test with")
+		lib.fail("shift", "nothing sits on the bottom row to test with")
 		return
-	var first := _seat_card(0)
-	var n: int = main.hotbar.size()
-	await _key(KEY_6)
+	var top := _seat_card(0)
+	await _send(KEY_SHIFT, true)
+	for i in 30:
+		await process_frame
+	if keys._row <= 0.0:
+		lib.fail("shift", "holding Shift did not bring the bottom row forward")
+	await _send(KEY_SHIFT, false)
+	await _key(KEY_1, true)
 	if _has(want):
-		lib.fail("six", "6 did not use the sixth item (%s)" % want)
-	if first != "" and not _has(first):
-		lib.fail("six", "6 used the first seat instead")
-	if main.hotbar.size() != n - 1:
-		lib.fail("six", "6 used %d items, not 1" % (n - main.hotbar.size()))
+		lib.fail("shift", "Shift+1 did not use the first bottom item (%s)" % want)
+	if top != "" and not _has(top):
+		lib.fail("shift", "Shift+1 used the top row")
 
 
-## Explain has its own key (Nathan, 2026-12-20). On this branch Shift is not a hand row.
+## Explain has its own key (Nathan, 2026-12-20). Shift only lifts the bottom row.
 func _e_explains_and_shift_does_not() -> void:
 	await _stage(SEVEN)
 	var before: String = lib.snapshot()
@@ -165,8 +168,7 @@ func _stray_key_shows_labels_and_does_nothing() -> void:
 	if lib.snapshot() != before:
 		lib.fail("labels", "a key that does nothing changed the fight")
 	var have: Array = keys._targets.map(func(t: Dictionary) -> String: return str(t.key))
-	## One-row belt: sixth seat is "6", not Shift+1.
-	for k in ["1", "5", "6", "SPACE"]:
+	for k in ["1", "5", "S1", "SPACE"]:
 		if not have.has(k):
 			lib.fail("labels", "no label for %s" % k)
 	var seen := {}
@@ -271,9 +273,9 @@ func _tab_reads_and_uses_nothing() -> void:
 	await _key(KEY_3)
 	if keys.reading() != "hand" or main._control_uid(keys._cursor.node) != main._control_uid(keys.fight.seats()[2]):
 		lib.fail("read", "S then 3 did not read the third item")
-	await _key(KEY_6)
+	await _key(KEY_1, true)
 	if main._control_uid(keys._cursor.node) != main._control_uid(keys.fight.seats()[5]):
-		lib.fail("read", "6 did not read the sixth seat")
+		lib.fail("read", "Shift+1 did not read the bottom row")
 	await _key(KEY_SPACE)
 	if keys.reading() != "" or keys.POINTER.active():
 		lib.fail("read", "Space did not close reading")
@@ -320,9 +322,9 @@ func _lessons_come_once() -> void:
 	await _key(KEY_TAB)
 	await _key(KEY_TAB)
 	await create_timer(0.3).timeout
-	## One-row leather belt has no Shift bottom row, so no Shift lesson follows.
-	if keys._lesson != "":
-		lib.fail("lesson", "a second lesson came after Tab on a one-row hand (%s)" % keys._lesson)
+	if keys._lesson != "shift":
+		lib.fail("lesson", "the Shift line did not come next (%s)" % keys._lesson)
+	await _key(KEY_1, true)
 	await _key(KEY_K)
 	await create_timer(0.3).timeout
 	if keys._lesson != "":
