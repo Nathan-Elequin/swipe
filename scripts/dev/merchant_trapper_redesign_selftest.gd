@@ -160,7 +160,7 @@ func _check_timing_unit() -> void:
 			"got %s" % slash_node._slash_frame_ms(5)
 		)
 	## Default path unchanged.
-	slash_node.card_id = "goblin"
+	slash_node.card_id = "ogre"
 	_check(
 		"timing.unit.default_frame",
 		is_equal_approx(slash_node._slash_frame_ms(0), SLASH.FRAME_MS),

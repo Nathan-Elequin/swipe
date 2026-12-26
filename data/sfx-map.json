@@ -9763,6 +9763,66 @@
       "priority": 2,
       "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.rust_bucket; if the file is missing it plays that one."
     },
+    "mon.slash.scaredcrow": {
+      "paths": [
+        "res://assets/sfx/scaredcrow_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.scaredcrow; if the file is missing it plays that one."
+    },
+    "mon.slash.goblin": {
+      "paths": [
+        "res://assets/sfx/goblin_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.goblin; if the file is missing it plays that one."
+    },
+    "mon.slash.phoenix_egg": {
+      "paths": [
+        "res://assets/sfx/phoenix_egg_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.phoenix_egg; if the file is missing it plays that one."
+    },
+    "mon.slash.bushido": {
+      "paths": [
+        "res://assets/sfx/bushido_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.bushido; if the file is missing it plays that one."
+    },
     "item.use.steel_drum": {
       "synth": "steel_pan",
       "pick": 1,
