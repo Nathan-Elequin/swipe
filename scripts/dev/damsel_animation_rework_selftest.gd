@@ -1,6 +1,7 @@
 extends SceneTree
-## Damsel in Distress animation rework (2026-12-26): 23× 64×64 plates, slash peak
-## timing, title/wheel/facing frame resolve, and wheel-geometry lock.
+## Damsel in Distress slash cut-in (2026-12-26): 9-frame gasp-to-mouth-cover
+## strip (base + f0–f8), smooth 50 ms pacing with f8 settle hold, title/wheel/
+## facing resolve unchanged, and wheel-geometry lock.
 ## Run: godot --headless --path . --script res://scripts/dev/damsel_animation_rework_selftest.gd
 ## Expect DAMSEL_ANIMATION_REWORK_OK.
 
@@ -12,6 +13,19 @@ const SLASH := preload("res://scripts/ability_slash.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const PRESENTERS := preload("res://scripts/ui/title_presenters.gd")
 
+const SLASH_PNG_PATHS: Array[String] = [
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_base.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f0.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f1.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f2.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f3.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f4.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f5.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f6.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f7.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f8.png",
+]
+
 const PNG_PATHS: Array[String] = [
 	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_base.png",
 	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f0.png",
@@ -19,6 +33,10 @@ const PNG_PATHS: Array[String] = [
 	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f2.png",
 	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f3.png",
 	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f4.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f5.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f6.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f7.png",
+	"res://assets/dungeon/anim/slash/damsel_in_distress_slash_f8.png",
 	"res://assets/dungeon/anim/wheel/damsel_in_distress_wheel_base.png",
 	"res://assets/dungeon/anim/wheel/damsel_in_distress_wheel_breathe_f0.png",
 	"res://assets/dungeon/anim/wheel/damsel_in_distress_wheel_breathe_f1.png",
@@ -74,7 +92,8 @@ func _check(label: String, ok: bool, detail: String = "") -> void:
 
 
 func _check_png_pack() -> void:
-	_check("png.count_23", PNG_PATHS.size() == 23, str(PNG_PATHS.size()))
+	_check("png.slash_count_10", SLASH_PNG_PATHS.size() == 10, str(SLASH_PNG_PATHS.size()))
+	_check("png.count_27", PNG_PATHS.size() == 27, str(PNG_PATHS.size()))
 	for p in PNG_PATHS:
 		var img := Image.new()
 		var err: Error = img.load(p)
@@ -122,13 +141,18 @@ func _check_import_nearest() -> void:
 			txt.find("type=\"CompressedTexture2D\"") >= 0,
 			""
 		)
+		_check(
+			"import.lossless.%s" % String(p).get_file(),
+			txt.find("compress/mode=0") >= 0,
+			""
+		)
 
 
 func _check_frame_resolve() -> void:
 	var art = DUNGEON_ART.new()
 	var slash: Array = art.monster_slash_frames(MID) if art.has_method("monster_slash_frames") else []
-	_check("resolve.slash_f0_f4", slash.size() == 5, "got %d" % slash.size())
-	for i in range(mini(5, slash.size())):
+	_check("resolve.slash_f0_f8", slash.size() == 9, "got %d" % slash.size())
+	for i in range(mini(9, slash.size())):
 		_check("resolve.slash_tex_f%d" % i, slash[i] is Texture2D and slash[i] != null, "")
 	var facing: Array = art.monster_facing_idle(MID) if art.has_method("monster_facing_idle") else []
 	if facing.is_empty() and art.has_method("monster_idle"):
@@ -148,6 +172,7 @@ func _check_timing_source() -> void:
 	_check("timing.damsel_hold_const", slash_src.find("DAMSEL_HOLD_MS") >= 0, "")
 	_check("timing.slash_frame_ms", slash_src.find("func _slash_frame_ms(") >= 0, "")
 	_check("timing.damsel_card_id", slash_src.find("damsel_in_distress") >= 0, "")
+	_check("timing.gasp_mouth_cover_comment", slash_src.find("gasp-to-mouth-cover") >= 0, "")
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_check("timing.damsel_resolve", main_src.find("func _damsel_resolve(") >= 0, "")
 	## Link telegraph must run before self-hits so peak pose overlaps radiate lines.
@@ -162,18 +187,23 @@ func _check_timing_source() -> void:
 	var wheel_src := FileAccess.get_file_as_string("res://scripts/boss_wheel.gd")
 	_check("wheel.breathe_bob_off", wheel_src.find("func _breathe_bob(_i: int) -> bool:") >= 0, "")
 	_check("wheel.spin_duration_locked", wheel_src.find("const SPIN_DURATION := 1.56") >= 0, "")
-	## Unit: Damsel peak frames outlast wind-up.
+	## Unit: Damsel f0–f7 smooth 50 ms; f8 shock-clutch settle 160 ms.
 	var slash_node: Control = SLASH.new()
 	root.add_child(slash_node)
 	slash_node.card_id = MID
-	_check("timing.unit.f0_snappy", is_equal_approx(slash_node._slash_frame_ms(0), 50.0), "")
-	_check("timing.unit.f3_peak", is_equal_approx(slash_node._slash_frame_ms(3), 130.0), "")
-	_check("timing.unit.f4_peak", is_equal_approx(slash_node._slash_frame_ms(4), 160.0), "")
+	for i in range(0, 8):
+		_check(
+			"timing.unit.f%d_smooth" % i,
+			is_equal_approx(slash_node._slash_frame_ms(i), 50.0),
+			"got %s" % slash_node._slash_frame_ms(i)
+		)
+	_check("timing.unit.f8_settle", is_equal_approx(slash_node._slash_frame_ms(8), 160.0), "")
 	_check(
-		"timing.unit.peak_gt_windup",
-		slash_node._slash_frame_ms(4) > slash_node._slash_frame_ms(0) * 2.0,
+		"timing.unit.settle_gt_smooth",
+		slash_node._slash_frame_ms(8) > slash_node._slash_frame_ms(0) * 2.0,
 		""
 	)
+	_check("timing.unit.hold_ms", is_equal_approx(SLASH.DAMSEL_HOLD_MS, 220.0), "")
 	slash_node.card_id = "goblin"
 	_check("timing.unit.default_frame", is_equal_approx(slash_node._slash_frame_ms(0), SLASH.FRAME_MS), "")
 	if slash_node.get_parent() != null:
@@ -215,6 +245,11 @@ func _check_wheel_geometry() -> void:
 		main.ability_slash.apply_rank_look(3, "Damsel in Distress", "Distress Signal", false)
 		if main.art != null and main.art.has_method("monster_slash_frames"):
 			main.ability_slash._frame_texs = main.art.monster_slash_frames(MID)
+			_check(
+				"geom.slash_frames_9",
+				main.ability_slash._frame_texs.size() == 9,
+				"got %d" % main.ability_slash._frame_texs.size()
+			)
 			main.ability_slash._prepare_portrait()
 		for _n in 8:
 			await process_frame
