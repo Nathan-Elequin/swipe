@@ -42,7 +42,13 @@ func _run() -> void:
 	_check("storybook rim visible API", gate.find("func storybook_rim_visible") >= 0)
 
 	var chain := FileAccess.get_file_as_string("res://scripts/ui/biome_chain.gd")
-	_check("mini sprout run cycle", chain.find("sprout_run_f0") >= 0 and chain.find("RUN_SPEED") >= 0)
+	var rail := FileAccess.get_file_as_string("res://scripts/ui/run_progress_rail.gd")
+	_check(
+		"mini sprout run cycle",
+		(rail.find("sprout_side_run_f0") >= 0 or chain.find("sprout_run_f0") >= 0)
+		and (rail.find("RUN_SPEED") >= 0 or chain.find("RUN_SPEED") >= 0)
+	)
+	_check("Option B compass rail", rail.find("Dark-Oak") >= 0 and rail.find("HOP_S") >= 0)
 
 	var trophies := FileAccess.get_file_as_string("res://scripts/ui/defeated_boss_trophies.gd")
 	_check("trophy hover signal", trophies.find("monster_hovered") >= 0)
