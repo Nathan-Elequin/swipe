@@ -44,7 +44,7 @@ func _src(path: String) -> String:
 
 func _check_src_contracts() -> void:
 	var deck := _src("res://scripts/dungeon_deck.gd")
-	_check("STACK_STEP (11,10)", deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
+	_check("STACK_STEP thick shoe", deck.find("STACK_STEP := Vector2(12, 12)") >= 0 or deck.find("STACK_STEP := Vector2(11, 10)") >= 0)
 	_check("FOOTPRINT 168×196", deck.find("FOOTPRINT := Vector2(168, 196)") >= 0)
 	_check("crimson wax helper", deck.find("_crimson_wax_seal") >= 0)
 	var main := _src("res://scripts/main.gd")

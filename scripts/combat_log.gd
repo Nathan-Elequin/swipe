@@ -189,6 +189,11 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 		_plain.append(raw)
 		return
 	msg = _web_safe(msg)
+	## Option C compact default: suppress zero-status noise as top-level rows.
+	## Nested under an expanded capsule they still appear as Option A detail.
+	if _stack.is_empty() and _is_compact_noise(kind, msg, raw):
+		_plain.append(raw)
+		return
 	if kind == "on_item_use" and not _stack.is_empty():
 		var host: VBoxContainer = _host()
 		var titled: String = str(host.get_meta("title", "")).strip_edges().to_lower()
@@ -206,6 +211,23 @@ func push_line(kind: String, msg: String, highlight: Dictionary = {}) -> void:
 	# PR-A #38: new row slides 12px from left + 0.12 fade + 0.2s gold flash on key words.
 	_animate_new_row(row, msg)
 	_scroll_end()
+
+
+## Compact Option C noise: "Your Block is 0.", "Items used this fight: 0.", etc.
+func _is_compact_noise(kind: String, painted: String, raw: String) -> bool:
+	var low: String = _strip_bb(painted).strip_edges().to_lower()
+	var raw_n: String = LOG_WORDS.normalise(raw).to_lower()
+	if kind == "var":
+		if raw_n == "blk 0" or low.begins_with("your block is 0"):
+			return true
+		if raw_n.begins_with("items this combat 0") or low.begins_with("items used this fight: 0"):
+			return true
+		## Bare "The enemy has N Attack and M HP." status dumps are detail-only.
+		if raw_n.begins_with("enemy atk ") and raw_n.find(" hp ") >= 0:
+			return true
+		if low.begins_with("the enemy has ") and low.find(" attack and ") >= 0:
+			return true
+	return false
 
 
 func _animate_new_row(row: Control, msg: String) -> void:
@@ -335,10 +357,9 @@ func _proc_capsule(data: Dictionary) -> PanelContainer:
 	head.add_theme_constant_override("separation", 6)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(head)
-	var chev := Label.new()
-	chev.text = "▸"
-	GAME_FONTS.dress_body(chev, 11, true)
-	chev.add_theme_color_override("font_color", Color("8a8178"))
+	## Drawn chevron — never a unicode glyph that fonts render as a missing-box tofu.
+	var chev := LogChevron.new()
+	chev.custom_minimum_size = Vector2(12, 12)
 	chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(chev)
 	p.set_meta("chevron", chev)
@@ -408,7 +429,13 @@ func _monster_rim(tier: int) -> Color:
 
 func _add_sprite(host: HBoxContainer, ic: Variant, entity: bool = false) -> void:
 	var tex: Texture2D = ic as Texture2D if ic is Texture2D else null
+	## Never leave a blank that fonts fill with a missing-glyph tofu box.
 	if tex == null:
+		var fallback := LogChevron.new()
+		fallback.nested = true
+		fallback.custom_minimum_size = Vector2(22, 22) if entity else Vector2(16, 16)
+		fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		host.add_child(fallback)
 		return
 	## Dec 25: crop transparent padding so entity art reads at capsule size (not a muddy speck).
 	if entity:
@@ -594,8 +621,12 @@ func _set_capsule_expanded(p: PanelContainer, on: bool) -> void:
 			(kids as CanvasItem).visible = on
 	if p.has_meta("chevron"):
 		var chev: Variant = p.get_meta("chevron")
-		if chev is Label and is_instance_valid(chev):
-			(chev as Label).text = "▾" if on else "▸"
+		if chev is LogChevron and is_instance_valid(chev):
+			(chev as LogChevron).open = on
+			(chev as LogChevron).queue_redraw()
+		elif chev is Label and is_instance_valid(chev):
+			## Legacy path — prefer ASCII so fonts never paint a missing-glyph box.
+			(chev as Label).text = "v" if on else ">"
 
 
 func _on_capsule_click(event: InputEvent, p: PanelContainer) -> void:
@@ -685,18 +716,15 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 	row.mouse_filter = Control.MOUSE_FILTER_STOP if not nested else Control.MOUSE_FILTER_PASS
 	row.mouse_entered.connect(_on_row_in.bind(highlight))
 	if nested:
-		var arrow := Label.new()
-		arrow.text = "›"
-		GAME_FONTS.dress_body(arrow, 12, true)
-		arrow.add_theme_color_override("font_color", Color("8a8178"))
-		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(arrow)
+		var nest := LogChevron.new()
+		nest.nested = true
+		nest.custom_minimum_size = Vector2(10, 10)
+		nest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(nest)
 	else:
-		## Top-level compact event: chevron affordance for click-to-expand detail.
-		var chev := Label.new()
-		chev.text = "▸"
-		GAME_FONTS.dress_body(chev, 11, true)
-		chev.add_theme_color_override("font_color", Color("8a8178"))
+		## Top-level compact event: drawn chevron (never unicode tofu).
+		var chev := LogChevron.new()
+		chev.custom_minimum_size = Vector2(12, 12)
 		chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(chev)
 		row.set_meta("chevron", chev)
@@ -736,17 +764,21 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 			detail_txt = _paint("%s — %s" % [tag, bare])
 	body.text = compact_txt
 	body.meta_underlined = false
+	## Leave room for the brass scrollbar so "Your Block soaks it first" never clips.
+	body.add_theme_constant_override("margin_right", 4)
 	row.set_meta("compact_text", compact_txt)
 	row.set_meta("detail_text", detail_txt)
 	if nested:
 		## Nested under an expanded capsule = Option A detail sentences.
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.text = detail_txt
+		body.clip_contents = false
 	else:
-		## Compact one-line skim; click expands to full wrapped Option A detail.
-		body.autowrap_mode = TextServer.AUTOWRAP_OFF
+		## Compact skim wraps cleanly (2 lines max); click expands full Option A detail.
+		## Never AUTOWRAP_OFF + clip — that was the right-edge "soaks it firs" cut.
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.custom_minimum_size = Vector2(0, 16)
-		body.clip_contents = true
+		body.clip_contents = false
 		row.set_meta("expanded", false)
 		row.gui_input.connect(_on_leaf_click.bind(row, body))
 	if str(body.text).find("[url=") >= 0:
@@ -797,15 +829,18 @@ func _on_leaf_click(event: InputEvent, row: HBoxContainer, body: RichTextLabel) 
 				if row.has_meta("detail_text"):
 					body.text = str(row.get_meta("detail_text"))
 			else:
-				body.autowrap_mode = TextServer.AUTOWRAP_OFF
+				body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				body.custom_minimum_size = Vector2(0, 16)
-				body.clip_contents = true
+				body.clip_contents = false
 				if row.has_meta("compact_text"):
 					body.text = str(row.get_meta("compact_text"))
 			if row.has_meta("chevron"):
 				var chev: Variant = row.get_meta("chevron")
-				if chev is Label and is_instance_valid(chev):
-					(chev as Label).text = "▾" if on else "▸"
+				if chev is LogChevron and is_instance_valid(chev):
+					(chev as LogChevron).open = on
+					(chev as LogChevron).queue_redraw()
+				elif chev is Label and is_instance_valid(chev):
+					(chev as Label).text = "v" if on else ">"
 			accept_event()
 			_scroll_end()
 
@@ -1079,3 +1114,39 @@ func _collect_shown(n: Node, depth: int, out: Array) -> void:
 								parts.append(nt2)
 	if not parts.is_empty():
 		out.append({"text": " ".join(parts), "depth": depth, "head": false})
+
+
+## Drawn expand/nest chevron — never a unicode glyph that falls back to a missing-box tofu.
+class LogChevron extends Control:
+	var open: bool = false
+	var nested: bool = false
+	var ink: Color = Color("8a8178")
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if custom_minimum_size == Vector2.ZERO:
+			custom_minimum_size = Vector2(12, 12)
+
+	func _draw() -> void:
+		var s: Vector2 = size
+		if s.x < 2.0 or s.y < 2.0:
+			s = custom_minimum_size
+		var cx: float = s.x * 0.5
+		var cy: float = s.y * 0.5
+		var pts := PackedVector2Array()
+		if nested:
+			## Small right-pointing nest marker.
+			pts.append(Vector2(cx - 2.0, cy - 4.0))
+			pts.append(Vector2(cx + 3.0, cy))
+			pts.append(Vector2(cx - 2.0, cy + 4.0))
+		elif open:
+			## Open: point down.
+			pts.append(Vector2(cx - 4.0, cy - 2.0))
+			pts.append(Vector2(cx + 4.0, cy - 2.0))
+			pts.append(Vector2(cx, cy + 4.0))
+		else:
+			## Closed: point right.
+			pts.append(Vector2(cx - 2.0, cy - 4.0))
+			pts.append(Vector2(cx + 4.0, cy))
+			pts.append(Vector2(cx - 2.0, cy + 4.0))
+		draw_colored_polygon(pts, ink)
