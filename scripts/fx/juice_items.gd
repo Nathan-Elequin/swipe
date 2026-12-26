@@ -1039,3 +1039,61 @@ static func _procedural_boulder_tex() -> Texture2D:
 					col = BOULDER_INK
 				img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
+
+
+## Homunculus: discarded donor arcs into the fuse target, then a snappy impact burst.
+static func homunculus_fuse_jump(host: Node, from: Vector2, to: Vector2) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if from == Vector2.ZERO or to == Vector2.ZERO:
+		return
+	if JUICE.reduce_motion_on(host) or host.get_tree() == null:
+		_spawn_burst(host, to, Color("FFD84A"), 0.10)
+		return
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "HomunculusFuseFx"
+	layer.layer = 64
+	host.add_child(layer)
+	var shard := Sprite2D.new()
+	shard.centered = true
+	shard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+	img.fill(Color("FFD84A"))
+	for i in range(12):
+		img.set_pixel(i, 0, Color("100e0c"))
+		img.set_pixel(i, 11, Color("100e0c"))
+		img.set_pixel(0, i, Color("100e0c"))
+		img.set_pixel(11, i, Color("100e0c"))
+	shard.texture = ImageTexture.create_from_image(img)
+	shard.modulate = Color("ffe2a0")
+	shard.scale = Vector2(1.4, 1.4)
+	shard.global_position = from
+	layer.add_child(shard)
+	var mid: Vector2 = (from + to) * 0.5 + Vector2(0.0, -88.0)
+	var flight := 0.22
+	var tw := host.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var layer_id: int = layer.get_instance_id()
+	var shard_id: int = shard.get_instance_id()
+	tw.tween_method(
+		func(t: float) -> void:
+			var lay := instance_from_id(layer_id)
+			if lay == null:
+				return
+			var u := 1.0 - t
+			var p: Vector2 = u * u * from + 2.0 * u * t * mid + t * t * to
+			var sh := instance_from_id(shard_id)
+			if sh is Node2D:
+				(sh as Node2D).global_position = p
+				(sh as Node2D).rotation = t * 6.0
+				(sh as Node2D).scale = Vector2(1.4, 1.4).lerp(Vector2(0.7, 0.7), t),
+		0.0,
+		1.0,
+		flight
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(layer):
+		layer.queue_free()
+	if is_instance_valid(host):
+		_spawn_burst(host, to, Color("FFD84A"), 0.14)
+		_spawn_ring(host, to, Color("100e0c"), 0.12)

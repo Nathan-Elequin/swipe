@@ -693,6 +693,10 @@
       "steel_drum": {
         "use": "item.use.steel_drum",
         "hit": "item.hit.steel_drum"
+      },
+      "homunculus": {
+        "use": "item.use.homunculus",
+        "fuse": "item.fuse.homunculus"
       }
     },
     "special_id": {
@@ -9440,6 +9444,16 @@
       "max_voices": 2,
       "priority": 2,
       "doc": "One random steel-pan ping when the mallet strikes the Block pip."
+    },
+    "item.use.homunculus": {
+      "synth": "homunculus_fuse",
+      "bus": "sfx",
+      "volume_db": -6.0
+    },
+    "item.fuse.homunculus": {
+      "synth": "homunculus_fuse",
+      "bus": "sfx",
+      "volume_db": -4.0
     },
     "item.hit.steel_drum": {
       "synth": "steel_pan",
