@@ -256,6 +256,10 @@ func _load_map() -> void:
 			arr = _homunculus_fuse_streams()
 		if arr.is_empty() and str(cue.get("synth", "")) == "rubber_bounce":
 			arr = _rubber_bounce_streams()
+		if arr.is_empty() and str(cue.get("synth", "")) == "blood_vault_deposit":
+			arr = _blood_vault_deposit_streams()
+		if arr.is_empty() and str(cue.get("synth", "")) == "blood_vault_slam":
+			arr = _blood_vault_slam_streams()
 		_cue_streams[str(cue_id)] = arr
 
 
@@ -2325,6 +2329,84 @@ func _rubber_bounce_streams() -> Array[AudioStream]:
 		if stream != null:
 			out.append(stream)
 	return out
+
+
+## Blood Bank deposit: vault dial click + soft crimson pulse (CC0 procedural).
+func _blood_vault_deposit_streams() -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for hz in [147.0, 165.0, 185.0]:
+		var stream: AudioStream = _make_blood_vault_deposit(float(hz))
+		if stream != null:
+			out.append(stream)
+	return out
+
+
+## Blood Bank Defeat slam: heavy vault door thud (CC0 procedural).
+func _blood_vault_slam_streams() -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for hz in [55.0, 62.0, 70.0]:
+		var stream: AudioStream = _make_blood_vault_slam(float(hz))
+		if stream != null:
+			out.append(stream)
+	return out
+
+
+func _make_blood_vault_deposit(hz: float, dur: float = 0.18) -> AudioStream:
+	var rate: int = 22050
+	var n: int = int(rate * dur)
+	if n <= 0:
+		return null
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t: float = float(i) / float(rate)
+		var attack: float = clampf(t / 0.004, 0.0, 1.0)
+		var env: float = exp(-t * 22.0)
+		## Soft dial tick + higher metallic overtone.
+		var sample: float = sin(TAU * hz * t) * 0.42
+		sample += sin(TAU * hz * 2.1 * t) * 0.18
+		sample += sin(TAU * hz * 4.0 * t) * 0.08 * exp(-t * 40.0)
+		var noise: float = (randf() * 2.0 - 1.0) * 0.05 * exp(-t * 55.0)
+		sample = (sample + noise) * attack * env * 0.7
+		sample = clampf(sample, -1.0, 1.0)
+		var s16: int = int(round(sample * 32767.0))
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+func _make_blood_vault_slam(hz: float, dur: float = 0.36) -> AudioStream:
+	var rate: int = 22050
+	var n: int = int(rate * dur)
+	if n <= 0:
+		return null
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t: float = float(i) / float(rate)
+		var attack: float = clampf(t / 0.008, 0.0, 1.0)
+		var env: float = exp(-t * 9.0) + 0.25 * exp(-maxf(0.0, t - 0.04) * 14.0)
+		## Low vault body + iron latch clang.
+		var sample: float = sin(TAU * hz * t) * 0.55
+		sample += sin(TAU * hz * 0.5 * t) * 0.28
+		sample += sin(TAU * (hz * 3.2 + 40.0) * t) * 0.16 * exp(-t * 18.0)
+		var noise: float = (randf() * 2.0 - 1.0) * 0.12 * exp(-t * 28.0)
+		sample = (sample + noise) * attack * env * 0.78
+		sample = clampf(sample, -1.0, 1.0)
+		var s16: int = int(round(sample * 32767.0))
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav
 
 
 ## Rubbery deflect: low thump body + fast upward pitch bend (boing).
