@@ -2,7 +2,7 @@
 id: REQ-20261226-combat-vfx-sfx-pass2
 status: open
 priority: high
-tip_sha: 19461cb47
+tip_sha: 4b1595b43
 branch: cursor/combat-vfx-sfx-pass2-eacf
 created: 2026-12-26T03:55:00Z
 created_by: cloud-agent
@@ -19,7 +19,7 @@ Silence / Thorns / Lifelink seat badges + burst/drain VFX, plus dedicated SFX fo
 - Quiet Bell / Nebula Silence: dark-violet seal/ripple on the target seat; permanent `silence_badge.png` stays on Silenced seats; `status.silence` plays (not only cloth/pluck). Wand of Nope temporary badge unchanged when Nope'd (not permanently Silenced).
 - Needleback Thorns: when Thorns pokes the player, `thorns_burst.png` expands with a recoil flash and `status.thorns` plays.
 - Kiss of Death / Wraith Lifelink: `lifelink_badge.png` visible on Kissed / Lifelink seats; Lifelink trigger shows a crimson drain pulse along the tether and plays `status.lifelink`.
-- Infinite copy: minting an Infinite copy plays `status.infinite` (not only `hand.gain`) and a subtle shimmer/flash on the new card. Ouroboros Band Spin uses its own cue (`item.spin.ouroboros_band`), not Hex.
+- Infinite copy (#993 Keep-Used + mint-unused): after Use, the Used original stays Kept and an unused copy is minted; mint plays `status.infinite` (not only `hand.gain`) plus a subtle shimmer/flash on the new card. Ouroboros Band Spin uses its own cue (`item.spin.ouroboros_band`), not Hex.
 - Chaos / Swap transform plays `chaos.transform` with a real `.ogg` (not silent).
 - Zombie Decay plays dedicated `status.decay` (not Poison reuse).
 - Marble On Spin squash plays `item.spin.marble`.
