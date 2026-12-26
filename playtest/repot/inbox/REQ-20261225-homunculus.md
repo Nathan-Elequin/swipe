@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-homunculus
-status: open
+status: needs_fix
 priority: high
 branch: cursor/homunculus-ac13
 created: 2026-12-25T23:55:00Z

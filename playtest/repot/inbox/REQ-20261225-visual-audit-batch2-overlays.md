@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-visual-audit-batch2-overlays
-status: done
+status: needs_fix
 priority: high
 branch: cursor/visual-audit-batch2-overlays-fcbb
 tip_sha: c3a278d5a

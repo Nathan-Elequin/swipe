@@ -1,27 +1,27 @@
 ---
 id: REQ-20261225-steel-drum
-status: done
+status: needs_fix
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T18:30:00-06:00
+fulfilled_at: 2026-12-25T19:40:00-06:00
 machine: Cherry
-tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+tip_sha: 9e4e83f7a5a5382ebef04be3b79b89c31a66a7f8
 godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-Continue Verdant Hollow Dungeon 1. Hand empty. Steel Drum never dealt. No Grant.
+Brand New Verdant Hollow. Steel Drum never dealt.
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | fail | Hotbar empty; Steel Drum inspect not on screen. |
-| 02 | fail | Card never played. |
+| 01 | fail | Steel Drum not in hand (Pool 3 Uncommon). |
+| 02 | fail | No Block-to-Neighbors shot without the card. |
 
 ## Blockers
 
-Need a fight with Steel Drum in hand and Block > 0. Did not use Roster / Grant.
+Card not offered in this Brand New Pool 1 run.
 
 ## Shots
 
-None.
+None this tip.

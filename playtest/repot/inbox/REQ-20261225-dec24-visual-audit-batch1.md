@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-dec24-visual-audit-batch1
-status: done
+status: needs_fix
 priority: high
 branch: cursor/dec24-visual-audit-batch1-31e5
 created: 2026-12-25T06:00:00Z

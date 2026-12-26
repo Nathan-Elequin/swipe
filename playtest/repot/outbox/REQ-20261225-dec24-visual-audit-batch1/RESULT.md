@@ -1,31 +1,31 @@
 ---
 id: REQ-20261225-dec24-visual-audit-batch1
-status: done
+status: needs_fix
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T18:30:00-06:00
+fulfilled_at: 2026-12-25T19:40:00-06:00
 machine: Cherry
-tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+tip_sha: 9e4e83f7a5a5382ebef04be3b79b89c31a66a7f8
 godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-Re-shoot on `2ec9a7c5`. Continue → Verdant Hollow fight.
+Brand New Verdant Hollow fight with a real six-card hand.
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | pass | Stacked shoe + crimson wax-seal 4, top-right, clear of the wheel. |
-| 02 | fail | Pick-2 never opened this SHA. |
-| 03 | fail | No Chakram / Pick-2 offer this SHA. |
-| 04 | fail | Empty hand; no Net/Knife/Magnet tray. |
-| 05 | fail | No fight log expand this SHA (no items used). |
-| 06 | fail | Wheel hover inspect not raised this SHA. |
+| 01 | pass | Not re-shot (already passed). Stacked shoe + wax-seal. |
+| 02 | pass | Pick-2 slabs on the right, clear of Combat Log / Log+? / hotbar; opaque panels. |
+| 03 | fail | Pick-2 offered Poison Flask and Victory Flask, not Chakram. |
+| 04 | fail | Hand had no Net / Knife / Magnet; choice tray not opened. |
+| 05 | pass | Log capsules show Nearest sprites; Vampire row expanded with extra detail; oak log panel. |
+| 06 | fail | Wheel hover never raised a fly_tip inspect plate (facing Golem plate only). |
 
 ## Blockers
 
-Empty hand. Re-shoot notes 03 and 06 still unproven.
+Chakram / Net not dealt this run. Hover inspect still unproven.
 
 ## Shots
 
-`01-deck-shoe-wax.png` from this tip. Older 02–06 PNGs in `shots/` are leftover from `b7b33f71`, not this run.
+`02-pick2-clear-of-log.png`, `05-log-capsules.png`. `01` kept from prior pass. `06` file is facing inspect, not hover — counted fail.

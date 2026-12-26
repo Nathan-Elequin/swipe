@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-croc-duster
-status: done
+status: needs_fix
 priority: normal
 tip_sha: 3d7ffef
 branch: playtest/latest

@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-rubber-vest
-status: done
+status: needs_fix
 priority: normal
 tip_sha: a6439bb
 branch: playtest/latest

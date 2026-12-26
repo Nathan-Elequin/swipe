@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-nebula-item
-status: open
+status: needs_fix
 priority: normal
 branch: playtest/latest
 created: 2026-12-25T23:45:00Z

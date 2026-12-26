@@ -1,31 +1,31 @@
 ---
 id: REQ-20261225-dec24-visual-audit-batch3
-status: done
+status: needs_fix
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T18:30:00-06:00
+fulfilled_at: 2026-12-25T19:40:00-06:00
 machine: Cherry
-tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+tip_sha: 9e4e83f7a5a5382ebef04be3b79b89c31a66a7f8
 godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-This SHA: Continue cabin + Verdant fight. Did not re-open Brand New cutscene or unlock boards.
+Brand New after skipping the tutorial hit the items/monsters unlock board, then cabin welcome.
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | fail | Unlock board not triggered this SHA. |
-| 02 | fail | Portal Ignition not reached. |
-| 03 | fail | Opening cutscene not played this SHA. |
-| 04 | fail | Workshop / Co-Designer not reached (study locked). |
-| 05 | fail | Journal not opened. |
-| 06 | fail | Journal not opened. |
+| 01 | pass | Items Common/Uncommon/Rare and Monsters Minion/Elite/Boss rows separated; Onward fully on-screen. |
+| 02 | fail | Portal Ignition / biome unlock cinemascope not reached (still Verdant Hollow Dungeon 1). |
+| 03 | fail | Opening cutscene advanced past the biter line before a still was captured. |
+| 04 | fail | Co-Designer workshop not reached (study/workshop locked). |
+| 05 | fail | Journal Items not opened. |
+| 06 | fail | Journal Monsters not opened. |
 
 ## Blockers
 
-Study locked. New Game / Brand New path not completed after Continue. Leftover 01/03 PNGs are from `b7b33f71`.
+Biter panel missed. Journal / Co-Designer / next-biome Portal Ignition need more campaign progress.
 
 ## Shots
 
-None from this tip.
+`01-unlock-rows-no-overlap.png`. Older `03-opening-cutscene-biter.png` is leftover, not this tip.

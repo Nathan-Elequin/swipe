@@ -1,31 +1,31 @@
 ---
 id: REQ-20261225-batch-a-combat-postcard
-status: done
+status: needs_fix
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T18:30:00-06:00
+fulfilled_at: 2026-12-25T19:40:00-06:00
 machine: Cherry
-tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+tip_sha: 9e4e83f7a5a5382ebef04be3b79b89c31a66a7f8
 godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-Continue → map → Verdant Hollow Dungeon 1. Empty hand. Hornet Swarm seated. No Grant.
+Brand New → first-run goal → skip tutorial → Verdant Hollow Dungeon 1 with a real hand (Arrow Head, Glass Cannon, Sai, Shield, Fangs, Smoke Bomb).
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | pass | Stacked shoe + crimson wax-seal 4, top-right, clear of the wheel. |
-| 02 | fail | Opening Pick-2 never appeared (phase stayed `draft` with empty bags). |
-| 03 | fail | No item use / swing; hand empty. |
-| 04 | pass | Hornet Swarm fills the lower-right seat at 1×, readable Double Sting. |
-| 05 | fail | Biome-enter splash not captured (map launched straight into the wheel). |
-| 06 | fail | Outing not finished; no victory postcard. |
+| 01 | pass | Not re-shot (already passed). Stacked shoe + crimson wax-seal. |
+| 02 | pass | Loot Pick-2 (Poison Flask / Victory Flask) fully on-screen; inspect hidden; no heart overlap. |
+| 03 | pass | Combat log capsules show item and monster sprites (Fangs, Smoke Bomb, Glass Cannon, Vampire, Dire Wolf), not document icons. |
+| 04 | pass | Not re-shot (already passed). Hornet Swarm fills its seat. |
+| 05 | pass | Biome-enter splash lineup: Hornet Swarm readable among the six monsters. |
+| 06 | fail | Outing not finished; victory postcard not reached. |
 
 ## Blockers
 
-Empty Continue hand blocked log sprites, Pick-2, and postcard. Playtest process exited twice mid-walk.
+Postcard needs a finished outing. Study/homecoming not reached this run.
 
 ## Shots
 
-`01-deck-shoe-combat.png`, `04-hornet-wheel.png` (same frame).
+`02-pick2-clamped.png`, `03-log-entity-sprites.png`, `05-hornet-biome-lineup.png`. `01` and `04` kept from prior pass.

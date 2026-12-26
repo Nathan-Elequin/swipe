@@ -1,27 +1,27 @@
 ---
 id: REQ-20261225-warhorn
-status: done
+status: needs_fix
 fulfilled_by: local-cursor
-fulfilled_at: 2026-12-25T18:30:00-06:00
+fulfilled_at: 2026-12-25T19:40:00-06:00
 machine: Cherry
-tip_sha: 2ec9a7c555e4e96aa1a1d7cd1c561217ed0ef56b
+tip_sha: 9e4e83f7a5a5382ebef04be3b79b89c31a66a7f8
 godot: F5 playtest, godot-mcp input
 viewport: 1680x1040
 ---
 
 # Result
 
-Continue Verdant Hollow Dungeon 1. Hand empty. Warhorn never dealt. No Grant.
+Brand New Verdant Hollow. Warhorn never dealt.
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | fail | Hotbar empty; Warhorn art not on screen. |
-| 02 | fail | Card never played. |
+| 01 | fail | Warhorn not in hand (Pool 2 Uncommon). |
+| 02 | fail | No pick / +3 Attack shot without the card. |
 
 ## Blockers
 
-Need a fight that actually deals Warhorn. Did not use Roster / Grant.
+Card not offered in this Brand New Pool 1 run.
 
 ## Shots
 
-None.
+None this tip.

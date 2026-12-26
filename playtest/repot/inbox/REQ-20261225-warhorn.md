@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-warhorn
-status: done
+status: needs_fix
 priority: normal
 tip_sha: caa4744c
 branch: playtest/latest

@@ -1,6 +1,6 @@
 ---
 id: REQ-20261225-freeze-ray
-status: open
+status: needs_fix
 priority: normal
 branch: cursor/freeze-ray-946f
 tip_sha: b30e2c077
