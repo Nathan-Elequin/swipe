@@ -149,9 +149,15 @@ const HUB_SPIN_HOVER_DROP := 3.0
 const HUB_SPIN_CLICK_SQUASH_S := 0.045
 const HUB_SPIN_CLICK_PUNCH_S := 0.07
 const HUB_SPIN_HIDE_S := 0.12
-## 2×5 hotbar plate. Keep Take/Undo in the band above this, not on the cards.
-const HOTBAR_CARD_W := 172.0
-const HOTBAR_CARD_H := 148.0
+## Single-row horizontal hotbar (exp/horizontal-leather-hotbar). Keep Take/Undo
+## in the band above this, not on the cards. Wheel size/position stays locked.
+const HOTBAR_CARD_W := 156.0
+const HOTBAR_CARD_H := 88.0
+const HOTBAR_H_SEP := 4
+const HOTBAR_LEATHER_BG := Color("241810f2")
+const HOTBAR_LEATHER_INNER := Color("1a120cf0")
+const HOTBAR_BRASS := Color("c4a574")
+const HOTBAR_BRASS_DARK := Color("8a6a3e")
 ## Item-deal motion, ~30% faster than the first pass (0.46 / 0.32 / 0.34).
 const ITEM_OPEN_SHUFFLE_S := 0.32
 const ITEM_POOL_SHUFFLE_S := 0.22
@@ -2084,23 +2090,15 @@ func _build_ui() -> void:
 	hotbar_panel.clip_contents = false
 	hotbar_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hotbar_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var hsb := StyleBoxFlat.new()
-	hsb.bg_color = Color("14100ce8")
-	hsb.border_color = Color("c4a574")
-	hsb.set_border_width_all(2)
-	hsb.set_corner_radius_all(8)
-	hsb.content_margin_left = 4
-	hsb.content_margin_right = 4
-	hsb.content_margin_top = 4
-	hsb.content_margin_bottom = 4
-	hotbar_panel.add_theme_stylebox_override("panel", hsb)
+	hotbar_panel.add_theme_stylebox_override("panel", _leather_hotbar_style())
 	hot_align.add_child(hotbar_panel)
 	hotbar_box = GridContainer.new()
-	hotbar_box.columns = 12
+	## One row of 10 horizontal seats (exp/horizontal-leather-hotbar).
+	hotbar_box.columns = 10
 	hotbar_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hotbar_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hotbar_box.add_theme_constant_override("h_separation", 8)
-	hotbar_box.add_theme_constant_override("v_separation", 4)
+	hotbar_box.add_theme_constant_override("h_separation", HOTBAR_H_SEP)
+	hotbar_box.add_theme_constant_override("v_separation", 0)
 	hotbar_panel.add_child(hotbar_box)
 
 	hub_cue = HUB_CUE_CAPSULE.new()
@@ -27612,6 +27610,17 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	var rule: Dictionary = _item_rule(it)
 	if card.has_method("set_formula"):
 		card.set_formula(str(rule.get("equation", "")))
+	## Horizontal hotbar Shift/hover detail reads Ability (then explainer) in-card.
+	if card.has_method("set_ability_bb"):
+		var ab: String = str(it.get("ability", "")).strip_edges()
+		if ab == "":
+			ab = str(rule.get("body", "")).strip_edges()
+		if ab == "":
+			ab = str(it.get("explainer", "")).strip_edges()
+		## Prefer painted Ability; body from _item_rule may already be BBCode.
+		if ab != "" and ab.find("[") < 0:
+			ab = _paint_explainer(ab)
+		card.set_ability_bb(ab)
 	card.set_live(shown_n)
 	if card.has_method("set_atk_pip"):
 		card.set_atk_pip(false if not echo_face.is_empty() else _number_is_atk(view, pn))
@@ -49165,27 +49174,42 @@ func _flush_item_pulses() -> void:
 		step += 1
 
 
+func _leather_hotbar_style() -> StyleBoxFlat:
+	## Recessed leather belt tray: warm dark fill, brass rim, soft inner inset.
+	var hsb := StyleBoxFlat.new()
+	hsb.bg_color = HOTBAR_LEATHER_BG
+	hsb.border_color = HOTBAR_BRASS
+	hsb.set_border_width_all(3)
+	hsb.border_width_top = 2
+	hsb.border_width_bottom = 4
+	hsb.set_corner_radius_all(10)
+	hsb.content_margin_left = 6
+	hsb.content_margin_right = 6
+	hsb.content_margin_top = 6
+	hsb.content_margin_bottom = 8
+	hsb.shadow_color = Color(HOTBAR_BRASS_DARK.r, HOTBAR_BRASS_DARK.g, HOTBAR_BRASS_DARK.b, 0.55)
+	hsb.shadow_size = 6
+	hsb.shadow_offset = Vector2(0, 2)
+	## Soft stitched-leather read via a darker inner edge.
+	hsb.anti_aliasing = true
+	return hsb
+
+
 func _sync_hotbar() -> void:
 	_free_stray_marble_rolls()
 	var seated_hand: bool = _hotbar_uses_seats()
 	if hotbar_box is GridContainer:
-		hotbar_box.columns = 5 if seated_hand else 12
+		## Seated campaign hand: one horizontal row of 10. Dev overflow still wide.
+		hotbar_box.columns = 10 if seated_hand else 12
+		hotbar_box.add_theme_constant_override("h_separation", HOTBAR_H_SEP if seated_hand else 8)
+		hotbar_box.add_theme_constant_override("v_separation", 0 if seated_hand else 4)
 	if hotbar_panel:
 		hotbar_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var want_theme: int = 1 if seated_hand else 0
 		if want_theme != _hotbar_seated_theme:
 			_hotbar_seated_theme = want_theme
 			if seated_hand:
-				var hsb := StyleBoxFlat.new()
-				hsb.bg_color = Color("14100ce8")
-				hsb.border_color = Color("c4a574")
-				hsb.set_border_width_all(2)
-				hsb.set_corner_radius_all(8)
-				hsb.content_margin_left = 4
-				hsb.content_margin_right = 4
-				hsb.content_margin_top = 4
-				hsb.content_margin_bottom = 4
-				hotbar_panel.add_theme_stylebox_override("panel", hsb)
+				hotbar_panel.add_theme_stylebox_override("panel", _leather_hotbar_style())
 			else:
 				hotbar_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	if hotbar_wrap:

@@ -171,12 +171,15 @@ static func apply_plan(lab: Label, box: Vector2, max_px: int, min_px: int, lines
 		return {}
 	var font: Font = theme_font(lab)
 	## Keep curated body font when the project theme provides one (Wave 1 Batch 3).
-	## Only strip a stale one-off override when the control theme already has a face.
-	## keep_font_override: Crimson Pro card titles (Pick-2 relic slabs) must survive fit().
+	## Preserve intentional card-title faces (Crimson Pro via keep_font_override)
+	## so Pick-2 relic slabs and hotbar titles survive fit().
 	var theme_has: Font = lab.get_theme_default_font()
-	if lab.has_theme_font_override("font") and theme_has != null \
-			and not bool(lab.get_meta("keep_font_override", false)):
+	var keep_face: bool = bool(lab.get_meta("keep_font_override", false))
+	if lab.has_theme_font_override("font") and theme_has != null and not keep_face:
 		lab.remove_theme_font_override("font")
+		font = theme_font(lab)
+	elif keep_face and lab.has_theme_font_override("font"):
+		font = lab.get_theme_font("font")
 	## B1-01: never mid-glyph clip_text. Prefer wrap / ellipsis / shrink.
 	lab.clip_text = false
 	lab.clip_contents = false

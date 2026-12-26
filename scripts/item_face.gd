@@ -16,8 +16,9 @@ const OUTLINE := Color("100e0c")
 const OUTLINE_SIZE := 4
 ## Keep a couple of pixels inside the gold rim so outlines do not kiss the frame.
 const FACE_INSET := 4
-## Idle num_host is CARD_W − 14 (item_card.gd). Used before the first layout pass.
-const IDLE_FACE_BUDGET := 154.0
+## Idle num_host spans the horizontal plate (CARD_W − pads). Used before the first layout pass.
+## Was 154 on the old 172px vertical card; 148 matches 156×88 horizontal seats.
+const IDLE_FACE_BUDGET := 148.0
 ## Idle glyph row: 2px between pip icons. A word next to Draw (Move + bag) needs
 ## about one space so the letters do not sit on the icon.
 const GAP_ICON := 2
