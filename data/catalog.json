@@ -6744,7 +6744,7 @@
 		"spin": "The wheel lands on a random living monster.",
 		"toll": "Unplayable. −1 on each Item Use. At 0, you Die.",
 		"freeze": "Makes an Item Frozen (Unplayable) until its source ends.",
-		"infinite": "On Use, Gain a Copy",
+		"infinite": "On Use, Keep this Used and Gain an unused Copy",
 		"petrify": "Makes an Item Frozen (Unplayable) until its source ends."
 	},
 	"monsters": [

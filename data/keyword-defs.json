@@ -241,7 +241,7 @@
   },
   "infinite": {
     "title": "Infinite",
-    "body": "On Use, Gain a Copy",
+    "body": "On Use, Keep this Used and Gain an unused Copy",
     "player_show": true,
     "category": "items"
   },
