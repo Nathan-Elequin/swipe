@@ -52,7 +52,11 @@ func _run() -> void:
 	_check("sums caption suppressed", soup.find("Wave 2 Batch D: no") >= 0 or soup.find("_sums_unused") >= 0)
 
 	var chain := FileAccess.get_file_as_string("res://scripts/ui/biome_chain.gd")
-	_check("biome chain run frames", chain.find("sprout_run_f") >= 0)
+	var rail := FileAccess.get_file_as_string("res://scripts/ui/run_progress_rail.gd")
+	_check(
+		"biome chain run frames",
+		rail.find("sprout_side_run_f") >= 0 or chain.find("sprout_run_f") >= 0
+	)
 
 	var gate := FileAccess.get_file_as_string("res://scripts/cabin/gate_portal.gd")
 	_check("per-biome fill hooks", gate.find("rest_portal_fill_ashen") >= 0 and gate.find("FILL_STEM") >= 0)

@@ -18,6 +18,7 @@ const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const DEFEAT_LOG_VIEW := preload("res://scripts/ui/defeat_log_view.gd")
 const GameFonts := preload("res://scripts/ui/game_fonts.gd")
 const PLANK_CARD := preload("res://scripts/ui/parchment_card.gd")
+const RUN_RAIL := preload("res://scripts/ui/run_progress_rail.gd")
 
 const DESIGN := Vector2(1680.0, 1040.0)
 const QUOTE_FADE_S := 2.0
@@ -97,6 +98,8 @@ var _killer_label: Label
 var _track: Control
 var _track_nodes: Array = []
 var _mini_sprout: TextureRect
+## Cuphead Option B Dark-Oak & Brass Compass Rail (slumped Sprout on the failed biome).
+var _run_rail = null
 var _lost_icons: HBoxContainer
 var _die_biome: int = 0
 var _killer_name: String = ""
@@ -294,6 +297,7 @@ func configure_death_drama(
 	_killer_tex = killer_tex
 	_killer_id = killer_id.strip_edges()
 	_apply_stamp()
+	_sync_run_rail()
 
 
 func _apply_stamp() -> void:
@@ -380,6 +384,8 @@ func dismiss() -> void:
 	if _log_view != null:
 		_log_view.configure([])
 		_log_view.set_live(false)
+	if _run_rail != null:
+		_run_rail.visible = false
 
 
 ## Audit / shot harness: skip anim waits and show the settled scorecard state.
@@ -392,6 +398,7 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	_quote_y = _quote_home_y()
 	_quote_tweening = false
 	_apply_stamp()
+	_sync_run_rail()
 	_layout()
 	visible = true
 	_black.modulate.a = 1.0
@@ -906,6 +913,13 @@ func _build() -> void:
 	_mini_sprout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track.add_child(_mini_sprout)
 
+	_run_rail = RUN_RAIL.new()
+	_run_rail.name = "RunProgressRail"
+	_run_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_run_rail.z_index = 25
+	_run_rail.visible = false
+	_root.add_child(_run_rail)
+
 	_lost_icons = HBoxContainer.new()
 	_lost_icons.name = "LostIcons"
 	_lost_icons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1199,7 +1213,8 @@ func _wait_hold(seconds: float) -> void:
 
 
 ## Option C: drama is the compact stamp + scorecard. Legacy biome hop / silhouette
-## stay built (selftests look for BiomeTrack) but stay hidden.
+## stay built (selftests look for BiomeTrack) but stay hidden. Option B compass rail
+## shows how far the run got with slumped Sprout on the failed biome.
 func _play_death_drama() -> void:
 	_layout()
 	if _killer_sil != null:
@@ -1210,7 +1225,17 @@ func _play_death_drama() -> void:
 		_track.visible = false
 	if _lost_icons != null:
 		_lost_icons.visible = false
+	_sync_run_rail()
 	await _play_stamp_in()
+
+
+func _sync_run_rail() -> void:
+	if _run_rail == null:
+		return
+	_run_rail.apply_defeat(_die_biome)
+	_run_rail.visible = true
+	var sz: Vector2 = _root.size if _root and _root.size.x > 8.0 else DESIGN
+	_run_rail.layout_defeat(sz)
 
 
 func _play_backdrop_closing(dur_s: float) -> void:
@@ -1279,11 +1304,15 @@ func _layout() -> void:
 	if sz.x < 8.0 or sz.y < 8.0:
 		sz = DESIGN
 	## Scorecard folio centered slightly above mid-screen.
+	## Leave a clean band under the Option B compass rail (top) so they never overlap.
 	var card := SCORECARD_SIZE
+	var card_y: float = sz.y * 0.10
+	if _run_rail != null:
+		card_y = maxf(card_y, RUN_RAIL.DEFEAT_BOX.position.y + RUN_RAIL.DEFEAT_BOX.size.y + 12.0)
 	if _scorecard:
 		_scorecard.size = card
 		_scorecard.custom_minimum_size = card
-		_scorecard.position = Vector2((sz.x - card.x) * 0.5, sz.y * 0.10)
+		_scorecard.position = Vector2((sz.x - card.x) * 0.5, card_y)
 		_scorecard.pivot_offset = card * 0.5
 	## Sprout peeks below the folio (warm pool), still ~2×.
 	var sprout_sz := SPROUT_DRAW
@@ -1308,6 +1337,26 @@ func _layout() -> void:
 		if _mini_sprout != null:
 			var stop: float = 20.0 + float(_die_biome) * 110.0
 			_mini_sprout.position = Vector2(stop - 6.0, 4.0)
+	if _run_rail != null:
+		## Park the Option B rail above the scorecard, clear of stamp / buttons / Sprout.
+		_run_rail.layout_defeat(sz)
+		if _scorecard != null:
+			var rail_r := Rect2(_run_rail.position, _run_rail.size)
+			var card_r := Rect2(_scorecard.position, _scorecard.size)
+			if rail_r.intersects(card_r):
+				_run_rail.position.y = maxf(6.0, card_r.position.y - _run_rail.size.y - 10.0)
+		if _stamp != null and _stamp.visible:
+			var rail_r2 := Rect2(_run_rail.position, _run_rail.size)
+			var stamp_r := Rect2(_stamp.position, _stamp.size)
+			if rail_r2.intersects(stamp_r):
+				## Prefer keeping the rail centered; nudge stamp was already placed — drop rail a hair if needed.
+				_run_rail.position.y = mini(_run_rail.position.y, stamp_r.end.y + 6.0)
+		if _btn_row != null:
+			var rail_r3 := Rect2(_run_rail.position, _run_rail.size)
+			var btn_r := Rect2(_btn_row.position, _btn_row.size)
+			if rail_r3.intersects(btn_r):
+				_run_rail.position.y = maxf(6.0, btn_r.position.y - _run_rail.size.y - 12.0)
+		_run_rail.visible = true
 	if _lost_icons != null:
 		_lost_icons.position = Vector2(sz.x * 0.5 - 200.0, sz.y * 0.48)
 		_lost_icons.size = Vector2(400, 56)

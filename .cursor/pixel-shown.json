@@ -43,5 +43,10 @@
     "shown": 1,
     "retired": true,
     "why": "Merged; leave chat (Batch 4 ship)"
+  },
+  "989": {
+    "shown": 1,
+    "retired": false,
+    "why": "First Ready to test show after Cuphead Option B cloud ship"
   }
 }
