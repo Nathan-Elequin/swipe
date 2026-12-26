@@ -11087,9 +11087,9 @@
 		{
 			"ability": "When you Spin me, I gain HP equal to your strongest Attack Item.",
 			"atk": {
-				"base": 1
+				"base": 2
 			},
-			"atk_base": 1,
+			"atk_base": 2,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Stick Up",
