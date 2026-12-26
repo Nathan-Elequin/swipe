@@ -126,6 +126,9 @@ var _steal_tex: Texture2D
 var _press_from: Vector2 = Vector2.ZERO
 var _holding: bool = false
 var _echo_mark: TextureRect
+var _infinite_mark: TextureRect
+var _ouroboros_warn: bool = false
+var _ouroboros_warn_pulse: Tween
 var _token_chip: TextureRect
 var _stone: ColorRect
 var _frost_frame: TextureRect
@@ -1015,6 +1018,44 @@ func set_echo_mark(tex: Texture2D) -> void:
 	_echo_mark.texture = tex
 	_echo_mark.visible = tex != null
 	_echo_mark.modulate = Color(1, 1, 1, 0.42)
+
+
+func set_infinite_mark(tex: Texture2D) -> void:
+	## Top-left Infinite glyph (mirrors Echo's top-right stamp).
+	if _infinite_mark == null:
+		_infinite_mark = TextureRect.new()
+		_infinite_mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_infinite_mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_infinite_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_infinite_mark.texture_filter = TEXTURE_FILTER_NEAREST
+		_infinite_mark.custom_minimum_size = Vector2(28, 28)
+		_infinite_mark.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_infinite_mark.offset_left = 4
+		_infinite_mark.offset_top = 4
+		_infinite_mark.offset_right = 32
+		_infinite_mark.offset_bottom = 32
+		_infinite_mark.z_index = 10
+		_overlay_host().add_child(_infinite_mark)
+	_infinite_mark.texture = tex
+	_infinite_mark.visible = tex != null
+	_infinite_mark.modulate = Color(1.0, 0.85, 0.35, 0.92)
+
+
+func set_ouroboros_warn(on: bool) -> void:
+	## 9-item dark pulse on Ouroboros Band — next gain fills the hand and Discards it.
+	if _ouroboros_warn == on:
+		return
+	_ouroboros_warn = on
+	if _ouroboros_warn_pulse != null and is_instance_valid(_ouroboros_warn_pulse):
+		_ouroboros_warn_pulse.kill()
+		_ouroboros_warn_pulse = null
+	if not on:
+		modulate = Color.WHITE
+		return
+	_ouroboros_warn_pulse = create_tween()
+	_ouroboros_warn_pulse.set_loops()
+	_ouroboros_warn_pulse.tween_property(self, "modulate", Color(0.42, 0.28, 0.28, 1.0), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_ouroboros_warn_pulse.tween_property(self, "modulate", Color(0.72, 0.48, 0.42, 1.0), 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func set_num_color(c: Color) -> void:

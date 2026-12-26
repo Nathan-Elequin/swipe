@@ -697,6 +697,10 @@
       "homunculus": {
         "use": "item.use.homunculus",
         "fuse": "item.fuse.homunculus"
+      },
+      "ouroboros_band": {
+        "spin": "item.spin.ouroboros_band",
+        "use": "item.use.ouroboros_band"
       }
     },
     "special_id": {
@@ -1671,6 +1675,66 @@
         "attack_s": 0.15,
         "release_s": "hold"
       }
+    },
+    "ui.ticker_open": {
+      "files": [
+        "ui_tick"
+      ],
+      "bus": "UI",
+      "db": -12,
+      "pitch": [
+        0.98,
+        1.04
+      ],
+      "cooldown_ms": 80,
+      "max_voices": 1,
+      "priority": 1,
+      "doc": "Playtest goal ticker open (playtest_goal_icon.gd). Same stem as ui.slider_tick."
+    },
+    "ui.confirm_open": {
+      "files": [
+        "confirm"
+      ],
+      "bus": "UI",
+      "db": -10,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 2,
+      "priority": 1,
+      "doc": "Title Start Over / confirm dialog open (title_screen.gd). Same stem as ui.confirm_soft."
+    },
+    "ui.title_select": {
+      "files": [
+        "click2"
+      ],
+      "bus": "UI",
+      "db": -12,
+      "pitch": [
+        0.98,
+        1.04
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 1,
+      "doc": "Title menu selection (title_screen.gd). Same stem as ui.click2."
+    },
+    "ui.start_over_confirm": {
+      "files": [
+        "question"
+      ],
+      "bus": "UI",
+      "db": -10,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "priority": 2,
+      "doc": "Start Over confirm press (title_screen.gd). Same stem as ui.question."
     },
     "ui.slider_tick": {
       "files": [
@@ -9468,6 +9532,34 @@
       "max_voices": 3,
       "priority": 2,
       "doc": "One steel-pan ping per Neighbor when a blue Block shard arrives."
+    },
+    "item.use.ouroboros_band": {
+      "files": [
+        "item_use_hex"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
+    },
+    "item.spin.ouroboros_band": {
+      "files": [
+        "item_use_hex"
+      ],
+      "bus": "SFX",
+      "db": 0,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2
     }
   },
   "radio": {

@@ -251,6 +251,7 @@ const ITEM_PNG := {
 	"cats_eye_marble": "res://assets/dungeon/items/cats_eye_marble.png",
 	"hex": "res://assets/dungeon/items/hex.png",
 	"nebula": "res://assets/dungeon/items/nebula.png",
+	"ouroboros_band": "res://assets/dungeon/items/ouroboros_band.png",
 	"homunculus": "res://assets/dungeon/items/homunculus.png",
 	"ale_flagon": "res://assets/dungeon/items/ale_flagon.png",
 	"napalm": "res://assets/dungeon/items/napalm.png",
