@@ -231,7 +231,7 @@
 			],
 			"note": "Editor Save ATK 1\u21922 applied with Pass 2"
 		},
-		"monster:pincushion": 1798179652.683658,
+		"monster:pincushion": 1798256294.6672244,
 		"powder_keg": {
 			"id": "powder_keg",
 			"kind": "monster",
@@ -465,12 +465,14 @@
 		"monster:crystal_warden": "2026-12-25",
 		"monster:ohhhhhgr": "2026-12-25"
 	},
-	"updated": "2026-12-26",
+	"updated": "2026-12-26T03:30:00",
 	"item:venom_veins": 1798148713,
 	"monster:pincushion": {
 		"at": "2026-12-26",
-		"id": "pincushion",
-		"note": "atk_base 2 from editor pending"
+		"fields": [
+			"atk_base"
+		],
+		"name": "Pincushion"
 	},
 	"monster:powder_keg": {
 		"at": "2026-12-25",

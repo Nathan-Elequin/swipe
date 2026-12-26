@@ -125,8 +125,17 @@ func _source_wired() -> int:
 		return _fail("source: missing pending flag")
 	if src.find("func _grant_rubber_vest_bounce(") < 0:
 		return _fail("source: missing grant helper")
+	if src.find("func _play_rubber_vest_bounce_fx(") < 0:
+		return _fail("source: missing bounce FX helper")
 	if src.find('await _watch_attack(src, src, snap, hits, {})') < 0:
 		return _fail("source: grant must self-target via _watch_attack")
+	var grant_i: int = src.find("func _grant_rubber_vest_bounce(")
+	var grant_end: int = src.find("\nfunc ", grant_i + 10)
+	var grant_body: String = src.substr(grant_i, (grant_end - grant_i) if grant_end > grant_i else 2500)
+	if grant_body.find("await _play_rubber_vest_bounce_fx(") < 0:
+		return _fail("source: grant must await bounce FX before self-hit")
+	if src.find("item.bounce.rubber_vest") < 0:
+		return _fail("source: bounce SFX cue missing")
 	var unlock_i: int = src.find("func _unlock_if_fighting(")
 	var unlock_end: int = src.find("\nfunc ", unlock_i + 10)
 	var unlock_body: String = src.substr(unlock_i, (unlock_end - unlock_i) if unlock_end > unlock_i else 2000)
@@ -143,6 +152,20 @@ func _source_wired() -> int:
 		return _fail("source: ITEM_PNG missing")
 	if src.find('preload("res://scripts/dev/rubber_vest_selftest.gd")') >= 0:
 		return _fail("source: runtime must never preload this selftest")
+	var sfx_map := FileAccess.get_file_as_string("res://data/sfx-map.json")
+	if sfx_map.find('"item.bounce.rubber_vest"') < 0:
+		return _fail("source: sfx-map missing item.bounce.rubber_vest")
+	if sfx_map.find('"synth": "rubber_bounce"') < 0:
+		return _fail("source: sfx-map rubber_bounce synth missing")
+	var audio := FileAccess.get_file_as_string("res://scripts/audio_fx.gd")
+	if audio.find('== "rubber_bounce"') < 0 or audio.find("func _make_rubber_bounce(") < 0:
+		return _fail("source: audio_fx missing rubber_bounce synth")
+	var wheel := FileAccess.get_file_as_string("res://scripts/boss_wheel.gd")
+	if wheel.find("func play_hub_bounce(") < 0:
+		return _fail("source: boss_wheel missing play_hub_bounce")
+	var stage := FileAccess.get_file_as_string("res://scripts/combat_stage.gd")
+	if stage.find("func play_bounce_deflect(") < 0:
+		return _fail("source: combat_stage missing play_bounce_deflect")
 	print("  ok  source_wired")
 	return 0
 

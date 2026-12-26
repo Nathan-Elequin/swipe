@@ -33,9 +33,11 @@ func _helpers_exist() -> void:
 		"spiked_flail",
 		"spiked_shield",
 		"victory_flask",
-		"rubber_vest",
 	]:
 		_check("auto-trigger path mentions %s" % id, src.find(id) >= 0)
+	## Rubber Vest uses a dedicated bounce FX (vest is tossed before the self-hit).
+	_check("rubber_vest bounce FX helper", src.find("func _play_rubber_vest_bounce_fx(") >= 0)
+	_check("rubber_vest grant awaits bounce FX", src.find("await _play_rubber_vest_bounce_fx(") >= 0)
 	_check("hex tick uses auto-trigger", src.find("_tick_hex_countdowns") >= 0 and src.find("Hex %s") >= 0)
 
 
@@ -82,13 +84,22 @@ func _sfx_cues_resolve() -> void:
 		"ui.confirm_open",
 		"ui.title_select",
 		"ui.start_over_confirm",
+		"item.bounce.rubber_vest",
 	]:
 		_check("cue present %s" % id, cues.has(id))
 		if not cues.has(id):
 			continue
 		var cue: Dictionary = cues[id]
 		var files: Array = cue.get("files", [])
-		_check("%s has files or layers" % id, not files.is_empty() or cue.has("layers"))
+		_check(
+			"%s has files, layers, or synth" % id,
+			not files.is_empty() or cue.has("layers") or str(cue.get("synth", "")) != ""
+		)
+	if cues.has("item.bounce.rubber_vest"):
+		_check(
+			"rubber bounce uses rubber_bounce synth",
+			str((cues["item.bounce.rubber_vest"] as Dictionary).get("synth", "")) == "rubber_bounce"
+		)
 	## Hurt resolve path used by Death Bell — lookup default/monster tables exist.
 	var lookup: Dictionary = (raw as Dictionary).get("lookup", {}) if typeof(raw) == TYPE_DICTIONARY else {}
 	_check("sfx lookup present", not lookup.is_empty())
@@ -113,12 +124,14 @@ func _sfx_cues_resolve() -> void:
 
 func _will_and_death_bell_sites() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_check("will chime uses board.light_chime play_event", src.find("board.light_chime_%d") >= 0 \
-		and src.find("func _will_chime(") >= 0)
-	_check("will chime no longer uses legacy board_light_chime play()", \
+	## Will strip now uses will.tick / will.checkpoint (rising tick + peg); legacy board.* gone.
+	_check("will mark tick uses will.tick play_event", src.find("func _will_mark_tick(") >= 0 \
+		and src.find("will.tick") >= 0)
+	_check("will checkpoint uses will.checkpoint play_event", src.find("func _will_checkpoint(") >= 0 \
+		and src.find("will.checkpoint") >= 0)
+	_check("will no longer uses legacy board_light_chime play()", \
 		src.find("sfx.play(\"board_light_chime_") < 0)
-	_check("will checkpoint uses board.badge_pop play_event", src.find("board.badge_pop") >= 0)
-	_check("will checkpoint no longer uses legacy board_badge_pop play()", \
+	_check("will no longer uses legacy board_badge_pop play()", \
 		src.find("sfx.play(\"board_badge_pop\"") < 0)
 	_check("Death Bell uses sfx.resolve hurt", src.find("sfx.resolve(&\"hurt\"") >= 0 \
 		or src.find("sfx.resolve(&\"hurt\",") >= 0)
