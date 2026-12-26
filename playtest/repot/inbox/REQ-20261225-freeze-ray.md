@@ -3,7 +3,7 @@ id: REQ-20261225-freeze-ray
 status: open
 priority: normal
 branch: cursor/freeze-ray-946f
-tip_sha: f3e14b626
+tip_sha: b30e2c077
 created: 2026-12-25T00:00:00Z
 created_by: cloud-agent
 viewport: 1680x1040
