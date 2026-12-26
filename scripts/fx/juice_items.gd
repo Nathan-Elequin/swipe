@@ -1097,3 +1097,613 @@ static func homunculus_fuse_jump(host: Node, from: Vector2, to: Vector2) -> void
 	if is_instance_valid(host):
 		_spawn_burst(host, to, Color("FFD84A"), 0.14)
 		_spawn_ring(host, to, Color("100e0c"), 0.12)
+
+
+# =============================================================================
+# Pass 3 — enemy-targeting item animations (melee / arrow+glass / finishers /
+# buff-trick-arcane). Procedural VFX + existing helpers only — never hand-coded
+# pixel-grid sprites. Headless / Reduce Motion safe.
+# =============================================================================
+
+const PASS3_STEEL := Color("c5cdd8")
+const PASS3_BLOOD := Color("c42828")
+const PASS3_GOLD := Color("ffd84a")
+const PASS3_GLASS := Color("9fd3ff")
+const PASS3_SCRAP := Color("a8b0b8")
+const PASS3_WARM := Color("ffb454")
+const PASS3_ARCANE := Color("d4a84a")
+const PASS3_ALE := Color("c27a3a")
+const PASS3_RUBBER := Color("e07a6a")
+
+## Card ids covered by Pass 3 (selftest + dispatch).
+const PASS3_IDS := [
+	"sai", "iron_chain", "bloody_gauntlets", "spiked_shield", "crowbar", "fangs",
+	"arrow_head", "shrapnel_crossbow", "shrapnel_longbow", "glass_cannon",
+	"big_shard", "medium_shard", "small_shard",
+	"tithe_lantern", "padlock",
+	"warhorn", "rubber_vest", "blood_pact", "ale_flagon", "grimoire",
+]
+
+
+static func pass3_ids() -> Array:
+	return PASS3_IDS.duplicate()
+
+
+static func _pass3_sfx(host: Node, cue: StringName) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var sfx = host.get("sfx")
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(cue)
+
+
+static func _pass3_headless(host: Node) -> bool:
+	return host == null or not is_instance_valid(host) \
+		or DisplayServer.get_name() == "headless" \
+		or JUICE.reduce_motion_on(host) \
+		or host.get_tree() == null
+
+
+static func _pass3_hit_flash(host: Node, at: Vector2, art = null, heavy: bool = false) -> void:
+	var stem: String = "hit_heavy" if heavy else "hit_light"
+	JUICE.play_fx_or_fallback(host, art, stem, at, func() -> void:
+		_spawn_burst(host, at, PASS3_STEEL if not heavy else PASS3_BLOOD, 0.14)
+	, 3.5 if heavy else 3.0, 16.0, 47)
+	_spawn_ring(host, at, PASS3_STEEL, 0.12)
+
+
+static func _pass3_icon_spr(host: Node, at: Vector2, art, card_id: String, scale_mul: float = 3.0) -> Sprite2D:
+	var spr := Sprite2D.new()
+	spr.name = "JuicePass3Icon"
+	spr.centered = true
+	spr.z_index = 50
+	spr.top_level = true
+	var tex: Texture2D = null
+	if art != null and art.has_method("item_tex"):
+		tex = art.item_tex(card_id)
+	if tex == null:
+		var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.85, 0.85, 0.9, 1))
+		tex = ImageTexture.create_from_image(img)
+	spr.texture = tex
+	spr.scale = Vector2(scale_mul, scale_mul)
+	host.add_child(spr)
+	spr.global_position = at
+	return spr
+
+
+## ---- Melee Strike family ----------------------------------------------------
+
+## Sai: two quick stabs; heavier when Attack is 4 (or opts.heavy).
+static func sai_double_stab(host: Node, at: Vector2, art = null, heavy: bool = false) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.hit.sai_stab_heavy" if heavy else &"item.hit.sai_stab")
+	if _pass3_headless(host):
+		_pass3_hit_flash(host, at, art, heavy)
+		return
+	var start: Vector2 = at + Vector2(-72.0 if not heavy else -96.0, 18.0)
+	var spr: Sprite2D = _pass3_icon_spr(host, start, art, "sai", 3.6 if heavy else 3.0)
+	spr.rotation = -0.55
+	for i in 2:
+		if not is_instance_valid(host) or not is_instance_valid(spr):
+			break
+		var tw: Tween = host.create_tween()
+		tw.set_trans(Tween.TRANS_QUAD)
+		tw.set_ease(Tween.EASE_IN)
+		tw.tween_property(spr, "global_position", at + Vector2(8.0, -4.0), 0.08 if heavy else 0.07)
+		tw.parallel().tween_property(spr, "rotation", 0.15, 0.08 if heavy else 0.07)
+		await AwaitUtil.bound_tween(host, tw)
+		_pass3_hit_flash(host, at, art, heavy and i == 1)
+		await JUICE.local_hit_stop(host, Callable(), 1 if not heavy else 2)
+		if not is_instance_valid(spr):
+			break
+		var back: Tween = host.create_tween()
+		back.tween_property(spr, "global_position", start + Vector2(float(i) * 10.0, -6.0), 0.05)
+		await AwaitUtil.bound_tween(host, back)
+	if is_instance_valid(spr):
+		spr.queue_free()
+
+
+## Iron Chain: whip across the enemy; optional latch clink on exact Keep.
+static func iron_chain_whip(host: Node, at: Vector2, art = null, latch: bool = false) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.hit.iron_chain")
+	if _pass3_headless(host):
+		_pass3_hit_flash(host, at, art, false)
+		if latch:
+			_pass3_sfx(host, &"item.fx.iron_chain_latch")
+			_spawn_ring(host, at, PASS3_STEEL, 0.1)
+		return
+	var from: Vector2 = at + Vector2(-110.0, -10.0)
+	var spr: Sprite2D = _pass3_icon_spr(host, from, art, "iron_chain", 3.2)
+	var mid: Vector2 = (from + at) * 0.5 + Vector2(0.0, -36.0)
+	var tw: Tween = host.create_tween()
+	var sid: int = spr.get_instance_id()
+	tw.tween_method(
+		func(t: float) -> void:
+			var n := instance_from_id(sid)
+			if not (n is Sprite2D):
+				return
+			var s := n as Sprite2D
+			var u := 1.0 - t
+			s.global_position = u * u * from + 2.0 * u * t * mid + t * t * at
+			s.rotation = t * 2.4,
+		0.0, 1.0, 0.26
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	_pass3_hit_flash(host, at, art, false)
+	_spawn_burst(host, at, PASS3_STEEL, 0.16)
+	if latch:
+		_pass3_sfx(host, &"item.fx.iron_chain_latch")
+		_spawn_ring(host, at, PASS3_GOLD, 0.18)
+		await JUICE.local_hit_stop(host, Callable(), 1)
+
+
+## Bloody Wraps: red-wrapped punch; intensity scales with missing_hp (0..1+).
+static func bloody_wraps_punch(host: Node, at: Vector2, art = null, missing_frac: float = 0.5) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.hit.bloody_wraps")
+	var heavy: bool = missing_frac >= 0.45
+	var blood_a: float = clampf(0.35 + missing_frac * 0.7, 0.35, 1.0)
+	if _pass3_headless(host):
+		_spawn_burst(host, at, Color(PASS3_BLOOD.r, PASS3_BLOOD.g, PASS3_BLOOD.b, blood_a), 0.14)
+		return
+	var start: Vector2 = at + Vector2(-80.0, 28.0)
+	var spr: Sprite2D = _pass3_icon_spr(host, start, art, "bloody_gauntlets", 3.2 + missing_frac)
+	spr.modulate = Color(1.0, 1.0 - missing_frac * 0.35, 1.0 - missing_frac * 0.35, 1.0)
+	var tw: Tween = host.create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "global_position", at, 0.14)
+	tw.parallel().tween_property(spr, "rotation", 0.35, 0.14)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	_pass3_hit_flash(host, at, art, heavy)
+	_spawn_burst(host, at, Color(PASS3_BLOOD.r, PASS3_BLOOD.g, PASS3_BLOOD.b, blood_a), 0.2)
+	await JUICE.local_hit_stop(host, Callable(), 2 if heavy else 1)
+
+
+## Spiked Shield bash (Attack face).
+static func spiked_shield_bash(host: Node, at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.hit.spiked_shield")
+	if _pass3_headless(host):
+		_pass3_hit_flash(host, at, art, true)
+		return
+	var start: Vector2 = at + Vector2(-64.0, 0.0)
+	var spr: Sprite2D = _pass3_icon_spr(host, start, art, "spiked_shield", 3.4)
+	var tw: Tween = host.create_tween()
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "global_position", at, 0.12)
+	tw.parallel().tween_property(spr, "scale", Vector2(4.2, 4.2), 0.12)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	_pass3_hit_flash(host, at, art, true)
+	_spawn_burst(host, at, PASS3_STEEL, 0.18)
+	_spawn_ring(host, at, PASS3_STEEL, 0.16)
+	await JUICE.local_hit_stop(host, Callable(), 2)
+
+
+## Crowbar: upgraded pry (larger than the old tiny ring) + optional gold Defeat spark.
+static func crowbar_pry_pass3(host: Node, at: Vector2, art = null, defeat: bool = false) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.hit.crowbar_pry")
+	if _pass3_headless(host):
+		_pass3_hit_flash(host, at, art, false)
+		if defeat:
+			await crowbar_defeat_spark(host, at, art)
+		return
+	var start: Vector2 = at + Vector2(-70.0, 40.0)
+	var spr: Sprite2D = _pass3_icon_spr(host, start, art, "crowbar", 3.5)
+	spr.rotation = -0.9
+	var tw: Tween = host.create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "global_position", at + Vector2(6.0, -8.0), 0.16)
+	tw.parallel().tween_property(spr, "rotation", 0.25, 0.16)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	_pass3_hit_flash(host, at, art, false)
+	_spawn_burst(host, at, PASS3_STEEL, 0.16)
+	_spawn_ring(host, at, PASS3_STEEL, 0.18)
+	await JUICE.local_hit_stop(host, Callable(), 1)
+	if defeat:
+		await crowbar_defeat_spark(host, at, art)
+
+
+## Fangs: hit flash, then big bite + red drops flying to hub hearts.
+static func fangs_bite_drain(host: Node, at: Vector2, hub: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.hit.fangs_bite")
+	if _pass3_headless(host):
+		_pass3_hit_flash(host, at, art, true)
+		_pass3_sfx(host, &"item.fx.fangs_drain")
+		return
+	_pass3_hit_flash(host, at, art, true)
+	await JUICE.local_hit_stop(host, Callable(), 1)
+	var bite: Sprite2D = _pass3_icon_spr(host, at + Vector2(0.0, -50.0), art, "fangs", 4.2)
+	bite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+	var tw: Tween = host.create_tween()
+	tw.tween_property(bite, "global_position", at, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(bite, "scale", Vector2(5.0, 5.0), 0.12)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(bite):
+		bite.queue_free()
+	_spawn_burst(host, at, PASS3_BLOOD, 0.22)
+	_pass3_sfx(host, &"item.fx.fangs_drain")
+	var dest: Vector2 = hub if hub != Vector2.ZERO else at + Vector2(0.0, 120.0)
+	for i in 4:
+		var drop := ColorRect.new()
+		drop.name = "JuiceFangsDrop"
+		drop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		drop.color = PASS3_BLOOD
+		drop.size = Vector2(7, 9)
+		drop.z_index = 51
+		drop.top_level = true
+		host.add_child(drop)
+		var from: Vector2 = at + Vector2(float(i - 1.5) * 10.0, float(i % 2) * 6.0)
+		drop.global_position = from
+		var ctrl: Vector2 = (from + dest) * 0.5 + Vector2(float(i - 1) * 20.0, -48.0)
+		var dtw: Tween = host.create_tween()
+		var did: int = drop.get_instance_id()
+		dtw.tween_method(
+			func(t: float) -> void:
+				var n := instance_from_id(did)
+				if not (n is ColorRect):
+					return
+				var m := n as ColorRect
+				m.global_position = JUICE.bezier2(from, ctrl, dest, t) - m.size * 0.5
+				m.modulate.a = 1.0 - t * 0.35,
+			0.0, 1.0, 0.32 + float(i) * 0.03
+		)
+		dtw.tween_callback(JUICE.queue_free_id.bind(did))
+	await host.get_tree().create_timer(0.28).timeout
+
+
+## ---- Arrow & Glass Shot family ---------------------------------------------
+
+static func _pass3_projectile_flight(
+	host: Node,
+	from: Vector2,
+	to: Vector2,
+	art,
+	card_id: String,
+	trail_col: Color,
+	scale_mul: float,
+	hit_cue: StringName,
+	shatter: bool = false
+) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	_pass3_sfx(host, hit_cue)
+	if _pass3_headless(host) or from == Vector2.ZERO or to == Vector2.ZERO:
+		_pass3_hit_flash(host, to if to != Vector2.ZERO else from, art, shatter)
+		if shatter:
+			_spawn_burst(host, to if to != Vector2.ZERO else from, PASS3_GLASS, 0.16)
+		return
+	var frames: Array = JUICE.fx_frames(art, "arrow_flight")
+	var spr: Node2D = null
+	if not frames.is_empty():
+		spr = FX_ONESHOT.play(host, frames, from, scale_mul, 14.0, true, 46)
+	if spr == null:
+		spr = _pass3_icon_spr(host, from, art, card_id, scale_mul)
+	if spr == null:
+		return
+	spr.rotation = (to - from).angle()
+	## Scrap / glass trail motes.
+	for i in 5:
+		var mote := ColorRect.new()
+		mote.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mote.color = Color(trail_col.r, trail_col.g, trail_col.b, 0.75)
+		mote.size = Vector2(4, 4)
+		mote.z_index = 45
+		mote.top_level = true
+		host.add_child(mote)
+		mote.global_position = from + Vector2(float(i) * -6.0, float((i % 3) - 1) * 4.0)
+		var mtw: Tween = host.create_tween()
+		var mid: int = mote.get_instance_id()
+		mtw.tween_property(mote, "global_position", to + Vector2(float(i - 2) * 8.0, float(i % 2) * 10.0), 0.30)
+		mtw.parallel().tween_property(mote, "modulate:a", 0.0, 0.30)
+		mtw.tween_callback(JUICE.queue_free_id.bind(mid))
+	var tw: Tween = host.create_tween()
+	tw.tween_property(spr, "global_position", to, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	_pass3_hit_flash(host, to, art, shatter)
+	if shatter:
+		_spawn_burst(host, to, PASS3_GLASS, 0.22)
+		_spawn_ring(host, to, PASS3_GLASS, 0.16)
+	else:
+		_spawn_burst(host, to, trail_col, 0.14)
+
+
+static func arrow_head_shot(host: Node, from: Vector2, to: Vector2, hub: Vector2, art = null) -> void:
+	await _pass3_projectile_flight(host, from, to, art, "arrow_head", PASS3_BLOOD, 4.0, &"item.hit.arrow_head", false)
+	_pass3_sfx(host, &"item.fx.arrow_head_self")
+	if _pass3_headless(host):
+		return
+	var drip_at: Vector2 = hub if hub != Vector2.ZERO else from
+	_spawn_burst(host, drip_at, PASS3_BLOOD, 0.12)
+	_crimson_tick(host, drip_at)
+
+
+static func shrapnel_bow_shot(host: Node, from: Vector2, to: Vector2, art = null, card_id: String = "shrapnel_crossbow") -> void:
+	await _pass3_projectile_flight(host, from, to, art, card_id, PASS3_SCRAP, 3.6, &"item.hit.shrapnel_bow", false)
+
+
+static func glass_shard_shot(host: Node, from: Vector2, to: Vector2, art = null, size: String = "big") -> void:
+	var card_id: String = "glass_cannon"
+	var cue: StringName = &"item.hit.glass_big"
+	var sc: float = 4.4
+	match size:
+		"med", "medium":
+			card_id = "medium_shard"
+			cue = &"item.hit.glass_med"
+			sc = 3.4
+		"small":
+			card_id = "small_shard"
+			cue = &"item.hit.glass_small"
+			sc = 2.6
+		"big_shard":
+			card_id = "big_shard"
+			cue = &"item.hit.glass_big"
+			sc = 3.8
+		_:
+			pass
+	await _pass3_projectile_flight(host, from, to, art, card_id, PASS3_GLASS, sc, cue, true)
+
+
+## ---- Defeat Finishers -------------------------------------------------------
+
+## Grandpa's Lantern: warm glow sweep, then snuff each picked seat.
+static func tithe_lantern_sweep(host: Node, targets: Array, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	_pass3_sfx(host, &"item.fx.tithe_lantern_sweep")
+	var pts: Array[Vector2] = []
+	for raw in targets:
+		if typeof(raw) == TYPE_VECTOR2 and (raw as Vector2) != Vector2.ZERO:
+			pts.append(raw as Vector2)
+	if pts.is_empty():
+		return
+	if _pass3_headless(host):
+		for p in pts:
+			_pass3_sfx(host, &"item.fx.tithe_lantern_snuff")
+			_spawn_ring(host, p, PASS3_WARM, 0.1)
+		return
+	## Sweep glow across all targets first.
+	for p in pts:
+		_spawn_ring(host, p, PASS3_WARM, 0.22)
+		var glow: Sprite2D = _pass3_icon_spr(host, p, art, "tithe_lantern", 3.0)
+		glow.modulate = Color(1.0, 0.85, 0.45, 0.9)
+		var tw: Tween = host.create_tween()
+		tw.tween_property(glow, "scale", Vector2(4.5, 4.5), 0.18)
+		tw.parallel().tween_property(glow, "modulate:a", 0.0, 0.22)
+		tw.tween_callback(JUICE.queue_free_id.bind(glow.get_instance_id()))
+	await host.get_tree().create_timer(0.2).timeout
+	for p in pts:
+		if not is_instance_valid(host):
+			return
+		_pass3_sfx(host, &"item.fx.tithe_lantern_snuff")
+		_spawn_burst(host, p, PASS3_WARM, 0.16)
+		await JUICE.local_hit_stop(host, Callable(), 1)
+		if host.get_tree() != null:
+			await host.get_tree().create_timer(0.08).timeout
+
+
+## Padlock: drop onto dungeon deck center, snap shut.
+static func padlock_deck_snap(host: Node, deck_at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var at: Vector2 = deck_at if deck_at != Vector2.ZERO else Vector2(840, 200)
+	_pass3_sfx(host, &"item.fx.padlock_drop")
+	if _pass3_headless(host):
+		_pass3_sfx(host, &"item.fx.padlock_snap")
+		_spawn_ring(host, at, PASS3_STEEL, 0.12)
+		return
+	var start: Vector2 = at + Vector2(0.0, -120.0)
+	var spr: Sprite2D = _pass3_icon_spr(host, start, art, "padlock", 3.8)
+	var tw: Tween = host.create_tween()
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(spr, "global_position", at, 0.22)
+	tw.parallel().tween_property(spr, "rotation", 0.35, 0.22)
+	await AwaitUtil.bound_tween(host, tw)
+	_pass3_sfx(host, &"item.fx.padlock_snap")
+	_spawn_burst(host, at, PASS3_STEEL, 0.18)
+	_spawn_ring(host, at, PASS3_STEEL, 0.16)
+	var snap: Tween = host.create_tween()
+	snap.tween_property(spr, "scale", Vector2(4.4, 4.4), 0.06)
+	snap.tween_property(spr, "scale", Vector2(3.2, 3.2), 0.08)
+	snap.tween_property(spr, "modulate:a", 0.0, 0.12)
+	await AwaitUtil.bound_tween(host, snap)
+	if is_instance_valid(spr):
+		spr.queue_free()
+
+
+## ---- Buff / Trick / Arcane --------------------------------------------------
+
+## Warhorn: blast wave + floating +3 Attack label.
+static func warhorn_blast(host: Node, at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.fx.warhorn_blast")
+	if _pass3_headless(host):
+		_spawn_ring(host, at, PASS3_BLOOD, 0.12)
+		return
+	var spr: Sprite2D = _pass3_icon_spr(host, at + Vector2(-80.0, 0.0), art, "warhorn", 3.4)
+	var tw: Tween = host.create_tween()
+	tw.tween_property(spr, "global_position", at, 0.16)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	_spawn_ring(host, at, PASS3_BLOOD, 0.28)
+	_spawn_ring(host, at, PASS3_WARM, 0.22)
+	var label := Label.new()
+	label.name = "JuiceWarhornPlus"
+	label.text = "+3 Attack"
+	label.z_index = 55
+	label.top_level = true
+	label.modulate = PASS3_BLOOD
+	label.add_theme_font_size_override("font_size", 22)
+	host.add_child(label)
+	label.global_position = at + Vector2(-36.0, -24.0)
+	var ltw: Tween = host.create_tween()
+	ltw.tween_property(label, "global_position", at + Vector2(-36.0, -64.0), 0.4)
+	ltw.parallel().tween_property(label, "modulate:a", 0.0, 0.4)
+	ltw.tween_callback(JUICE.queue_free_id.bind(label.get_instance_id()))
+	await host.get_tree().create_timer(0.2).timeout
+
+
+## Rubber Vest bounce ring (pairs with existing bounce SFX in main).
+static func rubber_vest_ring(host: Node, at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	## Bounce cue is played by caller (item.bounce.rubber_vest); keep visual here.
+	if _pass3_headless(host):
+		_spawn_ring(host, at, PASS3_RUBBER, 0.12)
+		return
+	_spawn_ring(host, at, PASS3_RUBBER, 0.28)
+	var spr: Sprite2D = _pass3_icon_spr(host, at, art, "rubber_vest", 3.0)
+	spr.modulate = Color(1.0, 0.75, 0.7, 0.95)
+	var tw: Tween = host.create_tween()
+	tw.tween_property(spr, "scale", Vector2(4.8, 4.8), 0.18).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.28)
+	tw.tween_callback(JUICE.queue_free_id.bind(spr.get_instance_id()))
+	await host.get_tree().create_timer(0.18).timeout
+
+
+## Blood Pact: crimson tether between hub and enemy, both chip.
+static func blood_pact_tether(host: Node, from: Vector2, to: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	_pass3_sfx(host, &"item.fx.blood_pact")
+	if _pass3_headless(host) or from == Vector2.ZERO or to == Vector2.ZERO:
+		_spawn_burst(host, from, PASS3_BLOOD, 0.1)
+		_spawn_burst(host, to, PASS3_BLOOD, 0.1)
+		return
+	var line := Line2D.new()
+	line.name = "JuiceBloodPact"
+	line.width = 4.0
+	line.default_color = Color(PASS3_BLOOD.r, PASS3_BLOOD.g, PASS3_BLOOD.b, 0.9)
+	line.z_index = 48
+	line.top_level = true
+	line.points = PackedVector2Array([from, to])
+	host.add_child(line)
+	_spawn_burst(host, from, PASS3_BLOOD, 0.14)
+	_spawn_burst(host, to, PASS3_BLOOD, 0.14)
+	var tw: Tween = host.create_tween()
+	tw.tween_property(line, "modulate:a", 0.0, 0.36)
+	tw.tween_callback(JUICE.queue_free_id.bind(line.get_instance_id()))
+	await host.get_tree().create_timer(0.2).timeout
+
+
+## Ale Flagon: mug tip + splash heal on both.
+static func ale_flagon_splash(host: Node, from: Vector2, to: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	_pass3_sfx(host, &"item.fx.ale_flagon")
+	if _pass3_headless(host):
+		_spawn_burst(host, from if from != Vector2.ZERO else to, PASS3_ALE, 0.1)
+		return
+	var at: Vector2 = from if from != Vector2.ZERO else to
+	var spr: Sprite2D = _pass3_icon_spr(host, at, art, "ale_flagon", 3.2)
+	var tw: Tween = host.create_tween()
+	tw.tween_property(spr, "rotation", 0.9, 0.16)
+	tw.parallel().tween_property(spr, "global_position", at + Vector2(12.0, 8.0), 0.16)
+	await AwaitUtil.bound_tween(host, tw)
+	if is_instance_valid(spr):
+		spr.queue_free()
+	_spawn_burst(host, at, PASS3_ALE, 0.18)
+	if to != Vector2.ZERO and to != at:
+		_spawn_burst(host, to, PASS3_ALE, 0.16)
+	_spawn_ring(host, at, PASS3_GOLD, 0.14)
+
+
+## Grimoire: tome snaps open, then arcane echo blast of their Attack.
+static func grimoire_echo_blast(host: Node, at: Vector2, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	_pass3_sfx(host, &"item.fx.grimoire_snap")
+	if _pass3_headless(host):
+		_pass3_sfx(host, &"item.fx.grimoire_echo")
+		_spawn_burst(host, at, PASS3_ARCANE, 0.14)
+		return
+	var spr: Sprite2D = _pass3_icon_spr(host, at + Vector2(0.0, -40.0), art, "grimoire", 3.6)
+	spr.modulate = Color(1.0, 0.9, 0.55, 1.0)
+	var tw: Tween = host.create_tween()
+	tw.tween_property(spr, "global_position", at, 0.12)
+	tw.parallel().tween_property(spr, "scale", Vector2(4.4, 4.4), 0.12)
+	await AwaitUtil.bound_tween(host, tw)
+	_pass3_sfx(host, &"item.fx.grimoire_echo")
+	_spawn_burst(host, at, PASS3_ARCANE, 0.24)
+	_spawn_ring(host, at, PASS3_ARCANE, 0.2)
+	_pass3_hit_flash(host, at, art, true)
+	var fade: Tween = host.create_tween()
+	fade.tween_property(spr, "modulate:a", 0.0, 0.18)
+	fade.tween_callback(JUICE.queue_free_id.bind(spr.get_instance_id()))
+	await JUICE.local_hit_stop(host, Callable(), 2)
+
+
+## Dispatch helper used by selftests / callers that only have a card id.
+static func pass3_play(
+	host: Node,
+	card_id: String,
+	at: Vector2,
+	art = null,
+	opts: Dictionary = {}
+) -> void:
+	var cid: String = str(card_id).strip_edges()
+	var from: Vector2 = opts.get("from", at + Vector2(-120.0, 20.0)) as Vector2
+	var hub: Vector2 = opts.get("hub", Vector2.ZERO) as Vector2
+	match cid:
+		"sai":
+			await sai_double_stab(host, at, art, bool(opts.get("heavy", false)))
+		"iron_chain":
+			await iron_chain_whip(host, at, art, bool(opts.get("latch", false)))
+		"bloody_gauntlets":
+			await bloody_wraps_punch(host, at, art, float(opts.get("missing_frac", 0.5)))
+		"spiked_shield":
+			await spiked_shield_bash(host, at, art)
+		"crowbar":
+			await crowbar_pry_pass3(host, at, art, bool(opts.get("defeat", false)))
+		"fangs":
+			await fangs_bite_drain(host, at, hub, art)
+		"arrow_head":
+			await arrow_head_shot(host, from, at, hub, art)
+		"shrapnel_crossbow", "shrapnel_longbow":
+			await shrapnel_bow_shot(host, from, at, art, cid)
+		"glass_cannon":
+			await glass_shard_shot(host, from, at, art, "big")
+		"big_shard":
+			await glass_shard_shot(host, from, at, art, "big_shard")
+		"medium_shard":
+			await glass_shard_shot(host, from, at, art, "med")
+		"small_shard":
+			await glass_shard_shot(host, from, at, art, "small")
+		"tithe_lantern":
+			var targets: Array = opts.get("targets", [at])
+			await tithe_lantern_sweep(host, targets, art)
+		"padlock":
+			await padlock_deck_snap(host, at, art)
+		"warhorn":
+			await warhorn_blast(host, at, art)
+		"rubber_vest":
+			await rubber_vest_ring(host, at, art)
+		"blood_pact":
+			await blood_pact_tether(host, hub if hub != Vector2.ZERO else from, at, art)
+		"ale_flagon":
+			await ale_flagon_splash(host, hub if hub != Vector2.ZERO else from, at, art)
+		"grimoire":
+			await grimoire_echo_blast(host, at, art)
+		_:
+			pass

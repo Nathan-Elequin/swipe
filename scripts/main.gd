@@ -16998,6 +16998,9 @@ func _play_rubber_vest_bounce_fx(seat: int) -> void:
 		sfx.play_event(&"item.bounce.rubber_vest")
 	if _qa_instant() or DisplayServer.get_name() == "headless":
 		return
+	## Pass 3: rubbery bounce ring on the faced foe.
+	var vest_at: Vector2 = _slice_from(seat) if seat >= 0 else _cleaver_strike_pos()
+	await JUICE_ITEMS.rubber_vest_ring(self, vest_at, art)
 	## Coral flash reads "rubber" without inventing new art.
 	_flash_screen(Color("e07a6a"), 0.28, 0.22)
 	## Player hub: elastic squash-and-spring (attack bounced off Sprout).
@@ -19515,6 +19518,13 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if _shield_face(it) == "atk":
 				var sn: int = _homunculus_scale(it, 3)
 				last_item_atk = sn
+				## Pass 3 spiked bash on the Attack face.
+				if str(it.get("card_id", "")) == "spiked_shield":
+					var bash_at: Vector2 = _cleaver_strike_pos()
+					await JUICE_ITEMS.spiked_shield_bash(self, bash_at, art)
+					if combat_stage != null and combat_stage.visible:
+						combat_stage.take_hit(true)
+					_shake_screen_amt(6.0)
 				var shield_ended: bool = await _deal_atk(sn)
 				if not shield_ended:
 					_log("on_item_use", str(it["name"]))
@@ -19991,6 +20001,10 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"heal_both_draw":
 			_log("on_item_use", str(it["name"]))
 			var both_n: int = int(ops.get("heal", 3))
+			## Pass 3: mug tip + splash onto you and the facing enemy.
+			var ale_from: Vector2 = _item_card_global(int(it.get("uid", -1)))
+			var ale_to: Vector2 = _cleaver_strike_pos()
+			await JUICE_ITEMS.ale_flagon_splash(self, ale_from, ale_to, art)
 			await _present_player_heal(both_n, it, false)
 			if facing_index >= 0 and facing_index < wheel.size():
 				var ale_face: Dictionary = wheel[facing_index]
@@ -20174,6 +20188,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			await _leave_after_item_use(it, false)
 		"blood_pact":
 			_log("on_item_use", str(it["name"]))
+			## Pass 3: crimson tether before both lose HP.
+			var pact_enemy: Vector2 = _cleaver_strike_pos()
+			await JUICE_ITEMS.blood_pact_tether(self, _hub_hp_pos(), pact_enemy, art)
 			if facing_index >= 0 and facing_index < wheel.size():
 				await _chip_hp(facing_index, int(ops.get("n", 2)))
 			if await _bleed(int(ops.get("n", 2))):
@@ -20257,7 +20274,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		"atk_exact_keep":
 			var chain_n: int = _homunculus_scale(it, _chain_atk(it))
 			last_item_atk = chain_n
-			await _play_item_strike_fx(it)
+			var chain_at: Vector2 = _cleaver_strike_pos()
+			## Pass 3 whip first; latch clink only when exact Defeat keeps the Chain.
+			await JUICE_ITEMS.iron_chain_whip(self, chain_at, art, false)
 			var chain_ended: bool = await _deal_atk(chain_n)
 			if not chain_ended:
 				_log("on_item_use", str(it["name"]))
@@ -20268,6 +20287,10 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			elif exact_kill:
 				it["keep_after"] = true
 				it["chain_atk"] = chain_n + 1
+				## Metallic latch clink + gold keep spark when Chain keeps itself.
+				if sfx != null and sfx.has_method("play_event"):
+					sfx.play_event(&"item.fx.iron_chain_latch")
+				await JUICE_ITEMS.crowbar_defeat_spark(self, chain_at, art)
 				await _chain_keep_grow_pop(it, chain_n + 1)
 			else:
 				it["keep_after"] = false
@@ -20344,7 +20367,8 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			var crow_n: int = int(ops.get("n", 2))
 			last_item_atk = crow_n
 			var crow_at: Vector2 = _cleaver_strike_pos()
-			await JUICE_ITEMS.crowbar_pry(self, crow_at, art)
+			## Pass 3: upgraded pry strike (hit SFX inside helper). Defeat spark after kill.
+			await JUICE_ITEMS.crowbar_pry_pass3(self, crow_at, art, false)
 			var crow_ended: bool = await _deal_atk(crow_n)
 			var crow_kill: bool = _last_atk_defeated()
 			if not crow_ended:
@@ -20422,6 +20446,12 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			m = wheel[facing_index]
 			var stored: int = int(m.get("hp", 0))
 			_log("on_item_use", str(it["name"]))
+			## Pass 3: enemy hit lands, then vampiric bite + red drops to hearts.
+			var fangs_at: Vector2 = _cleaver_strike_pos()
+			await JUICE_ITEMS.fangs_bite_drain(self, fangs_at, _hub_hp_pos(), art)
+			if combat_stage != null and combat_stage.visible:
+				combat_stage.take_hit(true)
+			_shake_screen_amt(7.0)
 			if _undying(m):
 				await _owner_attack(m)
 				if hp <= 0:
@@ -21232,6 +21262,11 @@ func _apply_warhorn_mark(index: int) -> void:
 	await _announce_item_use(it, _slice_from(index) if index >= 0 else _hub_hp_pos(), true)
 	var token: int = _undo_gen
 	_bleed_begin()
+	## Pass 3: brass blast wave + floating +3 Attack.
+	var horn_at: Vector2 = _slice_from(index)
+	if horn_at == Vector2.ZERO:
+		horn_at = _hub_hp_pos()
+	await JUICE_ITEMS.warhorn_blast(self, horn_at, art)
 	wheel[index]["warhorn_bonus"] = int(wheel[index].get("warhorn_bonus", 0)) + 3
 	_sync_wheel_stats()
 	var who: String = str(wheel[index].get("name", "?"))
@@ -21241,9 +21276,6 @@ func _apply_warhorn_mark(index: int) -> void:
 	await _flush_rust_from_block()
 	_log("on_item_use", str(it.get("name", "Warhorn")))
 	_log("on_resolve", "%s +3 Attack → %s; Block +%s → %s" % [who, new_atk, blk_got, blk])
-	## Announce already pulsed/slashed; keep resolve audible via mapped cue (not legacy confirm).
-	if sfx != null and sfx.has_method("play_event"):
-		sfx.play_event(&"ui.confirm_soft", {"db_offset": 6.0, "pitch_mul": 0.92})
 	it["spent"] = true
 	await _count_item_use()
 	_toss_item(int(it["uid"]), false)
@@ -22050,6 +22082,11 @@ func _use_padlock(it: Dictionary) -> void:
 		if sfx:
 			sfx.play("error", -10.0)
 		return
+	## Pass 3: padlock drops onto the dungeon deck and snaps shut.
+	var deck_at: Vector2 = Vector2.ZERO
+	if dungeon_deck_ui != null and is_instance_valid(dungeon_deck_ui):
+		deck_at = dungeon_deck_ui.get_global_rect().get_center()
+	await JUICE_ITEMS.padlock_deck_snap(self, deck_at, art)
 	var raw: Variant = delve_deck.pop_front()
 	if dungeon_deck_ui:
 		dungeon_deck_ui.set_count(delve_deck.size())
@@ -39108,6 +39145,37 @@ func _play_item_strike_fx(it: Dictionary) -> void:
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
 		return
 	var cid: String = str(it.get("card_id", "")).strip_edges()
+	var center: Vector2 = combat_stage.body_center_global()
+	## Pass 3 melee / tome strikes (procedural juice — no strip frames required).
+	if cid == "sai":
+		var heavy: bool = int(_item_view(it).get("n", 0)) >= 4
+		await JUICE_ITEMS.sai_double_stab(self, center, art, heavy)
+		if combat_stage != null:
+			combat_stage.take_hit(heavy)
+		_shake_screen_amt(7.0 if heavy else 5.0)
+		return
+	if cid == "bloody_gauntlets":
+		var miss_frac: float = 0.0
+		if HP_MAX > 0:
+			miss_frac = float(maxi(0, HP_MAX - hp)) / float(HP_MAX)
+		await JUICE_ITEMS.bloody_wraps_punch(self, center, art, miss_frac)
+		if combat_stage != null:
+			combat_stage.take_hit(miss_frac >= 0.45)
+		_shake_screen_amt(5.0 + miss_frac * 4.0)
+		return
+	if cid == "iron_chain":
+		## Latch spark plays after resolve when Keep fires (see atk_exact_keep).
+		await JUICE_ITEMS.iron_chain_whip(self, center, art, false)
+		if combat_stage != null:
+			combat_stage.take_hit(false)
+		_shake_screen_amt(5.0)
+		return
+	if cid == "grimoire":
+		await JUICE_ITEMS.grimoire_echo_blast(self, center, art)
+		if combat_stage != null:
+			combat_stage.take_hit(true)
+		_shake_screen_amt(6.0)
+		return
 	var frames: Array = []
 	if art != null and art.has_method("item_strike_frames"):
 		frames = art.item_strike_frames(cid)
@@ -39122,7 +39190,6 @@ func _play_item_strike_fx(it: Dictionary) -> void:
 		fps = 8.0
 	elif cid in ["tesla_coil", "napalm", "catapult", "measuring_tape", "love_potion", "orb", "polymorph", "hex"]:
 		fps = 12.0
-	var center: Vector2 = combat_stage.body_center_global()
 	if cid == "throwing_knife":
 		await _play_knife_strike_arc(it, frames, center, fps)
 		return
@@ -39196,13 +39263,6 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	## Steel Drum: mallet → Block shatter → shard flight in _use_steel_drum.
 	if cid == "steel_drum":
 		return
-	var frames: Array = []
-	if art != null and art.has_method("item_projectile_frames"):
-		frames = art.item_projectile_frames(cid)
-	else:
-		frames = DUNGEON_ART.new().item_projectile_frames(cid)
-	if frames.is_empty():
-		return
 	var dest: Vector2 = to
 	if dest == Vector2.INF or dest == Vector2.ZERO:
 		if combat_stage != null and combat_stage.visible:
@@ -39218,6 +39278,39 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 			if _control_uid(c) == uid:
 				start = c.get_global_rect().get_center()
 				break
+	## Pass 3 arrow / glass / shrapnel family (procedural trail + dedicated hit SFX).
+	if cid == "arrow_head":
+		await JUICE_ITEMS.arrow_head_shot(self, start, dest, _hub_hp_pos(), art)
+		if combat_stage != null and combat_stage.visible:
+			combat_stage.take_hit(true)
+		_shake_screen_amt(6.0)
+		return
+	if cid == "shrapnel_crossbow" or cid == "shrapnel_longbow":
+		await JUICE_ITEMS.shrapnel_bow_shot(self, start, dest, art, cid)
+		if combat_stage != null and combat_stage.visible:
+			combat_stage.take_hit(false)
+		_shake_screen_amt(5.0)
+		return
+	if cid == "glass_cannon" or cid == "big_shard" or cid == "medium_shard" or cid == "small_shard":
+		var size: String = "big"
+		if cid == "big_shard":
+			size = "big_shard"
+		elif cid == "medium_shard":
+			size = "med"
+		elif cid == "small_shard":
+			size = "small"
+		await JUICE_ITEMS.glass_shard_shot(self, start, dest, art, size)
+		if combat_stage != null and combat_stage.visible:
+			combat_stage.take_hit(true)
+		_shake_screen_amt(7.0 if cid == "glass_cannon" else 5.0)
+		return
+	var frames: Array = []
+	if art != null and art.has_method("item_projectile_frames"):
+		frames = art.item_projectile_frames(cid)
+	else:
+		frames = DUNGEON_ART.new().item_projectile_frames(cid)
+	if frames.is_empty():
+		return
 	var rotate_node: bool = cid == "chakram" or cid == "double_axe"
 	var play_frames: Array = frames
 	if rotate_node and frames.size() > 0:
@@ -40391,7 +40484,15 @@ func _apply_tithe_lantern(picked_uids: Array, it: Dictionary, token: int) -> voi
 		_undo_abort()
 		call_deferred("_refresh")
 		return
-	await _play_item_strike_fx(it)
+	## Pass 3: warm lantern glow sweeps picked seats, then snuffs each.
+	var lantern_targets: Array = []
+	for raw0 in picked_uids:
+		var i0: int = _index_of_seat(int(raw0))
+		if i0 >= 0:
+			var p0: Vector2 = _slice_from(i0)
+			if p0 != Vector2.ZERO:
+				lantern_targets.append(p0)
+	await JUICE_ITEMS.tithe_lantern_sweep(self, lantern_targets, art)
 	it["spent"] = true
 	await _count_item_use()
 	_log("on_item_use", str(it.get("name", "Grandpa's Lantern")))

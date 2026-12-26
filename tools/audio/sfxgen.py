@@ -217,6 +217,7 @@ reg("smoke_poof", smoke_poof); reg("heal_sparkle", heal_sparkle); reg("status_po
 # Dedicated Poison suite stems are built by tools/audio/make_poison_sfx.py
 # (status_poison_apply / status_poison_tick / status_poison_clear).
 # Pass-2 combat suite stems are built by tools/audio/make_pass2_sfx.py
+# Pass-3 enemy-item hit/fx stems are built by tools/audio/make_pass3_sfx.py
 # (status_thorns / status_lifelink / status_infinite / item_use_ouroboros_band /
 # chaos_transform / status_decay / item_spin_marble).
 reg("status_hypnotize", hypno_wobble); reg("cabin_glint", glint_ting); reg("mon_leech_pulse", leech_pulse)
