@@ -18259,6 +18259,9 @@ func _undo_in_scope() -> bool:
 func _undo_can_undo() -> bool:
 	if in_tutorial or _shroud_blocks_undo or _undo_frozen:
 		return false
+	## Nebula Swap is a forced mid-Spin pick — Undo must stay locked until the Swap lands.
+	if not pending_nebula.is_empty():
+		return false
 	if AREA_RULES.no_undo(_area_rule()):
 		return false
 	if _undo_inflight:
@@ -18728,6 +18731,11 @@ func _cancel_bear_trap_snap() -> void:
 
 func _on_undo() -> void:
 	if in_tutorial or _undo_busy or phase == "defeat" or _undo_frozen:
+		return
+	## Forced Nebula Swap: do not let empty-stack Undo invalidate the mid-Spin pick.
+	if not pending_nebula.is_empty():
+		if sfx:
+			sfx.play("error", -12.0, 1.2)
 		return
 	if AREA_RULES.no_undo(_area_rule()):
 		return
@@ -47894,8 +47902,12 @@ func _sync_buttons() -> void:
 		var undo_show: bool = _undo_in_scope() and (phase == "fighting" or phase == "ready" or phase == "slaying") and not _undo_frozen
 		btn_undo.visible = undo_show
 		## Stay the blue pill even with an empty stack so it does not vanish into the dungeon.
-		btn_undo.disabled = false
-		_sync_undo_why(undo_show)
+		## Nebula Swap keeps Undo locked (disabled + grey) until the pick lands.
+		var nebula_lock: bool = not pending_nebula.is_empty()
+		btn_undo.disabled = nebula_lock
+		_sync_undo_why(undo_show and not nebula_lock)
+		if nebula_lock and undo_show:
+			btn_undo.self_modulate = Color(0.55, 0.55, 0.55, 0.9)
 	if btn_redo:
 		var redo_on: bool = _undo_in_scope() and (phase == "fighting" or phase == "ready" or phase == "slaying") and not busy and _undo_can_redo()
 		btn_redo.visible = redo_on
@@ -50387,6 +50399,9 @@ func _selector_take_word() -> String:
 
 
 func _selector_no_cancel() -> bool:
+	## Nebula Swap is always mandatory while eligible targets exist (Esc / cancel off).
+	if not pending_nebula.is_empty():
+		return true
 	if not pending_waste.is_empty():
 		return bool(pending_waste.get("no_cancel", false))
 	if not pending_homunculus.is_empty():

@@ -75,6 +75,7 @@ func _initialize() -> void:
 	code = maxi(code, await _two_nebulas_one_per_spin())
 	code = maxi(code, await _mid_spin_swap_click_path())
 	code = maxi(code, await _undo_reverts())
+	code = maxi(code, _undo_locked_during_swap_pick())
 	code = maxi(code, _swap_keyword_same_tier())
 	if code != 0:
 		print(FAIL_MARK)
@@ -503,14 +504,71 @@ func _undo_reverts() -> int:
 	return _ok("undo_reverts")
 
 
+func _undo_locked_during_swap_pick() -> int:
+	## Nathan 2026-12-25: Undo stays locked while pending_nebula is open; Esc/cancel off.
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var can_i: int = src.find("func _undo_can_undo(")
+	if can_i < 0:
+		return _fail("undo_lock: missing _undo_can_undo")
+	var can_body: String = src.substr(can_i, 420)
+	if can_body.find("pending_nebula") < 0:
+		return _fail("undo_lock: _undo_can_undo must gate on pending_nebula")
+	var on_i: int = src.find("func _on_undo(")
+	if on_i < 0:
+		return _fail("undo_lock: missing _on_undo")
+	var on_body: String = src.substr(on_i, 520)
+	if on_body.find("pending_nebula") < 0:
+		return _fail("undo_lock: _on_undo must refuse during pending_nebula")
+	var no_i: int = src.find("func _selector_no_cancel(")
+	if no_i < 0:
+		return _fail("undo_lock: missing _selector_no_cancel")
+	var no_body: String = src.substr(no_i, 420)
+	if no_body.find("pending_nebula") < 0:
+		return _fail("undo_lock: _selector_no_cancel must include pending_nebula")
+	## Runtime: open a fake pending_nebula and confirm Undo cannot fire.
+	main.pending_nebula = {
+		"uid": 1,
+		"picks": [],
+		"need": 1,
+		"no_cancel": true,
+	}
+	var locked: bool = not bool(main._undo_can_undo())
+	var no_cancel: bool = bool(main._selector_no_cancel())
+	main.pending_nebula.clear()
+	if not locked:
+		return _fail("undo_lock: _undo_can_undo true while pending_nebula open")
+	if not no_cancel:
+		return _fail("undo_lock: _selector_no_cancel false while pending_nebula open")
+	return _ok("undo_locked_during_swap_pick")
+
+
 func _swap_keyword_same_tier() -> int:
 	var raw := FileAccess.get_file_as_string("res://data/keyword-defs.json")
 	var data: Variant = JSON.parse_string(raw)
 	if typeof(data) != TYPE_DICTIONARY:
 		return _fail("keyword: parse")
 	var body: String = str((data as Dictionary).get("swap", {}).get("body", ""))
-	if body.find("same tier") < 0 and body.find("same Tier") < 0:
-		return _fail("keyword: swap body must say same tier")
+	## Nathan 2026-12-25: player-facing wording is "same rarity" (banned-word "tier" retired).
+	if body.find("same rarity") < 0 and body.find("same Rarity") < 0:
+		return _fail("keyword: swap body must say same rarity")
+	if body.find("same tier") >= 0 or body.find("same Tier") >= 0:
+		return _fail("keyword: stale same-tier wording still present")
 	if body.find("same or a higher rarity") >= 0:
 		return _fail("keyword: stale higher-rarity wording still present")
+	## Catalog explainer must match (player-facing Nebula line).
+	var cat_raw := FileAccess.get_file_as_string("res://data/catalog.json")
+	var cat: Variant = JSON.parse_string(cat_raw)
+	if typeof(cat) != TYPE_DICTIONARY:
+		return _fail("keyword: catalog parse")
+	var neb_ex := ""
+	for it in (cat as Dictionary).get("items", []):
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str((it as Dictionary).get("id", "")) == "nebula":
+			neb_ex = str((it as Dictionary).get("explainer", ""))
+			break
+	if neb_ex.find("same rarity") < 0:
+		return _fail("catalog: nebula.explainer must say same rarity")
+	if neb_ex.find("same tier") >= 0:
+		return _fail("catalog: nebula.explainer still says same tier")
 	return _ok("swap_keyword_same_tier")
