@@ -219,7 +219,7 @@
 			"count": 1,
 			"defined": "",
 			"exceptions": "",
-			"explainer": "(BLK 4)",
+			"explainer": "(Block 4)",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -770,7 +770,7 @@
 			"count": 1,
 			"defined": "Tap on use. Discard on resolve unless HP dropped vs On Spin. Revival Potion this combat makes Did Lose HP always True.",
 			"exceptions": "",
-			"explainer": "(BLK 2) Keep if Bleed",
+			"explainer": "(Block 2) Keep if Bleed",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -1871,7 +1871,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "(ATK 2), then return to your hand.",
+			"ability": "(Attack 2), then return to your hand.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -1880,7 +1880,7 @@
 			"count": 1,
 			"defined": "Do not discard on use; Tap. Untap always occurs On Resolve Combat.",
 			"exceptions": "",
-			"explainer": "(Neighbor ATK)",
+			"explainer": "(Neighbor Attack)",
 			"flags": {
 				"art": false,
 				"dev": false,
@@ -1925,7 +1925,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "(BLK X), where X is the lowest HP between you and the enemy.",
+			"ability": "(Block X), where X is the lowest HP between you and the enemy.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2101,7 +2101,7 @@
 			"count": 1,
 			"defined": "Click during a fight. Gain Block equal to the last Block you gained this dungeon. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up. Counts as an item use.",
 			"exceptions": "Last Block is the amount from the last time you gained Block, not your current Block total.",
-			"explainer": "(Last BLK)",
+			"explainer": "(Last Block)",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -2157,7 +2157,7 @@
 			"count": 1,
 			"defined": "Click during a fight. Set facing Attack to 0 and lock it for the rest of this fight, including after Commander and Harpy formulas. They still leave after Done. Used up.",
 			"exceptions": "Dragon pierce of 0 is 0. Kobold still swings twice for 0.",
-			"explainer": "ATK 0",
+			"explainer": "Attack 0",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -2502,7 +2502,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Deal 2 Atk. If this perfectly Defeats the Enemy, Keep this and it Gains +1 Atk.",
+			"ability": "Deal 2 Attack. If this perfectly Defeats the Enemy, Keep this and it Gains +1 Attack.",
 			"atk_base": 2,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2599,7 +2599,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "(1), (2), (3), (4) or (5) Atk. Changes on Item use",
+			"ability": "(1), (2), (3), (4) or (5) Attack. Changes on Item use",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -2930,7 +2930,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "6 Atk and Lose 2 HP.",
+			"ability": "6 Attack and Lose 2 HP.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3253,7 +3253,7 @@
 			"count": 0,
 			"defined": "Token. Not an Attack item until it declares Attack. Click during a fight: a callout names Attack or Block at random, then that number fires. 0 can be clicked and is used up. Each Marble has its own number starting at 0. Every Spin each Marble in hand +1. New dungeon resets to 0. Used up on click.",
 			"exceptions": "Created by Bag of Marbles. Merchant treats Tier 0 like Egg.",
-			"explainer": "(N Attack or N BLK)",
+			"explainer": "(N Attack or N Block)",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -4035,7 +4035,7 @@
 			"count": 1,
 			"defined": "Click during a fight. Gain 9 Block. Used up. Leftover Block after this fight stays for the next fight only, then clears.",
 			"exceptions": "Needs art.",
-			"explainer": "(BLK 9) leftover stays for the next fight",
+			"explainer": "(Block 9) leftover stays for the next fight",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -4154,7 +4154,7 @@
 			"count": 1,
 			"defined": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Frozen items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
 			"exceptions": "Tier 2. Circular throwing blade. Needs unique art at assets/dungeon/items/chakram.png.",
-			"explainer": "(BLK 3 if no playable Block Items) (Attack 3 if no playable Attack Items)",
+			"explainer": "(Block 3 if no playable Block Items) (Attack 3 if no playable Attack Items)",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -4215,7 +4215,7 @@
 			"count": 1,
 			"defined": "",
 			"exceptions": "Tier 1. Wooden road sign. Paper Fight before ops.",
-			"explainer": "(BLK 7) then a Neighbor Attacks you",
+			"explainer": "(Block 7) then a Neighbor Attacks you",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -4615,7 +4615,7 @@
 			"count": 1,
 			"defined": "Click during a fight. No target. Used up. The monster you are facing stays, and the wheel spins. On Spin effects for the monster you land on happen next. Then Gain 5 Block. Block you already had clears on the Flee. Flare Gun stops the Flee: Gain 5 Block, the card is discarded, and this fight stays open.",
 			"exceptions": "Tier 2. Defense. Art: a dinner saucer turned into a flying UFO.",
-			"explainer": "Flee, then (BLK 5)",
+			"explainer": "Flee, then (Block 5)",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -5283,7 +5283,7 @@
 			"count": 1,
 			"defined": "Click during a fight, then click 1 to 3 other hotbar cards (tokens, curses, Smoke, Keep, frozen all legal), then Continue. Grey with no other card. Each is a real Discard. Gain 3 Block per Discard in one Block gain. Used up. One item use. Echo opens a new pick. Oligarch starts the pick; you cannot cancel.",
 			"exceptions": "Pool 5 T1 Block. Art: dented wire bin.",
-			"explainer": "Discard up to 3 → (BLK 3) each",
+			"explainer": "Discard up to 3 → (Block 3) each",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -6484,7 +6484,7 @@
 			"count": 1,
 			"defined": "Unplayable. On the next [2] Spins (after Poison, Hex, and Big Boulder, before enemy on-Spin), Silence your Enemy for the rest of the dungeon and Swap 1 other Item for one of the same tier. Discards itself after firing twice. Skips completely (keeps charge) if Poison/Hex/Boulder already killed the landed Enemy, on Move, or while Frozen. Still spends a charge on ability-less or already-Silenced enemies. Only one Nebula fires per Spin (leftmost eligible).",
 			"exceptions": "Unlike Quiet Bell, Nebula still consumes its charge and proceeds to Swap even if the facing Enemy has no unique ability or is already Silenced. Nebula cannot Swap itself. If 0 other eligible swappable items exist, skip Swap cleanly.",
-			"explainer": "Unplayable. On the next [2] Spins (after Poison, Hex, and Big Boulder, before enemy on-Spin), Silence your Enemy for the rest of the dungeon and Swap 1 other Item for one of the same tier. Discards itself after firing twice.",
+			"explainer": "Unplayable. On the next [2] Spins (after Poison, Hex, and Big Boulder, before enemy on-Spin), Silence your Enemy for the rest of the dungeon and Swap 1 other Item for one of the same rarity. Discards itself after firing twice.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -7581,7 +7581,7 @@
 			"when_updated": "On HP Change"
 		},
 		{
-			"ability": "+1 Atk for each Item you hold.",
+			"ability": "+1 Attack for each Item you hold.",
 			"atk": {
 				"base": 0,
 				"formula": "items_held"
@@ -9032,7 +9032,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "I Always have +2 Atk for each Uncommon or Rare Item you have.",
+			"ability": "I Always have +2 Attack for each Uncommon or Rare Item you have.",
 			"atk": {
 				"base": 0
 			},
@@ -10791,7 +10791,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Spin me, I turn one of your Atk or Blk Items into a Marble with the same value",
+			"ability": "When you Spin me, I turn one of your Attack or Block Items into a Marble with the same value",
 			"atk": {
 				"base": 3
 			},
@@ -10803,7 +10803,7 @@
 			"count": 1,
 			"defined": "On a real Spin onto me (not Grappling Hook / Damsel neighbors). Quiet Bell skips this. Snapshot items Chakram would count as Attack or Block: unspent, not frozen, grants Block or deals Attack (Marbles count, Heal does not). Chakram itself can be picked. Pick up to one at random. It changes in place into a Marble named Marble with the number showing on that card; Recycler does not tick. Cat's-eye sprite. New Marbles do not +1 until a later Spin. Then fight.",
 			"exceptions": "Bucket 8. Cat with celestial sparkles and a wizard hat. In-place morph. Chakram Atk/Blk pool. Unique cat's-eye marble sprite.",
-			"explainer": "When you Spin me: 1 Atk or Blk Item becomes a Marble with that number",
+			"explainer": "When you Spin me: 1 Attack or Block Item becomes a Marble with that number",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -10837,7 +10837,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Turns one Atk or Blk Item into a Marble",
+			"log_hint": "Turns one Attack or Block Item into a Marble",
 			"mode_pool": "all",
 			"name": "Magicat",
 			"notes": "Bucket 8. Cat with celestial sparkles and a wizard hat. In-place morph. Chakram Atk/Blk pool. Unique cat's-eye marble sprite.",
@@ -10847,7 +10847,7 @@
 			"pool": 5,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "When you Spin me, I turn one of your Atk or Blk Items into a Marble with the same value",
+			"reminder": "When you Spin me, I turn one of your Attack or Block Items into a Marble with the same value",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -10970,7 +10970,7 @@
 			"designed_with": "Logan"
 		},
 		{
-			"ability": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
+			"ability": "When you Spin me and when I take Attack damage from any source, you Gain 2 Poison",
 			"atk": {
 				"base": 2
 			},
@@ -11026,7 +11026,7 @@
 			"pool": 2,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
+			"reminder": "When you Spin me and when I take Attack damage from any source, you Gain 2 Poison",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -12173,7 +12173,7 @@
 			"count": 1,
 			"defined": "Each time you fully Block an Attack (incoming 0, you had Block, not Dragon pierce), every living unsilenced Minotaur Gains +2 Attack until that Minotaur is Defeated. Hornet: +2 per fully blocked swing. Net 0 Attack still counts if you had Block.",
 			"exceptions": "Art: minotaur. Paper Fight 2026-12-11. Pool after answers.",
-			"explainer": "Each full Block of an attack: I Gain +2 Atk",
+			"explainer": "Each full Block of an attack: I Gain +2 Attack",
 			"flags": {
 				"art": true,
 				"dev": true,
