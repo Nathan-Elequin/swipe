@@ -2,7 +2,7 @@
 id: REQ-20261226-combat-vfx-sfx-pass2
 status: open
 priority: high
-tip_sha: 4b1595b43
+tip_sha: 4ed134eb3
 branch: cursor/combat-vfx-sfx-pass2-eacf
 created: 2026-12-26T03:55:00Z
 created_by: cloud-agent
