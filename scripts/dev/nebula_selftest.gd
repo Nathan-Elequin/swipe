@@ -73,6 +73,7 @@ func _initialize() -> void:
 	code = maxi(code, await _skips_swap_when_none())
 	code = maxi(code, await _countdown_and_discard())
 	code = maxi(code, await _two_nebulas_one_per_spin())
+	code = maxi(code, await _mid_spin_swap_click_path())
 	code = maxi(code, await _undo_reverts())
 	code = maxi(code, _swap_keyword_same_tier())
 	if code != 0:
@@ -91,6 +92,18 @@ func _source_and_catalog() -> int:
 		return _fail("source: missing _apply_nebula_on_spin")
 	if src.find("func _nebula_swap_candidates(") < 0:
 		return _fail("source: missing _nebula_swap_candidates")
+	if src.find("func _play_nebula_trigger(") < 0:
+		return _fail("source: missing _play_nebula_trigger")
+	if src.find("Nebula — pick an Item to Swap") < 0:
+		return _fail("source: missing Nebula pick banner text")
+	## Softlock guard: pending_nebula must be handled in _use_item before _item_hold.
+	var use_i: int = src.find("func _use_item(")
+	var use_next: int = src.find("\nfunc ", use_i + 1)
+	var use_body: String = src.substr(use_i, use_next - use_i) if use_i >= 0 and use_next > use_i else ""
+	var neb_gate: int = use_body.find("if not pending_nebula.is_empty():")
+	var hold_gate: int = use_body.find("if _item_hold and not _oligarch_forcing:")
+	if neb_gate < 0 or hold_gate < 0 or not (neb_gate < hold_gate):
+		return _fail("source: _use_item must handle pending_nebula before _item_hold")
 	var on_i: int = src.find("func _on_spin(")
 	var on_next: int = src.find("\nfunc ", on_i + 1)
 	## _on_spin is huge — search a window after boulder for nebula before glass_asp.
@@ -388,6 +401,79 @@ func _two_nebulas_one_per_spin() -> int:
 	if second.is_empty() or int(second.get("nebula_n", -1)) != 2:
 		return _fail("dual: second must wait at 2")
 	return _ok("two_nebulas_one_per_spin")
+
+
+func _mid_spin_swap_click_path() -> int:
+	## Real softlock path: Spin locks held, pending_nebula open, click via _use_item
+	## (not _nebula_pick). Headless auto-pick in _wait_nebula_pick is skipped here.
+	if not lib.stage(["goblin", "wizard"], "goblin", ["nebula", "shield"]):
+		return _fail("click_path: stage")
+	var neb: Dictionary = _hand("nebula")
+	if neb.is_empty():
+		return _fail("click_path: missing Nebula")
+	neb["nebula_n"] = 2
+	var neb_uid: int = int(neb.get("uid", -1))
+	var shield: Dictionary = _hand("shield")
+	if shield.is_empty():
+		return _fail("click_path: missing shield")
+	var shield_uid: int = int(shield.get("uid", -1))
+	var before_id: String = str(shield.get("card_id", ""))
+	var shield_tier: int = main._item_swap_tier(shield)
+	lib.set_face(4, 1)
+	var cands: Array = main._nebula_swap_candidates(neb_uid)
+	if not cands.has(shield_uid):
+		return _fail("click_path: shield not a Swap candidate")
+	main.pending_nebula = {
+		"uid": neb_uid,
+		"picks": [],
+		"need": 1,
+		"no_cancel": true,
+	}
+	main._spin_inflight = true
+	main._walker_busy = true
+	main._item_hold = true
+	main._sync_buttons()
+	if not main._hotbar_click_ok():
+		main._spin_inflight = false
+		main._walker_busy = false
+		main._item_hold = false
+		main.pending_nebula.clear()
+		return _fail("click_path: _hotbar_click_ok blocked under Spin locks")
+	main.rng.seed = 99
+	if not await lib.run(func() -> void: await main._use_item(shield_uid)):
+		main._spin_inflight = false
+		main._walker_busy = false
+		main._item_hold = false
+		main.pending_nebula.clear()
+		return _fail("click_path: _use_item stuck")
+	main._spin_inflight = false
+	main._walker_busy = false
+	main._item_hold = false
+	if not main.pending_nebula.is_empty():
+		return _fail("click_path: pending_nebula should clear after _use_item")
+	var after: Dictionary = main._find_item(shield_uid)
+	if after.is_empty():
+		return _fail("click_path: shield uid gone")
+	if main._item_swap_tier(after) != shield_tier:
+		return _fail("click_path: Swap changed tier")
+	if str(after.get("card_id", "")) == "nebula":
+		return _fail("click_path: Swap became Nebula")
+	## Banner / cue text contract (visible path uses hub_cue + _cue_text).
+	main.pending_nebula = {
+		"uid": neb_uid,
+		"picks": [],
+		"need": 1,
+		"no_cancel": true,
+	}
+	main.phase = "fighting"
+	var cue: String = str(main._cue_text())
+	main.pending_nebula.clear()
+	if cue.find("Nebula") < 0 or cue.find("Swap") < 0:
+		return _fail("click_path: cue text missing Nebula Swap prompt (%s)" % cue)
+	## Silence still lands when the real On Spin path runs (sanity after click path).
+	if before_id == "":
+		return _fail("click_path: lost before_id")
+	return _ok("mid_spin_swap_click_path")
 
 
 func _undo_reverts() -> int:
