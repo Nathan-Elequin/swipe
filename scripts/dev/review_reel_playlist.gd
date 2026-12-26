@@ -1,0 +1,229 @@
+extends RefCounted
+## F9 Review Reel playlist. A new wave only edits STOPS; the runner is review_reel.gd.
+##
+## Every stop:
+##   id      short name, printed by the selftest
+##   title   plain title on the caption bar
+##   look    one or two plain sentences: what to look at, hover or click
+##   scene   "fight" | "rest" | "will_hall" | "credits_hall"
+##   after   steps run once, right after the scene is staged
+##   replay  steps run when R is pressed
+##   auto    true = also run `replay` on arrival
+##   restage true = R stages the scene afresh before `replay` (for FX that use the state up)
+##
+## scene "fight": monsters, face, items (real catalog ids), and optionally
+##   hp, blk, monster_hp, delve (false = no dungeon behind the fight, so a kill deals no loot),
+##   endless_floor, endless_best, goal_ring,
+##   item_fields {item id: {field: value}}  (a value "@uid:<item id>" becomes that item's uid)
+## scene "rest": areas (names in order), here (index of the area just cleared), items
+##
+## Steps ({"do": ...}):
+##   use_item {id}            click the item for real; the first choice / first legal target is taken
+##   call {fn, args, wait}    call a function on the main game; wait=true awaits it.
+##                            args may hold "@face", "@face+1", "@face-1", "@uid:<item>", "@pos:<item>"
+##   set_seat {seat, fields}  change a monster on the wheel (seat takes the same "@face" words)
+##   set_item {id, fields}    change an item in the hand
+##   hurt {n}                 the player really loses n HP (Block is skipped)
+##   slash {ids}              each monster's cut-in, one after another
+##   pick2 {items:[a, b]}     open a real Pick-2 over the fight with these two items
+##   rail_hop                 Sprout hops one area along the compass rail (rest scene)
+##   sign_cycle               the hanging sign shows the next area (rest scene)
+##   will_burst {id, pts}     Grandpa's Will bar: +pts launch, rising ticks, impact
+##   hover_credit {id}        show that card in the credits hall as if hovered
+##   wait {sec}, refresh
+
+const AREAS := ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"]
+
+const STOPS := [
+	{
+		"id": "combat_overhaul",
+		"title": "Combat Screen Overhaul",
+		"look": "Leather hotbar: ice-blue Shield with Attack and Utility items. Click a Combat Log capsule to open it. Floor number sits in the top-right plaque; Hide log [L] and ? clear the goal ring; no blue reroll counter by the deck.",
+		"scene": "fight",
+		"monsters": ["ogre", "goblin", "skeleton", "bandit", "wizard", "golem"],
+		"face": "ogre",
+		"items": ["shield", "sai", "net", "lantern", "throwing_knife", "helmet"],
+		"monster_hp": 9,
+		"endless_floor": 3,
+		"endless_best": 5,
+		"goal_ring": true,
+		"after": [
+			{"do": "use_item", "id": "throwing_knife"},
+			{"do": "use_item", "id": "helmet"},
+		],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "pick2_slabs",
+		"title": "Pick-2 Relic Slabs",
+		"look": "Two slabs side by side: framed art, rarity ribbon, full rules text, Pick button, no stray star. The 12 o'clock monster keeps its nameplate, HP and Attack. R deals the pair again.",
+		"scene": "fight",
+		"monsters": ["bounty_hunter", "goblin", "ogre", "skeleton", "wizard", "golem"],
+		"face": "bounty_hunter",
+		"items": ["shield", "sai"],
+		"after": [
+			{"do": "pick2", "items": ["sledgehammer", "grief_jar"]},
+		],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "poison_fx",
+		"title": "Poison VFX & SFX",
+		"look": "Monsters already carry Poison. R sends fresh Poison flying to the enemy and a neighbor, then the enemy's Poison ticks and it pops.",
+		"scene": "fight",
+		"monsters": ["golem", "fungal_colony", "wizard", "skeleton", "bandit", "ogre"],
+		"face": "golem",
+		"items": ["poison_flask", "miasma", "shield", "sai"],
+		"monster_hp": 9,
+		"delve": false,
+		"after": [
+			{"do": "call", "fn": "_add_monster_poison", "args": ["@face+1", 2, true]},
+			{"do": "call", "fn": "_add_monster_poison", "args": ["@face-1", 1, true]},
+			{"do": "refresh"},
+		],
+		"replay": [
+			{"do": "set_seat", "seat": "@face", "fields": {"hp": 2, "hp_max": 2}},
+			{"do": "refresh"},
+			{"do": "call", "fn": "_add_monster_poison", "args": ["@face", 3, false, "@pos:poison_flask"]},
+			{"do": "call", "fn": "_add_monster_poison", "args": ["@face+1", 2, false, "@pos:poison_flask"]},
+			{"do": "wait", "sec": 1.2},
+			{"do": "call", "fn": "_tick_facing_monster_poison", "args": [true], "wait": true},
+		],
+		"restage": true,
+	},
+	{
+		"id": "blood_bank_swear_jar",
+		"title": "Blood Bank & Swear Jar",
+		"look": "R costs you 1 HP: Swear Jar jiggles, drops a coin and gains +2 Block; Blood Bank pulses as it banks the loss. After 4 presses, click Blood Bank to defeat the 3-HP enemy.",
+		"scene": "fight",
+		"monsters": ["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"face": "golem",
+		"items": ["blood_bank", "grief_jar", "shield", "sai"],
+		"monster_hp": 3,
+		"delve": false,
+		"replay": [
+			{"do": "hurt", "n": 1},
+		],
+		"restage": false,
+	},
+	{
+		"id": "frozen_infinite",
+		"title": "Frozen Counters & Infinite Use",
+		"look": "Spinning Top and Swear Jar are Frozen: clicking them does nothing, yet their counters still tick. R ticks them, then uses the Infinite Sai, which leaves an unused copy behind.",
+		"scene": "fight",
+		"monsters": ["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"face": "golem",
+		"items": ["spinning_top", "grief_jar", "ouroboros_band", "sai", "shield"],
+		"monster_hp": 20,
+		"delve": false,
+		"item_fields": {
+			"spinning_top": {"petrified": true, "petrify_source": "freeze_ray", "spinning_top_n": 2},
+			"grief_jar": {"petrified": true, "petrify_source": "freeze_ray"},
+			"sai": {"infinite": true, "infinite_band_uid": "@uid:ouroboros_band"},
+		},
+		"replay": [
+			{"do": "call", "fn": "_tick_spin_count_items", "args": []},
+			{"do": "hurt", "n": 1},
+			{"do": "refresh"},
+			{"do": "wait", "sec": 0.9},
+			{"do": "use_item", "id": "sai"},
+		],
+		"restage": true,
+	},
+	{
+		"id": "rubber_vest_item_fx",
+		"title": "Rubber Vest Bounce & Item VFX",
+		"look": "R uses Rubber Vest: you Flee, the wheel Spins, and the next monster bounces off and hits itself. The Spin also fires Freeze Ray's beams. Click Homunculus or Throwing Knife for theirs.",
+		"scene": "fight",
+		"monsters": ["golem", "ogre", "wizard", "skeleton", "bandit", "goblin"],
+		"face": "golem",
+		"items": ["rubber_vest", "freeze_ray", "homunculus", "throwing_knife", "sai", "shield", "helmet"],
+		"monster_hp": 9,
+		"delve": false,
+		"replay": [
+			{"do": "use_item", "id": "rubber_vest"},
+		],
+		"restage": true,
+	},
+	{
+		"id": "compass_rail",
+		"title": "Compass Rail Run Tracker",
+		"look": "Top of the rest room: the dark-oak and brass rail with the five area icons centered. R makes Sprout hop from the area just cleared to the next one.",
+		"scene": "rest",
+		"areas": AREAS,
+		"here": 0,
+		"items": ["shield", "sledgehammer"],
+		"replay": [
+			{"do": "rail_hop"},
+		],
+		"auto": true,
+		"restage": false,
+	},
+	{
+		"id": "damsel_slash",
+		"title": "Damsel in Distress Slash",
+		"look": "Her 9-frame cut-in plays: gasp, hand to mouth, then a held peak before the slash out. R plays it again.",
+		"scene": "fight",
+		"monsters": ["damsel_in_distress", "goblin", "wizard", "ogre", "skeleton", "bandit"],
+		"face": "damsel_in_distress",
+		"items": ["shield", "sai"],
+		"delve": false,
+		"replay": [
+			{"do": "slash", "ids": ["damsel_in_distress"]},
+		],
+		"auto": true,
+		"restage": false,
+	},
+	{
+		"id": "monster_slashes",
+		"title": "Monster Slash Redesigns",
+		"look": "Six cut-ins back to back, 6 frames each: Martyr, Fairy, Prism, Barkeep, Merchant, Trapper. R runs all six again.",
+		"scene": "fight",
+		"monsters": ["martyr", "fairy", "prism", "barkeep", "merchant", "kobold_trapper"],
+		"face": "martyr",
+		"items": ["shield", "sai"],
+		"delve": false,
+		"replay": [
+			{"do": "slash", "ids": ["martyr", "fairy", "prism", "barkeep", "merchant", "kobold_trapper"]},
+		],
+		"auto": true,
+		"restage": false,
+	},
+	{
+		"id": "rest_area",
+		"title": "Rest Area",
+		"look": "The portal has a carved dark-oak doorframe and its area sign hangs from ceiling chains. R swaps the sign to the next area. Hover the pot and the ladder for their hanging signs.",
+		"scene": "rest",
+		"areas": AREAS,
+		"here": 0,
+		"items": ["shield", "sledgehammer", "net"],
+		"replay": [
+			{"do": "sign_cycle"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "will_hall",
+		"title": "Grandpa's Will Hall",
+		"look": "The Will bar slides into the hall. R launches +16 from the shelf: ticks rise in pitch as the bar fills, then it lands with a burst of gold sparks and a shake.",
+		"scene": "will_hall",
+		"replay": [
+			{"do": "will_burst", "id": "sledgehammer", "pts": 16},
+		],
+		"auto": true,
+		"restage": false,
+	},
+	{
+		"id": "credits_hall",
+		"title": "Designed with Friends Hall",
+		"look": "Candlelit slate alcoves, flickering torches, two staggered rows of plinths: ITEMS left, MONSTERS right. Hover the full-color Fungal Colony with its \"by Logan\" placard, or press R for its card.",
+		"scene": "credits_hall",
+		"expect_credit": {"id": "fungal_colony", "plaque": "by Logan"},
+		"replay": [
+			{"do": "hover_credit", "id": "fungal_colony"},
+		],
+		"restage": false,
+	},
+]

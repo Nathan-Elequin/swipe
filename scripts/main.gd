@@ -1269,6 +1269,7 @@ func _ready() -> void:
 	_attach_dev_branch_tag()
 	if not SHOT_CLI.enabled(OS.get_cmdline_user_args()):
 		SHOT_CLI.recover_if_marked()
+	_attach_review_reel()
 	_set_time_scale(ANIM_TIME_SCALE)
 	PLAYER_COPY.reload()
 	_load_textures()
@@ -1316,6 +1317,19 @@ func _ready() -> void:
 		call_deferred("_kick_shots")
 	elif PLAYTEST_FLAG.chrome():
 		call_deferred("_open_playtest_hub")
+
+
+## F9 Review Reel: the designer's walkthrough of real game states. Editor runs only, never
+## the web build, and loaded by path because web exports leave scripts/dev out. The reel
+## owns plain F9 from here on; it also puts the save back if a reel was cut short.
+func _attach_review_reel() -> void:
+	if OS.has_feature("web") or not ResourceLoader.exists("res://scripts/dev/review_reel.gd"):
+		return
+	if not _authoring():
+		return
+	var reel_scr: Script = load("res://scripts/dev/review_reel.gd") as Script
+	if reel_scr != null:
+		reel_scr.attach(self)
 
 
 func _kick_web_resolve_fx_warm() -> void:
@@ -14294,7 +14308,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_script()
 		get_viewport().set_input_as_handled()
 		return
-	if _authoring() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+	## Plain F9 is the Review Reel (scripts/dev/review_reel.gd). The text audit moved to Shift+F9.
+	if _authoring() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9 and event.shift_pressed:
 		if text_audit:
 			text_audit.toggle()
 		get_viewport().set_input_as_handled()
