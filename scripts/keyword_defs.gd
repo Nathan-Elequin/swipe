@@ -16,6 +16,7 @@ static func ids() -> PackedStringArray:
 		"gaze", "freeze", "curse", "shroud", "silence", "toll", "hex", "beggar",
 		"neighbor", "keep", "attack", "block",
 		"bag", "marble", "draw", "transform", "lifelink", "thorns", "overkill", "fully_blocking",
+		"infinite",
 	])
 
 
@@ -66,6 +67,7 @@ const WORDS := {
 	"thorns": ["thorns", "thorn"],
 	"overkill": ["overkill"],
 	"fully_blocking": ["fully blocking", "fully block", "fully blocked", "fully blocks"],
+	"infinite": ["infinite"],
 }
 
 static var _word_to_id: Dictionary = {}
@@ -215,7 +217,7 @@ static func entry(id: String) -> Dictionary:
 static func _default_category(id: String) -> String:
 	## Fallback when JSON has no category yet.
 	match id.strip_edges().to_lower():
-		"marble", "bag", "transform", "rust", "exhaustion", "bounty", "decay", "curse", "hex", "toll":
+		"marble", "bag", "transform", "rust", "exhaustion", "bounty", "decay", "curse", "hex", "toll", "infinite":
 			return "items"
 		"enter", "across", "bear_trap", "poison", "gaze", "freeze", "petrify", "shroud", "silence", \
 		"beggar", "marked", "eject", "any", "lifelink", "thorns", "overkill":

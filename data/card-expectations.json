@@ -1106,6 +1106,10 @@
 		{
 			"card": "nebula",
 			"todo": "On Spin after Poison/Hex/Boulder: Silence facing + mandatory same-tier Swap of 1 other item; 2 charges then Discard; skip if facing already dead / Move / Frozen; one Nebula per Spin."
+		},
+		{
+			"card": "ouroboros_band",
+			"todo": "Unplayable Chaos passive. On Spin (after auto-kills, before enemy On-Spin): cleanse this Band's Infinite mark, pick a different eligible playable non-Frozen item for Infinite; two Bands both fire. Infinite Use: normal Discard + stateful copy inheriting Infinite. At 10 items leftmost Band auto-discards (Recycler can reclaim once)."
 		}
 	],
 	"doc": [

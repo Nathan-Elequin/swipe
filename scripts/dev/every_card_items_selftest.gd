@@ -13,6 +13,7 @@ const NOTHING_EXPECTED := {
 	"recycler": "It counts the items you discard. Clicking it does nothing.",
 	## Passive On-Spin — click is refused; fires from Spin only (same idea as Pacemaker's Unplayable line).
 	"big_boulder": "The Boulder is passive. Clicking it does nothing; it fires on Spin.",
+	"ouroboros_band": "Ouroboros Band is unplayable. Clicking it does nothing; it fires on Spin.",
 }
 
 ## The fight an item is used in when the plain one does not suit it.
