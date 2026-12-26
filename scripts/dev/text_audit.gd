@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Dev-only text collision overlay. F9 toggles. Shot harness writes user://text_audit.json.
+## Dev-only text collision overlay. Shift+F9 toggles (plain F9 is the Review Reel). Shot harness writes user://text_audit.json.
 
 const OUT_PATH := "user://text_audit.json"
 const COPY_PATH := "res://design/audit-shots/cursor/text_audit.json"
