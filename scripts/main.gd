@@ -24169,10 +24169,15 @@ func _beggar_steal(index: int) -> void:
 		if grab != Vector2.ZERO:
 			home = await _monster_walk_to(index, "beggar", grab)
 			walked = true
-		if _undo_stale(token) or not _beggar_can_steal(index) or _find_item(uid).is_empty():
+		if _undo_stale(token) or not _beggar_can_steal(index):
 			if walked:
 				_walker_restore(index)
 			return
+		## The item he walked up to left the hand meanwhile: he takes another, same odds.
+		if _find_item(uid).is_empty():
+			slot = _beggar_pick_slot()
+			if slot >= 0:
+				uid = int((hotbar[slot] as Dictionary).get("uid", -1))
 	var it: Dictionary = _beggar_take(index, uid)
 	if it.is_empty():
 		if walked:
