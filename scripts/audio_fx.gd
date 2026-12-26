@@ -256,6 +256,10 @@ func _load_map() -> void:
 			arr = _homunculus_fuse_streams()
 		if arr.is_empty() and str(cue.get("synth", "")) == "rubber_bounce":
 			arr = _rubber_bounce_streams()
+		if arr.is_empty() and str(cue.get("synth", "")) == "comic_bleep":
+			arr = _comic_bleep_streams()
+		if arr.is_empty() and str(cue.get("synth", "")) == "coin_clink":
+			arr = _coin_clink_streams()
 		if arr.is_empty() and str(cue.get("synth", "")) == "blood_vault_deposit":
 			arr = _blood_vault_deposit_streams()
 		if arr.is_empty() and str(cue.get("synth", "")) == "blood_vault_slam":
@@ -2432,6 +2436,90 @@ func _make_rubber_bounce(hz: float, dur: float = 0.32) -> AudioStream:
 		var noise: float = (randf() * 2.0 - 1.0) * 0.08 * exp(-t * 40.0)
 		sample = (sample + noise) * attack * env * 0.72
 		sample = clampf(sample, -1.0, 1.0)
+		var s16: int = int(round(sample * 32767.0))
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+## Swear Jar beat 1: short comic swear / grawlix bleep (CC0 procedural).
+func _comic_bleep_streams() -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for hz in [880.0, 988.0, 1046.5]:
+		var stream: AudioStream = _make_comic_bleep(float(hz))
+		if stream != null:
+			out.append(stream)
+	return out
+
+
+func _make_comic_bleep(hz: float, dur: float = 0.18) -> AudioStream:
+	var rate: int = 22050
+	var n: int = int(rate * dur)
+	if n <= 0:
+		return null
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in range(n):
+		var t: float = float(i) / float(rate)
+		var attack: float = clampf(t / 0.004, 0.0, 1.0)
+		var env: float = exp(-t * 22.0)
+		## Two quick squawk steps (cartoon swear / grumble).
+		var step: float = hz if t < 0.07 else hz * 0.72
+		var sample: float = sin(TAU * step * t) * 0.55
+		sample += sin(TAU * step * 1.7 * t) * 0.18
+		sample += (randf() * 2.0 - 1.0) * 0.05 * exp(-t * 50.0)
+		sample = clampf(sample * attack * env, -1.0, 1.0)
+		var s16: int = int(round(sample * 32767.0))
+		data[i * 2] = s16 & 0xFF
+		data[i * 2 + 1] = (s16 >> 8) & 0xFF
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+## Swear Jar beat 2: metallic silver-coin-in-jar clink (CC0 procedural).
+func _coin_clink_streams() -> Array[AudioStream]:
+	var out: Array[AudioStream] = []
+	for hz in [1480.0, 1660.0, 1760.0]:
+		var stream: AudioStream = _make_coin_clink(float(hz))
+		if stream != null:
+			out.append(stream)
+	return out
+
+
+func _make_coin_clink(hz: float, dur: float = 0.28) -> AudioStream:
+	var rate: int = 22050
+	var n: int = int(rate * dur)
+	if n <= 0:
+		return null
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var partials: Array = [
+		{"m": 1.0, "a": 1.0, "d": 16.0},
+		{"m": 2.05, "a": 0.55, "d": 22.0},
+		{"m": 3.4, "a": 0.28, "d": 30.0},
+		{"m": 5.1, "a": 0.12, "d": 40.0},
+	]
+	for i in range(n):
+		var t: float = float(i) / float(rate)
+		var attack: float = clampf(t / 0.0025, 0.0, 1.0)
+		var sample: float = 0.0
+		for p in partials:
+			var m: float = float(p["m"])
+			var a: float = float(p["a"])
+			var d: float = float(p["d"])
+			sample += a * sin(TAU * hz * m * t) * exp(-d * t)
+		## Soft glass-on-metal body for the jar catch.
+		sample += sin(TAU * hz * 0.45 * t) * 0.12 * exp(-t * 18.0)
+		sample = clampf(sample * attack * 0.62, -1.0, 1.0)
 		var s16: int = int(round(sample * 32767.0))
 		data[i * 2] = s16 & 0xFF
 		data[i * 2 + 1] = (s16 >> 8) & 0xFF

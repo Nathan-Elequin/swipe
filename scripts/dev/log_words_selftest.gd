@@ -23,7 +23,7 @@ func _init() -> void:
 	_same("item name stays", W.plain("on_item_use", "Crossbow"), "Crossbow")
 	_same("bookkeeping hidden", W.plain("var", "buckets reset"), "")
 	_same("fallback fixes ATK", W.plain("on_spin", "hydra freeze 2  +2 ATK  →  5"), "Hydra freeze 2 +2 Attack to 5")
-	_same("fallback fixes BLK", W.plain("var", "Grief Jar BLK 3"), "Grief Jar: 3 Block.")
+	_same("fallback fixes BLK", W.plain("var", "Swear Jar BLK 3"), "Swear Jar: 3 Block.")
 	_same("bbcode untouched", W.plain("on_spin", "You [b]Spin[/b]."), "You [b]Spin[/b].")
 	## Every rule's copy row exists, and none of them says ATK or BLK.
 	var rx := RegEx.new()

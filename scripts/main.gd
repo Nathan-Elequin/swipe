@@ -28094,6 +28094,7 @@ func _apply_cursed_scrolls_on_item_use() -> bool:
 
 func _grief_jar_on_hp_lost() -> void:
 	## Once per HP-loss event (same cadence as Spiked Flail / hp_loss_events), not per point.
+	## Swear Jar (id grief_jar): still grows while Frozen / petrified — standing Frozen rule.
 	var grew := false
 	var grown_uids: Array = []
 	for it in hotbar:
@@ -28104,21 +28105,23 @@ func _grief_jar_on_hp_lost() -> void:
 		if bool(it.get("spent", false)):
 			continue
 		it["siphon_blk"] = int(it.get("siphon_blk", 0)) + 2
-		_log("var", "Grief Jar Block %s" % it["siphon_blk"])
+		var jar_name: String = str(it.get("name", "Swear Jar")).strip_edges()
+		if jar_name == "":
+			jar_name = "Swear Jar"
+		_log("var", "%s Block %s" % [jar_name, it["siphon_blk"]])
 		grew = true
 		grown_uids.append(int(it.get("uid", -1)))
 	if grew:
 		_hotbar_sig = ""
 		_refresh()
-		# R2-B #87: wobble + ice-blue pulse + tear mote from hub HP.
+		# Swear Jar: beat 1 swear face + grawlix, then beat 2 silver coin drop + clink.
 		for uid in grown_uids:
 			var card: Control = _hotbar_card_by_uid(int(uid))
 			if card == null:
 				continue
 			if card.has_method("play_update_pulse"):
 				card.play_update_pulse("blk")
-			if not JUICE.reduce_motion_on(self):
-				_play_grief_jar_card_fx(card)
+			_play_grief_jar_card_fx(card)
 
 
 ## Spiked Flail auto-grows on each HP-loss event — pulse + SFX + ticker.
@@ -28137,18 +28140,13 @@ func _pulse_spiked_flail_faces() -> void:
 		})
 
 
+## Swear Jar two-beat hotbar FX (fire-and-forget; safe headless / Reduce Motion).
+## Beat 1: angry jar jiggle + comic grawlix + swear bleep.
+## Beat 2: silver coin drops into the jar + metallic clink + settle pulse.
 func _play_grief_jar_card_fx(card: Control) -> void:
 	if card == null or not is_instance_valid(card):
 		return
-	var base_rot: float = card.rotation_degrees
-	var tw := create_tween()
-	tw.tween_property(card, "rotation_degrees", base_rot + 6.0, 0.06)
-	tw.tween_property(card, "rotation_degrees", base_rot - 6.0, 0.06)
-	tw.tween_property(card, "rotation_degrees", base_rot + 3.0, 0.06)
-	tw.tween_property(card, "rotation_degrees", base_rot, 0.06)
-	var from: Vector2 = _hub_hp_pos()
-	var to: Vector2 = _card_center(card)
-	JUICE_ITEMS.grief_tear_mote(self, from, to)
+	JUICE_ITEMS.swear_jar_grow_fx(self, card, _card_center(card))
 
 
 func _captain_wheel_on_left_step() -> void:
@@ -33495,7 +33493,7 @@ func _item_echo_snapshot(it: Dictionary) -> Dictionary:
 
 ## Card id this click is playing as. Echo uses the copied id so one-shot rules
 ## still run (Stone Wall banks leftover Block, Rust still loses 1 HP).
-## Cards whose number keeps moving stay frozen: Grief Jar, Shardplate, Flail,
+## Cards whose number keeps moving stay frozen: Swear Jar (grief_jar), Shardplate, Flail,
 ## Lantern, Sai, Shield, Hex, Toll, Recycler, and the other live formulas.
 func _echo_played_id(it: Dictionary) -> String:
 	var id := str(it.get("card_id", ""))
