@@ -23,11 +23,11 @@ const SPRITE_PX := 48.0
 ## (x, y) OFFSET IN SPRITE PIXELS FROM THE CENTRE of the 48x48 canvas (24, 24).
 ## +x is right and +y is down, in the PNG as drawn (the game mirrors it with the
 ## sprite). To use absolute canvas coordinates instead, subtract (24, 24).
-## Default: centre-front of the body, and 1px up on f2 to ride the idle bob.
-const HAND_ANCHORS: Array[Vector2] = [Vector2(0, 11), Vector2(0, 11), Vector2(0, 10), Vector2(0, 11)]
+## Pixel's approved pose: f0 is one pixel lower than f1..f3.
+const HAND_ANCHORS: Array[Vector2] = [Vector2(0, 15), Vector2(0, 14), Vector2(0, 14), Vector2(0, 14)]
 
 ## Side of the held item's square, in sprite pixels (nearest-neighbour).
-const HELD_PX := 15.0
+const HELD_PX := 16.0
 
 
 ## The item this wheel entry holds, or {} (not a Beggar, or empty-handed).
