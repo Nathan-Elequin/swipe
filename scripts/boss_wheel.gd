@@ -2637,6 +2637,8 @@ func _wheel_idle_held(i: int) -> bool:
 
 
 func _breathe_bob(_i: int) -> bool:
+	## HARD RULE: wheel seats never bob/resize during combat, spin, or Damsel
+	## resolve. Motion stays inside sprite frames + VFX overlays only.
 	return false
 
 
