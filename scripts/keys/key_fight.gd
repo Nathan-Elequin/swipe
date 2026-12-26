@@ -38,7 +38,7 @@ func question() -> String:
 		return "toss"
 	if main._mode_choice_open():
 		return "mode"
-	for k in ["pending_mark", "pending_feed", "pending_waste", "pending_chaos", "pending_nebula", "pending_choice"]:
+	for k in ["pending_mark", "pending_feed", "pending_waste", "pending_homunculus", "pending_chaos", "pending_nebula", "pending_choice"]:
 		if not main.get(k).is_empty():
 			return k
 	return ""

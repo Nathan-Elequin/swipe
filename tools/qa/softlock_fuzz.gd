@@ -237,7 +237,9 @@ func _input_open() -> bool:
 	if ph != "fighting" and ph != "ready":
 		return false
 	## Pickers (hand-cap discard, Magnet mode, marks) can sit on Ready too.
-	if ph == "ready" and main.pending_feed.is_empty() and main.pending_choice.is_empty() and main.pending_mark.is_empty():
+	if ph == "ready" and main.pending_feed.is_empty() and main.pending_choice.is_empty() and main.pending_mark.is_empty() \
+			and main.pending_waste.is_empty() and main.pending_homunculus.is_empty() and main.pending_nebula.is_empty() \
+			and main.pending_chaos.is_empty():
 		return main.btn_spin != null and not main.btn_spin.disabled
 	if not main.pending_feed.is_empty():
 		return main._hotbar_click_ok() or _take_open()
@@ -246,8 +248,10 @@ func _input_open() -> bool:
 	if not main.pending_mark.is_empty():
 		var can_mark: bool = not main._wheel_busy() and not main._mark_targets(str(main.pending_mark.get("kind", ""))).is_empty()
 		return can_mark or main._hotbar_click_ok()
-	if not main.pending_chaos.is_empty():
-		return main._hotbar_click_ok()
+	if not main.pending_waste.is_empty() or not main.pending_homunculus.is_empty() \
+			or not main.pending_chaos.is_empty() or not main.pending_nebula.is_empty():
+		## Mid-Spin / mid-resolve pickers must stay clickable (Audit #1 softlock parity).
+		return true
 	if _take_open():
 		return true
 	if main._hotbar_click_ok() and not _useful_item_uids().is_empty():
@@ -296,7 +300,9 @@ func _choice_options() -> Array:
 func _legal_actions() -> Array:
 	var acts: Array = []
 	var ph: String = str(main.phase)
-	if ph == "ready" and main.pending_feed.is_empty() and main.pending_choice.is_empty() and main.pending_mark.is_empty():
+	if ph == "ready" and main.pending_feed.is_empty() and main.pending_choice.is_empty() and main.pending_mark.is_empty() \
+			and main.pending_waste.is_empty() and main.pending_homunculus.is_empty() and main.pending_nebula.is_empty() \
+			and main.pending_chaos.is_empty():
 		if not main.btn_spin.disabled:
 			acts.append({"kind": "spin"})
 		return acts
@@ -330,6 +336,27 @@ func _legal_actions() -> Array:
 		var mark_uid: int = int(main.pending_mark.get("uid", -1))
 		if main._hotbar_click_ok() and mark_uid >= 0:
 			acts.append({"kind": "item", "uid": mark_uid, "card": _card_of(mark_uid), "why": "cancel"})
+		return acts
+	if not main.pending_waste.is_empty():
+		var waste_legal: Array = main._selector_legal_uids() if main.has_method("_selector_legal_uids") else []
+		for u in waste_legal:
+			acts.append({"kind": "item", "uid": int(u), "card": _card_of(int(u)), "why": "waste"})
+		var waste_starter: int = int(main.pending_waste.get("uid", -1))
+		if waste_starter >= 0:
+			acts.append({"kind": "item", "uid": waste_starter, "card": _card_of(waste_starter), "why": "waste_starter"})
+		return acts
+	if not main.pending_homunculus.is_empty():
+		var homo_legal: Array = main._selector_legal_uids() if main.has_method("_selector_legal_uids") else []
+		for u in homo_legal:
+			acts.append({"kind": "item", "uid": int(u), "card": _card_of(int(u)), "why": "homunculus"})
+		var homo_starter: int = int(main.pending_homunculus.get("uid", -1))
+		if homo_starter >= 0:
+			acts.append({"kind": "item", "uid": homo_starter, "card": _card_of(homo_starter), "why": "homunculus_starter"})
+		return acts
+	if not main.pending_nebula.is_empty():
+		var neb_legal: Array = main._selector_legal_uids() if main.has_method("_selector_legal_uids") else []
+		for u in neb_legal:
+			acts.append({"kind": "item", "uid": int(u), "card": _card_of(int(u)), "why": "nebula"})
 		return acts
 	if not main.pending_chaos.is_empty():
 		if main._hotbar_click_ok():
