@@ -137,6 +137,9 @@ func _check_callout_lift_and_rules() -> void:
 func _check_reroll_and_deck() -> void:
 	var main := _src("res://scripts/main.gd")
 	_has(main, "never park the reroll counter on the dungeon deck", "no deck reroll counter")
+	## Wave 2 E10: combat HUD reroll badge stays hidden; draft owns the count.
+	_has(main, "Wave 2 E10", "E10 hide combat HUD reroll")
+	_has(main, "reroll_badge.visible = false", "combat HUD reroll forced off")
 	## `_reroll_hud_spot` must not place on the dungeon deck.
 	var spot_i: int = main.find("func _reroll_hud_spot")
 	if spot_i < 0:

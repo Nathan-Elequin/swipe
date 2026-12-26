@@ -1137,6 +1137,27 @@ func clear_slay() -> void:
 	queue_redraw()
 
 
+## Living seats must keep nameplate / HP / Attack even if a prior kill left
+## collapse / slay_index stuck (e.g. Pick-2 opens on a just-seated replacement).
+func ensure_living_chrome() -> void:
+	var dirty := false
+	if slay_index >= 0 and slay_index < slices.size():
+		var s: Dictionary = slices[slay_index]
+		if str(s.get("kind", "")) == "monster" and int(s.get("hp", 0)) > 0:
+			slay_index = -1
+			slay_t = 0.0
+			slay_kind = "slay"
+			fade_escape_sprite = false
+			collapse = 0.0
+			dirty = true
+	elif collapse > 0.001 and slay_index < 0:
+		## Orphaned accordion hold with no target seat — drop it.
+		collapse = 0.0
+		dirty = true
+	if dirty:
+		queue_redraw()
+
+
 func set_slices(next: Array, face: int, mode: String = "none") -> void:
 	var slay_key := ""
 	if slay_index >= 0 and slay_index < slices.size():
@@ -1167,6 +1188,7 @@ func set_slices(next: Array, face: int, mode: String = "none") -> void:
 	if slay_index >= 0:
 		if slay_index >= slices.size():
 			clear_slay()
+			collapse = 0.0
 		else:
 			var now: Dictionary = slices[slay_index]
 			var now_key := "%s:%s" % [now.get("kind", ""), now.get("card_id", "")]
@@ -1175,6 +1197,11 @@ func set_slices(next: Array, face: int, mode: String = "none") -> void:
 			## on a blank wedge.
 			if now_key != slay_key or str(now.get("kind", "")) != "monster":
 				clear_slay()
+				collapse = 0.0
+			elif int(now.get("hp", 0)) > 0 and collapse > 0.001:
+				## Living replacement on a collapsing seat — restore nameplate/HP/ATK.
+				clear_slay()
+				collapse = 0.0
 	# Old HP/ATK used to be drawn again on top of the new number for a short fade.
 	# That left a second number on the badge and a loose number on the slice.
 	_pt_ghosts.clear()
@@ -3779,8 +3806,13 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	if sid != "" and tex_special.has(sid) and _wheel_tex(i) == null:
 		var st: Texture2D = tex_special[sid]
 		draw_texture_rect(st, Rect2(port_pos - Vector2(9, 9), Vector2(18, 18)), false, Color(dim, dim, dim, dim))
+	## Collapsing empty / dying seats hide chrome. A living replacement on this
+	## seat (Pick-2 after a hole fill) must still show nameplate / HP / Attack.
 	if i == slay_index and collapse > 0.4:
-		return
+		var living: bool = str(s.get("kind", "")) == "monster" and int(s.get("hp", 0)) > 0
+		if not living:
+			return
+		## Stale collapse on a living seat — fall through and draw chrome.
 	var big: bool = true
 	_draw_name_tag(font, sp, s, is_face, dim, is_hover or i == _chrome_hover, i)
 	if bool(s.get("hunter_mark", false)):

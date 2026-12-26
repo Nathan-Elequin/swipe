@@ -127,9 +127,9 @@ func _layout_at(sz: Vector2) -> bool:
 	stamp.offset_bottom = 22.0
 	stage.add_child(stamp)
 
-	## Endless plaque band (design coords, top-right).
+	## Endless plaque band (design coords, top-right; below BuildStamp y≈4–22).
 	var endless := Control.new()
-	endless.position = Vector2(1320.0, 16.0)
+	endless.position = Vector2(1320.0, 28.0)
 	endless.size = Vector2(320.0, 96.0)
 	stage.add_child(endless)
 

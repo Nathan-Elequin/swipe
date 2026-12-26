@@ -1,12 +1,25 @@
 extends CanvasLayer
 ## Top-right Endless dungeon counter. Current floor is large; best is faint.
+## Floor number + best sit centered inside the wooden plaque's opaque inner bounds.
 
 const COPY := preload("res://scripts/player_copy.gd")
 const GOLD := Color("e8c36a")
 const MUTED := Color("a8946c")
 
+## Design canvas 1680×1040. Plaque sits under the BuildStamp band (stamp y≈4–22).
+const PLAQUE_POS := Vector2(1320, 28)
+const PLAQUE_SIZE := Vector2(320, 96)
+## Native art 96×48; opaque bbox (10,7)–(86,41) → display inner after non-uniform scale.
+const INNER_L := 10.0 * 320.0 / 96.0
+const INNER_T := 7.0 * 96.0 / 48.0
+const INNER_R := (96.0 - 86.0) * 320.0 / 96.0
+const INNER_B := (48.0 - 41.0) * 96.0 / 48.0
+
+var _root: Control
+var _plaque: TextureRect
 var _n: Label
 var _best: Label
+var _skull: AnimatedSprite2D
 var _sfx
 var _shown_n: int = 0
 var _tick_count: int = 0
@@ -18,39 +31,37 @@ func _ready() -> void:
 	layer = 72
 	name = "EndlessHud"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var root := Control.new()
-	root.name = "Root"
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root = Control.new()
+	_root.name = "Root"
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	## Background Endless plaque — ModalDim drops alpha while a modal is open.
-	root.add_to_group("modal_dim_bg")
-	add_child(root)
+	_root.add_to_group("modal_dim_bg")
+	add_child(_root)
 	if ResourceLoader.exists("res://assets/ui/endless/endless_plaque.png"):
-		var plaque := TextureRect.new()
-		plaque.name = "EndlessPlaque"
-		plaque.texture = load("res://assets/ui/endless/endless_plaque.png") as Texture2D
-		plaque.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		plaque.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		plaque.stretch_mode = TextureRect.STRETCH_SCALE
-		plaque.position = Vector2(1320, 16)
-		plaque.size = Vector2(320, 96)
-		plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		plaque.z_index = 0
-		root.add_child(plaque)
+		_plaque = TextureRect.new()
+		_plaque.name = "EndlessPlaque"
+		_plaque.texture = load("res://assets/ui/endless/endless_plaque.png") as Texture2D
+		_plaque.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_plaque.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_plaque.stretch_mode = TextureRect.STRETCH_SCALE
+		_plaque.position = PLAQUE_POS
+		_plaque.size = PLAQUE_SIZE
+		_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_plaque.z_index = 0
+		_root.add_child(_plaque)
 	_n = Label.new()
 	_n.name = "DungeonN"
-	_n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_n.add_theme_font_override("font", ThemeDB.fallback_font)
-	_n.add_theme_font_size_override("font_size", 64)
+	_n.add_theme_font_size_override("font_size", 48)
 	_n.add_theme_color_override("font_color", GOLD)
 	_n.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_n.add_theme_constant_override("outline_size", 8)
-	_n.position = Vector2(1380, 28)
-	_n.size = Vector2(260, 80)
 	_n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_n.pivot_offset = Vector2(260, 40)
 	_n.z_index = 1
-	root.add_child(_n)
+	_root.add_child(_n)
 	var skull_sf := SpriteFrames.new()
 	skull_sf.add_animation("flip")
 	skull_sf.set_animation_speed("flip", 10.0)
@@ -65,28 +76,67 @@ func _ready() -> void:
 			skull_sf.add_frame("flip", tex)
 			skull_ok = true
 	if skull_ok:
-		var skull := AnimatedSprite2D.new()
-		skull.name = "SkullCoin"
-		skull.sprite_frames = skull_sf
-		skull.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		skull.centered = true
-		skull.scale = Vector2(2.0, 2.0)
-		skull.position = Vector2(1360, 114)
-		skull.z_index = 1
-		root.add_child(skull)
-		skull.play("flip")
+		_skull = AnimatedSprite2D.new()
+		_skull.name = "SkullCoin"
+		_skull.sprite_frames = skull_sf
+		_skull.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_skull.centered = true
+		_skull.scale = Vector2(2.0, 2.0)
+		_skull.z_index = 1
+		_root.add_child(_skull)
+		_skull.play("flip")
 	_best = Label.new()
 	_best.name = "Best"
-	_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_best.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_best.add_theme_font_override("font", ThemeDB.fallback_font)
-	_best.add_theme_font_size_override("font_size", 20)
+	_best.add_theme_font_size_override("font_size", 18)
 	_best.add_theme_color_override("font_color", Color(MUTED.r, MUTED.g, MUTED.b, 0.72))
-	_best.position = Vector2(1380, 100)
-	_best.size = Vector2(260, 28)
 	_best.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_best.z_index = 1
-	root.add_child(_best)
+	_root.add_child(_best)
+	_layout_inside_plaque()
 	visible = false
+
+
+## Opaque wood panel inside the plaque art, in Root-local coords.
+func plaque_inner_rect() -> Rect2:
+	return Rect2(
+		PLAQUE_POS + Vector2(INNER_L, INNER_T),
+		Vector2(PLAQUE_SIZE.x - INNER_L - INNER_R, PLAQUE_SIZE.y - INNER_T - INNER_B)
+	)
+
+
+func plaque_rect() -> Rect2:
+	return Rect2(PLAQUE_POS, PLAQUE_SIZE)
+
+
+func _layout_inside_plaque() -> void:
+	var inner: Rect2 = plaque_inner_rect()
+	## Keep a 2px pad so outline glyphs stay inside the carved wood.
+	inner = inner.grow_individual(-2.0, -2.0, -2.0, -2.0)
+	## Skull coin hugs the left of the inner wood; number + best share the rest, centered.
+	var skull_reserve := 52.0
+	if _skull != null:
+		_skull.position = Vector2(inner.position.x + 26.0, inner.get_center().y)
+	else:
+		skull_reserve = 0.0
+	var text_x: float = inner.position.x + skull_reserve
+	var text_w: float = maxf(80.0, inner.size.x - skull_reserve)
+	var text_h: float = inner.size.y
+	var n_h: float = text_h * 0.58
+	var best_h: float = text_h - n_h
+	if _n != null:
+		_n.position = Vector2(text_x, inner.position.y)
+		_n.size = Vector2(text_w, n_h)
+		_n.custom_minimum_size = Vector2(text_w, n_h)
+		_n.clip_text = true
+		_n.pivot_offset = Vector2(text_w * 0.5, n_h * 0.5)
+	if _best != null:
+		_best.position = Vector2(text_x, inner.position.y + n_h)
+		_best.size = Vector2(text_w, best_h)
+		_best.custom_minimum_size = Vector2(text_w, best_h)
+		_best.clip_text = true
 
 
 func bind_sfx(sfx) -> void:
@@ -109,13 +159,14 @@ func tick_count() -> int:
 
 func counter_global_center() -> Vector2:
 	if _n == null:
-		return Vector2(1510, 68)
+		return PLAQUE_POS + PLAQUE_SIZE * 0.5
 	return _n.get_global_rect().get_center()
 
 
 ## Keep the old floor on screen before the +1 lands (no fly, no tick).
 func hold_floor(n: int, best: int) -> void:
 	visible = true
+	_layout_inside_plaque()
 	_n.text = COPY.fill("endless.hud.n", {"n": n}, str(n))
 	var best_n: int = maxi(best, 0)
 	_best.text = COPY.fill("endless.hud.best", {"n": maxi(best_n, n)}, "best %s" % maxi(best_n, n))
@@ -126,6 +177,7 @@ func hold_floor(n: int, best: int) -> void:
 
 func show_floor(n: int, best: int, fly: bool) -> void:
 	visible = true
+	_layout_inside_plaque()
 	## If the tally already applied this value, do not re-fly or re-tick.
 	if n == _shown_n and _n.text == COPY.fill("endless.hud.n", {"n": n}, str(n)):
 		var best_n: int = maxi(best, n)
@@ -142,6 +194,7 @@ func show_floor(n: int, best: int, fly: bool) -> void:
 ## Called when the flying +1 arrives. Increments exactly once per clear.
 func receive_tally(n: int, best: int, new_best: bool, reduce_motion: bool = false) -> void:
 	visible = true
+	_layout_inside_plaque()
 	if n == _shown_n and _tick_count > 0 and _n.text == COPY.fill("endless.hud.n", {"n": n}, str(n)):
 		return
 	_n.text = COPY.fill("endless.hud.n", {"n": n}, str(n))
@@ -158,7 +211,7 @@ func _bump_counter(reduce_motion: bool) -> void:
 		return
 	if _bump_tw:
 		_bump_tw.kill()
-	_n.pivot_offset = Vector2(_n.size.x, _n.size.y * 0.5)
+	_n.pivot_offset = Vector2(_n.size.x * 0.5, _n.size.y * 0.5)
 	_n.scale = Vector2.ONE
 	_n.modulate = Color(1.15, 1.05, 0.75, 1.0)
 	_bump_tw = create_tween()
@@ -194,7 +247,7 @@ func _fly_in() -> void:
 		return
 	_n.scale = Vector2(2.4, 2.4)
 	_n.modulate.a = 0.0
-	_n.pivot_offset = Vector2(260, 40)
+	_n.pivot_offset = Vector2(_n.size.x * 0.5, _n.size.y * 0.5)
 	## Confirm tick only. Do not fire sting.clear — that cue ducks the Music bus
 	## −12 dB, and campaign never stings on dungeon enter.
 	if _sfx != null and _sfx.has_method("play"):

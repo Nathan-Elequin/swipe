@@ -8869,6 +8869,9 @@ func _delve_recover_stranded(reason: String) -> void:
 func _delve_offer_pick(title: String, sub: String, tier: int, replace_if_full: bool, allow_reroll: bool = false, already_presented: bool = false, on_picked: Callable = Callable()) -> bool:
 	if not replace_if_full and hotbar.size() >= HAND_LIMIT:
 		return false
+	## Pick-2 must not inherit a collapsing seat's missing nameplate / HP / Attack.
+	if wheel_view != null and wheel_view.has_method("ensure_living_chrome"):
+		wheel_view.ensure_living_chrome()
 	var picked: Dictionary = {}
 	var flyer: Control = null
 	var reuse_presented: bool = already_presented
@@ -48680,18 +48683,14 @@ const REROLL_HUD_SCALE := 0.8
 func _sync_reroll_badge() -> void:
 	if reroll_badge == null:
 		return
-	var anchor: Vector2 = _reroll_hud_spot()
-	var show: bool = _campaign_on and not in_tutorial and not _cabin_up() and anchor.is_finite() \
-			and (phase == "ready" or phase == "fighting" or phase == "slaying" or phase == "draft" or phase == "spinning")
-	reroll_badge.visible = show
-	if not show:
-		return
-	reroll_badge.set_count(_campaign_rerolls())
-	reroll_badge.place_at(anchor)
+	## Wave 2 E10: rerolls belong on the draft Reroll button only. Never show the
+	## stray blue HUD counter beside the Dungeon Deck (or anywhere else in combat).
+	reroll_badge.visible = false
 
 
-## Where the small HUD badge sits: just left of Undo / beside the wheel.
+## Where the small HUD badge *would* sit — kept for layout callers / selftests.
 ## Wave 2 Batch C-2: never park the reroll counter on the dungeon deck.
+## Wave 2 E10: combat HUD badge stays hidden; draft owns the count.
 func _reroll_hud_spot() -> Vector2:
 	var half: float = (REROLL_BADGE.R + 6.0) * REROLL_HUD_SCALE
 	if btn_undo != null and btn_undo.is_visible_in_tree():
