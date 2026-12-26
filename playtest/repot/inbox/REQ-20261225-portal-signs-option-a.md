@@ -3,6 +3,7 @@ id: REQ-20261225-portal-signs-option-a
 status: open
 priority: high
 branch: cursor/portal-signs-option-a-7f15
+tip_sha: d45645e92
 created: 2026-12-26T01:40:00Z
 created_by: cloud-agent
 viewport: 1680x1040
