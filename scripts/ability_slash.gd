@@ -29,6 +29,7 @@ const DAMSEL_HOLD_MS := 220.0
 const SIX_FRAME_SLASH_IDS: Array[String] = [
 	"martyr", "fairy", "prism", "barkeep", "merchant", "kobold_trapper",
 	"admirer", "wraith", "ohhhhhgr",
+	"poison_frog", "fungal_colony", "rust_bucket",
 ]
 ## A monster's own cut-in sound, when it has one (see snap_cue).
 const SLASH_CUE_PREFIX := "mon.slash."
@@ -491,7 +492,7 @@ func _slash_frame_ms(frame_i: int) -> float:
 				return FRAME_MS
 	## 6-frame redesigns: smooth 60 ms on f0–f4, then hold the peak pose on f5.
 	## Batch 2: Martyr / Fairy / Prism / Barkeep. Batch 3: Merchant / Trapper.
-	## Wave A: Admirer / Wraith / Ohhhhhgr.
+	## Wave A: Admirer / Wraith / Ohhhhhgr. Wave B: Poison Frog / Fungal Colony / Rust Bucket.
 	if card_id in SIX_FRAME_SLASH_IDS:
 		match frame_i:
 			0, 1, 2, 3, 4:
