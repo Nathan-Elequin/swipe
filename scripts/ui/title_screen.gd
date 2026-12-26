@@ -13,6 +13,7 @@ const PRESENTERS := preload("res://scripts/ui/title_presenters.gd")
 const SETTINGS_PANEL := preload("res://scripts/ui/settings_panel.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const CREDITS_CARD := preload("res://scripts/ui/credits_card.gd")
+const CODESIGNER_ROOM := preload("res://scripts/cabin/room_codesigner.gd")
 const Storybook := preload("res://scripts/ui/storybook_chrome.gd")
 const PRESENT_FRAME_COUNT := 6
 
@@ -53,6 +54,7 @@ var _pip_hosts: Array = [] ## Control hosts replacing obsolete % labels
 var _start_over: Button
 var _credits_link: Button
 var _credits_card = null
+var _codesigner_hall = null
 var _start_underline: ColorRect
 ## Small link under Start over: plays Nib's tutorial again (only with a save).
 var _replay_tut: Button
@@ -745,7 +747,33 @@ func open_credits() -> void:
 		_credits_card = CREDITS_CARD.new()
 		add_child(_credits_card)
 		_credits_card.setup()
+		if not _credits_card.designed_with_requested.is_connected(open_codesigner_hall):
+			_credits_card.designed_with_requested.connect(open_codesigner_hall)
 	_credits_card.open_card()
+
+
+## Title → Credits → Designed with Friends → Godhome Co-Designer hall.
+func open_codesigner_hall() -> void:
+	if preview_mode:
+		return
+	if _codesigner_hall == null:
+		_codesigner_hall = CODESIGNER_ROOM.new()
+		var cat: Dictionary = {}
+		if FileAccess.file_exists("res://data/catalog.json"):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
+			if typeof(parsed) == TYPE_DICTIONARY:
+				cat = parsed
+		var art_node = null
+		if ResourceLoader.exists("res://scripts/dungeon_art.gd"):
+			var ArtScript = load("res://scripts/dungeon_art.gd")
+			if ArtScript != null:
+				art_node = ArtScript.new()
+				if art_node.has_method("setup"):
+					art_node.setup()
+		_codesigner_hall.setup(null, cat, art_node)
+		_codesigner_hall.z_index = 320
+		add_child(_codesigner_hall)
+	_codesigner_hall.open_room()
 
 
 func _add_nib() -> void:

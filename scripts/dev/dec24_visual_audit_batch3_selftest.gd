@@ -77,7 +77,7 @@ func _check_src_contracts() -> void:
 	_check("journal filter stacked", jou.find("FilterBar") >= 0 and jou.find("VBoxContainer.new()") >= 0)
 	_check("journal resolves step markers", jou.find("resolve_step_markers") >= 0)
 	var room := _src("res://scripts/cabin/room_codesigner.gd")
-	_check("codesigner fills curios", room.find("_gallery_curios") >= 0)
+	_check("codesigner godhome plinths", room.find("PLINTHS_PER_WING") >= 0 and room.find("Future Co-Designer") >= 0)
 	_check("style resolves step markers", _src("res://scripts/ui/unlock_reveal_style.gd").find("resolve_step_markers") >= 0)
 	_check("no Tier in batch3 unlock style", STYLE.item_rank_name(1).to_lower().find("tier") < 0)
 	_check("Nunito body path", GAME_FONTS.body_path().find("Nunito") >= 0)
@@ -331,7 +331,7 @@ func _check_codesigner_room() -> void:
 
 	## Simulate a long Nib line through cabin_dialog growth path via kit metrics.
 	_check("codesigner.nib_bar_taller", KIT.NIB_TALK_H >= 240.0, str(KIT.NIB_TALK_H))
-	## Empty shelves label must not show when curios fill niches.
+	## Empty shelves label must not show when plinths (populated or Future) fill the hall.
 	_check("codesigner.not_empty_label", room._empty_lab == null or room._empty_lab.visible == false)
 
 	host.queue_free()

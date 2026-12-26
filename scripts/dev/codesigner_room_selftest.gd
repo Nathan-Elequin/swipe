@@ -1,9 +1,10 @@
 extends SceneTree
-## Co-Designer Credits dedicated cabin room (Visual Picker redesign).
-## Verifies: workshop door/cabinet enter the room, shelves show every live
-## catalog designed_with entry with designer-name plaques, hover shows full
-## card details, BackDoor returns cleanly. Also source-contracts that
-## ROOM_ORDER / key-ring paths stay untouched.
+## Co-Designer Credits Hall (Godhome hybrid B+C).
+## Verifies: workshop door/cabinet enter the room, plinths show every live
+## catalog designed_with entry with "by {designer}" plaques, empty Future
+## Co-Designer slots fill the rest, hover shows full card details, Back
+## returns cleanly. Also source-contracts that ROOM_ORDER / key-ring paths
+## stay untouched.
 ##
 ## Run: godot --headless --path . --script res://scripts/dev/codesigner_room_selftest.gd
 ## Expect: CODESIGNER_ROOM_OK
@@ -54,6 +55,8 @@ func _source_contracts() -> void:
 	_check("src.option_b_chips", room_src.find("keyword_chips_bb") >= 0 or room_src.find("fill_ability_block") >= 0)
 	_check("src.no_tier_word_player", room_src.find("Spinheritance") >= 0 and room_src.find("rarity_badge") >= 0)
 	_check("src.plaque_uses_designer_name", room_src.find("PlaqueName") >= 0 and room_src.find("designed_with") >= 0)
+	_check("src.godhome_wings", room_src.find("ITEMS") >= 0 and room_src.find("MONSTERS") >= 0)
+	_check("src.future_co_designer", room_src.find("Future Co-Designer") >= 0)
 
 
 func _layout_has_door() -> void:
@@ -104,33 +107,30 @@ func _room_renders_catalog() -> void:
 	room.open_room(real, null)
 	_check("room.visible_on_open", room.visible == true and room.is_open())
 	var shelves: Array = room.shelf_entries()
-	## Live designed_with cards plus gallery curios that fill empty niches.
+	## 16 plinths (8 items + 8 monsters); live cards + Future Co-Designer empties.
 	_check("room.shelf_at_least_catalog", shelves.size() >= expected.size())
-	_check("room.shelf_gallery_populated", shelves.size() >= mini(15, expected.size() + 4))
-	## Dec 25: curios use portrait TextureRect (or framed title), never a lone letter glyph.
-	var portraits := 0
-	for n in room.find_children("Figure", "TextureRect", true, false):
-		if n is TextureRect and (n as TextureRect).texture != null:
-			portraits += 1
-	_check("room.curio_portraits_wired", portraits >= 4)
-	var room_src2 := FileAccess.get_file_as_string("res://scripts/cabin/room_codesigner.gd")
-	_check("room.no_letter_glyph_curio", room_src2.find('.left(1).to_upper()') < 0)
-	## Every catalog co-designed entry appears with a designer-name plaque.
+	_check("room.shelf_sixteen_plinths", shelves.size() == 16, "n=%d" % shelves.size())
+	var future_n := 0
+	for s in shelves:
+		if str(s.get("plaque", "")) == "Future Co-Designer":
+			future_n += 1
+	_check("room.future_slots", future_n >= 14, "n=%d" % future_n)
+	## Every catalog co-designed entry appears with a "by {designer}" plaque.
 	for exp in expected:
 		var id: String = str(exp.get("id", ""))
 		var with_n: String = str(exp.get("with", ""))
+		var want_plaque := "by %s" % with_n
 		var hit := false
 		for s in shelves:
-			if str(s.get("id", "")) == id and str(s.get("plaque", "")) == with_n:
+			if str(s.get("id", "")) == id and str(s.get("plaque", "")) == want_plaque:
 				hit = true
 				break
 		_check("room.plaque.%s" % id, hit)
-		## Display node exists with plaque label text = designer name.
 		var disp = room.get_node_or_null("ShelfHost/Display_%s" % id)
 		_check("room.display_node.%s" % id, disp != null)
 		if disp != null:
 			var plaque = disp.get_node_or_null("Plaque/PlaqueName")
-			_check("room.plaque_label.%s" % id, plaque != null and str(plaque.text) == with_n)
+			_check("room.plaque_label.%s" % id, plaque != null and str(plaque.text) == want_plaque)
 
 	## Hover inspect shows full card details for Fungal Colony.
 	var ok_hover: bool = room.show_hover_for("fungal_colony")
@@ -142,7 +142,6 @@ func _room_renders_catalog() -> void:
 		_check("room.inspect_title", blob.find("Fungal Colony") >= 0 or blob.find("Spore") >= 0)
 		_check("room.inspect_designer", blob.find("Logan") >= 0)
 		_check("room.inspect_no_tier", blob.find("Tier") < 0)
-		## Rank badge uses Elite (tier 2 monster), never Weak/Tough/Deadly.
 		_check(
 			"room.inspect_rank_words",
 			blob.find("Elite") >= 0 or blob.find("Minion") >= 0 or blob.find("Boss") >= 0
@@ -158,22 +157,17 @@ func _room_renders_catalog() -> void:
 
 
 func _cabin_open_close() -> void:
-	## Wiring contracts (avoid booting full home_cabin in --script mode — class_name
-	## graph needs a prior editor import). Runtime enter/return is covered by
-	## _room_renders_catalog + these source hooks.
 	var cabin_src := FileAccess.get_file_as_string("res://scripts/home_cabin.gd")
 	_check("cabin.open_codesigner_room_api", cabin_src.find("func open_codesigner_room") >= 0)
 	_check("cabin.close_top_includes_codesigner", cabin_src.find("_codesigner, _journal") >= 0 or cabin_src.find("for o in [_codesigner") >= 0)
 	_check("cabin.overlay_visible_includes_codesigner", cabin_src.find("_codesigner != null and _codesigner.visible") >= 0)
 	_check("cabin.hotspot_match_door_and_cabinet", cabin_src.find('"DesignedWith", "CodesignerDoor"') >= 0)
 	_check("cabin.debug_pose_codesigner", cabin_src.find('"codesigner"') >= 0 and cabin_src.find("_open_designed_with()") >= 0)
-	## Workshop layout still lists both entry hotspots after cabin room scripts load.
 	var ws_script := FileAccess.get_file_as_string("res://scripts/cabin/room_workshop.gd")
 	_check("workshop.refresh_codesigner_door", ws_script.find("CodesignerDoor") >= 0)
-	## Title Credits card still standalone (not replaced by the cabin room).
 	var credits_src := FileAccess.get_file_as_string("res://scripts/ui/credits_card.gd")
 	_check("credits_card.still_parchment", credits_src.find("CreditsCard") >= 0 or credits_src.find("compose_body") >= 0)
-	## Simulate door enter → shelves → back return on a lightweight cabin stub.
+	_check("credits_card.opens_hall", credits_src.find("designed_with_requested") >= 0)
 	var real: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
 	if typeof(real) != TYPE_DICTIONARY:
 		_check("cabin.stub_catalog", false)
@@ -184,10 +178,8 @@ func _cabin_open_close() -> void:
 	var room = ROOM.new()
 	room.setup(null, real, null)
 	host.add_child(room)
-	## Enter (as DesignedWith / CodesignerDoor would).
 	room.open_room(real, null)
 	_check("stub.enter_room", room.is_open())
-	## Live designed_with cards plus gallery curios that fill empty niches.
 	_check("stub.shelves_all", room.shelf_entries().size() >= DW.cards(real).size())
 	_check("stub.hover_then_back", room.show_hover_for("fungal_colony") and room.inspect_visible())
 	room.close()
@@ -227,11 +219,11 @@ func _walk_text(n: Node, parts: PackedStringArray) -> void:
 		_walk_text(c, parts)
 
 
-func _check(label: String, ok: bool) -> void:
+func _check(label: String, ok: bool, detail: String = "") -> void:
 	rows.append({"id": label, "ok": ok})
 	if not ok:
 		failed = true
-		print("FAIL ", label)
+		print("FAIL ", label, (" · " + detail) if detail != "" else "")
 
 
 func _finish() -> void:
