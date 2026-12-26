@@ -81,6 +81,8 @@ var _forge_drums: bool = false
 var _forge_heat: bool = false
 var _music_front: int = 0
 var _loop_players: Dictionary = {}
+var _loop_fades: Dictionary = {}
+var _loop_leaving: Dictionary = {}
 var _beds: Dictionary = {}
 var _bed_pos: Dictionary = {}
 var _current_bed: StringName = &""
@@ -395,7 +397,8 @@ func _build_players() -> void:
 	_force_music_stream_playback(_forge_c)
 	add_child(_forge_c)
 	music = _music_a
-	for cue_id in ["amb.fire", "amb.cat_purr", "amb.radio_static"]:
+	## amb.will_hall: the Will Hall's quiet room tone (cabin slice 1).
+	for cue_id in ["amb.fire", "amb.cat_purr", "amb.radio_static", "amb.will_hall"]:
 		var lp := AudioStreamPlayer.new()
 		lp.bus = "Ambience"
 		lp.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -902,8 +905,8 @@ func loop_start(cue_id: StringName, fade_s: float, db_override: float = INF) -> 
 	if not player.playing:
 		player.volume_db = -40.0
 		player.play()
-	var tw := create_tween()
-	tw.set_ignore_time_scale(true)
+	_loop_leaving[id] = false
+	var tw := _loop_fade_tween(id)
 	tw.tween_property(player, "volume_db", target, maxf(fade_s, 0.01))
 
 
@@ -912,10 +915,28 @@ func loop_stop(cue_id: StringName, fade_s: float = 0.4) -> void:
 	var player: AudioStreamPlayer = _loop_players.get(String(cue_id), null)
 	if player == null or not player.playing:
 		return
-	var tw := create_tween()
-	tw.set_ignore_time_scale(true)
+	_loop_leaving[String(cue_id)] = true
+	var tw := _loop_fade_tween(String(cue_id))
 	tw.tween_property(player, "volume_db", -40.0, maxf(fade_s, 0.01))
 	tw.tween_callback(player.stop)
+
+
+## One fade per loop at a time. A fade-out that is still running when the loop is asked
+## for again (walking out of a room and straight back in) must not reach its stop().
+func _loop_fade_tween(id: String) -> Tween:
+	var old: Variant = _loop_fades.get(id, null)
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	var tw := create_tween()
+	tw.set_ignore_time_scale(true)
+	_loop_fades[id] = tw
+	return tw
+
+
+## True while a loop is playing and not on its way out (self-tests and room ambience).
+func loop_is_on(cue_id: StringName) -> bool:
+	var player: AudioStreamPlayer = _loop_players.get(String(cue_id), null)
+	return player != null and player.playing and not bool(_loop_leaving.get(String(cue_id), false))
 
 
 func loop_stop_all(fade_s: float) -> void:

@@ -32,6 +32,8 @@ var _base_pos: Vector2 = Vector2.ZERO
 ## only texture revealed the chained door/ladder painted on the room plate.
 var _rim: TextureRect
 var _frame_cache: Dictionary = {}
+## Small chevron shown on hover: which way the view moves through this door or ladder.
+var _dir_hint: DirHint
 
 
 func setup(entry: Dictionary, p_cabin, p_tag: String) -> void:
@@ -70,6 +72,56 @@ func setup(entry: Dictionary, p_cabin, p_tag: String) -> void:
 	_hit.mouse_entered.connect(_on_enter)
 	_hit.mouse_exited.connect(_on_exit)
 	_hit.gui_input.connect(_on_gui)
+
+
+## Doors, the ladder and the hatch: a small chevron on hover pointing the way the view
+## will move (left, right, up, down). Vector2.ZERO removes it.
+func set_dir_hint(dir: Vector2) -> void:
+	if dir == Vector2.ZERO:
+		if _dir_hint != null:
+			_dir_hint.queue_free()
+			_dir_hint = null
+		return
+	if _dir_hint == null:
+		_dir_hint = DirHint.new()
+		_dir_hint.name = "DirHint"
+		_dir_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_dir_hint.z_index = 3
+		_dir_hint.modulate.a = 0.0
+		add_child(_dir_hint)
+	_dir_hint.dir = dir
+	_dir_hint.size = DirHint.BOX
+	_place_dir_hint()
+	_dir_hint.queue_redraw()
+
+
+func dir_hint_dir() -> Vector2:
+	return _dir_hint.dir if _dir_hint != null else Vector2.ZERO
+
+
+func dir_hint_shown() -> bool:
+	return _dir_hint != null and _dir_hint.visible and _dir_hint.modulate.a > 0.5
+
+
+## Sits inside the clickable area, toward the edge the view will move to.
+func _place_dir_hint() -> void:
+	if _dir_hint == null or _hit == null:
+		return
+	var half: Vector2 = _hit.size * 0.5
+	var reach := Vector2(
+		clampf(half.x - 24.0, 0.0, 44.0),
+		clampf(half.y - 24.0, 0.0, 120.0)
+	)
+	var at: Vector2 = _hit.position + half + _dir_hint.dir * reach
+	_dir_hint.base = at - DirHint.BOX * 0.5
+	_dir_hint.position = _dir_hint.base
+
+
+func _show_dir_hint(on: bool) -> void:
+	if _dir_hint == null:
+		return
+	_place_dir_hint()
+	_dir_hint.show_hint(on and not locked, _rm())
 
 
 func start_idle_pulse() -> void:
@@ -232,6 +284,7 @@ func _on_enter() -> void:
 			if tw != null:
 				tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				tw.tween_property(self, "scale", Vector2.ONE * 1.04, 0.10)
+	_show_dir_hint(true)
 	KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 	var key: String = locked_tag if locked else tag_key
 	hovered.emit(node_id, key, _hit)
@@ -240,6 +293,7 @@ func _on_enter() -> void:
 func _on_exit() -> void:
 	_hovering = false
 	_pressing = false
+	_show_dir_hint(false)
 	_refresh_tex()
 	if not locked and not _rm():
 		_kill_juice()
@@ -282,8 +336,8 @@ func _on_gui(event: InputEvent) -> void:
 			## SFX once here; play_rattle skips cue.
 			KIT.cue(cabin.sfx if cabin else null, &"cabin.locked")
 			play_rattle(false)
-			if cabin and cabin.has_method("_bump"):
-				cabin._bump()
+			## No cabin._bump() here: the view must stay completely still on a locked
+			## door, so it reads as "locked" and not as a pan that failed.
 			if cabin and cabin.has_method("_on_locked_door"):
 				cabin._on_locked_door()
 			elif cabin and cabin.has_method("say_bubble"):
@@ -306,3 +360,51 @@ func _on_gui(event: InputEvent) -> void:
 				_refresh_tex()
 			, CONNECT_ONE_SHOT)
 		activated.emit(node_id)
+
+
+## A five-block pixel chevron, cream on a dark edge, about 18 by 30 px. Fades in on hover
+## and drifts 3 px the way it points; with reduce motion it just appears.
+class DirHint extends Control:
+	const BOX := Vector2(40, 40)
+	const BLOCK := 6.0
+	const INK := Color(0.16, 0.1, 0.06, 0.9)
+	const CREAM := Color(0.98, 0.9, 0.68, 1.0)
+	var dir: Vector2 = Vector2.RIGHT
+	var base: Vector2 = Vector2.ZERO
+	var _tw: Tween
+
+	func show_hint(on: bool, rm: bool) -> void:
+		if _tw != null and _tw.is_valid():
+			_tw.kill()
+		position = base
+		if not on:
+			modulate.a = 0.0
+			return
+		if rm:
+			modulate.a = 1.0
+			return
+		_tw = create_tween()
+		_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_tw.tween_property(self, "modulate:a", 1.0, 0.1)
+		_tw.set_loops()
+		_tw.tween_property(self, "position", base + dir * 3.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_tw.tween_property(self, "position", base, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	func _draw() -> void:
+		## Chevron pointing right in block units, then turned to face `dir`.
+		var cells: Array[Vector2] = [Vector2(-1, -2), Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 2)]
+		var mid: Vector2 = BOX * 0.5
+		var rects: Array[Rect2] = []
+		for c in cells:
+			var v: Vector2 = c
+			if dir.x < 0.0:
+				v = Vector2(-c.x, c.y)
+			elif dir.y < 0.0:
+				v = Vector2(c.y, -c.x)
+			elif dir.y > 0.0:
+				v = Vector2(c.y, c.x)
+			rects.append(Rect2(mid + v * BLOCK - Vector2(BLOCK, BLOCK) * 0.5, Vector2(BLOCK, BLOCK)))
+		for r in rects:
+			draw_rect(r.grow(2.0), INK)
+		for r in rects:
+			draw_rect(r, CREAM)
