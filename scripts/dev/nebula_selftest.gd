@@ -1,7 +1,8 @@
 extends SceneTree
 ## Nebula (id nebula): On Spin after Poison/Hex/Boulder — Silence + mandatory same-tier
-## Swap, 2 charges then Discard. Skip when facing already dead / Move / Frozen.
-## Only leftmost Nebula fires per Spin. Undo restores countdown, Silence, Swap.
+## Swap, 2 charges then Discard. Skip when facing already dead / Move.
+## Frozen does not pause Nebula's On Spin (only manual Use). Only leftmost Nebula
+## fires per Spin. Undo restores countdown, Silence, Swap.
 ##
 ## Run: godot --headless --path . --script res://scripts/dev/nebula_selftest.gd
 ## Expect: NEBULA_OK
@@ -63,7 +64,7 @@ func _initialize() -> void:
 	code = maxi(code, _source_and_catalog())
 	code = maxi(code, await _fires_before_enemy_on_spin())
 	code = maxi(code, await _skips_on_poison_kill())
-	code = maxi(code, await _skips_when_frozen())
+	code = maxi(code, await _fires_when_frozen())
 	code = maxi(code, await _skips_on_move())
 	code = maxi(code, await _spends_on_abilityless())
 	code = maxi(code, await _spends_on_already_silenced())
@@ -185,7 +186,8 @@ func _skips_on_poison_kill() -> int:
 	return _ok("skips_on_poison_kill")
 
 
-func _skips_when_frozen() -> int:
+func _fires_when_frozen() -> int:
+	## Frozen only blocks manual Use — On Spin still spends charge + Silences.
 	if not lib.stage(["goblin", "wizard"], "goblin", ["nebula", "shield"]):
 		return _fail("frozen: stage")
 	var neb: Dictionary = _hand("nebula")
@@ -195,11 +197,13 @@ func _skips_when_frozen() -> int:
 	if not await lib.run(func() -> void: await main._apply_nebula_on_spin()):
 		return _fail("frozen: stuck")
 	neb = _hand("nebula")
-	if neb.is_empty() or int(neb.get("nebula_n", -1)) != 2:
-		return _fail("frozen: charge must stay 2")
-	if _is_silenced_facing():
-		return _fail("frozen: must not Silence")
-	return _ok("skips_when_frozen")
+	if neb.is_empty() or int(neb.get("nebula_n", -1)) != 1:
+		return _fail("frozen: charge must still spend to 1")
+	if not _is_silenced_facing():
+		return _fail("frozen: must still Silence")
+	if not bool(neb.get("petrified", false)):
+		return _fail("frozen: Nebula must stay Frozen after On Spin")
+	return _ok("fires_when_frozen")
 
 
 func _skips_on_move() -> int:

@@ -21389,8 +21389,6 @@ func _apply_venom_veins_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if bool(it.get("petrified", false)) or _item_stoned(it):
-			continue
 		var uid: int = int(it.get("uid", -1))
 		if uid >= 0:
 			uids.append(uid)
@@ -21402,7 +21400,7 @@ func _apply_venom_veins_on_spin() -> void:
 		var it: Dictionary = _find_item(int(uid_v))
 		if it.is_empty() or str(it.get("card_id", "")) != "venom_veins":
 			continue
-		if bool(it.get("spent", false)) or bool(it.get("petrified", false)) or _item_stoned(it):
+		if bool(it.get("spent", false)):
 			continue
 		var seats: Array[int] = _venom_living_monster_seats()
 		if seats.is_empty():
@@ -21891,8 +21889,6 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 		if typeof(r) != TYPE_DICTIONARY:
 			continue
 		if str(r.get("card_id", "")) != "recycler":
-			continue
-		if _item_stoned(r):
 			continue
 		var rid: int = int(r.get("uid", -1))
 		if rid == leaving_uid:
@@ -23711,8 +23707,6 @@ func _tick_hex_countdowns() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
 		var n: int = int(it.get("hex_n", 4))
 		if n > 0:
 			n -= 1
@@ -25265,8 +25259,6 @@ func _apply_boomerang_on_spin() -> void:
 			continue
 		if not bool(it.get("thrown", false)):
 			continue
-		if _item_stoned(it):
-			continue
 		if str(it.get("card_id", "")) != "boomerang" and str(_ops_of(it).get("kind", "")) != "atk_next_spin_keep":
 			continue
 		uids.append(int(it.get("uid", -1)))
@@ -25275,8 +25267,6 @@ func _apply_boomerang_on_spin() -> void:
 			return
 		var it: Dictionary = _find_item(int(uid))
 		if it.is_empty() or not bool(it.get("thrown", false)):
-			continue
-		if _item_stoned(it):
 			continue
 		## No living facing when the 3 would fire: Keep (clear Thrown), stay in hand.
 		if not living or facing_index < 0 or facing_index >= wheel.size() or int(wheel[facing_index].get("hp", 0)) <= 0:
@@ -25406,8 +25396,6 @@ func _apply_big_boulder_on_spin() -> bool:
 		if str(it.get("card_id", "")) != "big_boulder":
 			continue
 		if bool(it.get("spent", false)):
-			continue
-		if _item_stoned(it):
 			continue
 		## Wave 2: drafted mid-spin via on-spin effect → wait until the next Spin.
 		if bool(it.get("boulder_defer", false)):
@@ -27092,9 +27080,7 @@ func _apply_nebula_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen: skip this copy, keep its charge (like Hex).
-		if _item_stoned(it):
-			continue
+		## Frozen still fires On Spin (Nathan 2026-12-26): only manual Use is blocked.
 		fire_uid = int(it.get("uid", -1))
 		break
 	if fire_uid < 0:
@@ -27413,15 +27399,13 @@ func _apply_ouroboros_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen Band: skip its On Spin.
-		if _item_stoned(it):
-			continue
+		## Frozen Band still fires On Spin; Frozen targets stay ineligible for Infinite.
 		band_uids.append(int(it.get("uid", -1)))
 	for band_uid in band_uids:
 		if phase != "fighting" or not _facing_can_act():
 			return
 		var band: Dictionary = _find_item(int(band_uid))
-		if band.is_empty() or bool(band.get("spent", false)) or _item_stoned(band):
+		if band.is_empty() or bool(band.get("spent", false)):
 			continue
 		await _play_ouroboros_trigger(band)
 		## Cleanse marks granted by THIS Band, then pick a new target.
@@ -27602,9 +27586,7 @@ func _apply_freeze_ray_on_spin() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		## Frozen Freeze Ray skips On Spin (Hex / Nebula / Venom Veins).
-		if _item_stoned(it):
-			continue
+		## Frozen Freeze Ray still fires On Spin; only manual Use is blocked.
 		var uid: int = int(it.get("uid", -1))
 		if uid >= 0:
 			fire_uids.append(uid)
@@ -27614,7 +27596,7 @@ func _apply_freeze_ray_on_spin() -> void:
 		if phase != "fighting" or not _facing_can_act():
 			return
 		var ray: Dictionary = _find_item(int(fire_uid))
-		if ray.is_empty() or bool(ray.get("spent", false)) or _item_stoned(ray):
+		if ray.is_empty() or bool(ray.get("spent", false)):
 			continue
 		var eligible: Array = _freeze_ray_eligible_uids(int(fire_uid))
 		var n: int = int(floor(float(eligible.size()) / 2.0))
@@ -28171,7 +28153,7 @@ func _captain_wheel_on_left_step() -> void:
 
 func _croc_duster_on_move_step(leave: int) -> void:
 	## Every wheel Move (_shift_facing step) Poisons the living Enemy left behind.
-	## Spin and Flee do not call this. Each non-Frozen copy adds Poison 2 (stacks).
+	## Spin and Flee do not call this. Each live (unspent) copy adds Poison 2 (stacks), even while Frozen.
 	if leave < 0 or leave >= wheel.size():
 		return
 	var left: Dictionary = wheel[leave]
@@ -28190,8 +28172,7 @@ func _croc_duster_on_move_step(leave: int) -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if bool(it.get("petrified", false)) or _item_stoned(it):
-			continue
+		## Frozen copies still listen on Move (Nathan 2026-12-26).
 		dose += 2
 		fired.append(it)
 	if dose <= 0:
@@ -30633,8 +30614,6 @@ func _step_hexs() -> bool:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
 		if int(it.get("hex_n", 4)) <= 0:
 			fire_uid = int(it.get("uid", -1))
 			break
@@ -30792,8 +30771,7 @@ func _step_spinning_tops() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
+		## Frozen Top still grows; Frozen only blocks manual Use.
 		it["spinning_top_n"] = _spinning_top_n(it) + 1
 		## Auto On-Spin growth: pulse + SFX + ticker (ticker also stamped inside helper).
 		_play_item_auto_trigger(it, "Spin +1", {
@@ -30811,8 +30789,7 @@ func _step_marbles() -> void:
 			continue
 		if bool(it.get("spent", false)):
 			continue
-		if _item_stoned(it):
-			continue
+		## Frozen Marble still grows; Frozen only blocks manual Use.
 		it["marble_n"] = int(it.get("marble_n", 0)) + 1
 		# Quiet counter bump — still stamp the cascade when the step fires.
 		if cascade_ticker != null and cascade_ticker.active:
