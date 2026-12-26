@@ -11224,7 +11224,7 @@
 			"call_name": "Paper Cut",
 			"card_color": "",
 			"count": 1,
-			"defined": "Whenever the player Discards an Item (Discard item play picks, manual Discard, forced over-10 Discard, or another item/ability causing a Discard — not a normal Item Use): every living, non-Silenced Bookworm anywhere on the wheel loses 1 HP via _chip_hp (Paper Cut slash/SFX/popup). Losing 1 HP can drop Bookworm to 0 and defeat it through the standard death flow. Silence / Bag of Holding disables Paper Cut while Silenced. Undo restores exact HP and alive state.",
+			"defined": "Whenever the player Discards an Item (Discard item play picks, manual Discard, forced over-10 Discard, another item/ability causing a Discard, or a normal non-Keep Item Use that leaves the hand): every living, non-Silenced Bookworm anywhere on the wheel loses 1 HP via _chip_hp (Paper Cut slash/SFX/popup). Keep Items that stay in hand do not trigger Paper Cut. Losing 1 HP can drop Bookworm to 0 and defeat it through the standard death flow. Silence / Bag of Holding disables Paper Cut while Silenced. Undo restores exact HP and alive state.",
 			"exceptions": "Pool 3 Ashen Crypt Elite. Additive Pool 3 Elite. Design traits + Discard are matrix marks only. Pixel art wired 2026-12-25.",
 			"explainer": "Each time you Discard an Item, every living Bookworm on the wheel loses 1 HP. Silence stops Paper Cut.",
 			"flags": {
@@ -11232,7 +11232,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Whenever the player Discards an Item (Discard item play picks, manual Discard, forced over-10 Discard, or another item/ability causing a Discard — not a normal Item Use): every living, non-Silenced Bookworm anywhere on the wheel loses 1 HP via _chip_hp (Paper Cut slash/SFX/popup). Losing 1 HP can drop Bookworm to 0 and defeat it through the standard death flow. Silence / Bag of Holding disables Paper Cut while Silenced. Undo restores exact HP and alive state.",
+			"flow": "Whenever the player Discards an Item (Discard item play picks, manual Discard, forced over-10 Discard, another item/ability causing a Discard, or a normal non-Keep Item Use that leaves the hand): every living, non-Silenced Bookworm anywhere on the wheel loses 1 HP via _chip_hp (Paper Cut slash/SFX/popup). Keep Items that stay in hand do not trigger Paper Cut. Losing 1 HP can drop Bookworm to 0 and defeat it through the standard death flow. Silence / Bag of Holding disables Paper Cut while Silenced. Undo restores exact HP and alive state.",
 			"hp": {
 				"base": 12
 			},

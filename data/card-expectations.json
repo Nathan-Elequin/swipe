@@ -1001,7 +1001,7 @@
 				"face_hp": 12,
 				"face_atk": 5
 			},
-			"todo": "Paper Cut Discard HP / Silence / Undo / lethal — scripts/dev/bookworm_selftest.gd"
+			"todo": "Paper Cut Discard + non-Keep Use HP / Keep skips / Silence / Undo / lethal — scripts/dev/bookworm_selftest.gd"
 		},
 		{
 			"card": "powder_keg",

@@ -21346,9 +21346,17 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 			_recycle_after_gone(snap)
 			_junkie_copy_on_discard(snap)
 		_sync_wheel_stats()
-		## Paper Cut: true Discard paths only (played=false). Item Uses do not count.
-		if not played and not snap.is_empty():
-			await _apply_bookworm_on_discard()
+		## Paper Cut: every non-Keep leave (Item Use or forced/external Discard).
+		## Keep Items stay in hand and do not trigger. `played` is irrelevant.
+		## Most Use sites fire-and-forget `_toss_item` (no await), so a direct
+		## `await _apply_bookworm_on_discard()` here can be orphaned. Queue +
+		## deferred kick keeps the drain alive; awaited Discard callers still
+		## wait below until the queue is empty.
+		if not snap.is_empty():
+			_bookworm_queued_discards += 1
+			call_deferred("_kick_bookworm_paper_cut")
+			while _bookworm_paper_cut_busy or _bookworm_queued_discards > 0:
+				await get_tree().process_frame
 	if formula_fx:
 		await _echo_bandits(card_from)
 
@@ -33221,9 +33229,19 @@ func _apply_snowball_on_spin() -> void:
 		_refresh()
 		rep += 1
 
-## Paper Cut: every Item Discard hurts every living, non-Silenced Bookworm for 1 HP
-## (anywhere on the wheel). Can defeat. Silence / Bag of Holding freezes it. Undo restores.
-## `times` is how many Discards just resolved; Recycler fires add via `_bookworm_queued_discards`.
+## Deferred entry so fire-and-forget `_toss_item` Use paths still drain Paper Cut.
+func _kick_bookworm_paper_cut() -> void:
+	if _bookworm_paper_cut_busy:
+		return
+	if _bookworm_queued_discards <= 0:
+		return
+	await _apply_bookworm_on_discard(0)
+
+
+## Paper Cut: every non-Keep Item leave (Use or Discard) hurts every living, non-Silenced
+## Bookworm for 1 HP (anywhere on the wheel). Can defeat. Silence / Bag of Holding freezes it.
+## Undo restores. `times` is how many leaves just resolved; Recycler fires add via
+## `_bookworm_queued_discards`.
 func _apply_bookworm_on_discard(times: int = 1) -> void:
 	var n: int = maxi(0, times) + maxi(0, _bookworm_queued_discards)
 	_bookworm_queued_discards = 0
