@@ -105,8 +105,8 @@ static func dress_corner_button(b: Button, font_px: int = CORNER_FONT_PX) -> voi
 ## Warm dark-oak combat log panel with subtle brass trim (Batch 5 capsules stay inside).
 static func log_panel_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	## Keep a translucent oak wash so the dungeon art still reads through.
-	sb.bg_color = Color(OAK_DEEP.r, OAK_DEEP.g, OAK_DEEP.b, 0.72)
+	## Translucent dark oak wash (Option C) — not a heavy opaque slab.
+	sb.bg_color = Color(OAK_DEEP.r, OAK_DEEP.g, OAK_DEEP.b, 0.58)
 	sb.border_color = BRASS_DIM
 	sb.border_width_left = 2
 	sb.border_width_top = 2

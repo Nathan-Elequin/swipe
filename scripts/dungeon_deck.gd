@@ -32,11 +32,11 @@ const WAX_CRIMSON_GLOW := Color("c41e1e")
 const NATIVE := Vector2i(32, 44)
 const PX := 3                                   # screen px per native px
 const CARD := Vector2(96, 132)                  # NATIVE * PX
-## Top card of the shoe. Wax seal stamps onto the top edge (Batch 5 Option B).
-const CARD_POS := Vector2(8, 14)
-## Visible shoe thickness: receding under-card edges must read clearly in combat
-## (Dec 24/25 audit: thin steps looked like one framed card). Footprint fits 168×196.
-const STACK_STEP := Vector2(11, 10)
+## Top card of the shoe. Wax seal stamps on the side/corner (Batch 5 Option B proportions).
+const CARD_POS := Vector2(8, 18)
+## Visible shoe thickness: thicker stacked silhouette so the shoe reads at a glance.
+## Footprint still fits 168×196 clear of the wheel / Endless plaque / Pick-2.
+const STACK_STEP := Vector2(12, 12)
 ## Locked combat footprint (main.gd pins this size every layout).
 const FOOTPRINT := Vector2(168, 196)
 # Native-pixel rects on card_front.png (see design/visual/sizes/new-content-batch12-deck.sizes.json).
@@ -174,7 +174,7 @@ func _crimson_wax_seal() -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## Wax-seal remaining-cards badge: anchored on top of the shoe. Pops + gleam on tick-down.
+## Wax-seal remaining-cards badge: stamped on the side/corner of the shoe. Pops + gleam on tick-down.
 const BADGE_R := 18.0
 var _badge_pop: float = 0.0
 var _badge_spin: float = 0.0
@@ -182,8 +182,12 @@ var _badge_gleam: float = 0.0
 
 
 func _badge_center() -> Vector2:
-	## Top-center: wax seal stamped onto the top edge of the shoe (not under it).
-	return Vector2(CARD_POS.x + CARD.x * 0.5, maxf(BADGE_R - 2.0, CARD_POS.y + 2.0))
+	## Side/corner stamp on the shoe stack (not perched thinly on the top edge).
+	## Sits on the right face of the top card so the stacked silhouette stays clear.
+	return Vector2(
+		CARD_POS.x + CARD.x - 2.0,
+		CARD_POS.y + CARD.y * 0.42
+	)
 
 
 func count_global_rect() -> Rect2:

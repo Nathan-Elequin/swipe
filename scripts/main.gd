@@ -149,9 +149,15 @@ const HUB_SPIN_HOVER_DROP := 3.0
 const HUB_SPIN_CLICK_SQUASH_S := 0.045
 const HUB_SPIN_CLICK_PUNCH_S := 0.07
 const HUB_SPIN_HIDE_S := 0.12
-## 2×5 hotbar plate. Keep Take/Undo in the band above this, not on the cards.
-const HOTBAR_CARD_W := 172.0
-const HOTBAR_CARD_H := 148.0
+## Single-row horizontal hotbar (exp/horizontal-leather-hotbar). Keep Take/Undo
+## in the band above this, not on the cards. Wheel size/position stays locked.
+const HOTBAR_CARD_W := 156.0
+const HOTBAR_CARD_H := 88.0
+const HOTBAR_H_SEP := 4
+const HOTBAR_LEATHER_BG := Color("241810f2")
+const HOTBAR_LEATHER_INNER := Color("1a120cf0")
+const HOTBAR_BRASS := Color("c4a574")
+const HOTBAR_BRASS_DARK := Color("8a6a3e")
 ## Item-deal motion, ~30% faster than the first pass (0.46 / 0.32 / 0.34).
 const ITEM_OPEN_SHUFFLE_S := 0.32
 const ITEM_POOL_SHUFFLE_S := 0.22
@@ -2084,23 +2090,15 @@ func _build_ui() -> void:
 	hotbar_panel.clip_contents = false
 	hotbar_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hotbar_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var hsb := StyleBoxFlat.new()
-	hsb.bg_color = Color("14100ce8")
-	hsb.border_color = Color("c4a574")
-	hsb.set_border_width_all(2)
-	hsb.set_corner_radius_all(8)
-	hsb.content_margin_left = 4
-	hsb.content_margin_right = 4
-	hsb.content_margin_top = 4
-	hsb.content_margin_bottom = 4
-	hotbar_panel.add_theme_stylebox_override("panel", hsb)
+	hotbar_panel.add_theme_stylebox_override("panel", _leather_hotbar_style())
 	hot_align.add_child(hotbar_panel)
 	hotbar_box = GridContainer.new()
-	hotbar_box.columns = 12
+	## One row of 10 horizontal seats (exp/horizontal-leather-hotbar).
+	hotbar_box.columns = 10
 	hotbar_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hotbar_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hotbar_box.add_theme_constant_override("h_separation", 8)
-	hotbar_box.add_theme_constant_override("v_separation", 4)
+	hotbar_box.add_theme_constant_override("h_separation", HOTBAR_H_SEP)
+	hotbar_box.add_theme_constant_override("v_separation", 0)
 	hotbar_panel.add_child(hotbar_box)
 
 	hub_cue = HUB_CUE_CAPSULE.new()
@@ -15952,18 +15950,22 @@ func _dress_showcase_card(card: Control, it: Dictionary, can_pass: bool, guard_t
 			## prefer Ability (locked catalog text) without inventing new mechanics.
 			if body == "" or _is_formula_placeholder_explainer(body):
 				body = str(it.get("ability", "")).strip_edges()
-			if body == "":
-				body = str(rule.get("equation", "")).strip_edges()
+			## Never fall back to equation shorthand like "(BLK 7)" or "(Right Neighbor Attack)".
 		else:
 			body = str(it.get("ability", "")).strip_edges()
 		card.set_ability_bb(_paint_explainer(body) if body != "" else "")
 	if card.has_method("set_formula"):
-		card.set_formula(str(rule.get("equation", "")))
-		card.show_formula(_shift_held)
+		## Relic slabs keep Shift formula off — body is the full explainer / Ability line.
+		if relic_slab:
+			card.set_formula("")
+			card.show_formula(false)
+		else:
+			card.set_formula(str(rule.get("equation", "")))
+			card.show_formula(_shift_held)
 	if card.has_method("set_glyphs"):
 		var pn_offer: int = int(it.get("petrify_n", 0))
 		card.set_glyphs([] if pn_offer > 0 else _face_rows(it, view))
-	## Same gold star as the hotbar: this card is not on the trophy cabinet yet.
+	## Pick-2 / offers: no collection star (see _apply_collection_item_badge).
 	_apply_collection_item_badge(card, it, true)
 
 
@@ -27623,6 +27625,17 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	var rule: Dictionary = _item_rule(it)
 	if card.has_method("set_formula"):
 		card.set_formula(str(rule.get("equation", "")))
+	## Horizontal hotbar Shift/hover detail reads Ability (then explainer) in-card.
+	if card.has_method("set_ability_bb"):
+		var ab: String = str(it.get("ability", "")).strip_edges()
+		if ab == "":
+			ab = str(rule.get("body", "")).strip_edges()
+		if ab == "":
+			ab = str(it.get("explainer", "")).strip_edges()
+		## Prefer painted Ability; body from _item_rule may already be BBCode.
+		if ab != "" and ab.find("[") < 0:
+			ab = _paint_explainer(ab)
+		card.set_ability_bb(ab)
 	card.set_live(shown_n)
 	if card.has_method("set_atk_pip"):
 		card.set_atk_pip(false if not echo_face.is_empty() else _number_is_atk(view, pn))
@@ -48448,6 +48461,9 @@ func _sync_take_arc(hit: int, busy: bool, word_override: String = "", mystery: b
 	var lethal: bool = phase == "fighting" and hit > 0 and hit >= hp and word_override == "" and not mystery
 	## Item-card Block pip (ItemFace.SHIELD), not the arc-only variant.
 	take_arc.set_combat(blk, shown_n, word, burst, pip, tex_shield, font, mystery, lethal)
+	## Safe on the stone arc: boost cream-on-dark contrast so it does not wash into the texture.
+	if take_arc.has_method("set_safe_contrast"):
+		take_arc.set_safe_contrast(word.strip_edges().to_lower() == "safe" and shown_n <= 0 and not mystery)
 	## Keep the hub HP telegraph lit for lethal Take even without hovering the button,
 	## so Scary Mask's −1 HP face and the heart bar agree at a glance.
 	if lethal:
@@ -48482,12 +48498,15 @@ func _sync_take_arc_safe_idle() -> void:
 	var fresh: bool = not take_arc.visible
 	take_arc.visible = true
 	take_arc.disabled = true
-	take_arc.self_modulate = Color(1, 1, 1, 0.55)
+	## Keep Safe readable on the stone arc (was washing out at 0.55).
+	take_arc.self_modulate = Color(1, 1, 1, 0.92)
 	var word: String = PLAYER_COPY.text("combat.safe", "Safe")
 	var font: Font = btn_done.get_theme_font("font") if btn_done != null else null
 	if font == null:
 		font = ThemeDB.fallback_font
 	take_arc.set_combat(blk, 0, word, null, "", tex_shield, font, false, false)
+	if take_arc.has_method("set_safe_contrast"):
+		take_arc.set_safe_contrast(true)
 	if wheel_view != null and "hub_lethal" in wheel_view:
 		wheel_view.hub_lethal = false
 	_place_take_arc()
@@ -49176,27 +49195,42 @@ func _flush_item_pulses() -> void:
 		step += 1
 
 
+func _leather_hotbar_style() -> StyleBoxFlat:
+	## Recessed leather belt tray: warm dark fill, brass rim, soft inner inset.
+	var hsb := StyleBoxFlat.new()
+	hsb.bg_color = HOTBAR_LEATHER_BG
+	hsb.border_color = HOTBAR_BRASS
+	hsb.set_border_width_all(3)
+	hsb.border_width_top = 2
+	hsb.border_width_bottom = 4
+	hsb.set_corner_radius_all(10)
+	hsb.content_margin_left = 6
+	hsb.content_margin_right = 6
+	hsb.content_margin_top = 6
+	hsb.content_margin_bottom = 8
+	hsb.shadow_color = Color(HOTBAR_BRASS_DARK.r, HOTBAR_BRASS_DARK.g, HOTBAR_BRASS_DARK.b, 0.55)
+	hsb.shadow_size = 6
+	hsb.shadow_offset = Vector2(0, 2)
+	## Soft stitched-leather read via a darker inner edge.
+	hsb.anti_aliasing = true
+	return hsb
+
+
 func _sync_hotbar() -> void:
 	_free_stray_marble_rolls()
 	var seated_hand: bool = _hotbar_uses_seats()
 	if hotbar_box is GridContainer:
-		hotbar_box.columns = 5 if seated_hand else 12
+		## Seated campaign hand: one horizontal row of 10. Dev overflow still wide.
+		hotbar_box.columns = 10 if seated_hand else 12
+		hotbar_box.add_theme_constant_override("h_separation", HOTBAR_H_SEP if seated_hand else 8)
+		hotbar_box.add_theme_constant_override("v_separation", 0 if seated_hand else 4)
 	if hotbar_panel:
 		hotbar_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var want_theme: int = 1 if seated_hand else 0
 		if want_theme != _hotbar_seated_theme:
 			_hotbar_seated_theme = want_theme
 			if seated_hand:
-				var hsb := StyleBoxFlat.new()
-				hsb.bg_color = Color("14100ce8")
-				hsb.border_color = Color("c4a574")
-				hsb.set_border_width_all(2)
-				hsb.set_corner_radius_all(8)
-				hsb.content_margin_left = 4
-				hsb.content_margin_right = 4
-				hsb.content_margin_top = 4
-				hsb.content_margin_bottom = 4
-				hotbar_panel.add_theme_stylebox_override("panel", hsb)
+				hotbar_panel.add_theme_stylebox_override("panel", _leather_hotbar_style())
 			else:
 				hotbar_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	if hotbar_wrap:
@@ -49500,11 +49534,16 @@ func _sync_hotbar() -> void:
 ## Gold star on unique items that are not on the trophy cabinet yet.
 ## Combat use, seeing a draft, and extracting without unpacking do not clear it.
 ## Tokens and curses never get the star (includes Exhaustion / Cube Curse).
-func _apply_collection_item_badge(card: Control, it: Dictionary, _as_offer: bool = false) -> void:
+func _apply_collection_item_badge(card: Control, it: Dictionary, as_offer: bool = false) -> void:
 	var cid: String = str(it.get("card_id", ""))
 	## Always clear legacy New! text badge — star replaces it.
 	if card.has_method("set_cabinet_badge"):
 		card.set_cabinet_badge(false, "", "")
+	## Pick-2 / soup offers: never stamp the collection star (stray gold star outside the frame).
+	if as_offer or (card.has_method("is_relic_slab") and bool(card.call("is_relic_slab"))):
+		if card.has_method("set_new_star"):
+			card.set_new_star(false)
+		return
 	var dud: bool = cid == "" or _item_is_token_or_curse_dud(it)
 	var on_cabinet: bool = false
 	if not dud and home_cabin != null:

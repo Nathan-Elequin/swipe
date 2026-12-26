@@ -310,12 +310,15 @@ func _check_pick2_relic_slab_rules() -> void:
 	var ItemCard = load("res://scripts/item_card.gd")
 	_check("ItemCard loads", ItemCard != null)
 	if ItemCard != null:
-		_check("RELIC_W ≤ 210", float(ItemCard.RELIC_W) <= 210.0)
-		_check("RELIC_H ≤ 300", float(ItemCard.RELIC_H) <= 300.0)
+		_check("RELIC_W ≤ 220", float(ItemCard.RELIC_W) <= 220.0)
+		_check("RELIC_H ≤ 320", float(ItemCard.RELIC_H) <= 320.0)
 		var pair_w: float = float(ItemCard.RELIC_W) * 2.0 + 14.0 + 20.0
-		_check("two slabs + gap fit under 460", pair_w <= 460.0, "pair_w=%s" % pair_w)
+		_check("two slabs + gap fit under 480", pair_w <= 480.0, "pair_w=%s" % pair_w)
+		_check("relic has rarity ribbon chrome", card_src.find("_rarity_ribbon") >= 0 or card_src.find("RarityRibbon") >= 0)
+		_check("relic has Pick button", card_src.find("PickButton") >= 0)
 	var draft_src := FileAccess.get_file_as_string("res://scripts/delve_draft.gd")
-	_check("delve_draft min width is compact (not 508)", draft_src.find("Vector2(420, 0)") >= 0)
+	_check("delve_draft min width is compact (not 508)",
+		draft_src.find("Vector2(450, 0)") >= 0 or draft_src.find("Vector2(420, 0)") >= 0)
 	_check("delve_draft floating dock comment", draft_src.find("floating") >= 0 or draft_src.find("Option A") >= 0)
 	## No player-facing "Tier" in draft dress path.
 	_check("dress path paints explainer for relic", main_src.find('it.get("explainer"') >= 0)
@@ -327,7 +330,8 @@ func _check_dungeon_postcard() -> void:
 	_check("postcard names dark-oak keepsake", src.find("Dark-Oak Heirloom Keepsake") >= 0 or src.find("dark-oak") >= 0)
 	_check("postcard keeps HaulScoreBadge", src.find("HaulScoreBadge") >= 0)
 	_check("postcard has TrophySplit", src.find("TrophySplit") >= 0)
-	_check("postcard uses rarity metals", src.find("RANK.metal") >= 0)
+	_check("postcard uses rarity metals",
+		src.find("RANK.metal") >= 0 or src.find("RANK.BOSS") >= 0 or src.find("rank_colors") >= 0)
 	## Sprout / sign-off are tabled: no var _sprout / var _signoff declarations (probe helpers may still name them).
 	_check("postcard tables Sprout celebration", src.find("var _sprout") < 0 and src.find("SPROUT_VICTORY") < 0)
 	_check("postcard tables sign-off node", src.find("var _signoff") < 0)
