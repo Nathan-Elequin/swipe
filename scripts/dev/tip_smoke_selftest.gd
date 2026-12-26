@@ -560,6 +560,31 @@ func _init() -> void:
 		and _source_contains("res://scripts/dungeon_art.gd", '"nebula": "res://assets/dungeon/items/nebula.png"')
 	) or failed
 
+	## Freeze Ray — On Spin Freeze half for Block; On Use Unfreeze all + Discard.
+	failed = _check(failed, "runtime_has_freeze_ray", _runtime_has_item("freeze_ray")) or failed
+	failed = _check(
+		failed,
+		"freeze_ray_ops_kind",
+		_catalog_item_ops_kind("freeze_ray", "freeze_ray")
+	) or failed
+	failed = _check(
+		failed,
+		"freeze_ray_ability_copy",
+		_catalog_item_ability_contains("freeze_ray", "Freeze half")
+		and _catalog_item_ability_contains("freeze_ray", "Unfreeze all")
+		and not _catalog_item_ability_contains("freeze_ray", "ATK")
+	) or failed
+	failed = _check(
+		failed,
+		"freeze_ray_on_spin_after_nebula_before_asp",
+		_source_has_func("res://scripts/main.gd", "_apply_freeze_ray_on_spin")
+		and _source_has_func("res://scripts/main.gd", "_use_freeze_ray")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_freeze_ray_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_nebula_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_glass_asp_on_spin")
+		and _source_contains("res://scripts/dungeon_art.gd", '"freeze_ray": "res://assets/dungeon/items/freeze_ray.png"')
+	) or failed
+
 	## 20) Captain's Wheel (id shardplate) — +2 stored Block per Move Left; cash on play.
 	failed = _check(failed, "runtime_has_shardplate", _runtime_has_item("shardplate")) or failed
 	failed = _check(

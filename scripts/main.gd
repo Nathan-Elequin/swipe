@@ -306,6 +306,7 @@ const ITEM_OPS := {
 	"marble": {"kind": "marble"},
 	"hex": {"kind": "hex"},
 	"nebula": {"kind": "nebula"},
+	"freeze_ray": {"kind": "freeze_ray"},
 	"homunculus": {"kind": "homunculus", "max": 3},
 	"ale_flagon": {"kind": "heal_both_draw", "heal": 3},
 	"fairy_in_a_bottle": {"kind": "heal", "n": 2},
@@ -10293,6 +10294,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 		unplayable = true
 	if kind == "scary_mask" and not bool(view.get("can_use", false)):
 		unplayable = true
+	if kind == "freeze_ray" and not bool(view.get("can_use", false)):
+		unplayable = true
 	if kind == "bounty" and not bool(it.get("bounty_done", false)):
 		unplayable = true
 	var look_tier: int = _tier_of(look_it)
@@ -16513,6 +16516,14 @@ func _on_spin() -> void:
 			_spin_inflight = false
 			await _unlock_if_fighting()
 			return
+	## Freeze Ray: after auto-kills (+ Nebula), before enemy on-Spin (Ice Queen…).
+	if phase == "fighting":
+		await _apply_freeze_ray_on_spin()
+		if phase != "fighting":
+			_undo_arm()
+			_spin_inflight = false
+			await _unlock_if_fighting()
+			return
 	# Bitter Blood +4 after this Spin's payment, so it waits for a later Spin.
 	await _apply_glass_asp_on_spin()
 	await _pause_between_on_spin_sources()
@@ -19079,6 +19090,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		return
 	if str(it.get("card_id", "")) == "lollipop" or kind == "lollipop":
 		await _use_lollipop(it)
+		return
+	if str(it.get("card_id", "")) == "freeze_ray" or kind == "freeze_ray":
+		await _use_freeze_ray(it)
 		return
 	if str(it.get("card_id", "")) == "echo_bell":
 		# item.use.echo_bell already fired in _announce_item_use.
@@ -26568,6 +26582,244 @@ func _nebula_pick(uid: int) -> void:
 	call_deferred("_refresh")
 
 
+## Count Frozen items currently in hand (petrified / petrify_n / basilisk_stone).
+func _freeze_ray_frozen_count() -> int:
+	var n: int = 0
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		if _item_stoned(it):
+			n += 1
+	return n
+
+
+## Playable = not always-unplayable passive. Other Freeze Rays stay eligible.
+func _freeze_ray_is_eligible(it: Dictionary, self_uid: int) -> bool:
+	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
+		return false
+	if bool(it.get("spent", false)):
+		return false
+	if int(it.get("uid", -1)) == self_uid:
+		return false
+	if _item_stoned(it):
+		return false
+	var kind: String = str(_ops_of(it).get("kind", ""))
+	if _kind_always_unplayable(kind):
+		return false
+	return true
+
+
+func _freeze_ray_eligible_uids(self_uid: int) -> Array:
+	var out: Array = []
+	for it in hotbar:
+		if _freeze_ray_is_eligible(it, self_uid):
+			out.append(int(it.get("uid", -1)))
+	return out
+
+
+## After Poison / Hex / Boulder / Nebula, before enemy on-Spin. Each unfrozen
+## Freeze Ray Freezes floor(eligible/2) other playable items and gains that Block.
+func _apply_freeze_ray_on_spin() -> void:
+	if phase != "fighting":
+		return
+	## Skip when the landed Enemy is already dead / fight ended (auto-kill path).
+	if not _facing_can_act():
+		return
+	var fire_uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "freeze_ray":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		## Frozen Freeze Ray skips On Spin (Hex / Nebula / Venom Veins).
+		if _item_stoned(it):
+			continue
+		var uid: int = int(it.get("uid", -1))
+		if uid >= 0:
+			fire_uids.append(uid)
+	if fire_uids.is_empty():
+		return
+	for fire_uid in fire_uids:
+		if phase != "fighting" or not _facing_can_act():
+			return
+		var ray: Dictionary = _find_item(int(fire_uid))
+		if ray.is_empty() or bool(ray.get("spent", false)) or _item_stoned(ray):
+			continue
+		var eligible: Array = _freeze_ray_eligible_uids(int(fire_uid))
+		var n: int = int(floor(float(eligible.size()) / 2.0))
+		if n <= 0:
+			continue
+		_rng_shuffle(eligible)
+		var picks: Array = []
+		for i in range(mini(n, eligible.size())):
+			picks.append(int(eligible[i]))
+		## Mark Frozen first so Ice Queen later skips these Attacks.
+		for pick_uid in picks:
+			var target: Dictionary = _find_item(int(pick_uid))
+			if target.is_empty() or _item_stoned(target):
+				continue
+			target["petrified"] = true
+			target["petrify_source"] = "freeze_ray"
+			_log("on_spin", "Freeze Ray → %s" % str(target.get("name", "?")))
+		await _play_freeze_ray_beams(int(fire_uid), picks)
+		if sfx:
+			sfx.play_event(&"item.spin.freeze_ray")
+		for pick_uid in picks:
+			var card = _hotbar_card_by_uid(int(pick_uid))
+			if card != null and card.has_method("set_petrified"):
+				await card.set_petrified(true, false, 0, true, "freeze_ray")
+		var gained: int = await _gain_blk(n)
+		_log("on_spin", "Freeze Ray Block +%d" % gained)
+		_log("blk", "+%s  →  %s" % [gained, blk])
+	_refresh()
+
+
+
+func _freeze_ray_tween_beam(tw: Tween, beam: Line2D, core: Line2D, from: Vector2, to: Vector2) -> void:
+	var state := {"beam": beam, "core": core, "from": from, "to": to}
+	tw.tween_method(
+		func(u: float) -> void:
+			var b: Line2D = state["beam"]
+			var c: Line2D = state["core"]
+			if not is_instance_valid(b) or not is_instance_valid(c):
+				return
+			var p: Vector2 = (state["from"] as Vector2).lerp(state["to"] as Vector2, u)
+			b.set_point_position(1, p)
+			c.set_point_position(1, p),
+		0.0,
+		1.0,
+		0.18
+	)
+
+
+## Simultaneous icy beams from Freeze Ray's hotbar seat to every chosen target.
+## Headless / qa_instant: no VFX (logic already applied).
+func _play_freeze_ray_beams(from_uid: int, dest_uids: Array) -> void:
+	if dest_uids.is_empty():
+		return
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	var from: Vector2 = _item_card_global(from_uid)
+	if from == Vector2.ZERO or not from.is_finite():
+		from = Vector2(640, 900)
+	var host: Node2D = _petrify_fx_host()
+	var beams: Array = []
+	var cores: Array = []
+	var dests: Array = []
+	for uid_v in dest_uids:
+		var to: Vector2 = _item_card_global(int(uid_v))
+		if to == Vector2.ZERO or not to.is_finite():
+			to = from + Vector2(0, -80)
+		dests.append(to)
+		var beam := Line2D.new()
+		beam.name = "FreezeRayBeam"
+		beam.z_index = 15
+		beam.width = 7.0
+		beam.default_color = Color("7ec8e8")
+		beam.antialiased = false
+		beam.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		beam.end_cap_mode = Line2D.LINE_CAP_ROUND
+		beam.add_point(from)
+		beam.add_point(from)
+		host.add_child(beam, true)
+		beams.append(beam)
+		var core := Line2D.new()
+		core.name = "FreezeRayBeamCore"
+		core.z_index = 16
+		core.width = 2.5
+		core.default_color = Color.WHITE
+		core.antialiased = false
+		core.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		core.end_cap_mode = Line2D.LINE_CAP_ROUND
+		core.add_point(from)
+		core.add_point(from)
+		host.add_child(core, true)
+		cores.append(core)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	for bi in beams.size():
+		_freeze_ray_tween_beam(tw, beams[bi], cores[bi], from, dests[bi])
+	await _await_bound_tween(tw)
+	if get_tree():
+		await get_tree().create_timer(0.16).timeout
+	var fade := create_tween()
+	fade.set_parallel(true)
+	for bi in beams.size():
+		if is_instance_valid(beams[bi]):
+			fade.tween_property(beams[bi], "modulate:a", 0.0, 0.1)
+		if is_instance_valid(cores[bi]):
+			fade.tween_property(cores[bi], "modulate:a", 0.0, 0.1)
+	await _await_bound_tween(fade)
+	for bi in beams.size():
+		if is_instance_valid(beams[bi]):
+			beams[bi].queue_free()
+		if is_instance_valid(cores[bi]):
+			cores[bi].queue_free()
+
+
+## On Use: Unfreeze every item in hand, then Discard Freeze Ray (Echo/Knucklers/Recycler).
+func _use_freeze_ray(it: Dictionary) -> void:
+	if phase != "fighting":
+		_log("on_item_use", "cannot")
+		if sfx:
+			sfx.play("error", -10.0)
+		_undo_abort()
+		return
+	if _item_stoned(it):
+		_log("on_item_use", "frozen")
+		if sfx:
+			sfx.play_event(&"hand.frozen")
+		_undo_abort()
+		return
+	if _freeze_ray_frozen_count() <= 0:
+		_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+		if sfx:
+			sfx.play("error", -10.0)
+		_undo_abort()
+		return
+	_log("on_item_use", str(it.get("name", "Freeze Ray")))
+	## item.use.freeze_ray already fired in _announce_item_use; thaw layer for shatter.
+	if sfx:
+		sfx.play_event(&"status.thaw")
+	await _freeze_ray_unfreeze_all()
+	it["spent"] = true
+	it["keep_after"] = false
+	await _count_item_use()
+	_toss_item(int(it.get("uid", -1)), false)
+	_sync_wheel_stats()
+	_refresh()
+
+
+## Clear petrified / petrify_n / petrify_source / basilisk_stone on every hotbar item.
+func _freeze_ray_unfreeze_all() -> void:
+	var thawed: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not _item_stoned(it):
+			continue
+		thawed.append(int(it.get("uid", -1)))
+		it["petrified"] = false
+		it["petrify_n"] = 0
+		it.erase("petrify_source")
+		it["basilisk_stone"] = false
+	if thawed.is_empty():
+		return
+	_log("on_item_use", "Unfreeze %d" % thawed.size())
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	for uid_v in thawed:
+		var card = _hotbar_card_by_uid(int(uid_v))
+		if card != null and card.has_method("petrify_shatter"):
+			await card.petrify_shatter()
+		elif card != null and card.has_method("set_petrified"):
+			await card.set_petrified(false, false, 0, false, "")
+
+
 func _tier_of_item_id(id: String) -> int:
 	return _as_int(items_by_id.get(id, {}).get("tier", 1), 1)
 
@@ -27787,7 +28039,7 @@ func _item_fx_dest(kind: String) -> Vector2:
 	if kind.begins_with("atk") or kind == "egg_hurt" or kind == "choose":
 		var at: int = _sling_aim if _sling_aim >= 0 else facing_index
 		return _slice_hp_pos(at)
-	if kind.begins_with("blk"):
+	if kind.begins_with("blk") or kind == "freeze_ray":
 		return _hub_blk_pos()
 	if kind.begins_with("heal") or kind == "napalm" or kind == "lollipop":
 		return _hub_hp_pos()
@@ -41601,6 +41853,12 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["number"] = str(out["n"])
 			out["note"] = ""
 			out["can_use"] = fighting and int(it.get("shard_blk", 0)) > 0
+		"freeze_ray":
+			out["kind"] = "BLK"
+			out["n"] = _freeze_ray_frozen_count()
+			out["number"] = ""
+			out["note"] = ""
+			out["can_use"] = fighting and out["n"] > 0
 		"anchor":
 			out["kind"] = "BLK"
 			out["n"] = int(it.get("anchor_blk", 0))
