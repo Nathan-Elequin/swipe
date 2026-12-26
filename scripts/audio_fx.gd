@@ -249,6 +249,15 @@ func _load_map() -> void:
 				continue
 			_maybe_loop(stream, stem, bool(cue.get("loop", false)))
 			arr.append(stream)
+		## Whole res:// paths, for a sound kept outside the shared audio folder (the
+		## redesigned monsters' own cut-in sounds). A path that does not load is skipped
+		## quietly: the caller checks has_cue_streams and uses its older cue instead.
+		for raw in cue.get("paths", []):
+			var path_stream := _load_stream(str(raw))
+			if path_stream == null:
+				continue
+			_maybe_loop(path_stream, str(raw).get_file().get_basename(), bool(cue.get("loop", false)))
+			arr.append(path_stream)
 		## Procedural steel-pan ping bank (Caribbean pentatonic) when mapped with synth.
 		if arr.is_empty() and str(cue.get("synth", "")) == "steel_pan":
 			arr = _steel_pan_streams()
@@ -265,6 +274,12 @@ func _load_map() -> void:
 		if arr.is_empty() and str(cue.get("synth", "")) == "blood_vault_slam":
 			arr = _blood_vault_slam_streams()
 		_cue_streams[str(cue_id)] = arr
+
+
+## True when the cue is in the map and at least one of its sounds loaded.
+func has_cue_streams(cue_id: StringName) -> bool:
+	var streams: Variant = _cue_streams.get(String(cue_id), [])
+	return typeof(streams) == TYPE_ARRAY and not (streams as Array).is_empty()
 
 
 func _load_named(prefix: String, stem: String) -> AudioStream:

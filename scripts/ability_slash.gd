@@ -25,6 +25,13 @@ const HOLD_MS := 120.0
 ## Damsel 9-frame slash: after the gasp→mouth-cover sequence, hold the final
 ## shock-clutch settle so `_damsel_resolve` neighbor link lines still read.
 const DAMSEL_HOLD_MS := 220.0
+## Redesigned monsters with a 6-frame slash: 60 ms on f0-f4, 160 ms hold on f5.
+const SIX_FRAME_SLASH_IDS: Array[String] = [
+	"martyr", "fairy", "prism", "barkeep", "merchant", "kobold_trapper",
+	"admirer", "wraith", "ohhhhhgr",
+]
+## A monster's own cut-in sound, when it has one (see snap_cue).
+const SLASH_CUE_PREFIX := "mon.slash."
 ## Dropped during combat (Feel pass A). Kept as 0 so first-cutin no longer pads.
 const FIRST_HOLD_BONUS_MS := 0.0
 const OUT_MS := 160.0
@@ -484,7 +491,8 @@ func _slash_frame_ms(frame_i: int) -> float:
 				return FRAME_MS
 	## 6-frame redesigns: smooth 60 ms on f0–f4, then hold the peak pose on f5.
 	## Batch 2: Martyr / Fairy / Prism / Barkeep. Batch 3: Merchant / Trapper.
-	if card_id in ["martyr", "fairy", "prism", "barkeep", "merchant", "kobold_trapper"]:
+	## Wave A: Admirer / Wraith / Ohhhhhgr.
+	if card_id in SIX_FRAME_SLASH_IDS:
 		match frame_i:
 			0, 1, 2, 3, 4:
 				return 60.0
@@ -493,6 +501,16 @@ func _slash_frame_ms(frame_i: int) -> float:
 			_:
 				return FRAME_MS
 	return FRAME_MS
+
+
+## The sound a monster's cut-in makes as it snaps in. A monster with its own cut-in
+## sound (cue `mon.slash.<id>`) uses it; if that cue is missing or its file did not
+## load, the monster's usual ability sound plays instead, as it always has.
+static func snap_cue(id: String, audio) -> StringName:
+	var own := StringName("%s%s" % [SLASH_CUE_PREFIX, id])
+	if audio != null and audio.has_method("has_cue_streams") and audio.has_cue_streams(own):
+		return own
+	return StringName("mon.ability.%s" % id)
 
 
 func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
@@ -664,7 +682,7 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	# Ability activate oneshot at snap-in (keyed by card_id). HOLD: leech_league.
 	if card_id != "" and card_id != "leech_league" and not _mute_snap_sfx:
 		if sfx != null and sfx.has_method("play_event"):
-			sfx.play_event(StringName("mon.ability.%s" % card_id))
+			sfx.play_event(snap_cue(card_id, sfx))
 		elif OS.is_debug_build() or Engine.is_editor_hint():
 			print("[sfx] miss mon.ability.%s (no_sfx_on_slash)" % card_id)
 	_tw = create_tween()

@@ -9673,6 +9673,51 @@
       "cooldown_ms": 40,
       "note": "Temporary reuse of ogre Empath SFX until dedicated Ohhhhhgr audio ships."
     },
+    "mon.slash.admirer": {
+      "paths": [
+        "res://assets/sfx/admirer_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.admirer; if the file is missing it plays that one."
+    },
+    "mon.slash.wraith": {
+      "paths": [
+        "res://assets/sfx/wraith_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.wraith; if the file is missing it plays that one."
+    },
+    "mon.slash.ohhhhhgr": {
+      "paths": [
+        "res://assets/sfx/ohhhhhgr_slash.ogg"
+      ],
+      "bus": "SFX",
+      "db": -6,
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 2,
+      "priority": 2,
+      "note": "Own cut-in sound for the redesign. The cut-in plays this in place of mon.ability.ohhhhhgr; if the file is missing it plays that one."
+    },
     "item.use.steel_drum": {
       "synth": "steel_pan",
       "pick": 1,
