@@ -38,7 +38,7 @@ const STOPS := [
 	{
 		"id": "combat_overhaul",
 		"title": "Combat Screen Overhaul",
-		"look": "Leather hotbar: ice-blue Shield with Attack and Utility items. Click a Combat Log capsule to open it. Floor number sits in the top-right plaque; Hide log [L] and ? clear the goal ring; no blue reroll counter by the deck.",
+		"look": "Two-row item bar: ice-blue Shield with Attack and Utility items. Combat Log starts collapsed; a single-line entry has no arrow. Floor number sits in the top-right plaque; Hide log [L] and ? clear the goal ring; no blue reroll counter by the deck.",
 		"scene": "fight",
 		"monsters": ["ogre", "goblin", "skeleton", "bandit", "wizard", "golem"],
 		"face": "ogre",
@@ -57,7 +57,7 @@ const STOPS := [
 	{
 		"id": "pick2_slabs",
 		"title": "Pick-2 Relic Slabs",
-		"look": "Two slabs side by side: framed art, rarity ribbon, full rules text, Pick button, no stray star. The 12 o'clock monster keeps its nameplate, HP and Attack. R deals the pair again.",
+		"look": "Two slabs side by side, right side up: rarity ribbon, title and framed art on top, full rules text, Pick button at the bottom, no stray star. The 12 o'clock monster keeps its nameplate, HP and Attack. R deals the pair again.",
 		"scene": "fight",
 		"monsters": ["bounty_hunter", "goblin", "ogre", "skeleton", "wizard", "golem"],
 		"face": "bounty_hunter",
@@ -194,7 +194,7 @@ const STOPS := [
 	{
 		"id": "rest_area",
 		"title": "Rest Area",
-		"look": "The portal has a carved dark-oak doorframe and its area sign hangs from ceiling chains. R swaps the sign to the next area. Hover the pot and the ladder for their hanging signs.",
+		"look": "The portal has a carved dark-oak doorframe and its area sign hangs from ceiling chains, clear of the Waiting list above it. R swaps the sign to the next area. Hover the pot and the ladder for their hanging signs.",
 		"scene": "rest",
 		"areas": AREAS,
 		"here": 0,
