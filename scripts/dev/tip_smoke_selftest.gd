@@ -535,6 +535,30 @@ func _init() -> void:
 		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_plague_doctor_on_spin")
 	) or failed
 
+	## Ouroboros Band — On Spin Infinite mark after Freeze Ray, before enemy on-Spin.
+	failed = _check(failed, "runtime_has_ouroboros_band", _runtime_has_item("ouroboros_band")) or failed
+	failed = _check(
+		failed,
+		"ouroboros_band_ops_kind",
+		_catalog_item_ops_kind("ouroboros_band", "ouroboros")
+	) or failed
+	failed = _check(
+		failed,
+		"ouroboros_band_ability_infinite",
+		_catalog_item_ability_contains("ouroboros_band", "Infinite")
+		and _catalog_item_ability_contains("ouroboros_band", "On Spin")
+		and not _catalog_item_ability_contains("ouroboros_band", "ATK")
+	) or failed
+	failed = _check(
+		failed,
+		"ouroboros_on_spin_after_freeze_before_asp",
+		_source_has_func("res://scripts/main.gd", "_apply_ouroboros_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_ouroboros_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_freeze_ray_on_spin")
+		and _source_func_calls("res://scripts/main.gd", "_on_spin", "_apply_glass_asp_on_spin")
+		and _source_contains("res://scripts/dungeon_art.gd", '"ouroboros_band": "res://assets/dungeon/items/ouroboros_band.png"')
+	) or failed
+
 	## Nebula — On Spin Silence + Swap after Poison/Hex/Boulder, before enemy on-Spin.
 	failed = _check(failed, "runtime_has_nebula", _runtime_has_item("nebula")) or failed
 	failed = _check(

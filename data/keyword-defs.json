@@ -239,6 +239,12 @@
     "player_show": true,
     "category": "monsters"
   },
+  "infinite": {
+    "title": "Infinite",
+    "body": "On Use, Gain a Copy",
+    "player_show": true,
+    "category": "items"
+  },
   "fully_blocking": {
     "title": "Fully Blocking",
     "body": "Your Block covers a monster's whole Attack, so it would cost you 0 HP.",

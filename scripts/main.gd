@@ -306,6 +306,7 @@ const ITEM_OPS := {
 	"marble": {"kind": "marble"},
 	"hex": {"kind": "hex"},
 	"nebula": {"kind": "nebula"},
+	"ouroboros_band": {"kind": "ouroboros"},
 	"freeze_ray": {"kind": "freeze_ray"},
 	"homunculus": {"kind": "homunculus", "max": 3},
 	"ale_flagon": {"kind": "heal_both_draw", "heal": 3},
@@ -1620,6 +1621,7 @@ func _load_textures() -> void:
 		"echo_bell": _tex("res://assets/icons/copy.svg"),
 		"quiet_bell": _tex("res://assets/icons/ban.svg"),
 		"nebula": _tex("res://assets/icons/ban.svg"),
+		"ouroboros_band": _tex("res://assets/dungeon/items/ouroboros_band.png"),
 		"homunculus": _tex("res://assets/icons/layers.svg"),
 		"wand_of_nope": _tex("res://assets/icons/wand.svg"),
 		"bola": _tex("res://assets/icons/ban.svg"),
@@ -11152,6 +11154,9 @@ func _make_item(id: String) -> Dictionary:
 		"bounty_done": false,
 		## Wave 2: if made mid-Spin, Boulder waits for the next Spin.
 		"boulder_defer": id == "big_boulder" and _spin_inflight,
+		"infinite": false,
+		"infinite_band_uid": -1,
+		"ouroboros_last_id": "",
 	}
 
 
@@ -16526,6 +16531,14 @@ func _on_spin() -> void:
 			_spin_inflight = false
 			await _unlock_if_fighting()
 			return
+	## Ouroboros Band: after auto-kills (+ Nebula / Freeze Ray), before enemy on-Spin.
+	if phase == "fighting":
+		await _apply_ouroboros_on_spin()
+		if phase != "fighting":
+			_undo_arm()
+			_spin_inflight = false
+			await _unlock_if_fighting()
+			return
 	# Bitter Blood +4 after this Spin's payment, so it waits for a later Spin.
 	await _apply_glass_asp_on_spin()
 	await _pause_between_on_spin_sources()
@@ -18726,7 +18739,7 @@ func _use_item(uid: int) -> void:
 	pending_mark.clear()
 	var ops: Dictionary = _ops_of(it)
 	var kind: String = str(ops.get("kind", ""))
-	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "nebula" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster":
+	if kind == "passive" or kind == "toll" or kind == "hex" or kind == "nebula" or kind == "ouroboros" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster":
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
 		if _shroud_blocks_undo:
@@ -20266,8 +20279,17 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			if sfx:
 				sfx.play("error", -10.0)
 			return
+		"ouroboros":
+			_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
+			if sfx:
+				sfx.play("error", -10.0)
+			return
 		_:
 			return
+	## Snapshot Infinite before spend/toss so the post-Use copy inherits live state.
+	var infinite_snap: Dictionary = {}
+	if bool(it.get("infinite", false)) and int(it.get("infinite_band_uid", -1)) >= 0:
+		infinite_snap = it.duplicate(true)
 	it["spent"] = true
 	# Stone Wall's leftover is a one-shot rule, not a live counter. Echo plays it too.
 	if _echo_played_id(it) == "stone_wall":
@@ -20290,6 +20312,9 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 	if coin_bleed > 0 and await _bleed(coin_bleed):
 		await _count_item_use()
 		_toss_item(int(it["uid"]), bool(it.get("keep_after", false)))
+		if not infinite_snap.is_empty():
+			_ouroboros_mint_infinite_copy(infinite_snap)
+			await _ouroboros_check_full_hand()
 		return
 	await _count_item_use()
 	var kept_now: bool = bool(it.get("keep_after", false))
@@ -20299,6 +20324,10 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		_discard_from_hand(int(it["uid"]))
 	else:
 		_toss_item(int(it["uid"]), false)
+	## Infinite: after normal Keep/Discard, mint a stateful copy that inherits Infinite.
+	if not infinite_snap.is_empty():
+		_ouroboros_mint_infinite_copy(infinite_snap)
+		await _ouroboros_check_full_hand()
 	_sync_wheel_stats()
 	await _slay_dead_after_watch()
 
@@ -21545,12 +21574,25 @@ func _recycle_after_gone(snap: Dictionary, from_watcher_spend: bool = false, dep
 		if typeof(gs) != TYPE_DICTIONARY:
 			continue
 		_recycle_after_gone(gs as Dictionary, true, depth + 1)
+	## After Recycler reclaim finishes, a Band at 10 must pop again (no infinite loop —
+	## Recyclers that just fired are already gone).
+	if not _ouroboros_popping and hotbar.size() >= HAND_LIMIT and depth == 0:
+		## Kick the async pop from the main tree so this sync Discard path can finish.
+		call_deferred("_ouroboros_kick_full_hand")
+
+
+func _ouroboros_kick_full_hand() -> void:
+	await _ouroboros_check_full_hand()
 
 
 func _remove_item_now(uid: int) -> void:
 	_beggar_note_use(uid)
 	_junkie_note_leave(uid)
 	_note_discard_for_knucklers(uid)
+	## Leaving hand ends Infinite marks granted by this Band (Swap / Discard / auto-pop).
+	var leaving: Dictionary = _find_item(uid)
+	if not leaving.is_empty() and str(leaving.get("card_id", "")) == "ouroboros_band":
+		_ouroboros_cleanse_band(uid)
 	var kept: Array = []
 	for it in hotbar:
 		if int(it.get("uid", -1)) != uid:
@@ -26635,6 +26677,220 @@ func _nebula_pick(uid: int) -> void:
 	call_deferred("_refresh")
 
 
+## --- Ouroboros Band (unplayable Chaos passive) ---
+
+var _ouroboros_popping: bool = false
+var _ouroboros_discard_hooks: int = 0
+
+
+func _item_is_infinite(it: Dictionary) -> bool:
+	return bool(it.get("infinite", false)) and int(it.get("infinite_band_uid", -1)) >= 0
+
+
+func _ouroboros_cleanse_band(band_uid: int) -> void:
+	if band_uid < 0:
+		return
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if int(it.get("infinite_band_uid", -1)) != band_uid:
+			continue
+		it["infinite"] = false
+		it["infinite_band_uid"] = -1
+
+
+func _ouroboros_is_playable_target(it: Dictionary) -> bool:
+	if typeof(it) != TYPE_DICTIONARY or it.is_empty():
+		return false
+	if bool(it.get("spent", false)):
+		return false
+	if str(it.get("card_id", "")) == "ouroboros_band":
+		return false
+	if _item_stoned(it):
+		return false
+	var kind: String = str(_ops_of(it).get("kind", ""))
+	if _kind_always_unplayable(kind):
+		return false
+	return true
+
+
+func _ouroboros_eligible_uids(band_uid: int, last_id: String) -> Array:
+	## Prefer non-Infinite targets when any exist; prefer a different card_id than last_id.
+	var base: Array = []
+	for it in hotbar:
+		if not _ouroboros_is_playable_target(it):
+			continue
+		base.append(int(it.get("uid", -1)))
+	if base.is_empty():
+		return []
+	var non_inf: Array = []
+	for uid in base:
+		var it: Dictionary = _find_item(int(uid))
+		if it.is_empty():
+			continue
+		## Already Infinite from another Band (or this one before cleanse) — skip if alternatives exist.
+		if _item_is_infinite(it) and int(it.get("infinite_band_uid", -1)) != band_uid:
+			continue
+		if _item_is_infinite(it):
+			continue
+		non_inf.append(int(uid))
+	var pool: Array = non_inf if not non_inf.is_empty() else base
+	if last_id != "":
+		var different: Array = []
+		for uid2 in pool:
+			var it2: Dictionary = _find_item(int(uid2))
+			if it2.is_empty():
+				continue
+			if str(it2.get("card_id", "")) != last_id:
+				different.append(int(uid2))
+		if not different.is_empty():
+			return different
+	return pool
+
+
+func _ouroboros_pick_uid(band_uid: int, last_id: String) -> int:
+	var pool: Array = _ouroboros_eligible_uids(band_uid, last_id)
+	if pool.is_empty():
+		return -1
+	var i: int = int(rng.randi_range(0, pool.size() - 1)) if rng != null else (Time.get_ticks_msec() % pool.size())
+	return int(pool[i])
+
+
+func _play_ouroboros_trigger(band: Dictionary) -> void:
+	if band.is_empty():
+		return
+	var uid: int = int(band.get("uid", -1))
+	## Slash portrait + SFX so the player sees the Band fire on Spin.
+	if not _qa_instant():
+		await _announce_item_use(band)
+	else:
+		_sfx_item_use("ouroboros_band")
+	var card: Control = _hotbar_card_by_uid(uid)
+	if card != null:
+		card.z_index = maxi(card.z_index, 28)
+		if card.has_method("play_update_pulse"):
+			card.play_update_pulse("gold")
+		elif card.has_method("bounce"):
+			card.bounce()
+		if not _qa_instant() and get_tree():
+			var tw := card.create_tween()
+			tw.tween_property(card, "scale", Vector2(1.28, 1.28), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await tw.finished
+
+
+func _apply_ouroboros_on_spin() -> void:
+	if phase != "fighting":
+		return
+	## Skip completely when the landed Enemy is already dead / fight ended.
+	if not _facing_can_act():
+		return
+	var band_uids: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "ouroboros_band":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		## Frozen Band: skip its On Spin.
+		if _item_stoned(it):
+			continue
+		band_uids.append(int(it.get("uid", -1)))
+	for band_uid in band_uids:
+		if phase != "fighting" or not _facing_can_act():
+			return
+		var band: Dictionary = _find_item(int(band_uid))
+		if band.is_empty() or bool(band.get("spent", false)) or _item_stoned(band):
+			continue
+		await _play_ouroboros_trigger(band)
+		## Cleanse marks granted by THIS Band, then pick a new target.
+		_ouroboros_cleanse_band(int(band_uid))
+		var last_id: String = str(band.get("ouroboros_last_id", ""))
+		var pick_uid: int = _ouroboros_pick_uid(int(band_uid), last_id)
+		if pick_uid < 0:
+			_log("on_spin", str(band.get("name", "Ouroboros Band")) + " — no Item")
+			_refresh()
+			continue
+		var target: Dictionary = _find_item(pick_uid)
+		if target.is_empty():
+			continue
+		target["infinite"] = true
+		target["infinite_band_uid"] = int(band_uid)
+		band["ouroboros_last_id"] = str(target.get("card_id", ""))
+		_log("on_spin", "%s → Infinite %s" % [str(band.get("name", "Ouroboros Band")), str(target.get("name", "?"))])
+		_hotbar_sig = ""
+		_refresh()
+		if sfx:
+			sfx.play("pluck", -9.0, 1.05)
+
+
+func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
+	## Stateful copy that inherits Infinite + parent Band UID (Sai face, Homunculus, etc.).
+	if src.is_empty() or not bool(src.get("infinite", false)):
+		return
+	var band_uid: int = int(src.get("infinite_band_uid", -1))
+	if band_uid < 0:
+		return
+	uid_seq += 1
+	var copy: Dictionary = src.duplicate(true)
+	copy["uid"] = uid_seq
+	copy["spent"] = false
+	copy["keep_after"] = false
+	copy["thrown"] = false
+	copy["infinite"] = true
+	copy["infinite_band_uid"] = band_uid
+	## Glass Cannon shards never inherit Infinite — callers must not pass shards here.
+	hotbar.append(copy)
+	_sort_hotbar()
+	_log("on_draft", "Infinite copy %s" % copy.get("name", "?"))
+	if sfx:
+		sfx.play_event(&"hand.gain", {"card_id": str(copy.get("card_id", ""))})
+	_hotbar_sig = ""
+	_refresh()
+
+
+func _ouroboros_check_full_hand() -> void:
+	## Instant auto-discard of the leftmost Ouroboros Band whenever the hand hits 10.
+	if _ouroboros_popping:
+		return
+	var guard: int = 0
+	while hotbar.size() >= HAND_LIMIT and guard < 8:
+		guard += 1
+		var band_uid: int = -1
+		for it in hotbar:
+			if typeof(it) != TYPE_DICTIONARY:
+				continue
+			if str(it.get("card_id", "")) != "ouroboros_band":
+				continue
+			if bool(it.get("spent", false)):
+				continue
+			band_uid = int(it.get("uid", -1))
+			break
+		if band_uid < 0:
+			return
+		_ouroboros_popping = true
+		_ouroboros_discard_hooks += 1
+		_ouroboros_cleanse_band(band_uid)
+		var band: Dictionary = _find_item(band_uid)
+		_log("discard", str(band.get("name", "Ouroboros Band")) if not band.is_empty() else "Ouroboros Band")
+		await _discard_from_hand(band_uid)
+		_ouroboros_popping = false
+		## Recycler may have reclaimed a Band back to 10 — loop pops again.
+
+
+func _ouroboros_warn_active() -> bool:
+	## 9-item dark glow warning (Band counts toward the hand).
+	if hotbar.size() != HAND_LIMIT - 1:
+		return false
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) == "ouroboros_band" and not bool(it.get("spent", false)):
+			return true
+	return false
+
+
 ## Count Frozen items currently in hand (petrified / petrify_n / basilisk_stone).
 func _freeze_ray_frozen_count() -> int:
 	var n: int = 0
@@ -27010,6 +27266,17 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 			card.set_echo_mark(art.item_tex("echo_bell"))
 		else:
 			card.set_echo_mark(null)
+	if card.has_method("set_infinite_mark"):
+		var inf_tex2: Texture2D = null
+		if _item_is_infinite(it) and ResourceLoader.exists("res://assets/ui/keyword/kw_infinite.png"):
+			inf_tex2 = load("res://assets/ui/keyword/kw_infinite.png") as Texture2D
+		card.set_infinite_mark(inf_tex2)
+	if card.has_method("set_ouroboros_warn"):
+		card.set_ouroboros_warn(
+			str(it.get("card_id", "")) == "ouroboros_band"
+			and not bool(it.get("spent", false))
+			and hotbar.size() == HAND_LIMIT - 1
+		)
 	var pn: int = int(it.get("petrify_n", 0))
 	var shown_n: String = str(pn) if pn > 0 else str(view["number"])
 	if not echo_face.is_empty() and pn <= 0:
@@ -32508,7 +32775,7 @@ func _harpy_counts_item_use(it: Dictionary) -> bool:
 	if not _harpy_player_click and not _oligarch_forcing:
 		return false
 	match str(it.get("card_id", "")):
-		"big_boulder", "recycler", "cursed_scroll", "pacemaker", "hex", "toll", "venom_veins", "croc_duster":
+		"big_boulder", "recycler", "cursed_scroll", "pacemaker", "hex", "toll", "venom_veins", "croc_duster", "nebula", "ouroboros_band":
 			return false
 	return true
 
@@ -41235,6 +41502,9 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"nebula":
 			## Live Spin countdown + Silence (like Hex's skull number).
 			return [[_fg("icon", n if n != "" else "2", "purple", "", "", "silence"), _fg("icon", "", "", "", "", "spin")]]
+		"ouroboros":
+			## On Spin mark + full-hand Discard telegraph.
+			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "copy")]]
 		"toll":
 			## No glyph row: the countdown shows as the big live number (see
 			## item_card set_live), so "how many uses left" reads at a glance.
@@ -42017,6 +42287,11 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["kind"] = "SKIP"
 			out["n"] = int(it.get("nebula_n", 2))
 			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = false
+		"ouroboros":
+			out["kind"] = "SKIP"
+			out["number"] = ""
 			out["note"] = ""
 			out["can_use"] = false
 		"tesla_coil":
@@ -43629,7 +43904,7 @@ func _value_bb(word: String, n: String, hex: String) -> String:
 
 
 func _kind_always_unplayable(kind: String) -> bool:
-	return kind == "passive" or kind == "hex" or kind == "nebula" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster"
+	return kind == "passive" or kind == "hex" or kind == "nebula" or kind == "ouroboros" or kind == "toll" or kind == "recycle_watch" or kind == "pacemaker_use" or kind == "venom_veins" or kind == "croc_duster"
 
 
 func _strip_unplayable_lead(s: String) -> String:
@@ -44149,6 +44424,10 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"nebula":
 			out["value"] = _value_bb("Silence", str(int(it.get("nebula_n", 2))), var_c)
 			out["equation"] = "Silence + Swap, then Discard at 0"
+			out["body"] = str(it.get("ability", ""))
+		"ouroboros":
+			out["value"] = _value_bb("Infinite", "", gold)
+			out["equation"] = "On Spin → Infinite; Discard at full hand"
 			out["body"] = str(it.get("ability", ""))
 		"heal_then_flee":
 			out["value"] = _value_bb("Heal", str(live), hp_c)
@@ -48512,7 +48791,9 @@ func _sync_hotbar() -> void:
 		var bounty_face: int = 1 if (str(it.get("card_id", "")) == "bounty" and bool(it.get("bounty_done", false)) and _bounty_facing_hunter()) else 0
 		## Scary Mask −1 HP glyph tracks Take-lethal live (Block / HP / facing / commanded attacks).
 		var scary_lethal: int = 1 if (str(it.get("card_id", "")) == "scary_mask" and _scary_mask_lethal()) else 0
-		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), it.get("nebula_n", 0), it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face, scary_lethal, it.get("homunculus_mult", 1), it.get("fused_donor_id", "")])
+		var inf_n: int = 1 if bool(it.get("infinite", false)) else 0
+		var ouro_warn: int = 1 if (str(it.get("card_id", "")) == "ouroboros_band" and hotbar.size() == HAND_LIMIT - 1) else 0
+		sig.append("%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s" % [it.get("uid", 0), it.get("card_id", ""), echo_id, it.get("petrified", false), it.get("toll_n", 0), it.get("bagged_hp", 0), it.get("bagged_name", ""), chain_n, it.get("recycle_n", 0), it.get("cats_eye", false), it.get("nebula_n", 0), it.get("rust_n", 0), it.get("hex_n", 0), it.get("shrouded", false), it.get("bounty_done", false), it.get("bounty_target_name", ""), bounty_face, scary_lethal, it.get("homunculus_mult", 1), it.get("fused_donor_id", ""), inf_n, ouro_warn])
 	var cap_n: int = HAND_LIMIT if seated_hand else 9999
 	var seated_n: int = mini(hotbar.size(), cap_n)
 	var empties: int = (cap_n - seated_n) if seated_hand else 0
@@ -48604,6 +48885,17 @@ func _sync_hotbar() -> void:
 			_apply_collection_item_badge(card, it)
 		if card.has_method("set_beggar_mark"):
 			card.set_beggar_mark(_beggar_marked(uid_n), _beggar_stamp_tex())
+		if card.has_method("set_infinite_mark"):
+			var inf_tex: Texture2D = null
+			if _item_is_infinite(it) and ResourceLoader.exists("res://assets/ui/keyword/kw_infinite.png"):
+				inf_tex = load("res://assets/ui/keyword/kw_infinite.png") as Texture2D
+			card.set_infinite_mark(inf_tex)
+		if card.has_method("set_ouroboros_warn"):
+			card.set_ouroboros_warn(
+				str(it.get("card_id", "")) == "ouroboros_band"
+				and not spent_n
+				and hotbar.size() == HAND_LIMIT - 1
+			)
 		var junkie_toss_lock: bool = (
 			_cap_discard_open()
 			and _junkie_aura_active()
