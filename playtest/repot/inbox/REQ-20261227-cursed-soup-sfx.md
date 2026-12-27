@@ -3,6 +3,8 @@ id: REQ-20261227-cursed-soup-sfx
 status: open
 priority: normal
 branch: cursor/cursed-soup-sfx-a906
+pr: 1032
+tip_sha: f6258cf46
 created: 2026-12-27T22:10:00Z
 created_by: cloud-agent
 viewport: 1680x1040
