@@ -277,7 +277,8 @@ async function ensureTelemetry(env) {
 
 function clipPayload(raw) {
   const s = typeof raw === "string" ? raw : JSON.stringify(raw || {});
-  return clip(s, 4000);
+  if (s.length <= 8000) return clip(s, 8000);
+  return JSON.stringify({ truncated: true, n: s.length });
 }
 
 async function insertTelemetry(env, payload) {
@@ -294,6 +295,41 @@ async function insertTelemetry(env, payload) {
     payload.is_test === true ||
     payload.is_test === 1 ||
     source === "editor";
+  if (events.slice(0, 40).some(ev => ev && typeof ev === "object" && ev.eid)) {
+    await env.TIER_DB.prepare("CREATE TABLE IF NOT EXISTS telemetry_event_ids (event_id TEXT PRIMARY KEY)").run();
+    const rows = [];
+    const seen = new Set();
+    for (const ev of events.slice(0, 40)) {
+      if (!ev || typeof ev !== "object") continue;
+      const name = clip(ev.name, 64);
+      if (!name) continue;
+      const eid = clip(ev.eid, 120);
+      if (eid && seen.has(eid)) continue;
+      if (eid) seen.add(eid);
+      rows.push({
+        eid,
+        session: clip(ev.session, 80) || session,
+        build: ev.build ? clip(ev.build, 120) : build,
+        name,
+        t: Number(ev.t) || 0,
+        payload: clipPayload(ev.props || {})
+      });
+    }
+    if (!rows.length) return { error: "events" };
+    const packed = JSON.stringify(rows);
+    const insert = env.TIER_DB.prepare(
+      "INSERT INTO telemetry_events (received_at, anon_id, session_id, source, build, is_test, name, t_client, payload) " +
+      "SELECT ?, ?, json_extract(j.value, '$.session'), ?, json_extract(j.value, '$.build'), ?, json_extract(j.value, '$.name'), json_extract(j.value, '$.t'), json_extract(j.value, '$.payload') " +
+      "FROM json_each(?) AS j WHERE json_extract(j.value, '$.eid') = '' OR NOT EXISTS " +
+      "(SELECT 1 FROM telemetry_event_ids d WHERE d.event_id = json_extract(j.value, '$.eid')) ORDER BY j.key"
+    ).bind(received, anon, source, isTest ? 1 : 0, packed);
+    const mark = env.TIER_DB.prepare(
+      "INSERT OR IGNORE INTO telemetry_event_ids (event_id) SELECT json_extract(value, '$.eid') FROM json_each(?) WHERE json_extract(value, '$.eid') != ''"
+    ).bind(packed);
+    const results = await env.TIER_DB.batch([insert, mark]);
+    const stored = Number(results?.[0]?.meta?.changes ?? rows.length);
+    return { ok: true, stored, is_test: isTest };
+  }
   const stmt = env.TIER_DB.prepare(
     `INSERT INTO telemetry_events (received_at, anon_id, session_id, source, build, is_test, name, t_client, payload)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
