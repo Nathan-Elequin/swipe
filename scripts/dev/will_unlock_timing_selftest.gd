@@ -117,8 +117,19 @@ func _initialize() -> void:
 		will["fresh"] = [CRAB]
 		main._outing["will"] = will
 		main._campaign.state["will"] = will.duplicate(true)
+		## The deal waiting ahead may already hold the crab. Put it back first: a new
+		## monster takes a seat once per outing (Wave 3 Batch 2), so this deal must be
+		## the first to meet it.
+		SHELL.ahead_drop(main._campaign.state)
+		((main._campaign.state["run"] as Dictionary).get("will_dealt", []) as Array).erase(CRAB)
 		var got: Dictionary = SHELL.will_rig(main._campaign.rules, main._campaign.state, crystal_rows, crystal_deal)
 		_check("will_rig injects shown crab into next dungeon", (got.get("ids", []) as Array).has(CRAB))
+		## Dealt once, it is not forced into the dungeon after that as well.
+		var later: Dictionary = SHELL.will_rig(main._campaign.rules, main._campaign.state, crystal_rows, {
+			"ids": (crystal_deal["ids"] as Array).duplicate(),
+			"telegraph": [],
+		})
+		_check("a crab already dealt is not forced into the next deal too", not (later.get("ids", []) as Array).has(CRAB))
 	else:
 		_check("crab is open for Crystal even if Boss-tier (no rig)", WILL.card_open(main._campaign.rules, will, CRAB, "b2"))
 
