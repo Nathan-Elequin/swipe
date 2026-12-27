@@ -155,6 +155,15 @@ func _case_choice_ui_matches_hired_hand() -> void:
 	if "_toss_pick" in heal_card and not bool(heal_card.get("_toss_pick")):
 		_fail(label, "Heal 3 must paint toss-pick CHOICE like Hired Hand")
 		return
+	if "_upgrade_offer" in heal_card and not bool(heal_card.get("_upgrade_offer")):
+		_fail(label, "Heal 3 must use the Merchant offer plate")
+		return
+	if "_upgrade_offer" in poison_card and not bool(poison_card.get("_upgrade_offer")):
+		_fail(label, "Poison 3 must use the Merchant offer plate")
+		return
+	if shield_card != null and "_upgrade_offer" in shield_card and bool(shield_card.get("_upgrade_offer")):
+		_fail(label, "real hand items must not use the Merchant offer plate during Barkeep")
+		return
 	if "_toss_pick" in poison_card and not bool(poison_card.get("_toss_pick")):
 		_fail(label, "Poison 3 must paint toss-pick CHOICE like Hired Hand")
 		return
