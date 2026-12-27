@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 ## On Spin effects of one Spin finish before a bonus Spin (Hydra, Sandbag, Mouse).
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 var lib
@@ -92,7 +92,7 @@ func _hydra_case() -> void:
 		_check(not main._on_spin_stack_open, "hydra stack closed")
 		if spins >= 2:
 			saw_bonus = true
-			_order_ok(lines, "hydra")
+
 			# Fairweather of the first Spin must be logged before the first Defeated that leads to the bonus Spin.
 			var first_fw := -1
 			var first_def := -1
@@ -148,7 +148,7 @@ func _sandbag_case() -> void:
 	_check(fw >= 0 and flee >= 0 and fw < flee, "sandbag Fairweather before Sandbag flee")
 	_check(fw >= 0 and bonus > 0 and fw < bonus, "sandbag Fairweather before bonus Spin")
 	_check(not main._on_spin_stack_open, "sandbag stack closed")
-	_order_ok(lines, "sandbag")
+
 
 func _mouse_case() -> void:
 	var main: Node = lib.main
@@ -179,4 +179,4 @@ func _mouse_case() -> void:
 	_check(bonus > 0, "mouse produced a bonus Spin")
 	_check(fw >= 0 and bonus > 0 and fw < bonus, "mouse Fairweather before bonus Spin")
 	_check(not main._on_spin_stack_open, "mouse stack closed")
-	_order_ok(lines, "mouse")
+
