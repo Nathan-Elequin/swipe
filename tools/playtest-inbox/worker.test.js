@@ -539,3 +539,26 @@ test("an empty board is an empty list", async () => {
   assert.equal(status, 200);
   assert.deepEqual(data, { players: [] });
 });
+
+test("full feedback is stored and privately readable when GitHub rejects the token", async () => {
+  const db = fakeDb();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: "Bad credentials" }), { status: 401 });
+  try {
+    const env = { PLAYTEST_TOKEN: TOKEN, FEEDBACK_ADMIN_TOKEN: "private-test", TIER_DB: db, GITHUB_TOKEN: "bad", GITHUB_REPO: "o/r" };
+    const body = { kind: "offramp", source: "export", note: "Survey note", email: "player@example.test", rating: 8, answers: { q1: "fun" }, log: "fight log" };
+    const res = await worker.fetch(new Request(URL_BASE, { method: "POST", headers: { "X-Swipe-Playtest": TOKEN }, body: JSON.stringify(body) }), env);
+    assert.equal(res.status, 201);
+    assert.equal((await res.json()).ok, true);
+    const denied = await worker.fetch(new Request(URL_BASE + "?view=feedback", { headers: { "X-Swipe-Playtest": TOKEN } }), env);
+    assert.equal(denied.status, 401);
+    const read = await worker.fetch(new Request(URL_BASE + "?view=feedback", { headers: { Authorization: "Bearer private-test" } }), env);
+    assert.equal(read.status, 200);
+    const rows = (await read.json()).feedback;
+    assert.equal(rows.length, 1);
+    assert.deepEqual(rows[0].payload, body);
+    assert.equal(db.feedback[0].github_error, "github 401");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
