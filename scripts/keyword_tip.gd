@@ -12,8 +12,15 @@ const RAIL_GAP := 24.0
 const HOVER_DELAY := 0.8
 const OPEN_FADE := 0.12
 const CLOSE_FADE := 0.08
-const TEACH_PULSE := 0.45
+## Wave 3 (Nathan, 2026-12-26): the gold blink around a keyword runs three times as fast
+## (0.45 s a blink before), and only at the end of a long hover over that keyword. A card
+## that opens for any other reason (an item or monster being hovered, a wheel pip, a first
+## sighting) opens with no blink at all.
+const TEACH_PULSE := 0.15
 const TEACH_PULSES := 3
+const AURA_TOTAL := TEACH_PULSE * TEACH_PULSES
+## A long-hover card is gone this long after the pointer leaves its keyword (must be <= 1 s).
+const HOVER_FADE_OUT := 0.2
 const PARCHMENT := "res://assets/ui/trophy/parchment_tag.png"
 const SEAL_TEX := "res://assets/ui/keyword/kw_card_seal.png"
 const STAR_TEX := "res://assets/ui/hud/new_star.png"
@@ -52,6 +59,11 @@ var _font_title: Font
 var _font_body: Font
 ## Gold teach pulse lives off the card so card modulate.a=0 cannot hide it.
 var _teach_halo: Control = null
+## The blink at the end of a long keyword hover. `aura_plays` counts them (read by tests).
+var _aura_on: bool = false
+var aura_plays: int = 0
+var _fade_tw: Tween = null
+var _fading: bool = false
 ## When true, this card is one of several in a KeywordStack — do not steal/hide siblings,
 ## and do not self-dock (the stack owns layout).
 var stack_mode: bool = false
@@ -283,6 +295,7 @@ func show_def(msg: String, anchor: Control = null, id: String = "", source: Stri
 	if delayed and not _first_sight and not _pinned and not visible and not stack_mode:
 		_pending_show = {"msg": t, "id": kid, "anchor": anchor, "source": _source}
 		_hover_timer = HOVER_DELAY
+		_stop_hover_aura()
 		set_process(true)
 		return
 	_reveal(t, kid, false)
@@ -331,9 +344,47 @@ func show_callout(pack: Dictionary, anchor: Control = null, id: String = "") -> 
 	show_def(body, anchor, kid if kid != "" else str(pack.get("title", "")).to_lower(), _detect_source(anchor))
 
 
+## The pointer left the keyword a long hover opened this card for: fade out and go.
+## Always done within HOVER_FADE_OUT (well under a second). Nothing lingers.
+func fade_def(dur: float = HOVER_FADE_OUT) -> void:
+	if _pinned:
+		return
+	## Still waiting to open (or mid-blink): just call it off.
+	if not visible or dur <= 0.0 or not is_inside_tree():
+		hide_def()
+		return
+	if _fading:
+		return
+	_hover_timer = -1.0
+	_pending_show.clear()
+	_stop_hover_aura()
+	if _tween:
+		_tween.kill()
+	_fading = true
+	_fade_tw = create_tween()
+	_fade_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tw.set_ignore_time_scale(true)
+	_fade_tw.tween_property(self, "modulate:a", 0.0, minf(dur, 1.0))
+	_fade_tw.tween_callback(hide_def)
+
+
+func is_fading() -> bool:
+	return _fading
+
+
+## True while this very card is the first-sighting card that waits for the player.
+func is_teaching() -> bool:
+	return _teach_dismiss_pending and visible and _kind != "" and _kind == _teach_id
+
+
 func hide_def() -> void:
 	if _pinned:
 		return
+	if _fade_tw != null:
+		_fade_tw.kill()
+		_fade_tw = null
+	_fading = false
+	_stop_hover_aura()
 	if _teach_dismiss_pending and _kind == _teach_id:
 		_finish_teach_dismiss()
 	_hover_open = false
@@ -416,7 +467,7 @@ func preview_first_sighting(id: String) -> void:
 	_pinned = false
 	_source = "item"
 	_reveal(KeywordDefs.def_of(kid), kid, true)
-	_pulse_then_open_star()
+	_pulse_then_open_star(true)
 
 
 func keep_out_rect(vp: Vector2 = Vector2.ZERO) -> Rect2:
@@ -442,6 +493,12 @@ func intersects_keep_out(card: Rect2, keep: Rect2) -> bool:
 
 func _reveal(msg: String, id: String, teach: bool) -> void:
 	_claim_active()
+	## Coming back onto the keyword while the card was fading out keeps it.
+	if _fade_tw != null:
+		_fade_tw.kill()
+		_fade_tw = null
+	_fading = false
+	_stop_hover_aura()
 	_kind = id
 	_name_lab.text = KeywordDefs.title_of(id) if id != "" else ""
 	_name_lab.visible = id != ""
@@ -517,13 +574,24 @@ func _process(delta: float) -> void:
 		_hover_timer -= delta
 		if _hover_timer <= 0.0:
 			_hover_timer = -1.0
+			_stop_hover_aura()
 			if not _pending_show.is_empty():
 				var p: Dictionary = _pending_show.duplicate()
 				_pending_show.clear()
 				_anchor = p.get("anchor")
 				_source = str(p.get("source", ""))
-				_reveal(str(p.get("msg", "")), str(p.get("id", "")), false)
+				## First time this keyword is read: the card wears its star, once.
+				var pid: String = str(p.get("id", ""))
+				var fresh: bool = pid != "" and is_inside_tree() and _cabin() != null and not _has_seen(pid)
+				_first_sight = fresh
+				_reveal(str(p.get("msg", "")), pid, false)
 				_fade_open()
+				if fresh:
+					_mark_seen(pid)
+					_pop_star()
+		elif _hover_timer <= AURA_TOTAL and not _pending_show.is_empty():
+			## The pointer has rested on the keyword: blink around it, then open.
+			_drive_hover_aura(AURA_TOTAL - _hover_timer, _pending_show)
 		return
 	if not visible:
 		set_process(false)
@@ -573,6 +641,9 @@ func _place() -> void:
 	else:
 		var candidates: Array = _dock_candidates(anchor, sz, keep, rail_x, vp)
 		pos = _first_fit(candidates, sz, keep, clamp_r)
+	## A tooltip never covers the thing it explains (the keyword's own box or card).
+	if not _follow_mouse and _anchor != null and is_instance_valid(_anchor) and anchor.size.x >= 8.0 and anchor.size.x < vp.x * 0.9:
+		pos = preload("res://scripts/ui/tooltip_clamp.gd").keep_off(vp, pos, sz, [anchor], 8.0, 24.0)
 	global_position = pos
 	size = sz
 	_layout_chrome()
@@ -758,9 +829,41 @@ func _pump_teach() -> void:
 	_pulse_then_open_star()
 
 
-func _pulse_then_open_star() -> void:
-	## 3 gold pulses on the chip / pip, then fade the parchment in + new_star.
-	## Halo is NOT a child of this card — card modulate.a stays 0 during pulses.
+## The blink at the end of a long hover over a keyword. `t` runs 0..AURA_TOTAL.
+func _drive_hover_aura(t: float, pending: Dictionary) -> void:
+	if not is_inside_tree() or JuiceUi.reduce_motion_enabled(self):
+		return
+	if not _aura_on:
+		_aura_on = true
+		aura_plays += 1
+		## The ring looks for the keyword's word inside the box being hovered.
+		_anchor = pending.get("anchor")
+		_kind = str(pending.get("id", ""))
+		var halo0: Control = _ensure_teach_halo()
+		halo0.visible = true
+	_sync_teach_halo_rect()
+	if _teach_halo != null and is_instance_valid(_teach_halo):
+		var phase: float = fposmod(t, TEACH_PULSE) / TEACH_PULSE
+		_teach_halo.modulate = Color("E8C36A", sin(phase * PI))
+
+
+func _stop_hover_aura() -> void:
+	if not _aura_on:
+		return
+	_aura_on = false
+	_hide_teach_halo()
+	if not visible:
+		_kind = ""
+
+
+func aura_showing() -> bool:
+	return _teach_halo != null and is_instance_valid(_teach_halo) and _teach_halo.visible and (_aura_on or _teach_halo.modulate.a > 0.01)
+
+
+func _pulse_then_open_star(with_aura: bool = false) -> void:
+	## The card fades in with its new_star. No gold blink here: that belongs to a long
+	## hover over a keyword and nothing else (Wave 3). `with_aura` is for the keyword
+	## editor's preview, which shows the blink on request.
 	## Tweens use TWEEN_PAUSE_PROCESS so they run while the tree is paused.
 	if _tween:
 		_tween.kill()
@@ -772,6 +875,11 @@ func _pulse_then_open_star() -> void:
 	modulate.a = 0.0
 	visible = true
 	_star.visible = false
+	if not with_aura:
+		_hide_teach_halo()
+		_fade_open()
+		_pop_star()
+		return
 	var halo: Control = _ensure_teach_halo()
 	_sync_teach_halo_rect()
 	halo.visible = true

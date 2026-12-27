@@ -21,6 +21,11 @@ var _delay_left: float = -1.0
 var _pending_ids: Array = []
 var _pending_anchor: Control = null
 var _pending_source: String = ""
+## Wave 3: what these cards explain (the hovered card, a wheel seat). Controls or Rect2s.
+## The stack never covers any of them, nor the plate it hangs from.
+var _own: Array = []
+## Cards that are fading out after their owner let go (log lines).
+var _dying: Array = []
 
 
 func setup() -> void:
@@ -118,15 +123,43 @@ func show_ids(ids: Array, anchor: Control = null, source: String = "", delay_sec
 	set_process(true)
 
 
-func hide_stack() -> void:
+## What the stack explains. Pass Controls (followed as they move) or Rect2s.
+func set_own(things: Array) -> void:
+	_own = things.duplicate()
+
+
+func own_rects() -> Array:
+	var out: Array = []
+	for o in _own:
+		if typeof(o) == TYPE_RECT2:
+			out.append(o)
+		elif typeof(o) == TYPE_OBJECT and is_instance_valid(o) and o is Control and (o as Control).is_visible_in_tree():
+			out.append((o as Control).get_global_rect())
+	return out
+
+
+## `fade` > 0 lets the open cards fade out over that long (never more than a second)
+## instead of vanishing. Used where a long hover opened them (a log line).
+func hide_stack(fade: float = 0.0) -> void:
 	_delay_left = -1.0
 	_pending_ids.clear()
 	_pending_anchor = null
 	_pending_source = ""
+	var fading: bool = fade > 0.0 and visible and is_inside_tree()
+	_dying = _dying.filter(func(t) -> bool: return is_instance_valid(t))
 	for tip in _cards:
 		if tip != null and is_instance_valid(tip):
 			if tip.has_method("notify_player_action"):
 				tip.notify_player_action()
+			if fading:
+				_dying.append(tip)
+				(tip as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var tw: Tween = (tip as Node).create_tween()
+				tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+				tw.set_ignore_time_scale(true)
+				tw.tween_property(tip, "modulate:a", 0.0, minf(fade, 1.0))
+				tw.tween_callback((tip as Node).queue_free)
+				continue
 			tip.set("stack_mode", false)
 			if tip.has_method("hide_def"):
 				tip.set("_pinned", false)
@@ -392,6 +425,20 @@ func _place() -> void:
 	## Item inspects stay hugged to the plate's top-right; do not walk them left of the plate.
 	if _source != "item":
 		_shift_stack_into_viewport(vp, keep, plate)
+	## Wave 3 rule, last word on placement: never cover the card being explained, nor the
+	## plate these hang from. Covering the wheel or another card to manage that is fine.
+	var own: Array = own_rects()
+	if plate.size.x > 0.0:
+		own.append(plate)
+	if not own.is_empty():
+		var whole: Rect2 = stack_rect()
+		if whole.size.x > 0.0:
+			var moved: Vector2 = preload("res://scripts/ui/tooltip_clamp.gd").keep_off(vp, whole.position, whole.size, own, PLATE_GAP, EDGE)
+			var by: Vector2 = moved - whole.position
+			if by.length_squared() > 0.25:
+				for tip5 in _cards:
+					if tip5 != null and is_instance_valid(tip5):
+						tip5.global_position += by
 	## Debug keep-out assert on the union. Item hug is allowed to sit over the wheel
 	## bounding box because the inspect plate already lives there.
 	if OS.is_debug_build() and keep.size.x > 0.0 and _source != "item":

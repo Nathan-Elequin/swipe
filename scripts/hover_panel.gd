@@ -442,6 +442,12 @@ func _autoshow_keywords(look: Dictionary = {}) -> void:
 	_kw_stack.show_ids(ids, self, src, keyword_tips_delay)
 
 
+## Wave 3: the card (or wheel seat) this plate explains. Its keyword cards never cover it.
+func set_own_card(thing: Variant) -> void:
+	if _kw_stack != null and _kw_stack.has_method("set_own"):
+		_kw_stack.set_own([] if thing == null else [thing])
+
+
 func _collect_plate_kw_ids() -> Array:
 	var ids: Array = []
 	var seen: Dictionary = {}

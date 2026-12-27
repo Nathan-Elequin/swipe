@@ -110,7 +110,9 @@ func _in_game() -> void:
 	var capsules: int = card._kw_box.find_children("Cat_*", "PanelContainer", false, false).size()
 	_check("keywords sit in category capsules (%d)" % capsules, capsules >= 3)
 	var chip: RichTextLabel = _find_rtl(card._kw_box, "kw_")
-	_check("keyword chips carry their icons", chip != null and chip.text.find("[img") >= 0 and chip.text.find("[bgcolor") >= 0)
+	_check("keyword chips carry their icons", chip != null and chip.text.find("[img") >= 0 and chip.text.find("[color=") >= 0)
+	## Wave 3 (Nathan, 2026-12-26): no tinted highlight box behind a keyword.
+	_check("keyword chips have no highlight box", chip != null and chip.text.find("[bgcolor") < 0)
 	## Option B: each keyword keeps its own ink (Spin cyan, Defeated purple), not the capsule accent.
 	## Attack/Block are player_show:false so they never land in this list — use live Core chips.
 	var spin_rtl: RichTextLabel = _find_rtl(card._kw_box, "kw_spin.png")
