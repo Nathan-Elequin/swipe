@@ -6360,13 +6360,16 @@ func soup_cook() -> void:
 		if SOUP_RULES.is_lantern(it):
 			continue
 		var dud: bool = bool(it.get("junk", false)) or _item_is_token_or_curse_dud(it)
+		var cid: String = str(it.get("card_id", ""))
 		toss.append({
 			"uid": int(it.get("uid", -1)),
-			"tex": _item_icon_tex(it, str(it.get("card_id", ""))),
+			"card_id": cid,
+			"tex": _item_icon_tex(it, cid),
 			"pips": SOUP_RULES.pays(it),
 			"tier": _tier_of(it),
 			"is_dud": dud,
 			"junk": dud,
+			"is_curse": _item_is_curse(it),
 		})
 	var pips: int = SOUP_RULES.total(hand)
 	_soup_take_hand()
@@ -6584,13 +6587,16 @@ func _play_blocked_portal_auto_soup() -> void:
 		var dud: bool = bool(it.get("junk", false)) or _item_is_token_or_curse_dud(it)
 		if not dud:
 			home_items.append((it as Dictionary).duplicate(true))
+		var cid: String = str(it.get("card_id", ""))
 		toss.append({
 			"uid": int(it.get("uid", -1)),
-			"tex": _item_icon_tex(it, str(it.get("card_id", ""))),
+			"card_id": cid,
+			"tex": _item_icon_tex(it, cid),
 			"pips": SOUP_RULES.pays(it),
 			"tier": _tier_of(it),
 			"is_dud": dud,
 			"junk": dud,
+			"is_curse": _item_is_curse(it),
 			"vortex": true,
 		})
 	## Brought-home credit (LOCKED): auto-souped collectibles still count for collection + Will.

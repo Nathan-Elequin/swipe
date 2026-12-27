@@ -83,6 +83,15 @@ const SPARK_TEX := "res://assets/dungeon/vfx/star_04.png"
 const SCORE_MOTES_MAX := 10
 const MOTE := 56.0
 const MOTE_GAP := 0.07
+## Per-curse soup landing cues (same bus/db as cabin.soup_dud). Unknown duds keep the generic dud.
+const SOUP_CURSE_CUES := {
+	"spider_egg": &"cabin.soup_spider_egg",
+	"gelatinous_cube_curse": &"cabin.soup_gelatinous_cube_curse",
+	"rust": &"cabin.soup_rust",
+	"toll": &"cabin.soup_toll",
+	"blood_pact": &"cabin.soup_blood_pact",
+	"exhaustion": &"cabin.soup_exhaustion",
+}
 
 ## How fast the show runs. A click sets it to FAST; tests set it higher.
 var speed: float = 1.0
@@ -994,22 +1003,41 @@ func _throw(row: Dictionary, from: Vector2, i: int, total: int, vortex: bool = f
 			n.rotation = t * TAU * 1.25
 		, 0.0, 1.0, 0.5)
 	var dud: bool = bool(row.get("is_dud", false)) or bool(row.get("junk", false))
-	tw.tween_callback(_land.bind(int(row.get("pips", 0)), float(i + 1) / float(maxi(1, total)), dud))
+	var card_id: String = str(row.get("card_id", ""))
+	var is_curse: bool = bool(row.get("is_curse", false))
+	tw.tween_callback(_land.bind(
+		int(row.get("pips", 0)),
+		float(i + 1) / float(maxi(1, total)),
+		dud,
+		card_id,
+		is_curse
+	))
 	tw.tween_property(g, "position:y", end.y - POT.position.y + 76.0, 0.12)
 	tw.tween_callback(g.queue_free)
 
 
-func _land(pips: int, share: float, is_dud: bool = false) -> void:
+## Landing cue for one tossed item. Duds: per-curse wav when known, else cabin.soup_dud.
+## Cursed Bag of Holding keeps paying pips but swaps the normal pop for its own cue.
+func _soup_land_cue(card_id: String, is_dud: bool, is_curse: bool) -> StringName:
+	if is_dud:
+		if SOUP_CURSE_CUES.has(card_id):
+			return SOUP_CURSE_CUES[card_id]
+		return &"cabin.soup_dud"
+	if card_id == "bag_of_holding" and is_curse:
+		return &"cabin.soup_bag_of_holding"
+	return &"cabin.item_pop"
+
+
+func _land(pips: int, share: float, is_dud: bool = false, card_id: String = "", is_curse: bool = false) -> void:
 	_heat = maxf(_heat, 0.12 + 0.2 * share)
 	_count_n += pips
 	_count.text = str(_count_n)
+	KIT.cue(_sfx(), _soup_land_cue(card_id, is_dud, is_curse))
 	if is_dud:
-		## Token/curse dud: sad deflating-bag cue + literal muted +0 (adds nothing).
-		KIT.cue(_sfx(), &"cabin.soup_dud")
+		## Token/curse dud: sad cue + literal muted +0 (adds nothing).
 		_splash(3, 120.0)
 		_float_text("+0", MOUTH + Vector2(randf_range(-70, 70), -70), Color("9aa0a8"))
 	else:
-		KIT.cue(_sfx(), &"cabin.item_pop")
 		_splash(5, 200.0)
 		if pips > 0:
 			KIT.cue(_sfx(), &"ui.slider_tick")
