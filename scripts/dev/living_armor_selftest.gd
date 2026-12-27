@@ -20,6 +20,8 @@ func _initialize() -> void:
 	failed = _contracts() or failed
 	failed = _assets_load() or failed
 	failed = await _starts_printed_ignores_prior_last_blk() or failed
+	failed = await _attack_persists_between_spins() or failed
+	failed = await _later_living_armor_copies_last_block() or failed
 	failed = await _block_overwrites_every_seat() or failed
 	failed = await _oneshot_drop_then_reoverwrite() or failed
 	failed = await _zero_block_sets_attack_zero() or failed
@@ -155,6 +157,8 @@ func _starts_printed_ignores_prior_last_blk() -> bool:
 
 
 func _block_overwrites_every_seat() -> bool:
+	lib.main.living_armor_blk_seen = false
+	lib.main.living_armor_last_blk = 0
 	if not lib.stage(
 		["living_armor", "golem", "living_armor", "wizard", "golem", "wizard"],
 		"golem",
@@ -319,3 +323,58 @@ func _load_json(path: String) -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	return parsed
+func _attack_persists_between_spins() -> bool:
+	## Regression: a Spin used to wipe Harmaments back to printed 3.
+	## Living Armor must keep the most recent Block gained, like Skeleton keeps copied HP.
+	if not lib.stage(
+		["living_armor", "golem", "wizard", "golem", "wizard", "golem"],
+		"living_armor",
+		["shield"]
+	):
+		return _fail("persist", "could not stage")
+	var main: Node = lib.main
+	main.living_armor_blk_seen = false
+	main.living_armor_last_blk = 0
+	main._living_armor_reset_fight()
+	main._sync_wheel_stats()
+	if not await lib.run(func() -> void: await main._gain_blk(5)):
+		return _fail("persist", "gain_blk(5) stuck")
+	if int(main.wheel[main.facing_index].get("atk", -1)) != 5:
+		return _fail("persist", "expected 5 after Block, got %s" % main.wheel[main.facing_index].get("atk"))
+	## Same reset the next Spin runs at fight start.
+	main._living_armor_reset_fight()
+	main._sync_wheel_stats()
+	var face: Dictionary = main.wheel[main.facing_index]
+	if int(face.get("atk", -1)) != 5:
+		return _fail("persist", "Attack reset between Spins, got %s" % face.get("atk"))
+	if int(face.get("harmaments_atk", -1)) != 5:
+		return _fail("persist", "harmaments_atk lost between Spins")
+	if not await lib.run(func() -> void: await main._gain_blk(0)):
+		return _fail("persist", "0-Block stuck")
+	main._living_armor_reset_fight()
+	main._sync_wheel_stats()
+	if int(main.wheel[main.facing_index].get("atk", -1)) != 0:
+		return _fail("persist", "0-Block Attack did not persist, got %s" % main.wheel[main.facing_index].get("atk"))
+	return _pass("attack_persists_between_spins")
+
+
+func _later_living_armor_copies_last_block() -> bool:
+	## A Living Armor created after Block was gained should already show that Block,
+	## the way Skeleton copies the last enemy HP.
+	if not lib.stage(
+		["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"golem",
+		["shield"]
+	):
+		return _fail("later", "could not stage")
+	var main: Node = lib.main
+	main.living_armor_blk_seen = false
+	main.living_armor_last_blk = 0
+	if not await lib.run(func() -> void: await main._gain_blk(4)):
+		return _fail("later", "gain_blk(4) stuck")
+	if not bool(main.living_armor_blk_seen) or int(main.living_armor_last_blk) != 4:
+		return _fail("later", "last Block was not recorded")
+	var made: Dictionary = main._make_monster("living_armor")
+	if int(made.get("atk", -1)) != 4 or int(made.get("harmaments_atk", -1)) != 4:
+		return _fail("later", "new Living Armor expected Attack 4, got %s / %s" % [made.get("atk"), made.get("harmaments_atk")])
+	return _pass("later_living_armor_copies_last_block")

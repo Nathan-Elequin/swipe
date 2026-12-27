@@ -486,6 +486,11 @@ var buckler_seen: bool = false
 var items_used_this_combat: int = 0
 var last_item_atk: int = 0
 var last_blk_gain: int = 0
+## Living Armor: most recent Block gain this dungeon, including a real 0-Block play.
+## last_blk_gain stays 0 both before any Block and after a 0-Block play, so this
+## separate record is what lets a later Living Armor copy the last Block, like Skeleton.
+var living_armor_last_blk: int = 0
+var living_armor_blk_seen: bool = false
 var _rust_spawn_queue: int = 0
 var _rust_listen_lock: bool = false
 var _rust_block_hint: bool = false
@@ -3870,6 +3875,8 @@ func _reset_run() -> void:
 	_pending_goblin_riot_after_oligarch = false
 	last_item_atk = 0
 	last_blk_gain = 0
+	living_armor_last_blk = 0
+	living_armor_blk_seen = false
 	last_hp_lost = 0
 	_stone_saved = 0
 	_stone_armed = false
@@ -6836,6 +6843,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_pending_goblin_riot_after_oligarch = false
 	last_item_atk = 0
 	last_blk_gain = 0
+	living_armor_last_blk = 0
+	living_armor_blk_seen = false
 	last_hp_lost = 0
 	_stone_saved = 0
 	_stone_armed = false
@@ -11276,6 +11285,10 @@ func _make_monster(id: String) -> Dictionary:
 	if id == "basilisk":
 		s["gaze_id"] = uid_seq
 	_apply_formulas_to(s)
+	if id == "living_armor" and living_armor_blk_seen:
+		s["harmaments_atk"] = living_armor_last_blk
+		s["atk"] = living_armor_last_blk
+		s["atk_innate"] = living_armor_last_blk
 	if home_cabin and not in_tutorial:
 		home_cabin.note_met(id)
 	return s
@@ -18562,6 +18575,8 @@ func _capture_run() -> Dictionary:
 		"after_item_use_armed": _after_item_use_armed,
 		"last_item_atk": last_item_atk,
 		"last_blk_gain": last_blk_gain,
+		"living_armor_last_blk": living_armor_last_blk,
+		"living_armor_blk_seen": living_armor_blk_seen,
 		"last_hp_lost": last_hp_lost,
 		"stone_saved": _stone_saved,
 		"stone_armed": _stone_armed,
@@ -19107,6 +19122,8 @@ func _restore_run(snap: Dictionary) -> void:
 	_after_item_use_armed = bool(snap.get("after_item_use_armed", false))
 	last_item_atk = int(snap.get("last_item_atk", last_item_atk))
 	last_blk_gain = int(snap.get("last_blk_gain", last_blk_gain))
+	living_armor_last_blk = int(snap.get("living_armor_last_blk", living_armor_last_blk))
+	living_armor_blk_seen = bool(snap.get("living_armor_blk_seen", living_armor_blk_seen))
 	last_hp_lost = int(snap.get("last_hp_lost", last_hp_lost))
 	_stone_saved = int(snap.get("stone_saved", _stone_saved))
 	_stone_armed = bool(snap.get("stone_armed", _stone_armed))
@@ -33306,21 +33323,30 @@ func _gain_blk(n: int, skip_twins: bool = false) -> int:
 
 
 func _living_armor_reset_fight() -> void:
-	## Printed 3 Attack each fight until Block is gained in that fight.
-	## Do not copy leftover last_blk_gain from an earlier fight.
+	## Harmaments persists between Spins, like Skeleton's copied HP.
+	## Attack stays at the most recent Block gained this dungeon.
+	## Only a new dungeon clears that record. Temporary Attack drops from this
+	## fight do not carry forward.
 	for i in range(wheel.size()):
 		if str(wheel[i].get("card_id", "")) != "living_armor":
 			continue
-		wheel[i].erase("harmaments_atk")
 		wheel[i]["atk_mod"] = 0
 		wheel[i]["atk_zeroed"] = false
-		var base_atk: int = _card_base_atk("living_armor")
-		wheel[i]["atk"] = base_atk
-		wheel[i]["atk_innate"] = base_atk
+		if wheel[i].has("harmaments_atk"):
+			var kept: int = int(wheel[i].get("harmaments_atk", 0))
+			wheel[i]["atk"] = kept
+			wheel[i]["atk_innate"] = kept
+		else:
+			var base_atk: int = _card_base_atk("living_armor")
+			wheel[i]["atk"] = base_atk
+			wheel[i]["atk_innate"] = base_atk
 
 
 func _living_armor_on_blk(n: int) -> void:
 	## Harmaments: every living, unsilenced Living Armor overwrites Attack to n.
+	## Remember this gain for the rest of the dungeon, even if no Living Armor is out.
+	living_armor_last_blk = n
+	living_armor_blk_seen = true
 	var idxs: Array[int] = []
 	for i in range(wheel.size()):
 		var s0: Dictionary = wheel[i]
@@ -50640,7 +50666,7 @@ func _sync_hotbar() -> void:
 			## Look H mode choose: X sits top-right on the starter (matches locked mock).
 			card.set_cancel_corner(mode_starter)
 		if card.has_method("set_upgrade_offer"):
-			card.set_upgrade_offer(upgrade_choice)
+			card.set_upgrade_offer(upgrade_choice or toast_choice)
 		if card.has_method("set_selector_dim"):
 			var dim_me: bool = selector_on and uid_n != starter_uid and not _uid_in(legal_uids, uid_n)
 			## Mode choice: dim every non-starter seat (no legal hand targets).
@@ -51430,7 +51456,7 @@ func _reapply_hotbar_aura_roles() -> void:
 		if card.has_method("set_cancel_corner"):
 			card.set_cancel_corner(_mode_choice_open() and uid_n == starter_uid and starter_uid >= 0)
 		if card.has_method("set_upgrade_offer"):
-			card.set_upgrade_offer(upgrade_choice)
+			card.set_upgrade_offer(upgrade_choice or toast_choice)
 		if card.has_method("set_selector_dim"):
 			var dim_re: bool = selector_on and uid_n != starter_uid and not is_legal
 			if _mode_choice_open() and uid_n != starter_uid:
