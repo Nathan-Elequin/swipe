@@ -5,7 +5,8 @@ extends RefCounted
 ##   id      short name, printed by the selftest
 ##   title   plain title on the caption bar
 ##   look    one or two plain sentences: what to look at, hover or click
-##   scene   "fight" | "rest" | "will_hall" | "cabin" | "credits_hall" | "unlock_reveal"
+##   scene   "fight" | "rest" | "will_hall" | "cabin" | "credits_hall" | "unlock_reveal" |
+##           "biome_splash"
 ##   after   steps run once, right after the scene is staged
 ##   replay  steps run when R is pressed
 ##   auto    true = also run `replay` on arrival
@@ -25,6 +26,10 @@ extends RefCounted
 ##   items, two monsters). flipped = how many cards are already face up when the stop
 ##   opens (leave it out to watch the screen open from the start)
 ##
+## scene "biome_splash": the Biome Entry Splash. sets = [{biome, monsters (six ids), seed
+##   (optional: a fixed line-up; leave it out for a new one every time)}]; the stop opens
+##   on the first set
+##
 ## Steps ({"do": ...}):
 ##   use_item {id}            click the item for real; the first choice / first legal target is taken
 ##   call {fn, args, wait}    call a function on the main game; wait=true awaits it.
@@ -41,6 +46,7 @@ extends RefCounted
 ##                            `score_add` to the score, then the room at rest. `tour_looks` holds
 ##                            the caption of each state (at rest, hover, soup)
 ##   will_burst {id, pts}     Grandpa's Will bar: +pts launch, rising ticks, impact
+##   splash_next              the Biome Entry Splash's next set (scene "biome_splash"), in a new line-up
 ##   reveal_click {n}         click the Unlock Reveal screen n times, each after the last has played
 ##   hover_credit {id}        show that card in the credits hall as if hovered
 ##   hover_spot {id}          hover a thing in the cabin room on screen (scene "cabin"):
@@ -239,6 +245,24 @@ const STOPS := [
 		"score_add": 12,
 		"replay": [
 			{"do": "rest_tour"},
+		],
+		"restage": false,
+	},
+	## --- Wave 3 Batch 5: Biome Entry Splash ---
+	{
+		"id": "biome_entry_splash",
+		"title": "Biome Entry Splash",
+		"look": "Six pure black monsters stand on Sprout's ground line, spread out at random, every one looking left at him. R: the next area, six other monsters, a new line-up. Space: next stop.",
+		"scene": "biome_splash",
+		"sets": [
+			{"biome": "b2", "monsters": ["dragon", "mouse", "skeleton", "shark", "ice_queen", "dire_wolf"]},
+			{"biome": "b1", "monsters": ["goblin", "poison_frog", "ogre", "scorpion", "zombie", "wraith"]},
+			{"biome": "b4", "monsters": ["bodyguard", "speed_demon", "eel", "needleback", "sandbag", "snitch"]},
+			{"biome": "b3", "monsters": ["lich", "barkeep", "spider_queen", "oligarch", "plague_doctor", "quicksand_crab"]},
+			{"biome": "b5", "monsters": ["harpy", "commander", "phoenix", "basilisk", "bandit", "imp"]},
+		],
+		"replay": [
+			{"do": "splash_next"},
 		],
 		"restage": false,
 	},

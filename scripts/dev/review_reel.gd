@@ -110,6 +110,10 @@ var _rail_here: int = 0
 var _rest_waiting: Array = []
 var _rest_tour: int = 0
 var _rest_outing: bool = false
+## The Biome Entry Splash the reel put up (null when the stop on screen is not one), and
+## which of the stop's `sets` it shows.
+var _splash: Node = null
+var _splash_set: int = 0
 var _scene_path: String = MAIN_SCENE
 ## How many px the game screen is held off the bottom edge right now (0 = untouched), the
 ## game it was done to, and that game's own bottom offset to give back.
@@ -372,6 +376,7 @@ func leave() -> void:
 	_nav_ms = 0
 	_redo = false
 	_hovered = null
+	_splash = null
 	replay_busy = false
 	_leaving = false
 	left.emit()
@@ -489,6 +494,8 @@ func _stage(stop: Dictionary, gen: int = -1) -> String:
 			err = await _scene_credits_hall(stop)
 		"unlock_reveal":
 			err = await _scene_unlock_reveal(stop)
+		"biome_splash":
+			err = await _scene_biome_splash(stop)
 		_:
 			err = "unknown scene '%s'" % str(stop.get("scene", ""))
 	if err != "":
@@ -591,6 +598,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_reveal_click(int(step.get("n", 1)), fx)
 		"rest_tour":
 			return await _do_rest_tour(stop, fx)
+		"splash_next":
+			return await _do_splash_next(stop)
 		_:
 			return "unknown step '%s'" % str(step.get("do", ""))
 	return ""
@@ -873,6 +882,99 @@ func _point_mouse(at: Vector2) -> void:
 	ev.global_position = ev.position
 	Input.warp_mouse(ev.position)
 	Input.parse_input_event(ev)
+
+
+## The Biome Entry Splash, put up the way the game puts it up on entering an area: the
+## game's own area name and dungeon number, the shared ambient kit, and the six monsters
+## of the stop's first `set` standing in for the wheel ahead. Nothing here moves the
+## mouse, and the splash is taken down again before any other stop is staged.
+func _scene_biome_splash(stop: Dictionary) -> String:
+	if not main.has_method("_campaign_splash_ctx") or main._campaign == null:
+		return "the area splash is not in this build"
+	_close_title_layers()
+	main.phase = "title"
+	main.in_delve = false
+	main.in_tutorial = false
+	_put("_campaign_on", false)
+	_put("_outing", {})
+	if main.overlay != null:
+		main.overlay.visible = false
+	_splash_set = 0
+	return await _splash_show(stop)
+
+
+func _splash_show(stop: Dictionary) -> String:
+	var sets: Array = stop.get("sets", [])
+	if sets.is_empty():
+		return "the stop names no area and monsters"
+	var one: Dictionary = sets[_splash_set % sets.size()]
+	var biome := str(one.get("biome", "b1"))
+	var script: Script = load("res://scripts/ui/biome_splash.gd") as Script
+	if script == null or not script.shows_for_biome(biome):
+		return "area '%s' has no splash" % biome
+	_drop_splash()
+	var splash = script.new()
+	_splash = splash
+	main.add_child(splash)
+	## As in the game: the fight screen is hidden under the splash and comes back with it.
+	var ui = main.get("_ui_root")
+	if ui is CanvasItem:
+		(ui as CanvasItem).visible = false
+	if main.has_method("_on_biome_splash_tree_exiting"):
+		splash.tree_exiting.connect(main._on_biome_splash_tree_exiting, CONNECT_ONE_SHOT)
+	## The area's own drifting motes. (The game's helper only runs them inside an outing.)
+	var ambient = main.get("biome_ambient")
+	if ambient != null:
+		if ambient.has_method("set_biome"):
+			ambient.set_biome(biome)
+		splash.attach_ambient(ambient)
+	var ctx: Dictionary = main._campaign_splash_ctx(biome, int(biome.substr(1)))
+	ctx["monsters"] = (one.get("monsters", []) as Array).duplicate()
+	## Every page, and no walking in by itself after three seconds.
+	ctx["seen_before"] = false
+	if one.has("seed"):
+		ctx["layout_seed"] = int(one["seed"])
+	splash.play_in(biome, ctx)
+	var end_ms: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < end_ms:
+		await _frames(1)
+		if not _main_ok():
+			return "the game went away"
+		if splash != _splash or not is_instance_valid(splash):
+			return ""
+		if bool(splash.get("_play_in_finished")):
+			break
+	await _frames(3)
+	if not is_instance_valid(splash) or splash != _splash:
+		return ""
+	if int(splash.monster_count()) != (one.get("monsters", []) as Array).size():
+		return "the splash shows %d monsters" % int(splash.monster_count())
+	return ""
+
+
+## R on the splash stop: the next area and its six monsters, standing somewhere new.
+func _do_splash_next(stop: Dictionary) -> String:
+	_splash_set += 1
+	return await _splash_show(stop)
+
+
+## Take the reel's splash down at once (no fade), handing the ambient kit back.
+func _drop_splash() -> void:
+	var splash: Node = _splash
+	_splash = null
+	if splash == null or not is_instance_valid(splash):
+		return
+	if splash.has_method("detach_ambient"):
+		splash.detach_ambient()
+	if splash.get_parent() != null:
+		splash.get_parent().remove_child(splash)
+	splash.queue_free()
+	if _main_ok() and main.has_method("_sync_biome_ambient"):
+		main._sync_biome_ambient("", true)
+
+
+func splash_node() -> Node:
+	return _splash if _splash != null and is_instance_valid(_splash) else null
 
 
 func _scene_will_hall(_stop: Dictionary) -> String:
@@ -1337,6 +1439,8 @@ func _quiesce() -> void:
 				return
 	_rest_stop = {}
 	_rest_waiting = []
+	## The area splash covers the whole screen and takes clicks: it goes first.
+	_drop_splash()
 	if _rest_outing:
 		_rest_outing = false
 		_put("_outing", {})
