@@ -34279,6 +34279,32 @@ func _clear_petrify() -> void:
 	_junkie_keep_armed = false
 	_junkie_keep_uid = -1
 	var cleared := false
+	var pending: Array = []
+	for it in hotbar:
+		if bool(it.get("basilisk_stone", false)):
+			continue
+		if not bool(it.get("petrified", false)):
+			continue
+		pending.append(it)
+	if pending.size() > 1:
+		## Overlap the existing thaw animations; one sound covers the batch.
+		var jobs: Array = []
+		var sound := {"played": false}
+		for it in pending:
+			var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+			if card != null and card.has_method("petrify_shatter"):
+				var job := {"done": false, "card": card, "item": it, "clear": true}
+				jobs.append(job)
+				_run_batch_thaw(job, sound, -1)
+			else:
+				it["petrified"] = false
+				it.erase("petrify_source")
+			cleared = true
+		await _wait_batch_thaw(jobs)
+		if not is_inside_tree():
+			return
+		_refresh_if(cleared)
+		return
 	for it in hotbar:
 		if bool(it.get("basilisk_stone", false)):
 			continue
@@ -34293,12 +34319,74 @@ func _clear_petrify() -> void:
 	_refresh_if(cleared)
 
 
+func _run_batch_thaw(job: Dictionary, sound: Dictionary, ticks: int) -> void:
+	var card = job["card"]
+	var play_sound := true
+	if ticks <= 0 and not bool(card.get("_petrify_dummy")) and card.is_inside_tree():
+		play_sound = not bool(sound["played"])
+		sound["played"] = true
+	if ticks >= 0:
+		await card.petrify_tick(ticks, play_sound)
+	else:
+		await card.petrify_shatter(play_sound)
+	if bool(job["clear"]):
+		var it: Dictionary = job["item"]
+		it["petrified"] = false
+		it.erase("petrify_source")
+	job["done"] = true
+
+
+func _wait_batch_thaw(jobs: Array) -> void:
+	while is_inside_tree():
+		var waiting := false
+		for job in jobs:
+			if bool(job["done"]):
+				continue
+			var card = job["card"]
+			if not is_instance_valid(card) or not card.is_inside_tree():
+				if bool(job["clear"]):
+					var it: Dictionary = job["item"]
+					it["petrified"] = false
+					it.erase("petrify_source")
+					job["clear"] = false
+				job["done"] = true
+				continue
+			waiting = true
+		if not waiting:
+			return
+		await get_tree().process_frame
+
+
 func _item_stoned(it: Dictionary) -> bool:
 	return bool(it.get("petrified", false)) or int(it.get("petrify_n", 0)) > 0 or bool(it.get("basilisk_stone", false))
 
 
 func _tick_gaze_petrify() -> void:
 	var ticked := false
+	var count := 0
+	for it in hotbar:
+		if int(it.get("petrify_n", 0)) > 0:
+			count += 1
+	if count > 1:
+		var jobs: Array = []
+		var sound := {"played": false}
+		for it in hotbar:
+			var n: int = int(it.get("petrify_n", 0))
+			if n <= 0:
+				continue
+			var left: int = n - 1
+			it["petrify_n"] = left
+			ticked = true
+			var card = _hotbar_card_by_uid(int(it.get("uid", -1)))
+			if card != null and card.has_method("petrify_tick"):
+				var job := {"done": false, "card": card, "item": it, "clear": false}
+				jobs.append(job)
+				_run_batch_thaw(job, sound, left)
+		await _wait_batch_thaw(jobs)
+		if not is_inside_tree():
+			return
+		_refresh_if(ticked)
+		return
 	for it in hotbar:
 		var n: int = int(it.get("petrify_n", 0))
 		if n <= 0:

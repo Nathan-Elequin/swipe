@@ -1176,7 +1176,7 @@ func _petrify_spin_pulse() -> void:
 	tw.tween_property(self, "scale", _rest_scale if _rest_scale != Vector2.ZERO else Vector2.ONE, 0.10)
 
 
-func petrify_tick(spins_left: int) -> void:
+func petrify_tick(spins_left: int, play_sound: bool = true) -> void:
 	_petrify_spins = maxi(0, spins_left)
 	_pip_flash = 1.0
 	queue_redraw()
@@ -1196,14 +1196,15 @@ func petrify_tick(spins_left: int) -> void:
 		st.finished.connect(spark.queue_free, CONNECT_ONE_SHOT)
 	await _await_bound_tween(tw)
 	if _petrify_spins <= 0 and _petrified and not _petrify_dummy:
-		await petrify_shatter()
+		await petrify_shatter(play_sound)
 
 
-func petrify_shatter() -> void:
+func petrify_shatter(play_sound: bool = true) -> void:
 	## Thaw: ice crack frames + thaw SFX. Alias kept for save/undo callers.
 	if _petrify_dummy:
 		return
-	_play_thaw_sfx()
+	if play_sound:
+		_play_thaw_sfx()
 	_ensure_shatter()
 	_show_stone_overlay(false)
 	_show_frost_frame(false)
