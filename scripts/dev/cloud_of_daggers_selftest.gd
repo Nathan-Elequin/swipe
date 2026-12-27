@@ -413,8 +413,9 @@ func _case_silence_blocks_gain_and_check() -> void:
 	main.wheel[ci]["hp_max"] = 7
 	main.wheel[ci]["hp_locked"] = true
 	main.wheel[ci]["silenced"] = true
-	if main._hit_count(ci) != 1:
-		_fail(label, "silenced hit_count should be 1")
+	## Gained Winded swings are permanent seat state — Silence keeps them.
+	if main._hit_count(ci) != 7:
+		_fail(label, "silenced hit_count should keep gained swings (want 7 got %d)" % main._hit_count(ci))
 		return
 	if await main._check_winded(ci):
 		_fail(label, "silenced must skip death check even when equal")

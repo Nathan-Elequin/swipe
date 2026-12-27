@@ -42091,13 +42091,18 @@ func _shark_incoming_at(seat: int) -> int:
 func _hit_count(index: int) -> int:
 	if index < 0 or index >= wheel.size():
 		return 1
-	# Printed multi-hit is the ability. Quiet Bell and Kiss both leave one swing.
-	if _is_silenced(wheel[index]):
-		return 1
 	var id: String = str(wheel[index].get("card_id", ""))
-	if _is_silenced(wheel[index]):
-		return 1
 	if bool(wheel[index].get("swing_muted", false)):
+		return 1
+	## Gained extra attacks (Cloud Winded swings, Hydra heads) are permanent seat
+	## state — like gained HP / Attack — and stay after Silence. Passive multi-hit
+	## (Hornet Swarm, Shambling Mound) is the live ability, so Silence leaves one swing.
+	## Silence still blocks *gaining* new Winded swings / Hydra heads elsewhere.
+	if _is_silenced(wheel[index]):
+		if id == "cloud_of_daggers":
+			return maxi(1, int(wheel[index].get("winded_swings", 1)))
+		if id == "hydra":
+			return 1 + maxi(0, int(wheel[index].get("hydra_heads", 0)))
 		return 1
 	if id == "hornet_swarm":
 		return 2
