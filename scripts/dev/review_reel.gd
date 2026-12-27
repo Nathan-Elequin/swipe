@@ -8,6 +8,15 @@ extends CanvasLayer
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
 ##   T  move the bar top/bottom    Esc or F9  leave
+## The bar also has a button for each: Prev, Next, Replay FX, Move Bar, Exit.
+##
+## F9 in the Godot editor. The editor's own shortcut for "Suspend/Resume Embedded
+## Project" is F9 too. The game-side debugger listens for it on the root window and asks
+## the editor to suspend the game, and a suspended game runs no node at all: no keys, no
+## clicks, no frames. So F9 opened the reel and froze it in the same breath. The reel
+## takes that one shortcut out of the debugger's list (see _guard_editor_suspend), and if
+## the suspend still gets through as the reel opens it asks the editor to resume. The
+## Game view's Suspend button and the Next Frame key (F10) are left alone.
 ##
 ## The bar never sits on the game. On a fight stop with the bar at the bottom, the whole
 ## game screen ends where the bar begins (as if the window were that much shorter), so the
@@ -42,7 +51,15 @@ const BRASS_BRIGHT := Color("e8c36a")
 const CREAM := Color("ead9b5")
 const WARN := Color("ff9d7a")
 const BAR_LAYER := 512
-const STUCK_MS := 25000
+## A key pressed while a stop is still being staged cuts that stop short. If the stop is
+## hung inside the game and has not let go after this long, it is abandoned.
+const NAV_GRACE_MS := 1500
+## The editor setting the game-side debugger listens for (Godot: scene_debugger.cpp).
+const EDITOR_SUSPEND_KEY := "editor/suspend_resume_embedded_project"
+## Dev probe only. 2 = normal. 1 = only look for the editor's shortcut when F9 is pressed
+## (shows the "ask the editor to resume" rescue). 0 = leave the shortcut alone (shows the
+## freeze this guards against).
+static var embed_guard_mode: int = 2
 
 var main: Node = null
 var active: bool = false
@@ -56,9 +73,29 @@ var stop_notes: Array = []
 var replay_error: String = ""
 var replay_busy: bool = false
 
+## How many times the editor's F9 suspend shortcut was taken out of the debugger's list,
+## and how many times the editor was asked to resume a game it had just suspended.
+var embed_guard_hits: int = 0
+var embed_rescues: int = 0
+## Key presses the reel has heard (for the probes).
+var keys_heard: int = 0
+var _guard_ms: int = 0
+var _rescue_until_ms: int = 0
+var _tick_ms: int = 0
+var _draws_since_tick: int = 0
+
 var _want: int = 0
 var _running: bool = false
 var _run_ms: int = 0
+## When a key asked for a stop while another was still being staged (0 = none waiting).
+var _nav_ms: int = 0
+## The stop on screen was cut short by a key; stage it again even if it is the one wanted.
+var _redo: bool = false
+## A key cut the last stop short: something of it (an item mid-use) may still be in
+## flight, so the next staging first gives the game a moment to land.
+var _settle_first: bool = false
+## A cabin thing the reel is hovering (hover_spot), so it can let go of it.
+var _hovered: Object = null
 var _leaving: bool = false
 var _gen: int = 0
 var _fx_gen: int = 0
@@ -78,6 +115,7 @@ var _bar: PanelContainer
 var _title: Label
 var _legend: Label
 var _look: Label
+var _buttons: Dictionary = {}
 
 
 ## --- hook from main.gd ---
@@ -111,6 +149,84 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_bar()
+	_tick_ms = Time.get_ticks_msec()
+	if not RenderingServer.frame_pre_draw.is_connected(_on_frame_pre_draw):
+		RenderingServer.frame_pre_draw.connect(_on_frame_pre_draw)
+	if embed_guard_mode >= 2:
+		_guard_editor_suspend()
+
+
+## --- the editor's own F9 ---
+
+## Take F9 out of the game-side debugger's embedded shortcuts. Returns how many live F9
+## suspend shortcuts were found (0 when there was nothing to do).
+##
+## The debugger connects root.window_input to its own handler with one bound Dictionary:
+## {"editor/suspend_resume_embedded_project": Shortcut, "editor/next_frame_embedded_project":
+## Shortcut}. The handler reads that Dictionary on every key. Erasing the suspend entry
+## switches off exactly that shortcut for this run; Next Frame stays. If the entry cannot
+## be erased, the handler is disconnected instead. Nothing else on the signal is touched.
+func _guard_editor_suspend() -> int:
+	if not is_inside_tree() or embed_guard_mode <= 0:
+		return 0
+	var win: Window = get_tree().root
+	var found := 0
+	for conn in win.get_signal_connection_list("window_input"):
+		var fn: Callable = conn.get("callable", Callable())
+		if not fn.is_valid() or not fn.is_custom():
+			continue
+		var bound: Array = fn.get_bound_arguments()
+		if bound.size() != 1 or typeof(bound[0]) != TYPE_DICTIONARY:
+			continue
+		var keys: Dictionary = bound[0]
+		if not keys.has(EDITOR_SUSPEND_KEY) or not _is_f9_shortcut(keys[EDITOR_SUSPEND_KEY]):
+			continue
+		found += 1
+		if not keys.is_read_only():
+			keys.erase(EDITOR_SUSPEND_KEY)
+		## Read it back from the signal itself: is the entry really gone?
+		var still := false
+		for again in win.get_signal_connection_list("window_input"):
+			var fn2: Callable = again.get("callable", Callable())
+			if fn2 == fn:
+				var b2: Array = fn2.get_bound_arguments()
+				still = b2.size() == 1 and typeof(b2[0]) == TYPE_DICTIONARY and (b2[0] as Dictionary).has(EDITOR_SUSPEND_KEY)
+		if still:
+			win.disconnect("window_input", fn)
+	if found > 0:
+		embed_guard_hits += found
+		print("Review Reel: F9 belongs to the reel in this run. The editor's F9 \"Suspend Embedded Project\" shortcut is switched off for the game window; the Game view's Suspend button still works.")
+	return found
+
+
+func _is_f9_shortcut(sc: Variant) -> bool:
+	if not (sc is Shortcut):
+		return false
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_F9
+	ev.physical_keycode = KEY_F9
+	ev.pressed = true
+	return (sc as Shortcut).matches_event(ev)
+
+
+## Runs on every drawn frame, even while the editor has the game suspended (a suspended
+## game still draws; it just runs no node). If frames go by with no _process right after
+## F9 was pressed, the editor suspended the game: ask it to resume, once.
+func _on_frame_pre_draw() -> void:
+	if _rescue_until_ms == 0:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now > _rescue_until_ms:
+		_rescue_until_ms = 0
+		return
+	_draws_since_tick += 1
+	if _draws_since_tick < 6 or now - _tick_ms < 250:
+		return
+	_rescue_until_ms = 0
+	embed_rescues += 1
+	if EngineDebugger.is_active():
+		EngineDebugger.send_message("request_embed_suspend_toggle", [])
+	print("Review Reel: the editor's F9 shortcut suspended the game as the reel opened; asked the editor to resume it.")
 
 
 ## --- keys ---
@@ -120,6 +236,14 @@ func _input(event: InputEvent) -> void:
 		return
 	var k := event as InputEventKey
 	var code: int = k.keycode if k.keycode != KEY_NONE else k.physical_keycode
+	if k.pressed and not k.echo:
+		keys_heard += 1
+	if code == KEY_F9 and not k.shift_pressed and k.pressed and not k.echo:
+		## The debugger heard this same key a moment ago if its shortcut was still live:
+		## the editor is about to suspend the game. Be ready to ask it to resume.
+		if _guard_editor_suspend() > 0:
+			_rescue_until_ms = Time.get_ticks_msec() + 3000
+			_draws_since_tick = 0
 	if not active:
 		## Shift+F9 stays with the text audit.
 		if code == KEY_F9 and not k.shift_pressed:
@@ -149,8 +273,21 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_msec()
+	_tick_ms = now
+	_draws_since_tick = 0
+	## The editor sets its shortcuts up a little after the game starts, so keep looking.
+	if embed_guard_mode >= 2 and now - _guard_ms >= 500:
+		_guard_ms = now
+		_guard_editor_suspend()
 	if not active:
 		return
+	## A stop that is hung inside the game must not block the stop a key asked for.
+	if _running and _nav_ms > 0 and now - _nav_ms > NAV_GRACE_MS:
+		_gen += 1
+		_fx_gen += 1
+		_running = false
+		_start_run()
 	## Stay the last node under the root: input reaches the last node first.
 	var p: Node = get_parent()
 	if p != null and get_index() != p.get_child_count() - 1:
@@ -226,6 +363,9 @@ func leave() -> void:
 	tree.paused = false
 	tree.change_scene_to_file(path)
 	_running = false
+	_nav_ms = 0
+	_redo = false
+	_hovered = null
 	replay_busy = false
 	_leaving = false
 	left.emit()
@@ -262,18 +402,34 @@ func replay() -> void:
 
 func _go(i: int) -> void:
 	_want = i
-	if _running and Time.get_ticks_msec() - _run_ms < STUCK_MS:
+	if _running:
+		## A stop is still being staged. Cut its steps short so the runner moves straight
+		## on to the stop asked for, and show that stop's name at once so the key is seen.
+		_fx_gen += 1
+		_redo = true
+		_settle_first = true
+		if _nav_ms == 0:
+			_nav_ms = Time.get_ticks_msec()
+		if _title != null and i >= 0 and i < stops.size():
+			_title.text = _title_text(i)
 		return
+	_start_run()
+
+
+func _start_run() -> void:
 	_running = true
 	_gen += 1
 	var gen: int = _gen
 	var first := true
-	while active and gen == _gen and (first or _want != index):
+	while active and gen == _gen and (first or _redo or _want != index):
 		first = false
+		_redo = false
+		_nav_ms = 0
 		_run_ms = Time.get_ticks_msec()
 		await _show_stop(_want, gen)
 	if gen == _gen:
 		_running = false
+		_nav_ms = 0
 
 
 func _show_stop(i: int, gen: int) -> void:
@@ -285,10 +441,14 @@ func _show_stop(i: int, gen: int) -> void:
 	stop_notes = []
 	replay_error = ""
 	_cycle_i = 0
+	replay_busy = false
 	_paint_bar(stop, "")
 	_sync_lift()
-	var err: String = await _stage(stop)
+	var err: String = await _stage(stop, gen)
 	if not active or gen != _gen:
+		return
+	## A key cut this stop short: say nothing about it, the runner is moving on.
+	if _redo or _want != i:
 		return
 	stop_ok = err == ""
 	stop_error = err
@@ -298,12 +458,17 @@ func _show_stop(i: int, gen: int) -> void:
 		_run_replay(i, false)
 
 
-func _stage(stop: Dictionary) -> String:
+## `gen` is the run this staging belongs to (-1 = a replay, which has no run of its own).
+## A staging whose run was abandoned stops touching the game at the next step.
+func _stage(stop: Dictionary, gen: int = -1) -> String:
 	if not _main_ok():
 		return "the game is not loaded"
+	var fx: int = _fx_gen
 	await _quiesce()
 	if not _main_ok():
 		return "the game went away"
+	if (gen >= 0 and gen != _gen) or not active:
+		return ""
 	var err := ""
 	match str(stop.get("scene", "")):
 		"fight":
@@ -312,13 +477,17 @@ func _stage(stop: Dictionary) -> String:
 			err = await _scene_rest(stop)
 		"will_hall":
 			err = await _scene_will_hall(stop)
+		"cabin":
+			err = await _scene_cabin(stop)
 		"credits_hall":
 			err = await _scene_credits_hall(stop)
 		_:
 			err = "unknown scene '%s'" % str(stop.get("scene", ""))
 	if err != "":
 		return err
-	return await _run_steps(stop.get("after", []), stop, _fx_gen)
+	if (gen >= 0 and gen != _gen) or not active:
+		return ""
+	return await _run_steps(stop.get("after", []), stop, fx)
 
 
 func _run_replay(i: int, by_key: bool) -> void:
@@ -408,6 +577,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_will_burst(str(step.get("id", "sledgehammer")), int(step.get("pts", 16)))
 		"hover_credit":
 			return _do_hover_credit(str(step.get("id", "")))
+		"hover_spot":
+			return await _do_hover_spot(str(step.get("id", "")))
 		_:
 			return "unknown step '%s'" % str(step.get("do", ""))
 	return ""
@@ -586,6 +757,39 @@ func _keep_rest_rail() -> void:
 
 
 func _scene_will_hall(_stop: Dictionary) -> String:
+	return await _cabin_open("hall")
+
+
+## A cabin room: "main" (Front Room), "hall", "study", "workshop", "loft", or
+## "designed_with" (the Workshop, then the walk in through its Designed with Friends door).
+func _scene_cabin(stop: Dictionary) -> String:
+	var room := str(stop.get("room", "main"))
+	var walk_in: bool = room == "designed_with"
+	var err: String = await _cabin_open("workshop" if walk_in else room)
+	if err != "" or not walk_in:
+		return err
+	var c = main.home_cabin
+	if not c.has_method("_dw_walking") or c.get("_codesigner") == null:
+		return "this build has no Designed with Friends hall in the cabin"
+	## A beat on the Workshop first, so the walk starts from a room that has been seen.
+	await _wait(0.5)
+	if not _main_ok():
+		return "the game went away"
+	c._on_hotspot("CodesignerDoor", "workshop")
+	var end_ms: int = Time.get_ticks_msec() + 6000
+	while Time.get_ticks_msec() < end_ms:
+		await _frames(1)
+		if not _main_ok():
+			return "the game went away"
+		if c._codesigner.visible and not c._dw_walking():
+			break
+	await _frames(4)
+	if not c._codesigner.visible or c._dw_walking():
+		return "the walk into Designed with Friends did not finish"
+	return ""
+
+
+func _cabin_open(room: String) -> String:
 	var c = main.home_cabin
 	if c == null:
 		return "the cabin is missing"
@@ -615,22 +819,26 @@ func _scene_will_hall(_stop: Dictionary) -> String:
 	c.key_ring_seen = true
 	c.run_left_behind = false
 	c.bank_pending = []
-	if not c.rooms_unlocked.has("hall"):
-		c.rooms_unlocked.append("hall")
+	## Every room open, in memory only: the reel writes nothing and reloads the game on exit.
+	for id in ["main", "hall", "study", "workshop", "loft"]:
+		if not c.rooms_unlocked.has(id):
+			c.rooms_unlocked.append(id)
+	if c.has_method("_refresh_rooms"):
+		c._refresh_rooms()
 	if main.overlay != null:
 		main.overlay.visible = false
 	## show_menu waits on any talk the cabin starts; do not wait with it.
-	c.show_menu("hall")
+	c.show_menu(room)
 	var end_ms: int = Time.get_ticks_msec() + 4000
-	while Time.get_ticks_msec() < end_ms and not (c.visible and str(c.get("_current_room")) == "hall"):
+	while Time.get_ticks_msec() < end_ms and not (c.visible and str(c.get("_current_room")) == room):
 		await _frames(1)
 		if not _main_ok():
 			return "the game went away"
 	await _frames(6)
 	if not c.visible:
 		return "the cabin did not open"
-	if str(c.get("_current_room")) != "hall":
-		return "the cabin opened on '%s', not the hall" % str(c.get("_current_room"))
+	if str(c.get("_current_room")) != room:
+		return "the cabin opened on '%s', not on '%s'" % [str(c.get("_current_room")), room]
 	if main.settings_ui != null and bool(main.settings_ui.get("reduce_motion")):
 		stop_notes.append("Reduce motion is on, so the bar fills without sparks.")
 	return ""
@@ -870,12 +1078,58 @@ func _do_hover_credit(id: String) -> String:
 	return ""
 
 
+## Hover a thing in the cabin room on screen, as the mouse would: its hover art, its
+## direction chevron and its label. "ReturnDoor" is the doorway inside Designed with Friends.
+func _do_hover_spot(id: String) -> String:
+	var c = main.home_cabin
+	if c == null or not c.visible:
+		return "the cabin is not open"
+	_unhover()
+	var spot: Object = null
+	var hall = c.get("_codesigner")
+	if hall != null and hall.visible:
+		if id == "ReturnDoor" and hall.has_method("return_door"):
+			spot = hall.return_door()
+	else:
+		var room = c._rooms.get(str(c.get("_current_room")), null)
+		if room != null:
+			spot = room.spots.get(id, null)
+	if spot == null or not is_instance_valid(spot):
+		return "'%s' is not in this room" % id
+	if spot.has_method("_on_enter"):
+		spot._on_enter()
+	elif spot is Control:
+		(spot as Control).mouse_entered.emit()
+	else:
+		return "'%s' cannot be hovered" % id
+	_hovered = spot
+	await _frames(3)
+	return ""
+
+
+func _unhover() -> void:
+	var spot: Object = _hovered
+	_hovered = null
+	if spot == null or not is_instance_valid(spot):
+		return
+	if spot.has_method("_on_exit"):
+		spot._on_exit()
+	elif spot is Control:
+		(spot as Control).mouse_exited.emit()
+
+
 ## --- cleaning up between stops ---
 
 ## Put the game in a calm, empty state whatever was on screen: the last stop, or the
 ## game Nathan was playing when he pressed F9.
 func _quiesce() -> void:
 	var tree: SceneTree = get_tree()
+	if _settle_first:
+		_settle_first = false
+		if str(main.phase) == "fighting" or str(main.phase) == "spinning" or str(main.phase) == "ready":
+			await _idle(1.2)
+			if not _main_ok():
+				return
 	_rest_stop = {}
 	tree.paused = false
 	_put("_mill_seq", int(main.get("_mill_seq")) + 1)
@@ -901,8 +1155,17 @@ func _quiesce() -> void:
 	_put("_will_visual_hold", 0)
 	if "_will_shelf_pts" in main:
 		main._will_shelf_pts = {}
-	## Cabin.
+	## Cabin: let go of a hover, step out of Designed with Friends, then close the cabin.
+	_unhover()
 	if main.home_cabin != null:
+		var cab = main.home_cabin
+		if cab.has_method("_dw_abort"):
+			cab._dw_abort()
+		var dw_hall = cab.get("_codesigner")
+		if dw_hall != null and dw_hall.visible and dw_hall.has_method("close"):
+			dw_hall.close()
+		if cab.has_method("hide_hover_tag"):
+			cab.hide_hover_tag()
 		main.home_cabin.stop_story()
 		main.home_cabin.hide_for_run()
 		main.home_cabin.visible = false
@@ -944,7 +1207,16 @@ func _quiesce() -> void:
 		main.play_field.visible = true
 	if main.overlay != null:
 		main.overlay.visible = false
+	_close_popups()
 	await _frames(2)
+
+
+## An open pop-up window (a menu, a dialog) takes every key before the reel sees it.
+func _close_popups() -> void:
+	for w in get_tree().root.find_children("*", "Window", true, false):
+		var win := w as Window
+		if win != null and win.visible and (win is Popup or win is AcceptDialog):
+			win.hide()
 
 
 ## Nib's one-time lessons would talk over a stop on a save that has not heard them yet.
@@ -1096,6 +1368,21 @@ func _build_bar() -> void:
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(_title)
+	## One button per key, for the mouse. They never take keyboard focus, so Space still
+	## goes to the reel's own key handling and never "presses" the last button clicked.
+	var btn_row := HBoxContainer.new()
+	btn_row.name = "Buttons"
+	btn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn_row.add_theme_constant_override("separation", 6)
+	btn_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(btn_row)
+	for spec in [["prev", "Prev", prev], ["next", "Next", next], ["replay", "Replay FX", replay],
+			["move", "Move Bar", move_bar], ["exit", "Exit", leave]]:
+		var b: Button = _bar_button(str(spec[1]))
+		b.name = "Btn" + str(spec[0]).capitalize()
+		b.pressed.connect(spec[2])
+		btn_row.add_child(b)
+		_buttons[str(spec[0])] = b
 	_legend = _bar_label(12, BRASS)
 	_legend.name = "Legend"
 	_legend.text = LEGEND
@@ -1123,6 +1410,43 @@ func _bar_label(px: int, color: Color) -> Label:
 	lab.add_theme_constant_override("outline_size", 3)
 	lab.add_theme_constant_override("line_spacing", -2)
 	return lab
+
+
+## A small brass-edged button on the bar. It acts on mouse-down (nothing to go wrong
+## between press and release), works while the game is paused, and never takes focus.
+func _bar_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	b.process_mode = Node.PROCESS_MODE_ALWAYS
+	b.add_theme_font_size_override("font_size", 12)
+	for state in ["font_color", "font_focus_color"]:
+		b.add_theme_color_override(state, CREAM)
+	b.add_theme_color_override("font_hover_color", BRASS_BRIGHT)
+	b.add_theme_color_override("font_pressed_color", OAK)
+	b.add_theme_color_override("font_hover_pressed_color", OAK)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = OAK_LIGHT if state == "normal" or state == "disabled" else (BRASS_BRIGHT if state == "pressed" else Color("553a22"))
+		if state == "focus":
+			sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = BRASS_BRIGHT if state == "hover" else BRASS
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(3)
+		sb.content_margin_left = 9.0
+		sb.content_margin_right = 9.0
+		sb.content_margin_top = 0.0
+		sb.content_margin_bottom = 1.0
+		b.add_theme_stylebox_override(state, sb)
+	return b
+
+
+## The bar's button for "prev", "next", "replay", "move" or "exit".
+func bar_button(id: String) -> Button:
+	return _buttons.get(id, null) as Button
 
 
 ## Dark oak plank with one brass rule on the edge that faces the game.
@@ -1159,7 +1483,7 @@ func _fit_bar() -> void:
 func _paint_bar(stop: Dictionary, problem: String) -> void:
 	if _title == null:
 		return
-	_title.text = "Stop %d / %d — %s" % [index + 1, stops.size(), str(stop.get("title", ""))]
+	_title.text = _title_text(index)
 	var text := str(stop.get("look", ""))
 	for note in stop_notes:
 		text += "  (" + str(note) + ")"
@@ -1168,6 +1492,12 @@ func _paint_bar(stop: Dictionary, problem: String) -> void:
 	_look.text = text
 	_look.add_theme_color_override("font_color", WARN if problem != "" else CREAM)
 	_fit_bar()
+
+
+func _title_text(i: int) -> String:
+	if i < 0 or i >= stops.size():
+		return ""
+	return "Stop %d / %d — %s" % [i + 1, stops.size(), str(stops[i].get("title", ""))]
 
 
 func bar_rect() -> Rect2:

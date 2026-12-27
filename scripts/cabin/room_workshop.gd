@@ -8,9 +8,17 @@ const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 const DW_TITLE_KEY := "cabin.designed_with.title"
 const DW_TITLE := "Designed with Friends"
 
+## Cabin slice 3. The tool pegboard painted on the wall, in room px (dark edge included).
+## The Designed with Friends sign hangs just under it and never touches it.
+const PEGBOARD := Rect2(544, 228, 588, 260)
+## The hanging lamp, lifted out of the room picture so it can sway
+## (tools/art/make_cabin_slice3.py). Top-left of both pictures, in room px.
+const LAMP_AT := Vector2(1216, 52)
+
 var brag_gear: AnimatedSprite2D
 var dw_sign: Control
 var dw_frame: Control
+var lamp: TextureRect
 
 
 func _build_special() -> void:
@@ -34,6 +42,72 @@ func _build_special() -> void:
 				brag_gear.sprite_frames.set_animation_speed("g", 1000.0 / 120.0)
 		)
 	_build_designed_with_entry()
+	_build_cozy()
+
+
+## Cabin slice 3: the lamp sways on its rod, sawdust hangs over the bench, the vise
+## throws a spark now and then, and the ways out carry their names.
+func _build_cozy() -> void:
+	var lamp_tex: Texture2D = KIT.load_tex("props/workshop_lamp.png")
+	var wall_tex: Texture2D = KIT.load_tex("props/workshop_lamp_wall.png")
+	if lamp_tex != null and wall_tex != null:
+		## Plain wall over the painted lamp (under the light overlay), then the lamp itself.
+		var wall := TextureRect.new()
+		wall.name = "LampWall"
+		wall.texture = wall_tex
+		wall.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wall.position = LAMP_AT
+		wall.size = wall_tex.get_size()
+		wall.z_index = 0
+		add_child(wall)
+		move_child(wall, bg.get_index() + 1)
+		lamp = TextureRect.new()
+		lamp.name = "HangingLamp"
+		lamp.texture = lamp_tex
+		lamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lamp.position = LAMP_AT
+		lamp.size = lamp_tex.get_size()
+		lamp.z_index = 2
+		add_child(lamp)
+		cozy["HangingLamp"] = lamp
+		COZY.sway(lamp, Vector2(lamp.size.x * 0.5, 0.0), 2.0, 4.6, 0.6, cabin)
+	_motes("Sawdust", {
+		"spawn": Rect2(700, 548, 430, 84),
+		"count": 9,
+		"vel": Vector2(-4, 5),
+		"vel_jitter": Vector2(3, 2),
+		"sway_px": 6.0,
+		"sway_hz": 0.18,
+		"life": Vector2(4.0, 7.0),
+		"color_from": Color(0.95, 0.8, 0.5),
+		"color_to": Color(0.8, 0.62, 0.36),
+		"alpha": Vector2(0.36, 0.6),
+		"twinkle_hz": 0.15,
+	}, 6)
+	## A few sparks off the vise at the end of the bench, every few seconds.
+	_motes("BenchSparks", {
+		"spawn": Rect2(1092, 580, 12, 4),
+		"count": 5,
+		"vel": Vector2(0, -52),
+		"vel_jitter": Vector2(34, 18),
+		"gravity": Vector2(0, 150),
+		"life": Vector2(0.45, 0.8),
+		"color_from": Color(1.0, 0.92, 0.55),
+		"color_to": Color(1.0, 0.45, 0.12),
+		"alpha": Vector2(0.7, 0.95),
+		"burst": Vector2i(2, 4),
+		"burst_gap": Vector2(2.6, 5.2),
+		"wrap": false,
+		"still_show": false,
+	}, 6)
+	_sway_sign("SignLoft", "Ladder", 1.3)
+	_add_plaque("Ladder", "cabin.hot.door_loft", 252.0, 540.0)
+	_add_plaque("BackDoor", "cabin.hot.back_study", 1592.0, 468.0)
+	if dw_sign != null:
+		_tie_sign("CodesignerDoor", dw_sign)
+		COZY.sway(dw_sign, Vector2(dw_sign.size.x * 0.5, 0.0), 0.9, 4.2, 2.4, cabin)
 
 
 func _dw_title() -> String:
@@ -77,11 +151,12 @@ func _build_designed_with_entry() -> void:
 		dw_frame.z_index = 2
 		dw_frame.draw.connect(_draw_dw_frame)
 		add_child(dw_frame)
-		## The hanging sign: dark wood, bright brass edge, cream words.
-		var sign_sz := Vector2(236, 48)
+		## The hanging sign: dark wood, bright brass edge, cream words. Cabin slice 3: it
+		## hangs from two short chains just under the pegboard, clear of it, over the door.
+		var sign_sz := Vector2(236, 44)
 		dw_sign = Control.new()
 		dw_sign.name = "DesignedWithSign"
-		dw_sign.position = Vector2(roundf(at.x + door_sz.x * 0.5 - sign_sz.x * 0.5), at.y - 20.0 - sign_sz.y - 12.0)
+		dw_sign.position = Vector2(roundf(at.x + door_sz.x * 0.5 - sign_sz.x * 0.5), PEGBOARD.end.y + 4.0)
 		dw_sign.size = sign_sz
 		dw_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dw_sign.z_index = 5
@@ -114,10 +189,9 @@ func _draw_dw_frame() -> void:
 func _draw_dw_sign() -> void:
 	var w: float = dw_sign.size.x
 	var h: float = dw_sign.size.y
-	## Two short chains down to the lintel.
+	## Two short chain links up to the wall under the pegboard.
 	for x in [28.0, w - 32.0]:
-		dw_sign.draw_rect(Rect2(x, h, 4, 12), Color("8a7020"))
-		dw_sign.draw_rect(Rect2(x, h + 4, 4, 4), Color("e0aa3e"))
+		dw_sign.draw_rect(Rect2(x, -4, 4, 4), Color("e0aa3e"))
 	dw_sign.draw_rect(Rect2(0, 4, w, h - 8), Color("1a100a"))
 	dw_sign.draw_rect(Rect2(4, 0, w - 8, h), Color("1a100a"))
 	dw_sign.draw_rect(Rect2(4, 4, w - 8, h - 8), Color("f0c84a"))
@@ -133,6 +207,7 @@ func _refresh_doors() -> void:
 	var lad = spots.get("Ladder", null)
 	if lad is CabinHotspot:
 		lad.tag_key = "cabin.hot.door_loft" if loft_open else "cabin.hot.door_locked"
+		_plaque_text("Ladder", "cabin.hot.door_loft", loft_open)
 		lad.set_locked(not loft_open, KIT.load_tex("doors/ladder_locked.png"))
 		lad.flip_h = true
 		if loft_open:

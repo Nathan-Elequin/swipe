@@ -8,6 +8,7 @@ signal hotspot_unhovered(node_name: String)
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const HOT := preload("res://scripts/cabin/cabin_hotspot.gd")
+const COZY := preload("res://scripts/cabin/cabin_cozy.gd")
 const PX := 4.0
 
 var cabin
@@ -20,6 +21,11 @@ var glow: TextureRect
 var _loaded_bg: bool = false
 var _bg_rel: String = ""
 var _flip_x: bool = false
+## Cabin slice 3: the cozy decorations by name (motes, glows, smoke), for selftests.
+var cozy: Dictionary = {}
+## Cabin slice 3: the signs and name plaques that belong to each door, by hotspot name.
+## The cabin keeps a hover label off these, so hovering a door never covers its sign.
+var door_signs: Dictionary = {}
 
 
 func setup(p_cabin, p_id: String, p_layout: Array, p_extra: Dictionary) -> void:
@@ -233,7 +239,122 @@ func set_busy(on: bool) -> void:
 			n.busy = on
 
 
+## --- Cabin slice 3: cozy decorations shared by the rooms ---
+
+## Every sign or plaque tied to this hotspot (empty when it has none).
+func signs_for(node_name: String) -> Array:
+	var out: Array = []
+	for s in door_signs.get(node_name, []):
+		if s is Control and is_instance_valid(s) and (s as Control).is_visible_in_tree():
+			out.append(s)
+	return out
+
+
+func _tie_sign(spot_name: String, sign: Control) -> void:
+	if sign == null:
+		return
+	if not door_signs.has(spot_name):
+		door_signs[spot_name] = []
+	if not (door_signs[spot_name] as Array).has(sign):
+		(door_signs[spot_name] as Array).append(sign)
+
+
+## A readable name plaque for a door: the same words its hover label uses, always on
+## show. `mid_x` and `top_y` are in room px. `arrow` adds a small bobbing chevron.
+func _add_plaque(spot_name: String, text_key: String, mid_x: float, top_y: float, arrow: Vector2 = Vector2.ZERO, font_px: int = 18) -> Control:
+	var text: String = KIT.copy_text(text_key)
+	if text == "":
+		return null
+	var p: Control = COZY.plaque(text, font_px, arrow, cabin)
+	p.name = "Plaque" + spot_name
+	p.position = Vector2(roundf((mid_x - p.size.x * 0.5) / PX) * PX, top_y)
+	p.z_index = 5
+	add_child(p)
+	cozy["Plaque" + spot_name] = p
+	_tie_sign(spot_name, p)
+	return p
+
+
+## The plaque's words follow the door: its name once open, nothing while it is locked
+## (the chain on the door says that already).
+func _plaque_text(spot_name: String, text_key: String, on: bool = true) -> void:
+	var p: Control = cozy.get("Plaque" + spot_name, null) as Control
+	if p == null:
+		return
+	p.visible = on
+	var lab: Label = p.get_node_or_null("Words") as Label
+	var text: String = KIT.copy_text(text_key)
+	if lab != null and text != "" and lab.text != text:
+		lab.text = text
+
+
+## The small picture sign beside a door hangs from its nails and sways a little.
+func _sway_sign(sign_name: String, spot_name: String, phase: float, degrees: float = 2.5) -> void:
+	var sign = spots.get(sign_name, null)
+	if not (sign is Control):
+		return
+	var c := sign as Control
+	COZY.sway(c, Vector2(c.size.x * 0.5, 0.0), degrees, 3.8 + phase * 0.3, phase, cabin)
+	_tie_sign(spot_name, c)
+
+
+## Specks drifting in a room. `conf` sets any of the Motes fields by name.
+func _motes(node_name: String, conf: Dictionary, z: int = 6, glow: bool = true) -> Control:
+	var m := COZY.Motes.new()
+	m.name = node_name
+	m.cabin = cabin
+	for key in conf.keys():
+		m.set(str(key), conf[key])
+	m.z_index = z
+	if glow:
+		m.material = COZY.additive()
+	add_child(m)
+	cozy[node_name] = m
+	return m
+
+
+## A soft glow that breathes. `box` is in room px.
+func _glow(node_name: String, box: Rect2, conf: Dictionary, z: int = 2) -> Control:
+	var g := COZY.Glow.new()
+	g.name = node_name
+	g.cabin = cabin
+	for key in conf.keys():
+		g.set(str(key), conf[key])
+	g.position = box.position
+	g.size = box.size
+	g.z_index = z
+	add_child(g)
+	cozy[node_name] = g
+	return g
+
+
+## A thin wisp of smoke rising from a candle. `flame_native` is the flame's top-left.
+func _smoke(flame_native: Vector2) -> Control:
+	var n: int = 0
+	while cozy.has("CandleSmoke%d" % n):
+		n += 1
+	var m: Control = _motes("CandleSmoke%d" % n, {
+		"spawn": Rect2(-4, -10, 8, 6),
+		"count": 4,
+		"vel": Vector2(0, -15),
+		"vel_jitter": Vector2(3, 3),
+		"sway_px": 6.0,
+		"sway_hz": 0.35,
+		"life": Vector2(1.8, 2.6),
+		"color_from": Color(0.86, 0.83, 0.78),
+		"color_to": Color(0.6, 0.6, 0.62),
+		"alpha": Vector2(0.3, 0.5),
+		"burst": Vector2i(1, 1),
+		"burst_gap": Vector2(0.5, 0.9),
+		"wrap": false,
+		"still_show": false,
+	}, 5, false)
+	m.position = flame_native * PX + Vector2(12, 0)
+	return m
+
+
 func _candle(origin: Vector2) -> void:
+	_smoke(origin)
 	var sp: AnimatedSprite2D = KIT.anim_sprite(
 		["props/candle_flame_f0.png", "props/candle_flame_f1.png", "props/candle_flame_f2.png"],
 		"flame", 1000.0 / 140.0, true, origin

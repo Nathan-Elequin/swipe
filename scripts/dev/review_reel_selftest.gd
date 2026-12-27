@@ -1,10 +1,13 @@
 extends SceneTree
 ## F9 Review Reel selftest. Loads the real game, turns the reel on with F9, walks every
-## stop (staging, then R), and leaves with Esc and with F9.
+## stop (staging, then R), and leaves with Esc, with F9 and with the bar's Exit button.
 ## Fails on: a stop that does not stage, a script error while the reel is up, Space
 ## starting a Spin, the caption bar touching the hotbar or the Feedback button on a fight
 ## stop, a save file that differs after leaving, or shipped code that preloads anything
-## under scripts/dev.
+## under scripts/dev. Also: the bar's five buttons work by real mouse clicks and never
+## take the keyboard, a key pressed while a stop is still being staged is honored, a
+## stop that hangs cannot block the next key or Esc, and the editor's F9 "suspend the
+## game" shortcut is taken out of the debugger's list (the freeze Nathan hit).
 ##
 ## Run with the save folder pointed somewhere else (see AGENTS.md "Save safety"):
 ##   godot --headless --path . --script res://scripts/dev/review_reel_selftest.gd
@@ -104,7 +107,8 @@ func _run() -> void:
 
 	## --- F9 turns it on ---
 	var total: int = PLAYLIST.STOPS.size()
-	_check("the playlist has 12 stops", total == 12, "n=%d" % total)
+	_check("the playlist has 17 stops", total == 17, "n=%d" % total)
+	_editor_suspend_guard()
 	_check("off before F9", not reel.active and not reel.visible)
 	_key(KEY_F9)
 	_check("F9 turns the reel on", reel.active and reel.visible)
@@ -196,6 +200,10 @@ func _run() -> void:
 	await _frames(6)
 	_check("T again clears the hotbar again", not bool(reel.bar_on_top) and _hotbar_clear_check() == "", _hotbar_clear_check())
 
+	await _buttons_work(total)
+	await _keys_during_staging(total)
+	await _hung_stop_cannot_block(total)
+
 	## --- Esc leaves; the save is as it was ---
 	var from_leave: int = errs.count()
 	_key(KEY_ESCAPE)
@@ -217,7 +225,256 @@ func _run() -> void:
 		_check("F9 turns the reel off", not reel.active and not reel.visible)
 		_check("after F9 the game is back on the Title", await _wait_title())
 		_check("F9 put the save files back byte for byte", _restore_checks == 2)
-	_check("left twice", _left_n == 2, "n=%d" % _left_n)
+	## --- the bar's Exit button leaves too, even from a stop that hangs ---
+	if main != null:
+		_settled.clear()
+		_key(KEY_F9)
+		_check("F9 turns the reel on a third time", reel.active)
+		await _wait_settled(0)
+		reel.stops.append({"id": "hang", "title": "Hang", "look": "A stop whose staging never finishes, to prove nothing can block the keys.",
+			"scene": "cabin", "room": "loft", "after": [{"do": "wait", "sec": 3600.0}], "replay": []})
+		reel.goto_stop(reel.stops.size() - 1)
+		await _real_secs(0.5)
+		_check("the hung stop is still staging", bool(reel._running) and not _settled.has(reel.stops.size() - 1))
+		await _click(reel.bar_button("exit"))
+		_check("the Exit button turns the reel off, hung stop or not", not reel.active and not reel.visible)
+		_check("after Exit the game is back on the Title", await _wait_title())
+		_check("Exit put the save files back byte for byte", _restore_checks == 3)
+		_check("the backup is gone after Exit", not FileAccess.file_exists(REEL.MANIFEST))
+	_check("left three times", _left_n == 3, "n=%d" % _left_n)
+
+
+## --- the editor's F9 ---
+
+## The Godot editor tells the running game about its "Suspend/Resume Embedded Project"
+## shortcut (F9) with a debugger message; the game then connects root.window_input to the
+## debugger's handler with the shortcuts bound as one Dictionary. No editor is attached in
+## a selftest, so stand in for that handler with a callable of the same shape and check
+## the reel takes the F9 suspend entry out of it, leaves Next Frame alone, leaves a
+## rebound (not F9) shortcut alone, and leaves every other connection alone.
+func _shortcut_key(code: int) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	return e
+
+
+func _suspend_stand_in(heard: Array) -> Callable:
+	return func(ev: InputEvent, settings: Dictionary) -> void:
+		var sc = settings.get(REEL.EDITOR_SUSPEND_KEY, null)
+		if ev is InputEventKey and ev.pressed and not ev.echo and sc is Shortcut and sc.matches_event(ev):
+			heard.append("suspend")
+
+
+func _editor_suspend_guard() -> void:
+	var heard: Array = []
+	var f9 := Shortcut.new()
+	f9.events = [_shortcut_key(KEY_F9)]
+	var f10 := Shortcut.new()
+	f10.events = [_shortcut_key(KEY_F10)]
+	var keys := {REEL.EDITOR_SUSPEND_KEY: f9, "editor/next_frame_embedded_project": f10}
+	## The stand-in does what the engine's handler does: reads the bound Dictionary on
+	## every key and "asks the editor to suspend" when the shortcut matches.
+	var bound: Callable = _suspend_stand_in(heard).bind(keys)
+	var other := func(_ev: InputEvent) -> void: pass
+	root.window_input.connect(bound)
+	root.window_input.connect(other)
+	var press := InputEventKey.new()
+	press.keycode = KEY_F9
+	press.physical_keycode = KEY_F9
+	press.pressed = true
+	root.window_input.emit(press)
+	_check("before the guard, F9 reaches the editor's suspend shortcut", heard == ["suspend"], str(heard))
+	heard.clear()
+	var hits_before: int = int(reel.embed_guard_hits)
+	var found: int = int(reel._guard_editor_suspend())
+	_check("the guard finds the editor's F9 suspend shortcut", found == 1 and int(reel.embed_guard_hits) == hits_before + 1, "found=%d" % found)
+	_check("the suspend entry is gone from the debugger's list", not keys.has(REEL.EDITOR_SUSPEND_KEY))
+	_check("Next Frame is left alone", keys.has("editor/next_frame_embedded_project"))
+	root.window_input.emit(press)
+	_check("after the guard, F9 no longer asks the editor to suspend", heard.is_empty(), str(heard))
+	_check("the debugger's handler itself is still connected", root.window_input.is_connected(bound))
+	_check("other listeners on the window are left alone", root.window_input.is_connected(other))
+	_check("the guard finds nothing the second time", int(reel._guard_editor_suspend()) == 0)
+	## A suspend shortcut the user moved to another key is not the reel's business.
+	var f8 := Shortcut.new()
+	f8.events = [_shortcut_key(KEY_F8)]
+	var keys2 := {REEL.EDITOR_SUSPEND_KEY: f8}
+	var bound2: Callable = _suspend_stand_in(heard).bind(keys2)
+	root.window_input.connect(bound2)
+	_check("a suspend shortcut that is not F9 is left alone", int(reel._guard_editor_suspend()) == 0 and keys2.has(REEL.EDITOR_SUSPEND_KEY))
+	## A list that cannot be edited: the handler is disconnected instead.
+	var keys3 := {REEL.EDITOR_SUSPEND_KEY: f9}
+	keys3.make_read_only()
+	var bound3: Callable = _suspend_stand_in(heard).bind(keys3)
+	root.window_input.connect(bound3)
+	_check("a list that cannot be edited gets its handler disconnected", int(reel._guard_editor_suspend()) == 1 and not root.window_input.is_connected(bound3))
+	root.window_input.emit(press)
+	_check("F9 is quiet after that too", heard.is_empty(), str(heard))
+	for c in [bound, bound2, other]:
+		if root.window_input.is_connected(c):
+			root.window_input.disconnect(c)
+	## The rescue: frames drawn with no _process right after F9 mean the editor suspended
+	## the game; the reel asks it to resume, once.
+	var rescues: int = int(reel.embed_rescues)
+	reel._rescue_until_ms = Time.get_ticks_msec() + 3000
+	reel._tick_ms = Time.get_ticks_msec() - 400
+	reel._draws_since_tick = 0
+	for _i in 8:
+		reel._on_frame_pre_draw()
+	_check("frames with no tick right after F9 ask the editor to resume, once", int(reel.embed_rescues) == rescues + 1 and int(reel._rescue_until_ms) == 0, "rescues=%d" % int(reel.embed_rescues))
+	for _i in 8:
+		reel._on_frame_pre_draw()
+	_check("no second resume request", int(reel.embed_rescues) == rescues + 1)
+	reel._tick_ms = Time.get_ticks_msec()
+
+
+## --- the bar's buttons ---
+
+func _buttons_work(total: int) -> void:
+	_settled.erase(0)
+	reel.goto_stop(0)
+	await _wait_settled(0)
+	var bar: Control = reel.get_node("Bar") as Control
+	var seen := 0
+	for id in ["prev", "next", "replay", "move", "exit"]:
+		var b: Button = reel.bar_button(id)
+		_check("the bar has a %s button" % id, b != null and b.is_visible_in_tree())
+		if b == null:
+			continue
+		seen += 1
+		_check("the %s button never takes the keyboard" % id, b.focus_mode == Control.FOCUS_NONE)
+		_check("the %s button takes the mouse" % id, b.mouse_filter == Control.MOUSE_FILTER_STOP)
+		_check("the %s button sits inside the bar" % id, bar.get_global_rect().grow(0.5).encloses(b.get_global_rect()), "%s in %s" % [b.get_global_rect(), bar.get_global_rect()])
+		_check("the %s button is big enough to click" % id, b.size.x >= 36.0 and b.size.y >= 14.0, str(b.size))
+		_check("the %s button works while the game is paused" % id, b.process_mode == Node.PROCESS_MODE_ALWAYS)
+	_check("five buttons", seen == 5)
+	var texts: Array = []
+	for id in ["prev", "next", "replay", "move", "exit"]:
+		texts.append(reel.bar_button(id).text if reel.bar_button(id) != null else "")
+	_check("the buttons read Prev, Next, Replay FX, Move Bar, Exit", texts == ["Prev", "Next", "Replay FX", "Move Bar", "Exit"], str(texts))
+	## Nothing on the bar overlaps anything else on it.
+	var title: Label = bar.find_child("Title", true, false) as Label
+	var legend: Label = bar.find_child("Legend", true, false) as Label
+	var boxes: Array = [legend.get_global_rect()]
+	for id in ["prev", "next", "replay", "move", "exit"]:
+		boxes.append(reel.bar_button(id).get_global_rect())
+	for i in boxes.size():
+		for j in range(i + 1, boxes.size()):
+			_check("bar parts %d and %d do not overlap" % [i, j], not (boxes[i] as Rect2).intersects(boxes[j] as Rect2))
+	var title_w: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+	_check("the title is not cut short by the buttons", title_w <= title.size.x + 0.5, "%s in %s" % [title_w, title.size.x])
+	_check("the legend is still whole", legend.text == REEL.LEGEND and legend.size.x >= legend.get_minimum_size().x - 0.5)
+
+	## Real clicks, through the viewport, at the middle of each button.
+	_settled.erase(1)
+	await _click(reel.bar_button("next"))
+	_check("a click on Next asks for stop 2", int(reel._want) == 1)
+	await _wait_settled(1)
+	_check("Next by mouse lands on stop 2", int(reel.index) == 1 and bool(_settled.get(1, {}).get("ok", false)), str(_settled.get(1, {})))
+	var focus: Control = root.gui_get_focus_owner()
+	_check("the click left the keyboard alone", focus == null or not bar.is_ancestor_of(focus))
+	## Space right after a click still means Next, not "press that button again".
+	_settled.erase(2)
+	_key(KEY_SPACE)
+	await _wait_settled(2)
+	_check("Space after a click still goes to the next stop", int(reel.index) == 2)
+	_settled.erase(1)
+	await _click(reel.bar_button("prev"))
+	await _wait_settled(1)
+	_check("Prev by mouse goes back one stop", int(reel.index) == 1 and bool(_settled.get(1, {}).get("ok", false)))
+	_settled.erase(0)
+	await _click(reel.bar_button("prev"))
+	await _wait_settled(0)
+	_check("Prev by mouse again lands on stop 1", int(reel.index) == 0)
+	await _click(reel.bar_button("move"))
+	await _frames(3)
+	_check("Move Bar by mouse puts the bar on top", bool(reel.bar_on_top) and reel.bar_rect().position.y <= 1.0)
+	_check("the buttons move with the bar", reel.bar_rect().grow(0.5).encloses(reel.bar_button("move").get_global_rect()))
+	await _click(reel.bar_button("move"))
+	await _frames(3)
+	_check("Move Bar by mouse again puts it back", not bool(reel.bar_on_top))
+	## Replay FX on the Blood Bank stop: each press costs 1 HP.
+	_settled.erase(3)
+	reel.goto_stop(3)
+	await _wait_settled(3)
+	_replays.erase(3)
+	var jar_before: int = int(_hand("grief_jar").get("siphon_blk", 0))
+	await _click(reel.bar_button("replay"))
+	_check("Replay FX by mouse replays the stop", await _wait_replay(3) and str(_replays.get(3, "x")) == "", str(_replays.get(3, "never")))
+	_check("the replay really ran (Swear Jar gained Block)", int(_hand("grief_jar").get("siphon_blk", 0)) >= jar_before + 2,
+		"%d -> %d" % [jar_before, int(_hand("grief_jar").get("siphon_blk", 0))])
+	_check("only the buttons take the mouse", _only_buttons_stop(bar))
+	_settled.erase(total - 2)
+	reel.goto_stop(total - 2)
+	await _wait_settled(total - 2)
+
+
+func _only_buttons_stop(n: Node) -> bool:
+	if n is Control and not (n is Button) and (n as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		return false
+	for c in n.get_children():
+		if not _only_buttons_stop(c):
+			return false
+	return true
+
+
+## --- keys while a stop is being staged ---
+
+func _keys_during_staging(total: int) -> void:
+	_settled.clear()
+	reel.goto_stop(0)
+	## Do not wait: stop 1 uses two items on arrival, which takes a while.
+	await _frames(3)
+	_check("stop 1 is still being staged", bool(reel._running) and not _settled.has(0))
+	var t0: int = Time.get_ticks_msec()
+	_key(KEY_RIGHT)
+	_key(KEY_RIGHT)
+	_check("two presses during staging ask for two stops on", int(reel._want) == 2)
+	var title: Label = reel.get_node("Bar").find_child("Title", true, false) as Label
+	_check("the bar names the stop asked for at once", title.text.begins_with("Stop 3 / "), title.text)
+	await _wait_settled(2)
+	_check("both presses were honored", int(reel.index) == 2 and bool(_settled.get(2, {}).get("ok", false)), "index %d %s" % [int(reel.index), str(_settled.get(2, {}))])
+	_check("the stop that was cut short did not report as staged", not _settled.has(0))
+	print("  keys during staging: stop 3 was up %d ms after the first press" % (Time.get_ticks_msec() - t0))
+	## Next then Prev during staging comes back to the same stop, staged whole.
+	_settled.clear()
+	reel.goto_stop(5)
+	await _frames(3)
+	_key(KEY_RIGHT)
+	_key(KEY_LEFT)
+	await _wait_settled(5)
+	_check("Next then Prev during staging lands back on the stop", int(reel.index) == 5 and bool(_settled.get(5, {}).get("ok", false)))
+	_check("and that stop is whole", _staged_check("rubber_vest_item_fx") == "", _staged_check("rubber_vest_item_fx"))
+	_settled.erase(total - 2)
+	reel.goto_stop(total - 2)
+	await _wait_settled(total - 2)
+
+
+## --- a stop that hangs ---
+
+func _hung_stop_cannot_block(total: int) -> void:
+	## A stop whose arrival step never comes back, the way a game call that never returns
+	## would behave.
+	reel.stops.append({"id": "hang", "title": "Hang", "look": "A stop whose staging never finishes, to prove nothing can block the keys.",
+			"scene": "cabin", "room": "loft", "after": [{"do": "wait", "sec": 3600.0}], "replay": []})
+	var hang: int = reel.stops.size() - 1
+	_settled.clear()
+	reel.goto_stop(hang)
+	await _real_secs(1.0)
+	_check("the hung stop never finishes staging", bool(reel._running) and not _settled.has(hang) and int(reel.index) == hang)
+	var t0: int = Time.get_ticks_msec()
+	_key(KEY_LEFT)
+	_check("Left on a hung stop asks for the stop before", int(reel._want) == hang - 1)
+	var ok: bool = await _wait_settled(hang - 1, 30.0)
+	var took: int = Time.get_ticks_msec() - t0
+	_check("a hung stop cannot block Left", ok and int(reel.index) == hang - 1 and bool(_settled.get(hang - 1, {}).get("ok", false)), "took %d ms" % took)
+	_check("the reel let go of the hung stop quickly", took < int(REEL.NAV_GRACE_MS) + 12000, "took %d ms" % took)
+	print("  hung stop: the stop before it was up %d ms after Left" % took)
+	_check("the runner is free again", not bool(reel._running))
+	reel.stops.pop_back()
+	_settled.erase(total - 2)
+	reel.goto_stop(total - 2)
+	await _wait_settled(total - 2)
 
 
 ## --- per-stop checks: is the real thing on screen? ---
@@ -310,6 +567,77 @@ func _staged_check(id: String) -> String:
 				return "the hall is not open"
 			if hall.get_node_or_null("ShelfHost/Display_fungal_colony") == null:
 				return "Fungal Colony is not on a plinth"
+		"cabin_front_room":
+			var why_main := _cabin_room_check("main", ["HearthGlow", "DustMotes", "FireflyGlow", "PlaqueLeftDoor", "PlaqueSideDoor"])
+			if why_main != "":
+				return why_main
+			var ledger = main.home_cabin._rooms["main"].get("will_ledger")
+			if ledger == null or not ledger.is_visible_in_tree():
+				return "the standing Will ledger is not showing"
+		"cabin_will_hall":
+			return _cabin_room_check("hall", ["PlaqueBackDoor"])
+		"cabin_workshop_doorway":
+			var why_ws := _cabin_room_check("workshop", ["HangingLamp", "Sawdust", "BenchSparks", "PlaqueLadder"])
+			if why_ws != "":
+				return why_ws
+			var ws = main.home_cabin._rooms["workshop"]
+			if ws.dw_sign == null or not ws.dw_sign.is_visible_in_tree():
+				return "the Designed with Friends sign is not showing"
+			if Rect2(ws.dw_sign.position, ws.dw_sign.size).intersects(ws.PEGBOARD):
+				return "the Designed with Friends sign touches the pegboard"
+		"cabin_designed_with":
+			var cab = main.home_cabin
+			if cab == null or not cab.visible or str(cab._current_room) != "workshop":
+				return "the cabin is not on the Workshop"
+			if cab._codesigner == null or not cab._codesigner.is_visible_in_tree() or cab._dw_walking():
+				return "the Designed with Friends hall is not open"
+			if cab._codesigner.return_door() == null:
+				return "the hall has no doorway back"
+		"cabin_loft":
+			var why_loft := _cabin_room_check("loft", ["MoonMotes", "CandleSmoke0", "HatchCue", "HatchGlow", "PlaqueHatch"])
+			if why_loft != "":
+				return why_loft
+			if main.home_cabin._rooms["loft"].cat_sleep == null:
+				return "the cat is missing"
+	return ""
+
+
+func _cabin_room_check(room: String, want: Array) -> String:
+	var c = main.home_cabin
+	if c == null or not c.visible:
+		return "the cabin is not open"
+	if str(c._current_room) != room:
+		return "the cabin is on '%s', not '%s'" % [str(c._current_room), room]
+	if c._codesigner != null and c._codesigner.visible:
+		return "Designed with Friends is still open over the room"
+	var r = c._rooms.get(room, null)
+	if r == null:
+		return "the room is missing"
+	for id in want:
+		var n = r.cozy.get(id, null)
+		if not (n is Control) or not (n as Control).is_visible_in_tree():
+			return "%s is not showing" % str(id)
+	return ""
+
+
+## After R on a cabin stop: a hover label is up, and it is not on the door's own sign.
+func _cabin_hover_check(spot: String) -> String:
+	var c = main.home_cabin
+	var tag: Rect2 = c.hover_tag_rect()
+	if tag.size.x < 8.0:
+		return "no hover label showed for %s" % spot
+	var signs: Array = []
+	if c._codesigner != null and c._codesigner.visible:
+		var door: Control = c._codesigner.return_door()
+		if door != null and door.get_node_or_null("DoorSign") != null:
+			signs.append(door.get_node("DoorSign"))
+	else:
+		signs = c._rooms[str(c._current_room)].signs_for(spot)
+	if signs.is_empty():
+		return "%s has no sign to keep clear of" % spot
+	for s in signs:
+		if tag.intersects((s as Control).get_global_rect()):
+			return "the hover label covers %s" % str((s as Control).name)
 	return ""
 
 
@@ -359,6 +687,18 @@ func _replayed_check(id: String) -> String:
 			var hall = reel._credits_hall()
 			if hall == null or not hall.inspect_visible():
 				return "the Fungal Colony card did not show"
+		"cabin_front_room":
+			var ledger = main.home_cabin._rooms["main"].get("will_ledger")
+			if ledger == null or not ledger.is_hovering():
+				return "the Will ledger is not hovered"
+		"cabin_will_hall":
+			return _cabin_hover_check("BackDoor")
+		"cabin_workshop_doorway":
+			return _cabin_hover_check("CodesignerDoor")
+		"cabin_designed_with":
+			return _cabin_hover_check("ReturnDoor")
+		"cabin_loft":
+			return _cabin_hover_check("Hatch")
 	return ""
 
 
@@ -454,11 +794,11 @@ func _bar_checks() -> void:
 	_check("the bar is pinned to the bottom edge", absf(r.end.y - _view().y) <= 1.0 and r.position.x <= 1.0 and r.end.x >= _view().x - 1.0, str(r))
 	_check("the bar is slim", r.size.y <= 37.0, "h=%s" % r.size.y)
 	_check("the reel draws above the game", int(reel.layer) >= 200)
-	_check("the bar never takes the mouse", _all_ignore(bar))
+	_check("the bar itself never takes the mouse (only its buttons do)", _only_buttons_stop(bar))
 	var title: Label = bar.find_child("Title", true, false) as Label
 	var legend: Label = bar.find_child("Legend", true, false) as Label
 	var look: Label = bar.find_child("Look", true, false) as Label
-	_check("the bar reads Stop 1 / 12", title != null and title.text.begins_with("Stop 1 / 12 — "), title.text if title != null else "")
+	_check("the bar reads Stop 1 / 17", title != null and title.text.begins_with("Stop 1 / 17 — "), title.text if title != null else "")
 	_check("the bar has the key legend", legend != null and legend.text.find("Space / → Next") >= 0 and legend.text.find("← Prev") >= 0 \
 		and legend.text.find("Prev") >= 0 and legend.text.find("R Replay FX") >= 0 and legend.text.find("T Move Bar") >= 0 and legend.text.find("Esc Exit") >= 0)
 	_check("the bar says what to look at", look != null and look.text.length() > 20)
@@ -563,6 +903,33 @@ func _key(code: Key) -> void:
 		ev.physical_keycode = code
 		ev.pressed = down
 		root.push_input(ev)
+
+
+## A real left click through the viewport at the middle of a control.
+func _click(c: Control) -> void:
+	if c == null:
+		return
+	var at: Vector2 = c.get_global_rect().get_center()
+	var mv := InputEventMouseMotion.new()
+	mv.position = at
+	mv.global_position = at
+	root.push_input(mv, true)
+	await process_frame
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = at
+		ev.global_position = at
+		root.push_input(ev, true)
+		await process_frame
+
+
+func _real_secs(s: float) -> void:
+	var end_ms: int = Time.get_ticks_msec() + int(s * 1000.0)
+	while Time.get_ticks_msec() < end_ms:
+		await process_frame
+		_watch()
 
 
 func _wait_settled(i: int, secs: float = 90.0) -> bool:
