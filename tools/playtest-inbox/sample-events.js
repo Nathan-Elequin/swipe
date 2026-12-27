@@ -5,6 +5,7 @@
 // Stand-in for the Cloudflare database: just enough for the telemetry statements.
 export function fakeDb() {
   const rows = [];
+  const feedback = [];
   const statement = (sql, args) => ({
     bind: (...next) => statement(sql, next),
     async run() {
@@ -14,9 +15,25 @@ export function fakeDb() {
         rows.push({ id: rows.length + 1, received_at, anon_id, session_id, source, build, is_test, name, t_client, payload });
         return { meta: { last_row_id: rows.length } };
       }
+      if (/INSERT INTO feedback_submissions/i.test(sql)) {
+        const [received_at, kind, source, build, is_test, payload, telemetry_id] = args;
+        feedback.push({ id: feedback.length + 1, received_at, kind, source, build, is_test, payload, telemetry_id });
+        return { meta: { last_row_id: feedback.length } };
+      }
+      if (/UPDATE feedback_submissions/i.test(sql)) {
+        const row = feedback.find(r => r.id === args[2]);
+        if (row) { row.github_issue = args[0]; row.github_error = args[1]; }
+        return { meta: {} };
+      }
       throw new Error("fake db: unexpected statement: " + sql);
     },
     async all() {
+      if (/FROM feedback_submissions/i.test(sql)) {
+        return { results: feedback.filter(r => !/WHERE is_test = 0/.test(sql) || !r.is_test).slice().reverse() };
+      }
+      if (/FROM telemetry_events WHERE name = 'feedback'/i.test(sql)) {
+        return { results: rows.filter(r => r.name === "feedback" && (!/AND is_test = 0/.test(sql) || !r.is_test)) };
+      }
       const b = /WHERE name = \? AND is_test = 0 ORDER BY id DESC LIMIT (\d+)/i.exec(sql);
       if (b) {
         const wanted = rows.filter((r) => r.name === args[0] && !r.is_test);
@@ -34,6 +51,7 @@ export function fakeDb() {
   });
   return {
     rows,
+    feedback,
     prepare: (sql) => statement(sql, []),
     batch: async (list) => Promise.all(list.map((s) => s.run())),
   };

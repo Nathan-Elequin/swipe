@@ -1,5 +1,7 @@
+import { DASHBOARDS } from "./dashboards.js";
 import { summarizeTelemetry } from "./telemetry-summary.js";
 import { BOARD_EVENT, BOARD_ROWS, buildBoard } from "./board.js";
+import { saveFullFeedback, listFeedback, feedbackPage } from "./feedback-store.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -35,7 +37,8 @@ function authorized(request, env) {
   const url = new URL(request.url);
   const token =
     request.headers.get("x-swipe-playtest") || url.searchParams.get("k") || "";
-  return Boolean(env.PLAYTEST_TOKEN) && token === env.PLAYTEST_TOKEN;
+  return (Boolean(env.PLAYTEST_TOKEN) && token === env.PLAYTEST_TOKEN) ||
+    (Boolean(env.FEEDBACK_ADMIN_TOKEN) && token === env.FEEDBACK_ADMIN_TOKEN);
 }
 
 function issueTitle(payload) {
@@ -372,7 +375,7 @@ export function feedbackProps(payload) {
 
 // Keeps a copy of a feedback Send in the events table, so the dashboard can read the
 // answers. Never stops the Send: a database hiccup only loses the copy.
-async function storeFeedback(env, payload) {
+async function storeFeedback(env, payload, feedbackId = null) {
   if (!env.TIER_DB) return;
   try {
     await ensureTelemetry(env);
@@ -391,7 +394,7 @@ async function storeFeedback(env, payload) {
         isTest ? 1 : 0,
         "feedback",
         0,
-        JSON.stringify(feedbackProps(payload))
+        JSON.stringify(feedbackId !== null ? { ...feedbackProps(payload), feedback_id: feedbackId } : feedbackProps(payload))
       )
       .run();
   } catch (e) {
@@ -453,12 +456,33 @@ async function openGithubIssue(payload, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors(request) });
     }
     const url = new URL(request.url);
     const view = url.searchParams.get("view") || "";
+    if (request.method === "GET" && url.pathname.startsWith("/dashboard/")) {
+      const name = url.pathname.slice("/dashboard/".length);
+      if (!Object.prototype.hasOwnProperty.call(DASHBOARDS, name)) return json({ error: "not found" }, 404, request);
+      const type = name.endsWith(".html") ? "text/html" : name.endsWith(".json") ? "application/json" : "application/javascript";
+      return new Response(DASHBOARDS[name], { headers: { "Content-Type": type + "; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+    }
+    if (request.method === "GET" && url.pathname === "/feedback") {
+      return feedbackPage();
+    }
+    // Full feedback can contain contact details. The game's shared token cannot read it.
+    if (request.method === "GET" && view === "feedback") {
+      const auth = request.headers.get("Authorization") || "";
+      if (!env.FEEDBACK_ADMIN_TOKEN || auth !== "Bearer " + env.FEEDBACK_ADMIN_TOKEN) {
+        return json({ error: "unauthorized" }, 401, request);
+      }
+      if (!env.TIER_DB) return json({ error: "no-d1" }, 500, request);
+      await ensureTelemetry(env);
+      const out = json(await listFeedback(env, url.searchParams.get("test") === "1"), 200, request);
+      out.headers.set("Cache-Control", "no-store");
+      return out;
+    }
     if (request.method === "GET" && view === "board") {
       if (!env.TIER_DB) return json({ error: "no-d1" }, 500, request);
       return json(await playtesterBoard(env), 200, request);
@@ -527,13 +551,60 @@ export default {
       return json(result, 200, request);
     }
 
-    await storeFeedback(env, payload);
-    if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) {
-      return json({ error: "server" }, 500, request);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return json({ error: "json" }, 400, request);
     }
-    const gh = await openGithubIssue(payload, env);
+    if (new TextEncoder().encode(JSON.stringify(payload)).length > 500000) {
+      return json({ error: "too large" }, 413, request);
+    }
+    let feedbackId = null;
+    if (env.TIER_DB) {
+      try {
+        feedbackId = await saveFullFeedback(env, payload);
+      } catch (e) {
+        console.error("feedback storage failed", String(e && e.message));
+      }
+    }
+    await storeFeedback(env, payload, feedbackId);
+    const isTest = payload.is_test === true || payload.is_test === 1 || payload.source === "editor";
+    if (feedbackId !== null && isTest) {
+      return json({ ok: true, feedback_id: feedbackId, stored: "database" }, 201, request);
+    }
+    const mirror = async () => {
+      let gh;
+      if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) {
+        gh = { error: "server" };
+      } else {
+        try {
+          gh = await openGithubIssue(payload, env);
+        } catch (e) {
+          gh = { error: "github", detail: clip(String(e && e.message), 200) };
+        }
+      }
+      if (feedbackId !== null) {
+        try {
+          await env.TIER_DB.prepare(
+            "UPDATE feedback_submissions SET github_issue = ?, github_error = ? WHERE id = ?"
+          ).bind(
+            gh.error ? null : gh.number,
+            gh.error ? String(gh.error + (gh.status ? " " + gh.status : "")) : null,
+            feedbackId
+          ).run();
+        } catch (e) {
+          // The full submission is already stored.
+        }
+      }
+      return gh;
+    };
+    if (feedbackId !== null) {
+      // The database already has the full submission. Do not make the player wait for GitHub.
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(mirror());
+      else await mirror();
+      return json({ ok: true, feedback_id: feedbackId, stored: "database" }, 201, request);
+    }
+    const gh = await mirror();
     if (gh.error) {
-      return json(gh, 502, request);
+      return json(gh, gh.error === "server" ? 500 : 502, request);
     }
     return json(gh, 201, request);
   },

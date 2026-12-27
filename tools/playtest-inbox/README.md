@@ -1,3 +1,21 @@
+# Current feedback storage (2026-12-27)
+
+Every survey, F2 note, right-click comment and victory claim is stored in full in the
+Cloudflare D1 table feedback_submissions. The player gets a successful Send once that
+record is saved, even if the optional GitHub Issue cannot be created. Test and editor
+submissions stay in D1 and do not open GitHub Issues.
+
+- Feedback: https://swipe-playtest-inbox.vaelequin.workers.dev/feedback
+  (requires the private FEEDBACK_ADMIN_TOKEN Worker secret; the game's shared token cannot read it)
+- Player stats: https://swipe-playtest-inbox.vaelequin.workers.dev/dashboard/telemetry.html
+- Rankings: https://swipe-playtest-inbox.vaelequin.workers.dev/dashboard/tier-lists.html
+- Player board: https://swipe-playtest-inbox.vaelequin.workers.dev/dashboard/board.html
+
+After changing a dashboard in playtest/, run node tools/playtest-inbox/build-dashboards.js
+and deploy the Worker.
+
+The original GitHub setup below is optional mirroring.
+
 # Playtest inbox setup (click this, then that)
 
 Friends hit **Send** in the playtest build. A tiny Cloudflare page then opens a GitHub Issue on `Nathan-Elequin/swipe` so Cursor can read it.
