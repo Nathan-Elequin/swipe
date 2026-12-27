@@ -44,6 +44,10 @@ func _build_special() -> void:
 	_ensure_board_dais()
 	_ensure_depth_layers()
 	_add_cabin_dust()
+	## Cabin slice 3: the doorway back carries its name.
+	var back_plaque: Control = _add_plaque("BackDoor", "cabin.hot.back_main", 88.0, 464.0)
+	if back_plaque != null:
+		back_plaque.z_index = 9
 	## Placeholder host name Package A looks for; B attaches the real board.
 	if get_node_or_null("TrophyBoard") == null:
 		var marker := Label.new()

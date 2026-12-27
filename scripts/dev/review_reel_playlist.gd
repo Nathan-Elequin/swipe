@@ -5,7 +5,7 @@ extends RefCounted
 ##   id      short name, printed by the selftest
 ##   title   plain title on the caption bar
 ##   look    one or two plain sentences: what to look at, hover or click
-##   scene   "fight" | "rest" | "will_hall" | "credits_hall"
+##   scene   "fight" | "rest" | "will_hall" | "cabin" | "credits_hall"
 ##   after   steps run once, right after the scene is staged
 ##   replay  steps run when R is pressed
 ##   auto    true = also run `replay` on arrival
@@ -16,6 +16,8 @@ extends RefCounted
 ##   endless_floor, endless_best, goal_ring,
 ##   item_fields {item id: {field: value}}  (a value "@uid:<item id>" becomes that item's uid)
 ## scene "rest": areas (names in order), here (index of the area just cleared), items
+## scene "cabin": room = "main" (Front Room) | "hall" | "study" | "workshop" | "loft" |
+##   "designed_with" (the Workshop, then the walk in through its Designed with Friends door)
 ##
 ## Steps ({"do": ...}):
 ##   use_item {id}            click the item for real; the first choice / first legal target is taken
@@ -30,6 +32,8 @@ extends RefCounted
 ##   sign_cycle               the hanging sign shows the next area (rest scene)
 ##   will_burst {id, pts}     Grandpa's Will bar: +pts launch, rising ticks, impact
 ##   hover_credit {id}        show that card in the credits hall as if hovered
+##   hover_spot {id}          hover a thing in the cabin room on screen (scene "cabin"):
+##                            a hotspot name such as "Hatch", or "ReturnDoor" inside the hall
 ##   wait {sec}, refresh
 
 const AREAS := ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"]
@@ -223,6 +227,62 @@ const STOPS := [
 		"expect_credit": {"id": "fungal_colony", "plaque": "by Logan"},
 		"replay": [
 			{"do": "hover_credit", "id": "fungal_colony"},
+		],
+		"restage": false,
+	},
+	## --- Cabin Overhaul ---
+	{
+		"id": "cabin_front_room",
+		"title": "Cabin: Front Room",
+		"look": "The hearth glow breathes, dust drifts in the firelight and the firefly jar glows on the radio. The Will ledger stands by the fire. Both doors carry a name plaque under a swaying sign. R hovers the ledger.",
+		"scene": "cabin",
+		"room": "main",
+		"replay": [
+			{"do": "hover_spot", "id": "WillLedger"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_will_hall",
+		"title": "Cabin: Will Hall",
+		"look": "The Will Hall: the board with its count, the page dots, and Nib standing clear of the frame. The doorway back has a name plaque. R hovers the doorway: its label sits clear of the plaque.",
+		"scene": "cabin",
+		"room": "hall",
+		"replay": [
+			{"do": "hover_spot", "id": "BackDoor"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_workshop_doorway",
+		"title": "Cabin: Workshop Doorway",
+		"look": "The Designed with Friends sign hangs just under the pegboard, clear of it, over the lit door. The lamp sways; sawdust and a few sparks drift over the bench. R hovers the door: the label stays off the sign.",
+		"scene": "cabin",
+		"room": "workshop",
+		"replay": [
+			{"do": "hover_spot", "id": "CodesignerDoor"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_designed_with",
+		"title": "Cabin: Designed with Friends Walk-in",
+		"look": "From the Workshop the view walks in through the door and the candlelit hall comes up: rug, bench, plinths. R hovers the doorway on the left wall: its label sits above the sign, not on it.",
+		"scene": "cabin",
+		"room": "designed_with",
+		"replay": [
+			{"do": "hover_spot", "id": "ReturnDoor"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_loft",
+		"title": "Cabin: Loft",
+		"look": "Motes fall through the moonlight, the candle smokes, the cat breathes in its basket. Bottom left: the floor hatch glows inside a brass rim under a Workshop plaque with an arrow down. R hovers the hatch.",
+		"scene": "cabin",
+		"room": "loft",
+		"replay": [
+			{"do": "hover_spot", "id": "Hatch"},
 		],
 		"restage": false,
 	},

@@ -1203,7 +1203,11 @@ func _build_return_door() -> void:
 	_return_door.mouse_entered.connect(func() -> void:
 		_door_hover = true
 		_return_door.queue_redraw()
-		if _cabin_can("show_hover_tag"):
+		## Cabin slice 3: the label sits clear of the sign over the doorway.
+		var door_sign: Control = _return_door.get_node_or_null("DoorSign") as Control
+		if door_sign != null and _cabin_can("show_hover_tag_clear"):
+			cabin.show_hover_tag_clear("", _return_door, [door_sign], {}, door_hint())
+		elif _cabin_can("show_hover_tag"):
 			cabin.show_hover_tag("", _return_door, {}, door_hint())
 	)
 	_return_door.mouse_exited.connect(func() -> void:

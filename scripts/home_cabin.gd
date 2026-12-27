@@ -6349,6 +6349,7 @@ func _refresh_trophy_after_cheat() -> void:
 
 
 func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: String = "") -> void:
+	_hover_avoid = []
 	var t: String = KIT.fill_text(key, vars) if vars.size() > 0 else KIT.copy_text(key)
 	if t == "":
 		t = fallback
@@ -6361,6 +6362,68 @@ func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: 
 		## FitLabelBox grows a frame later — re-seat so Study tops don't clip.
 		_place_hover_tag_above.call_deferred(hit)
 	_hover_tag.visible = true
+
+
+## Cabin slice 3: the same label, kept off the signs and plaques in `avoid` (Controls),
+## so hovering a door never covers the words on that door's own sign.
+var _hover_avoid: Array = []
+
+
+func show_hover_tag_clear(key: String, hit: Control, avoid: Array, vars: Dictionary = {}, fallback: String = "") -> void:
+	show_hover_tag(key, hit, vars, fallback)
+	if hit == null or not _hover_tag.visible:
+		return
+	_hover_avoid = avoid
+	_hover_tag_dodge(hit)
+	## The label takes a frame to grow to its text; dodge again once it has.
+	_hover_tag_dodge.call_deferred(hit)
+
+
+func _hover_tag_dodge(hit: Control) -> void:
+	if hit == null or not is_instance_valid(hit) or _hover_tag == null or not _hover_tag.visible:
+		return
+	var rects: Array[Rect2] = []
+	for c in _hover_avoid:
+		if c is Control and is_instance_valid(c) and (c as Control).is_visible_in_tree():
+			rects.append((c as Control).get_global_rect().grow(6.0))
+	if rects.is_empty():
+		return
+	var r: Rect2 = hit.get_global_rect()
+	var sz: Vector2 = _hover_tag.size
+	var view: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(KIT.ROOM_W, KIT.ROOM_H)
+	var gap: float = 4.0 * PX
+	var top: float = r.position.y
+	for a in rects:
+		top = minf(top, a.position.y)
+	## Where it already is, then above the sign, beside the door, and last below it.
+	var tries: Array[Vector2] = [
+		_hover_tag.global_position,
+		Vector2(r.position.x, top - gap - sz.y),
+		Vector2(r.end.x + gap, r.position.y),
+		Vector2(r.position.x - gap - sz.x, r.position.y),
+		Vector2(r.position.x, r.end.y + gap),
+	]
+	for want in tries:
+		var p := Vector2(
+			clampf(want.x, 16.0, maxf(16.0, view.x - sz.x - 16.0)),
+			clampf(want.y, 16.0, maxf(16.0, view.y - sz.y - 16.0))
+		)
+		var box := Rect2(p, sz)
+		var clear := true
+		for a in rects:
+			if box.intersects(a):
+				clear = false
+				break
+		if clear:
+			_hover_tag.global_position = p
+			return
+
+
+## The hover label as a box on screen (empty when hidden). For selftests.
+func hover_tag_rect() -> Rect2:
+	if _hover_tag == null or not _hover_tag.visible:
+		return Rect2()
+	return _hover_tag.get_global_rect()
 
 
 ## Seat a hover tag just above `hit`, clamped on-screen (Study portrait / lockbox).
@@ -6808,7 +6871,17 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 
 
 func _on_spot_hover(n: String, key: String, hit: Control) -> void:
-	show_hover_tag(key, hit, {}, str(KEEPSAKE_NAMES.get(n, "")))
+	## Cabin slice 3: a door's label stays off that door's own sign and name plaque.
+	var avoid: Array = []
+	var p: Node = hit
+	while p != null and not (p is CabinRoom):
+		p = p.get_parent()
+	if p != null:
+		avoid = (p as CabinRoom).signs_for(n)
+	if avoid.is_empty():
+		show_hover_tag(key, hit, {}, str(KEEPSAKE_NAMES.get(n, "")))
+	else:
+		show_hover_tag_clear(key, hit, avoid, {}, str(KEEPSAKE_NAMES.get(n, "")))
 
 
 func _on_spot_unhover(_n: String) -> void:
