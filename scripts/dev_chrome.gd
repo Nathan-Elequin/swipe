@@ -9,11 +9,11 @@ static var _listeners: Array = []
 
 
 static func on() -> bool:
-	return enabled
+	return enabled and ReleaseConfig.developer_commands()
 
 
 static func set_enabled(want: bool) -> void:
-	var next: bool = bool(want)
+	var next: bool = bool(want) and ReleaseConfig.developer_commands()
 	if enabled == next:
 		return
 	enabled = next
@@ -21,6 +21,8 @@ static func set_enabled(want: bool) -> void:
 
 
 static func toggle() -> bool:
+	if not ReleaseConfig.developer_commands():
+		return false
 	enabled = not enabled
 	_notify()
 	return enabled

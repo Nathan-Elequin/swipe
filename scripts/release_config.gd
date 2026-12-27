@@ -26,6 +26,12 @@ static func is_release() -> bool:
 	return not OS.has_feature("playtest") and not OS.has_feature("editor")
 
 
+## Developer commands remain available locally (F5), never in public web builds.
+## Player-facing playtest feedback uses its own switches.
+static func developer_commands() -> bool:
+	return not OS.has_feature("web")
+
+
 static func playtest_chrome() -> bool:
 	return not is_release()
 
