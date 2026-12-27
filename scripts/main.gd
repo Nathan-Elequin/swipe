@@ -27817,7 +27817,13 @@ var _ouroboros_popping: bool = false
 var _ouroboros_discard_hooks: int = 0
 
 
+func _item_is_grandpas_lantern(it: Dictionary) -> bool:
+	var id: String = str(it.get("card_id", ""))
+	return id == "tithe_lantern" or id == "grandpas_lantern"
+
 func _item_is_infinite(it: Dictionary) -> bool:
+	if _item_is_grandpas_lantern(it):
+		return false
 	return bool(it.get("infinite", false)) and int(it.get("infinite_band_uid", -1)) >= 0
 
 
@@ -27839,6 +27845,9 @@ func _ouroboros_is_playable_target(it: Dictionary) -> bool:
 	if bool(it.get("spent", false)):
 		return false
 	if str(it.get("card_id", "")) == "ouroboros_band":
+		return false
+	## Grandpa's Lantern can never become Infinite (Nathan 2026-12-27).
+	if _item_is_grandpas_lantern(it):
 		return false
 	if _item_stoned(it):
 		return false
@@ -27981,6 +27990,8 @@ func _leave_after_item_use(it: Dictionary, keep: bool) -> void:
 
 
 func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
+	if _item_is_grandpas_lantern(src):
+		return
 	## Stateful unused copy that inherits Infinite + parent Band UID (Sai face, Homunculus, etc.).
 	if src.is_empty() or not bool(src.get("infinite", false)):
 		return
@@ -28026,6 +28037,7 @@ var _ouroboros_watch_queued: bool = false
 ## Band still in a full hand if nothing called the check. Watch the hand itself so the
 ## Band discards itself whenever the inventory is full, however it got there.
 func _ouroboros_watch_full_hand() -> void:
+	_ouroboros_clear_lantern_infinite()
 	if _ouroboros_watch_queued or _ouroboros_popping:
 		return
 	if hotbar.size() < HAND_LIMIT:
@@ -28041,6 +28053,15 @@ func _ouroboros_watch_full_hand() -> void:
 		return
 	_ouroboros_watch_queued = true
 	call_deferred("_ouroboros_watch_run")
+
+## A saved hand may still carry an Infinite mark on Grandpa's Lantern. Clear it.
+func _ouroboros_clear_lantern_infinite() -> void:
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY or not _item_is_grandpas_lantern(it):
+			continue
+		if bool(it.get("infinite", false)) or int(it.get("infinite_band_uid", -1)) >= 0:
+			it["infinite"] = false
+			it["infinite_band_uid"] = -1
 
 func _ouroboros_watch_run() -> void:
 	_ouroboros_watch_queued = false
