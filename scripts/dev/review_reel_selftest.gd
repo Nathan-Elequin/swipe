@@ -107,7 +107,7 @@ func _run() -> void:
 
 	## --- F9 turns it on ---
 	var total: int = PLAYLIST.STOPS.size()
-	_check("the playlist has 22 stops", total == 22, "n=%d" % total)
+	_check("the playlist has 23 stops", total == 23, "n=%d" % total)
 	_editor_suspend_guard()
 	_check("off before F9", not reel.active and not reel.visible)
 	_key(KEY_F9)
@@ -142,6 +142,8 @@ func _run() -> void:
 			why = "the reel is on stop %d" % (int(reel.index) + 1)
 		if why == "":
 			why = _staged_check(id)
+		if why == "" and str(stop.get("scene", "")) != "biome_splash" and _splash_left_up():
+			why = "the area splash of an earlier stop is still up, covering the screen and taking clicks"
 		if why == "" and str(stop.get("scene", "")) == "fight":
 			why = _hotbar_clear_check()
 		if why == "":
@@ -502,8 +504,52 @@ func _unlock_reveal_check(flipped: int) -> String:
 	return ""
 
 
+## Wave 3 batch 5: the Biome Entry Splash stop. Six monsters of the named set, pure black,
+## looking left, feet on Sprout's ground; and the reel never moved the mouse to show it.
+func _splash_check(set_i: int) -> String:
+	var splash = reel.splash_node()
+	if splash == null or not splash.visible or not splash.is_inside_tree():
+		return "the area splash is not up"
+	var stop: Dictionary = {}
+	for st in PLAYLIST.STOPS:
+		if str(st.get("id", "")) == "biome_entry_splash":
+			stop = st
+	var sets: Array = stop.get("sets", [])
+	var want: Array = sets[set_i % sets.size()].get("monsters", [])
+	if Array(splash.splash_monster_ids()) != want:
+		return "the splash shows %s, not %s" % [str(splash.splash_monster_ids()), str(want)]
+	if str(splash._biome_id) != str(sets[set_i % sets.size()].get("biome", "")):
+		return "the splash is for area %s" % str(splash._biome_id)
+	if not splash.monsters_fully_black():
+		return "a monster is not a pure black shape"
+	if not splash.monsters_face_left():
+		return "a monster does not look left"
+	var ground: float = splash.ground_y()
+	for i in splash.monster_count():
+		var r: Rect2 = splash.monster_visible_rect(i)
+		if absf(r.end.y - ground) > 0.51:
+			return "monster %d does not stand on Sprout's ground" % i
+		if r.position.x < splash.sprout_visible_rect().end.x or r.end.x > 1680.0:
+			return "monster %d is off screen or behind Sprout" % i
+	if str(splash.narration_text()) == "":
+		return "the splash has no words"
+	return ""
+
+
+## A splash the reel forgot to take down: full screen, on top, and it takes every click.
+func _splash_left_up() -> bool:
+	if reel.splash_node() != null:
+		return true
+	for c in main.get_children():
+		if c.has_method("splash_monster_ids") and not c.is_queued_for_deletion():
+			return true
+	return false
+
+
 func _staged_check(id: String) -> String:
 	match id:
+		"biome_entry_splash":
+			return _splash_check(0)
 		"unlock_reveal_summon":
 			return _unlock_reveal_check(0)
 		"unlock_reveal_item":
@@ -730,6 +776,9 @@ func _rest_wall_soup(i: int) -> String:
 
 func _replayed_check(id: String) -> String:
 	match id:
+		"biome_entry_splash":
+			## R: the next area and its six monsters.
+			return _splash_check(1)
 		"rest_area_wall":
 			## First R: the mouse rests on the Dragon and its pop-up stays up.
 			if main.fly_tip == null or not main.fly_tip.visible:
@@ -912,7 +961,7 @@ func _bar_checks() -> void:
 	var title: Label = bar.find_child("Title", true, false) as Label
 	var legend: Label = bar.find_child("Legend", true, false) as Label
 	var look: Label = bar.find_child("Look", true, false) as Label
-	_check("the bar reads Stop 1 / 22", title != null and title.text.begins_with("Stop 1 / 22 — "), title.text if title != null else "")
+	_check("the bar reads Stop 1 / 23", title != null and title.text.begins_with("Stop 1 / 23 — "), title.text if title != null else "")
 	_check("the bar has the key legend", legend != null and legend.text.find("Space / → Next") >= 0 and legend.text.find("← Prev") >= 0 \
 		and legend.text.find("Prev") >= 0 and legend.text.find("R Replay FX") >= 0 and legend.text.find("T Move Bar") >= 0 and legend.text.find("Esc Exit") >= 0)
 	_check("the bar says what to look at", look != null and look.text.length() > 20)

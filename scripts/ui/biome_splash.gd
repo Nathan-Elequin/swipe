@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Biome-enter story splash. Layout locked in design/biome-enter-splash/SCREEN-biome-enter-splash.md.
 ## Visual Picker 2026-12-24: Option A framed biome banner + Option B twist —
 ## Sprout left stares down the 6 seeded starting-wheel monsters across the vista.
+## Wave 3 batch 5: those six are black shapes standing on his ground line, in random
+## places, all looking left at him (see MONSTER_* and SPLASH_FACES below).
 ## All player words come from PLAYER_COPY keys. Never invent copy. Never show Tier.
 
 signal dismissed
@@ -37,17 +39,43 @@ const SPROUT_POS := Vector2(180.0, 432.0)
 const SPROUT_SIZE := Vector2(320.0, 320.0)
 const SPROUT_SHADOW_POS := Vector2(304.0, 744.0)
 const SPROUT_SHADOW_SIZE := Vector2(144.0, 16.0)
-## Foot anchors for the 6 seeded starting-wheel monsters (natural landscape spacing).
-const MONSTER_FEET := [
-	Vector2(700.0, 640.0),
-	Vector2(860.0, 600.0),
-	Vector2(1020.0, 660.0),
-	Vector2(1180.0, 590.0),
-	Vector2(1340.0, 650.0),
-	Vector2(1500.0, 610.0),
-]
-const MONSTER_DISPLAY := Vector2(168.0, 168.0)
+## Wave 3 batch 5 (#36): the six monsters of the wheel ahead stand as black shapes on
+## Sprout's own ground line, in a random order with random gaps, all looking at him.
+const MONSTER_SEATS := 6
+## The strip of ground the monsters share: from a step clear of Sprout to the right edge.
+const MONSTER_BAND_X1 := 1636.0
+const SPROUT_GAP := 56.0
+## What one monster may take up, measured on the pixels you can see (not the texture).
+const MONSTER_MAX_W := 172.0
+const MONSTER_MAX_H := 204.0
+const MONSTER_MAX_SCALE := 4.0
+const MONSTER_MIN_GAP := 10.0
+## Sprout's feet when his picture cannot be measured (frame 0: row 61 of 64, drawn 5x).
+const GROUND_FALLBACK_Y := 737.0
+## A pixel this solid or more is part of the shape; anything fainter is not drawn at all.
+const ALPHA_CUT := 0.1
+## A low band of pale mist behind the row, so a black shape still reads on dark art
+## (Shadow Abyss, and the darkened corners of every area). The shapes stay pure black.
+const MIST_RISE := 250.0
+const MIST_SINK := 90.0
+const MIST_ALPHA := 0.34
 const MONSTER_IDLE_FPS := 5.0
+## Over the art, Sprout and the ambient kit (absolute z -7..9); under the chrome (CHROME_Z).
+const MONSTER_Z := 12
+## Which way each monster's picture looks, where the art table (DUNGEON_ART.MONSTER_FACES,
+## which the fight uses and this screen must not change) says otherwise. Audited by eye
+## for this screen, 2026-12-27. L = drawn looking left, R = drawn looking right.
+const SPLASH_FACES := {
+	"mouse": "L",
+	"poison_frog": "L",
+	"eel": "L",
+	"barkeep": "L",
+	"bodyguard": "L",
+	"phoenix": "L",
+	"zombie": "R",
+	"snitch": "R",
+}
+const SILHOUETTE_SHADER := "shader_type canvas_item;\nvoid fragment() {\n\tfloat a = texture(TEXTURE, UV).a;\n\tCOLOR = vec4(0.0, 0.0, 0.0, step(%s, a));\n}\n"
 const LEAF_PATH := "res://assets/ui/biome_splash/cue_leaf_placeholder.png"
 const LEAF_FINAL := "res://assets/ui/biome_splash/cue_leaf.png"
 ## Campaign tip biomes that always get a splash (narration may be blank).
@@ -109,6 +137,13 @@ var _sprout_side_t: float = 0.0
 ## Visual Picker: seeded starting-wheel monsters across the landscape (facing Sprout).
 var _monster_host: Control
 var _monster_sprites: Array = [] ## AnimatedSprite2D
+## The dice for where the monsters stand. Its own generator: the game's dice are never rolled.
+var _mist: TextureRect
+var _layout_seed: int = 0
+var _layout_seed_picked: bool = false
+static var _silhouette_mat: ShaderMaterial = null
+## Texture -> Rect2i of the pixels you can see. Read once per picture.
+static var _visible_px_cache: Dictionary = {}
 var _dungeon_art = null
 var _sprout_shadow: ColorRect
 
@@ -157,12 +192,210 @@ func monsters_face_left() -> bool:
 	for spr in _monster_sprites:
 		if spr == null or not is_instance_valid(spr):
 			continue
-		## Right-facing art is flipped; left-facing art stays unflipped. Both read as facing left.
+		## Right-facing art is flipped; left-facing and front-facing art is not.
 		if spr is AnimatedSprite2D:
-			var want_flip: bool = bool(spr.get_meta("want_flip_h", spr.flip_h))
-			if spr.flip_h != want_flip:
+			if spr.flip_h != splash_flip_h(str(spr.get_meta("monster_id", ""))):
 				return false
 	return _monster_sprites.size() > 0
+
+
+## L, R or F (front-facing or symmetric): the way this monster's picture looks as drawn.
+static func splash_face(monster_id: String) -> String:
+	var id := monster_id.strip_edges()
+	var face := str(SPLASH_FACES.get(id, DUNGEON_ART.MONSTER_FACES.get(id, "F")))
+	return face if face == "L" or face == "R" else "F"
+
+
+## True when the picture must be mirrored here so the monster looks left, at Sprout.
+static func splash_flip_h(monster_id: String) -> bool:
+	return splash_face(monster_id) == "R"
+
+
+## One shared material: every pixel of the picture that can be seen is drawn pure black,
+## whatever the frame, and nothing fainter than ALPHA_CUT is drawn at all.
+static func silhouette_material() -> ShaderMaterial:
+	if _silhouette_mat == null:
+		var sh := Shader.new()
+		sh.code = SILHOUETTE_SHADER % str(ALPHA_CUT)
+		_silhouette_mat = ShaderMaterial.new()
+		_silhouette_mat.shader = sh
+	return _silhouette_mat
+
+
+## What the silhouette material makes of one pixel of the art (the shader, in GDScript).
+static func silhouette_pixel(src: Color) -> Color:
+	return Color(0.0, 0.0, 0.0, 1.0 if src.a >= ALPHA_CUT else 0.0)
+
+
+## True when every monster on screen is drawn through the black-shape material.
+func monsters_fully_black() -> bool:
+	for spr in _monster_sprites:
+		if spr == null or not is_instance_valid(spr):
+			continue
+		var ci := spr as CanvasItem
+		if ci.material != silhouette_material() or ci.modulate != Color.BLACK or ci.self_modulate != Color.WHITE:
+			return false
+	return _monster_sprites.size() > 0
+
+
+## The pixels of a picture that can be seen (alpha at or over ALPHA_CUT), in its own pixels.
+## The whole picture when it cannot be read.
+static func visible_px(tex: Texture2D) -> Rect2i:
+	if tex == null:
+		return Rect2i()
+	if _visible_px_cache.has(tex):
+		return _visible_px_cache[tex]
+	var full := Rect2i(Vector2i.ZERO, Vector2i(tex.get_size()))
+	var out := full
+	var img: Image = tex.get_image()
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img.decompress()
+		var w: int = img.get_width()
+		var h: int = img.get_height()
+		var x0: int = w
+		var y0: int = h
+		var x1: int = -1
+		var y1: int = -1
+		for y in h:
+			for x in w:
+				if img.get_pixel(x, y).a >= ALPHA_CUT:
+					x0 = mini(x0, x)
+					y0 = mini(y0, y)
+					x1 = maxi(x1, x)
+					y1 = maxi(y1, y)
+		if x1 >= x0 and y1 >= y0:
+			out = Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+	_visible_px_cache[tex] = out
+	return out
+
+
+## True when the picture has no outline of its own: what can be seen of it is one solid
+## rectangle (nearly every pixel inside its bounds is drawn).
+static func is_plain_box(tex: Texture2D) -> bool:
+	if tex == null:
+		return false
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return false
+	if img.is_compressed():
+		img.decompress()
+	var px: Rect2i = visible_px(tex)
+	if px.size.x < 1 or px.size.y < 1:
+		return false
+	var solid := 0
+	for y in range(px.position.y, px.end.y):
+		for x in range(px.position.x, px.end.x):
+			if img.get_pixel(x, y).a >= ALPHA_CUT:
+				solid += 1
+	return float(solid) >= 0.97 * float(px.size.x * px.size.y)
+
+
+## The y of the ground: the lowest pixel of Sprout that can be seen, over all his frames.
+func ground_y() -> float:
+	var r: Rect2 = sprout_visible_rect()
+	return r.end.y if r.size.y > 0.0 else GROUND_FALLBACK_Y
+
+
+## Sprout as he is seen on screen (his picture has clear space around him).
+func sprout_visible_rect() -> Rect2:
+	if _sprout == null or not is_instance_valid(_sprout):
+		return Rect2()
+	var texes: Array = _sprout_side_frames.duplicate()
+	if texes.is_empty() and _sprout.texture != null:
+		texes = [_sprout.texture]
+	var out := Rect2()
+	for t in texes:
+		var tex := t as Texture2D
+		if tex == null:
+			continue
+		var size: Vector2 = tex.get_size()
+		if size.x < 1.0 or size.y < 1.0:
+			continue
+		## STRETCH_KEEP_ASPECT_CENTERED inside the TextureRect.
+		var k: float = minf(_sprout.size.x / size.x, _sprout.size.y / size.y)
+		var origin: Vector2 = _sprout.position + (_sprout.size - size * k) * 0.5
+		var px: Rect2i = visible_px(tex)
+		var r := Rect2(origin + Vector2(px.position) * k, Vector2(px.size) * k)
+		out = r if out.size == Vector2.ZERO else out.merge(r)
+	return out
+
+
+## Monster i as it is seen on screen: every frame of its idle together, mirror included.
+func monster_visible_rect(i: int) -> Rect2:
+	if i < 0 or i >= _monster_sprites.size():
+		return Rect2()
+	var spr := _monster_sprites[i] as AnimatedSprite2D
+	if spr == null or not is_instance_valid(spr):
+		return Rect2()
+	var rel: Rect2 = spr.get_meta("visible_rel", Rect2())
+	if spr.flip_h:
+		rel = Rect2(Vector2(-rel.end.x, rel.position.y), rel.size)
+	return Rect2(spr.position + rel.position * spr.scale.x, rel.size * spr.scale.x)
+
+
+func monster_count() -> int:
+	return _monster_sprites.size()
+
+
+func layout_seed() -> int:
+	return _layout_seed
+
+
+## Stand the same monsters somewhere else. No seed (or a negative one) rolls a fresh one.
+func reshuffle(new_seed: int = -1) -> void:
+	_layout_seed = new_seed if new_seed >= 0 else _fresh_layout_seed()
+	_layout_seed_picked = true
+	_layout_monsters()
+
+
+func _fresh_layout_seed() -> int:
+	## A generator of its own: the game's shared dice (and main.gd's) are not touched.
+	var dice := RandomNumberGenerator.new()
+	dice.randomize()
+	return int(dice.randi() & 0x7fffffff)
+
+
+## Left edges for shapes of these widths, in a shuffled order with random gaps, inside
+## x0..x1 and never closer than min_gap. Returns {"lefts": [x per shape], "shrink": k}:
+## k < 1 when they cannot all fit and every shape must be drawn that much smaller.
+static func layout_lefts(widths: Array, x0: float, x1: float, min_gap: float, layout_seed_n: int) -> Dictionary:
+	var n: int = widths.size()
+	var lefts: Array = []
+	lefts.resize(n)
+	if n == 0:
+		return {"lefts": lefts, "shrink": 1.0}
+	var dice := RandomNumberGenerator.new()
+	dice.seed = layout_seed_n
+	var total := 0.0
+	for w in widths:
+		total += float(w)
+	var room: float = maxf(1.0, x1 - x0)
+	var gaps_min: float = min_gap * float(n - 1)
+	var shrink := 1.0
+	if total + gaps_min > room:
+		shrink = maxf(0.1, (room - gaps_min) / maxf(1.0, total))
+	var spare: float = maxf(0.0, room - gaps_min - total * shrink)
+	var order: Array = range(n)
+	for i in range(n - 1, 0, -1):
+		var j: int = dice.randi_range(0, i)
+		var tmp = order[i]
+		order[i] = order[j]
+		order[j] = tmp
+	## n + 1 gaps share the spare room in random parts (one before, one after, n - 1 between).
+	var parts: Array = []
+	var parts_sum := 0.0
+	for i in n + 1:
+		var part: float = 0.2 + dice.randf()
+		parts.append(part)
+		parts_sum += part
+	var x: float = x0
+	for k in n:
+		x += spare * float(parts[k]) / parts_sum
+		var idx: int = int(order[k])
+		lefts[idx] = x
+		x += float(widths[idx]) * shrink + min_gap
+	return {"lefts": lefts, "shrink": shrink}
 
 
 func monsters_idle_playing() -> bool:
@@ -199,6 +432,8 @@ func play_in(biome_id: String, ctx: Dictionary) -> void:
 	_play_in_finished = false
 	_page_index = 0
 	_page_swap_busy = false
+	## A new arrival stands the monsters afresh.
+	_layout_seed_picked = false
 	_build()
 	if _hold_skip != null:
 		_hold_skip.arm()
@@ -714,6 +949,16 @@ func _build() -> void:
 	fade.texture = _make_bottom_fade()
 	_root.add_child(fade)
 
+	## Ground mist: over the art, its dark corners and Sprout's shadow, behind Sprout and the monsters.
+	_mist = TextureRect.new()
+	_mist.name = "GroundMist"
+	_mist.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_mist.stretch_mode = TextureRect.STRETCH_SCALE
+	_mist.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mist.z_as_relative = false
+	_mist.z_index = -17
+	_mist.visible = false
+
 	_sprout_shadow = ColorRect.new()
 	_sprout_shadow.name = "SproutShadow"
 	_sprout_shadow.color = Color(0x12 / 255.0, 0x26 / 255.0, 0x1b / 255.0, 0.6)
@@ -723,6 +968,8 @@ func _build() -> void:
 	_sprout_shadow.z_as_relative = false
 	_sprout_shadow.z_index = -17
 	_root.add_child(_sprout_shadow)
+	## Same depth as the shadow and added after it: the mist drifts over the shadow.
+	_root.add_child(_mist)
 
 	_sprout = TextureRect.new()
 	_sprout.name = "Sprout"
@@ -751,15 +998,21 @@ func _build() -> void:
 	elif ResourceLoader.exists(SPROUT_PATH):
 		_sprout.texture = load(SPROUT_PATH)
 	_root.add_child(_sprout)
+	## His shadow lies under the feet you can see, on the ground line the monsters share.
+	var seen: Rect2 = sprout_visible_rect()
+	if seen.size.x > 0.0:
+		_sprout_shadow.position = Vector2(seen.get_center().x - SPROUT_SHADOW_SIZE.x * 0.5, seen.end.y - SPROUT_SHADOW_SIZE.y * 0.5)
 
 	## Seeded starting-wheel monsters across the landscape (behind chrome, over art).
+	## Above the shared ambient kit too (its haze and motes reach z 9): a haze drawn over
+	## a black shape would tint it, and these must stay pure black.
 	_monster_host = Control.new()
 	_monster_host.name = "MonsterVista"
 	_monster_host.position = Vector2.ZERO
 	_monster_host.size = Vector2(DESIGN.x, ART_H)
 	_monster_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_monster_host.z_as_relative = false
-	_monster_host.z_index = -15
+	_monster_host.z_index = MONSTER_Z
 	_root.add_child(_monster_host)
 
 	## Shared BiomeAmbient reparents here: in front of art/sprout, behind chrome.
@@ -1048,10 +1301,13 @@ func _chrome_label(plate: bool) -> Label:
 	return lab
 
 
-## Place the actual 6 seeded starting-wheel monsters across the landscape.
+## The six monsters of the wheel ahead, as black shapes on Sprout's ground line.
+## Which monsters, and their order in splash_monster_ids(), is exactly what was handed in.
 ## Portal/shortcut overrides keep the art plate alone (no wheel roster).
 func _rebuild_monster_vista() -> void:
 	_clear_monster_vista()
+	if _mist != null and is_instance_valid(_mist):
+		_mist.visible = false
 	if _monster_host == null or not is_instance_valid(_monster_host):
 		return
 	## Portal / shortcut splash art is a different plate — leave the vista empty.
@@ -1067,18 +1323,57 @@ func _rebuild_monster_vista() -> void:
 			if mid != "":
 				ids.append(mid)
 	## Cap at six seats (starting wheel size).
-	while ids.size() > MONSTER_FEET.size():
+	while ids.size() > MONSTER_SEATS:
 		ids.pop_back()
 	if ids.is_empty():
 		return
 	var art = _ensure_dungeon_art()
 	for i in ids.size():
-		var mid: String = str(ids[i])
-		var foot: Vector2 = MONSTER_FEET[i] if i < MONSTER_FEET.size() else MONSTER_FEET[MONSTER_FEET.size() - 1]
-		var spr := _make_monster_sprite(mid, foot, art)
+		var spr := _make_monster_sprite(str(ids[i]), art)
 		if spr != null:
 			_monster_host.add_child(spr)
 			_monster_sprites.append(spr)
+	var fixed: Variant = _ctx.get("layout_seed", null)
+	if typeof(fixed) == TYPE_INT or typeof(fixed) == TYPE_FLOAT:
+		_layout_seed = int(fixed)
+		_layout_seed_picked = true
+	elif not _layout_seed_picked:
+		_layout_seed = _fresh_layout_seed()
+		_layout_seed_picked = true
+	_layout_monsters()
+
+
+## Stand every monster on the ground line: random order, random gaps, feet level with
+## Sprout's, clear of him and of each other, inside the screen.
+func _layout_monsters() -> void:
+	var n: int = _monster_sprites.size()
+	if n == 0:
+		return
+	var sprout_r: Rect2 = sprout_visible_rect()
+	var x0: float = (sprout_r.end.x if sprout_r.size.x > 0.0 else SPROUT_POS.x + SPROUT_SIZE.x) + SPROUT_GAP
+	var ground: float = ground_y()
+	if _mist != null and is_instance_valid(_mist):
+		_mist.texture = _make_mist()
+		_mist.position = Vector2(0.0, ground - MIST_RISE)
+		_mist.size = Vector2(DESIGN.x, MIST_RISE + MIST_SINK)
+		_mist.visible = true
+	var widths: Array = []
+	for spr in _monster_sprites:
+		var rel: Rect2 = spr.get_meta("visible_rel", Rect2())
+		var k: float = float(spr.get_meta("fit_scale", 1.0))
+		spr.scale = Vector2(k, k)
+		widths.append(rel.size.x * k)
+	var plan: Dictionary = layout_lefts(widths, x0, MONSTER_BAND_X1, MONSTER_MIN_GAP, _layout_seed)
+	var shrink: float = float(plan["shrink"])
+	for i in n:
+		var spr := _monster_sprites[i] as AnimatedSprite2D
+		var rel: Rect2 = spr.get_meta("visible_rel", Rect2())
+		if spr.flip_h:
+			rel = Rect2(Vector2(-rel.end.x, rel.position.y), rel.size)
+		var k: float = float(spr.get_meta("fit_scale", 1.0)) * shrink
+		spr.scale = Vector2(k, k)
+		## Left edge of what you can see on its mark; lowest pixel you can see on the ground.
+		spr.position = Vector2(float(plan["lefts"][i]) - rel.position.x * k, ground - rel.end.y * k)
 
 
 func _clear_monster_vista() -> void:
@@ -1102,7 +1397,7 @@ func _ensure_dungeon_art():
 	return _dungeon_art
 
 
-func _make_monster_sprite(monster_id: String, foot: Vector2, art) -> AnimatedSprite2D:
+func _make_monster_sprite(monster_id: String, art) -> AnimatedSprite2D:
 	var frames := SpriteFrames.new()
 	frames.add_animation("idle")
 	frames.set_animation_loop("idle", true)
@@ -1112,6 +1407,14 @@ func _make_monster_sprite(monster_id: String, foot: Vector2, art) -> AnimatedSpr
 		var idle: Variant = art.monster_idle(monster_id)
 		if typeof(idle) == TYPE_ARRAY:
 			tex_list = idle
+	## A picture that fills its whole frame (the Mimic's close-up of its teeth) would be a
+	## plain black box. Its older still has an outline, so that one stands in here.
+	if not tex_list.is_empty() and tex_list[0] is Texture2D and is_plain_box(tex_list[0] as Texture2D):
+		var stills: Variant = art.get("extra_monsters") if art != null else null
+		if typeof(stills) == TYPE_DICTIONARY and (stills as Dictionary).get(monster_id) is Texture2D:
+			var still_tex := (stills as Dictionary)[monster_id] as Texture2D
+			if not is_plain_box(still_tex):
+				tex_list = [still_tex]
 	for tex in tex_list:
 		if tex is Texture2D:
 			frames.add_frame("idle", tex as Texture2D)
@@ -1129,20 +1432,32 @@ func _make_monster_sprite(monster_id: String, foot: Vector2, art) -> AnimatedSpr
 	spr.sprite_frames = frames
 	spr.centered = true
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	## Fit into MONSTER_DISPLAY box from the first frame's native size.
-	var f0: Texture2D = frames.get_frame_texture("idle", 0)
-	var native: Vector2 = f0.get_size() if f0 != null else Vector2(64, 64)
-	var scale_n: float = minf(MONSTER_DISPLAY.x / maxf(1.0, native.x), MONSTER_DISPLAY.y / maxf(1.0, native.y))
+	## What can be seen of it over every idle frame, measured from the picture's middle
+	## (a centred sprite draws each frame around its own middle). Clear space around the
+	## art is left out, so the feet that stand on the ground are the ones you can see.
+	var rel := Rect2()
+	for fi in frames.get_frame_count("idle"):
+		var ft: Texture2D = frames.get_frame_texture("idle", fi)
+		if ft == null:
+			continue
+		var px: Rect2i = visible_px(ft)
+		var r := Rect2(Vector2(px.position) - ft.get_size() * 0.5, Vector2(px.size))
+		rel = r if rel.size == Vector2.ZERO else rel.merge(r)
+	if rel.size.x < 1.0 or rel.size.y < 1.0:
+		rel = Rect2(-32.0, -32.0, 64.0, 64.0)
+	var scale_n: float = minf(MONSTER_MAX_SCALE, minf(MONSTER_MAX_W / rel.size.x, MONSTER_MAX_H / rel.size.y))
 	spr.scale = Vector2(scale_n, scale_n)
-	## Foot of the sprite sits on the landscape anchor.
-	spr.position = foot + Vector2(0.0, -MONSTER_DISPLAY.y * 0.45)
-	## Face left toward Sprout: flip right-facing art (Ice Queen, Goblin, …).
-	var want_flip := false
-	if art != null and art.has_method("monster_flip_h"):
-		want_flip = bool(art.monster_flip_h(monster_id, "L"))
+	## Look left, at Sprout: mirror the pictures that are drawn looking right.
+	var want_flip: bool = splash_flip_h(monster_id)
 	spr.flip_h = want_flip
+	## A pure black shape, on every frame.
+	spr.material = silhouette_material()
+	spr.modulate = Color.BLACK
 	spr.set_meta("monster_id", monster_id)
 	spr.set_meta("want_flip_h", want_flip)
+	spr.set_meta("visible_rel", rel)
+	spr.set_meta("fit_scale", scale_n)
+	spr.set_meta("silhouette", true)
 	spr.play("idle")
 	return spr
 
@@ -1231,6 +1546,23 @@ func _make_vignette() -> GradientTexture2D:
 	tex.fill = GradientTexture2D.FILL_RADIAL
 	tex.fill_from = Vector2(0.5, 0.45)
 	tex.fill_to = Vector2(0.95, 0.45)
+	return tex
+
+
+## Clear at the top, palest at the ground line, clear again just under it. Tinted by the area.
+func _make_mist() -> GradientTexture2D:
+	var tint: Color = BIOME_COLORS.of_id(_biome_id).lerp(Color.WHITE, 0.6)
+	var clear_c := Color(tint.r, tint.g, tint.b, 0.0)
+	var g := Gradient.new()
+	g.colors = PackedColorArray([clear_c, Color(tint.r, tint.g, tint.b, MIST_ALPHA), clear_c])
+	g.offsets = PackedFloat32Array([0.0, MIST_RISE / (MIST_RISE + MIST_SINK), 1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.width = 16
+	tex.height = 148
+	tex.fill = GradientTexture2D.FILL_LINEAR
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
 	return tex
 
 
