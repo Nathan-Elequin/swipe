@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Playtest telemetry</title>
 <style>
   :root {
@@ -76,6 +77,9 @@
   table.names td:first-child, table.names td:nth-child(2) { text-align: left; font-family: inherit; }
   table.names th:nth-child(2) { text-align: left; }
   table.words td, table.words th { text-align: left; white-space: normal; }
+  #data-banner { position: sticky; top: 0; z-index: 1000; padding: 14px 20px; text-align: center; font: bold 18px/1.3 Arial, sans-serif; background: #ffdf00; color: #111; border-bottom: 4px solid #111; }
+  #data-banner[hidden] { display: none; }
+  #status.data-notice { padding: 16px; border: 1px solid #c4a574; background: #2c251e; color: #f3e6c8; font-size: 17px; }
 </style>
 </head>
 <body>
@@ -84,16 +88,17 @@
   <div class="cfg">
     <input id="url" type="text" placeholder="https://swipe-playtest-inbox.vaelequin.workers.dev">
     <input id="token" type="password" placeholder="shared Send token">
-    <label><input id="test" type="checkbox" checked> Include F5</label>
+    <label><input id="test" type="checkbox" autocomplete="off"> Include F5 and test data</label>
     <select id="rows" title="How far back to count. Longer reads the newest 20,000 events and takes a little more time to load.">
       <option value="4000">Recent history</option>
       <option value="20000">Longer history</option>
     </select>
     <button id="load" type="button">Load live</button>
-    <button id="example" type="button">Example</button>
+    <button id="example" type="button">Show sample data (not real)</button>
   </div>
-  <p class="status" id="status"></p>
+  <p class="status" id="status" role="status">Loading live player data…</p>
 </header>
+<div id="data-banner" role="alert" hidden></div>
 <div class="tabs">
   <button type="button" class="tab on" data-sec="first" title="How far players get, and their answers to the two buying questions.">First look</button>
   <button type="button" class="tab" data-sec="survive" title="Of dungeons that included this card, how often the player lived. Items and monsters. Compared only inside the same rank band (Common/Uncommon/Rare or Minion/Elite/Boss).">Survive</button>
@@ -157,10 +162,17 @@ const TIPS = {
   keep: (r, v) => `<b>${esc(nameOf(r.id, "item"))} — keep ${fmt(v)}</b><br>Of wins where they had this, how often it was still in a hotbar seat (spent still counts). ${r.claimed || 0} of ${keptWins(r)} wins.`,
 };
 
-$("url").value = localStorage.getItem("swipe_pt_url") || "https://swipe-playtest-inbox.vaelequin.workers.dev";
-$("token").value = localStorage.getItem("swipe_pt_token") || "";
+function saved(storage, key) {
+  try { return window[storage].getItem(key) || ""; } catch (e) { return ""; }
+}
+const privateKey = saved("sessionStorage", "sp_feedback_key");
+$("url").value = privateKey ? location.origin : (saved("localStorage", "swipe_pt_url") || "https://swipe-playtest-inbox.vaelequin.workers.dev");
+$("token").value = privateKey || saved("localStorage", "swipe_pt_token") || saved("localStorage", "tier_token");
 $("load").onclick = loadLive;
 $("example").onclick = showExample;
+$("test").checked = false;
+$("test").onchange = loadLive;
+$("rows").onchange = loadLive;
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => setSec(b.dataset.sec));
 
 let DATA = null;
@@ -893,35 +905,81 @@ function windowText(data) {
   return text;
 }
 
+let loadSeq = 0;
+
+function setBanner(text) {
+  $("data-banner").textContent = text;
+  $("data-banner").hidden = !text;
+}
+
+function clearData(message, notice = true) {
+  DATA = null;
+  $("board").innerHTML = "";
+  $("tiles").innerHTML = "";
+  $("tip").innerHTML = "";
+  $("tip").style.display = "none";
+  setBanner("");
+  document.title = "Playtest telemetry";
+  $("status").textContent = message;
+  $("status").classList.toggle("data-notice", notice);
+}
+
 async function loadLive() {
+  const seq = ++loadSeq;
   const url = $("url").value.trim().replace(/\/$/, "");
   const token = $("token").value.trim();
-  localStorage.setItem("swipe_pt_url", url);
-  localStorage.setItem("swipe_pt_token", token);
-  $("status").textContent = "Loading…";
+  const includeTests = $("test").checked;
+  clearData("Loading live player data…", false);
+  if (!token) {
+    clearData("Locked. Enter your dashboard key to load live player data.");
+    return;
+  }
   try {
-    const test = $("test").checked ? "&test=1" : "";
+    localStorage.setItem("swipe_pt_url", url);
+    localStorage.setItem("swipe_pt_token", token);
+  } catch (e) {}
+  try {
+    const test = includeTests ? "&test=1" : "";
     const res = await fetch(url + "?view=telemetry" + test + "&rows=" + $("rows").value, {
       headers: { "X-Swipe-Playtest": token },
+      cache: "no-store",
     });
+    if (seq !== loadSeq) return;
+    if (res.status === 401 || res.status === 403) {
+      clearData("Locked. That dashboard key was not accepted. Enter the correct key to load live player data.");
+      return;
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || res.status);
+    if (seq !== loadSeq) return;
+    if (!data || typeof data !== "object" || !data.window || typeof data.events !== "number") {
+      throw new Error("Unexpected response from the server");
+    }
+    if (!data.events) {
+      clearData(includeTests ? "No player or test data has been recorded yet." : "No real player data has been recorded yet.");
+      return;
+    }
     DATA = data;
     draw();
-    $("status").textContent = "Live. " + (data.counted || "") + " " + windowText(data);
+    if (includeTests) setBanner("INCLUDES TEST DATA — F5 and test submissions are mixed into this view");
+    $("status").textContent = (includeTests ? "Live and test data. " : "Live player data only. ") + (data.counted || "") + " " + windowText(data);
   } catch (e) {
-    $("status").textContent = "Could not load: " + e.message;
+    if (seq !== loadSeq) return;
+    clearData("Could not load live player data: " + e.message + ". Press Load live to try again.");
   }
 }
 
 function showExample() {
+  ++loadSeq;
+  clearData("Sample data only. Press Load live to return to real player data.", false);
   DATA = EXAMPLE;
+  setBanner("SAMPLE DATA — NOT REAL PLAYER FEEDBACK");
+  document.title = "SAMPLE DATA — Playtest telemetry";
   draw();
-  $("status").textContent = "Example. Invented numbers. In the card tabs the gold dash is that column's average. Load live to see real plays.";
 }
 
 setSec("first");
-showExample();
+loadLive();
 </script>
 </body>
 </html>
