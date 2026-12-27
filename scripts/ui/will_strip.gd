@@ -31,6 +31,11 @@ const SPARKS := 9
 const LEGS := 4
 const TICKS_PER_LEG := 5
 
+## The Rest Area's place: between the ladder (its click strip ends at x 921) and the
+## Boss list over the portal (starts at x 1266).
+const REST_X := 924.0
+const REST_Y := 12.0
+
 ## Dock X keeps the full strip (incl. wax seal / next icons) inside VIEW_W − EDGE_MARGIN.
 static func dock_x() -> float:
 	return VIEW_W - SIZE.x - EDGE_MARGIN
@@ -42,7 +47,10 @@ static func docks() -> Dictionary:
 	return {
 		"fight": Vector2(x, 122),
 		"endless": Vector2(x, 242),
-		"rest": Vector2(x, 40),
+		## Wave 3 Batch 4: in the Rest Area the top-right wall belongs to the Bosses waiting
+		## below (boss_preview, 400 wide from x 1266). The scroll hangs just left of them,
+		## right of the ladder, so it never covers a Boss or a word of its rule.
+		"rest": Vector2(REST_X, REST_Y),
 		"cabin": Vector2(x, 40),
 	}
 

@@ -29,21 +29,30 @@ const SPOON_REST := Vector2(552, 480)
 const COUNT_RECT := Rect2(412, 404, 240, 72)
 const COUNT_PLATE := Rect2(452, 406, 160, 68)
 ## HP, Moves and Rerolls: hang on top of the soup pot (Wave 2 Batch D — earlier placement).
-const VITALS := Rect2(392, 192, 372, 96)
+## The HP / Moves board (Wave 3 Batch 4): down and left of where it used to hang, in the
+## wall space the tally marks left free, well clear of the ladder. Its size is worked out
+## from what it holds (six hearts, the boots under them, the soup bowls behind the first
+## half of each row, the Reroll column), so every icon sits inside the frame with an even
+## margin all round.
+const VITALS := Rect2(316, 242, 356, 110)
 ## The sign frame is drawn this far outside VITALS (plank border 20 px, bottom lip 28 px).
 const SIGN_GROW_TL := Vector2(20, 16)
 const SIGN_GROW_BR := Vector2(20, 24)
 const SIGN_INK := Color("3a2414")
 const POOL_NATIVE := Vector2(46, 20)
 const SLOTS := 6 ## hearts and feet that fit across the health board
-const HEART_Y := 4.0
-const FOOT_Y := 50.0
-const REROLL_X := 300.0 ## its own column, right of the hearts and boots
+const HEART_Y := 12.0
+const FOOT_Y := 58.0
+const REROLL_X := 298.0 ## its own column, right of the hearts and boots
+const SLOT_X0 := 16.0
+const SLOT_STEP := 44.0
 ## The "Waiting in ..." stack owns the strip of wall above the hanging area sign
 ## (rope_exit.BIOME_SIGN starts at y = 243). It starts at the top of the screen and
 ## boss_preview.MAX_STACK_H keeps its bottom at y = 235, clear of the sign (Nathan F5,
 ## 2026-12-26: the second card used to sit on top of the sign).
-const BOSSES_AT := Vector2(1166, 6)
+## Right-hand end of the wall, over the portal. Grandpa's Will hangs to its left
+## (will_strip REST_X), so the two never touch.
+const BOSSES_AT := Vector2(1266, 6)
 const CAPTION := Rect2(24, 904, 700, 64) ## under the pot, clear of the haul
 const TOKEN := 96.0
 const TOKEN_Y := 236.0
@@ -70,6 +79,10 @@ const INK := Color("100e0c")
 const RANK_KEYS := {1: "minion", 2: "elite", 3: "boss"}
 const ITEM_KEYS := {1: "common", 2: "uncommon", 3: "rare"}
 const REROLL_ICON := "res://assets/icons/rotate.svg"
+const SPARK_TEX := "res://assets/dungeon/vfx/star_04.png"
+const SCORE_MOTES_MAX := 10
+const MOTE := 56.0
+const MOTE_GAP := 0.07
 
 ## How fast the show runs. A click sets it to FAST; tests set it higher.
 var speed: float = 1.0
@@ -106,6 +119,7 @@ var _feet: Array[TextureRect] = []
 var _feet_count: Label
 var _reroll: TextureRect
 var _reroll_count: Label
+var _reroll_rule: ColorRect
 var _bowl_hp: TextureRect
 var _bowl_moves: TextureRect
 var _topping := false
@@ -123,6 +137,13 @@ var _trees: Control ## the two trees of monsters
 var _held: PanelContainer ## what is in hand, under them
 var _tree_picked: Dictionary = {} ## {big, small, rows} of the pick, for the show after it
 var _picked: Variant = null
+## Wave 3 Batch 4, the Dungeon Delve Score show. The score on the wall does not move until
+## the pot is clicked and the soup has burst: the click throws a celebratory splash, the
+## haul goes in, and when the soup bursts gold sparks fly from it to the score, which
+## rolls up as they land. Counted for tests.
+var explosions: int = 0
+var score_motes: int = 0
+var _score_sent: int = 0
 
 
 func setup(p_room, p_cabin) -> void:
@@ -296,19 +317,27 @@ func _build_vitals() -> void:
 		f.pivot_offset = Vector2(24, 24)
 		_vitals.add_child(f)
 		_feet.append(f)
-	_feet_count = _label("", 30, SIGN_INK)
+	_feet_count = _label("", 28, SIGN_INK)
 	_feet_count.add_theme_constant_override("outline_size", 0)
 	_feet_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_feet_count.position = Vector2(_slot_x(1) - 2, FOOT_Y - 2)
-	_feet_count.size = Vector2(160, 44)
+	_feet_count.size = Vector2(160, 40)
 	_vitals.add_child(_feet_count)
-	_reroll = _plate(_tex("token_reroll"), Rect2(REROLL_X, 0, 48, 48))
+	## A thin rule sets the Reroll column apart from the hearts and boots.
+	_reroll_rule = ColorRect.new()
+	_reroll_rule.name = "VitalsRule"
+	_reroll_rule.color = Color(SIGN_INK.r, SIGN_INK.g, SIGN_INK.b, 0.28)
+	_reroll_rule.position = Vector2(REROLL_X - 10.0, 10.0)
+	_reroll_rule.size = Vector2(2.0, VITALS.size.y - 20.0)
+	_reroll_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vitals.add_child(_reroll_rule)
+	_reroll = _plate(_tex("token_reroll"), Rect2(REROLL_X, 6, 48, 48))
 	_reroll.pivot_offset = Vector2(24, 24)
 	_vitals.add_child(_reroll)
-	_reroll_count = _label("", 30, SIGN_INK)
+	_reroll_count = _label("", 28, SIGN_INK)
 	_reroll_count.add_theme_constant_override("outline_size", 0)
-	_reroll_count.position = Vector2(REROLL_X - 8.0, FOOT_Y - 2.0)
-	_reroll_count.size = Vector2(64, 44)
+	_reroll_count.position = Vector2(REROLL_X - 6.0, FOOT_Y + 2.0)
+	_reroll_count.size = Vector2(60, 40)
 	_vitals.add_child(_reroll_count)
 	set_rerolls(-1)
 
@@ -317,11 +346,29 @@ func _build_vitals() -> void:
 func set_rerolls(n: int) -> void:
 	_reroll.visible = n >= 0
 	_reroll_count.visible = n >= 0
+	if _reroll_rule != null:
+		_reroll_rule.visible = n >= 0
 	_reroll_count.text = KIT.fill_text("soup.moves.many", {"n": n})
 
 
 func _slot_x(i: int) -> float:
-	return 18.0 + float(i) * 44.0
+	return SLOT_X0 + float(i) * SLOT_STEP
+
+
+## The frame of the HP / Moves board on screen (the wooden sign, not just what is in it).
+func vitals_frame() -> Rect2:
+	return _vitals_sign.get_global_rect() if _vitals_sign != null else Rect2()
+
+
+## Everything drawn on the board that is showing: hearts, boots, bowls, Reroll and counts.
+func vitals_icons() -> Array:
+	var out: Array = []
+	if _vitals == null:
+		return out
+	for c in _vitals.get_children():
+		if c is Control and (c as Control).visible and c.name != "VitalsRule":
+			out.append(c)
+	return out
 
 
 func _bowl() -> TextureRect:
@@ -343,7 +390,7 @@ func _fit_bowl(b: TextureRect, y: float, n: int) -> void:
 	## Whole-number scale only: 3x for the three hearts, 2x for the two boots.
 	var k := 3.0 if n >= 3 else 2.0
 	var sz := POOL_NATIVE * k
-	var cx := _slot_x(0) + (44.0 * float(n - 1) + 40.0) * 0.5
+	var cx := _slot_x(0) + (SLOT_STEP * float(n - 1) + 40.0) * 0.5
 	b.size = sz
 	b.position = Vector2(cx - sz.x * 0.5, y + 40.0 - sz.y + 10.0).round()
 	b.pivot_offset = sz * 0.5
@@ -686,6 +733,9 @@ func cancel() -> void:
 	_pot.modulate = Color.WHITE
 	_front.modulate = Color.WHITE
 	_set_prop_info_visible(false)
+	## The show is over: the score on the wall stops waiting and shows what is true.
+	if room != null and room.has_method("settle_delve_score"):
+		room.settle_delve_score(true)
 
 
 func _on_pot_hover(on: bool) -> void:
@@ -826,6 +876,19 @@ func _say(key: String, vars: Dictionary = {}) -> void:
 ## toss: [{uid, tex, pips, tier}] in hand order. Each one arcs into the pot and pays.
 ## vortex=true: blocked-portal auto-soup — a magical swirl pulls items in (not the manual toss).
 func play_toss(toss: Array, vortex: bool = false) -> void:
+	var seq := _seq
+	_score_sent = 0
+	await _play_toss_items(toss, vortex)
+	if seq != _seq:
+		return
+	## A blocked portal's pour has no boil and no bang after it: the score is paid now.
+	if vortex:
+		_pour_score()
+		if _score_sent > 0 and not _still():
+			await _wait(0.75)
+
+
+func _play_toss_items(toss: Array, vortex: bool = false) -> void:
 	_cooking = true
 	_done = false
 	_set_prop_info_visible(false)
@@ -845,6 +908,9 @@ func play_toss(toss: Array, vortex: bool = false) -> void:
 	if vortex:
 		_heat = 0.22
 		_spawn_vortex_ring()
+	else:
+		## The click itself: the pot bursts before anything is counted.
+		_soup_explosion()
 	if toss.is_empty():
 		await _wait(0.3)
 		return
@@ -979,6 +1045,111 @@ func _float_text(text: String, at: Vector2, color: Color = GOLD) -> void:
 	tw.tween_callback(l.queue_free)
 
 
+## The pot was clicked: a celebratory burst of soup and gold sparks out of the mouth.
+func _soup_explosion() -> void:
+	explosions += 1
+	KIT.cue(_sfx(), &"board.poof")
+	KIT.cue(_sfx(), &"cabin.item_pop")
+	if _still():
+		return
+	_splash(18, 340.0)
+	_ring(MOUTH, GOLD, 360.0)
+	_ring(MOUTH, Color("c8f08a"), 220.0)
+	var spark: Texture2D = load(SPARK_TEX)
+	for i in 14:
+		var s: float = randf_range(28.0, 48.0)
+		var d := _plate(spark, Rect2(0, 0, s, s))
+		d.name = "SoupSpark"
+		d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		d.modulate = GOLD if i % 3 != 0 else Color("fff3d6")
+		d.material = _glow()
+		d.pivot_offset = Vector2(s, s) * 0.5
+		_fx.add_child(d)
+		var ang: float = -PI * (0.12 + 0.76 * float(i) / 13.0) + randf_range(-0.08, 0.08)
+		var reach: float = randf_range(150.0, 280.0)
+		var start := MOUTH - Vector2(s, s) * 0.5
+		d.position = start
+		var tw := _tween()
+		tw.tween_property(d, "position", start + Vector2(cos(ang), sin(ang)) * reach, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(d, "rotation", randf_range(-3.0, 3.0), 0.5)
+		tw.parallel().tween_property(d, "modulate:a", 0.0, 0.5).set_ease(Tween.EASE_IN)
+		tw.tween_callback(d.queue_free)
+	var pop := _tween()
+	pop.tween_property(_pot, "scale", Vector2(1.12, 0.86), 0.06)
+	pop.tween_property(_pot, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Points on their way to the Dungeon Delve Score: gold sparks fly from `from` to the
+## score and each one adds its share as it lands. With Reduce motion they just count.
+func _send_score(pips: int, from: Vector2) -> void:
+	if pips <= 0 or room == null or not room.has_method("feed_delve_score"):
+		return
+	_score_sent += pips
+	if _still():
+		room.feed_delve_score(pips)
+		return
+	var to: Vector2 = room.delve_score_point()
+	var n: int = clampi(pips, 1, SCORE_MOTES_MAX)
+	var spark: Texture2D = load(SPARK_TEX)
+	for k in n:
+		## Shares add up to exactly `pips`.
+		var share: int = int(pips / n) + (1 if k < pips % n else 0)
+		var d := _plate(spark, Rect2(0, 0, MOTE, MOTE))
+		d.name = "ScoreMote"
+		d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		d.modulate = Color(1.0, 0.9, 0.45)
+		d.material = _glow()
+		d.pivot_offset = Vector2(MOTE, MOTE) * 0.5
+		_fx.add_child(d)
+		## A soft halo round each spark so it reads against the dimmed room.
+		var halo := _plate(load("res://assets/dungeon/vfx/circle_05.png"), Rect2(-MOTE * 0.25, -MOTE * 0.25, MOTE * 1.5, MOTE * 1.5))
+		halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		halo.modulate = Color(1.0, 0.8, 0.3, 0.55)
+		halo.material = _glow()
+		d.add_child(halo)
+		score_motes += 1
+		var a: Vector2 = from + Vector2(randf_range(-60, 60), randf_range(-12, 12))
+		d.global_position = a - Vector2(MOTE, MOTE) * 0.5
+		var bend: Vector2 = (from + to) * 0.5 + Vector2(randf_range(-60, 40), -randf_range(150, 260))
+		var did := d.get_instance_id()
+		var tw := _tween()
+		tw.tween_interval(MOTE_GAP * k)
+		tw.tween_method(func(t: float) -> void:
+			var m := instance_from_id(did) as Control
+			if m != null:
+				var u := 1.0 - t
+				m.global_position = u * u * a + 2.0 * u * t * bend + t * t * to - Vector2(MOTE, MOTE) * 0.5
+				m.rotation = t * TAU
+				m.scale = Vector2.ONE * (0.75 + 0.55 * sin(t * PI))
+		, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_callback(func() -> void:
+			var m := instance_from_id(did) as Control
+			if m != null:
+				m.queue_free()
+			if room != null and is_instance_valid(room):
+				room.feed_delve_score(share)
+		)
+
+
+## The soup has burst: everything this cook adds to the score flies over from the pot,
+## and once the last spark has landed the score is let go to finish its roll.
+func _pour_score() -> void:
+	if room == null or not room.has_method("delve_score_owed"):
+		return
+	var owed: int = int(room.delve_score_owed()) - _score_sent
+	if owed > 0:
+		_send_score(owed, MOUTH + Vector2(0, -16))
+	if owed <= 0 or _still():
+		room.settle_delve_score()
+		return
+	var tw := _tween()
+	tw.tween_interval(0.55 + MOTE_GAP * float(mini(owed, SCORE_MOTES_MAX)) + 0.1)
+	tw.tween_callback(func() -> void:
+		if room != null and is_instance_valid(room):
+			room.settle_delve_score()
+	)
+
+
 ## Blobs of soup thrown out of the mouth.
 func _splash(n: int, power: float) -> void:
 	if _still():
@@ -1002,6 +1173,7 @@ func _splash(n: int, power: float) -> void:
 
 ## Nothing in the hand was worth a pip.
 func play_nothing() -> void:
+	_pour_score()
 	_say("soup.nothing")
 	await _wait(1.6)
 
@@ -1044,6 +1216,8 @@ func play_burst(orders: Array) -> void:
 		_tween().tween_property(_pot, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		_splash(34, 620.0)
 		_shake_room()
+	## The bang is what pays the Dungeon Delve Score: gold sparks out of the burst.
+	_pour_score()
 	## Lined up in the order they are handed over.
 	var line: Array = SOUP_RULES.serving_order(orders)
 	var gap: float = minf(TOKEN + 16.0, 1320.0 / float(maxi(1, line.size())))

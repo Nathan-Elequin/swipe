@@ -5395,10 +5395,21 @@ func _on_rest_floor_item_hovered(card_id: String, uid: int, host: Control) -> vo
 	_on_item_hovered(it, host)
 
 
+## Wave 3 Batch 4: a Boss still waiting below (the threat panels over the portal) gets the
+## same full pop-up as a trophy, in a Boss's own blood-red instead of trophy oak.
+func _on_rest_waiting_boss_hovered(row: Dictionary, host: Control) -> void:
+	_on_rest_defeated_boss_hovered(row, host, true)
+
+
 ## Defeated-boss wall trophies → dark-oak monster callout (Batch 5 Option A rest mount).
-func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
+func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control, threat: bool = false) -> void:
 	if fly_tip == null or host == null:
 		return
+	## The pop-up belongs to the mount or panel under the mouse. Without an owner the
+	## every-frame hover check (`_reconcile_hover_inspect`) sees a monster pop-up with no
+	## wheel seat under the pointer and shuts it the same frame it opened (Wave 3 #35).
+	_inspect_pinned = false
+	_fly_card = host
 	var id: String = str(row.get("id", ""))
 	var m: Dictionary = {
 		"kind": "monster",
@@ -5413,11 +5424,12 @@ func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
 		var src: Dictionary = (monsters_by_id[id] as Dictionary).duplicate(true)
 		src["kind"] = "monster"
 		src["card_id"] = id
-		## Prefer live catalog numbers; fall back to brief row when formulas are "?".
-		if not src.has("hp"):
-			src["hp"] = row.get("hp", "?")
-		if not src.has("atk"):
-			src["atk"] = row.get("atk", "?")
+		## The catalog keeps HP and Attack as {base: n} (or a formula), which is not a number
+		## to print: the brief row has the plain number, or "?" when it depends on the dungeon.
+		for stat in ["hp", "atk"]:
+			var have: Variant = src.get(stat, null)
+			if typeof(have) != TYPE_INT and typeof(have) != TYPE_FLOAT:
+				src[stat] = row.get(stat, "?")
 		m = src
 	## Brief rows store hp/atk as display strings; plate look wants numbers when possible.
 	if typeof(m.get("hp", null)) == TYPE_STRING and str(m.get("hp")) != "?":
@@ -5432,8 +5444,8 @@ func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
 	var look: Dictionary = _monster_plate_look(m, rule)
 	## Rest mount: dark-oak + brass chrome, full callout (sprite / rank / HP+sword / chip).
 	look["rest_mount"] = true
-	look["fill"] = Color("2a1a10")
-	look["metal"] = Color("c9a45c")
+	look["fill"] = Color("3a0c10") if threat else Color("2a1a10")
+	look["metal"] = Color("c2362c") if threat else Color("c9a45c")
 	if str(look.get("hp_n", "")) == "" or str(look.get("hp_n")) == "0":
 		look["hp_n"] = str(row.get("hp", look.get("hp_n", "?")))
 	if str(look.get("atk_n", "")) == "" or str(look.get("atk_n")) == "0":
@@ -5450,6 +5462,26 @@ func _on_rest_defeated_boss_hovered(row: Dictionary, host: Control) -> void:
 		look
 	)
 	_place_fly(host)
+	if threat:
+		_place_rest_threat_tip(host)
+
+
+## A waiting Boss's pop-up sits just left of its panel and under Grandpa's Will, so it
+## covers neither the Boss it explains, nor the other panels, nor the Will.
+func _place_rest_threat_tip(host: Control) -> void:
+	if fly_tip == null or host == null or not is_instance_valid(host):
+		return
+	var sz: Vector2 = fly_tip.size * fly_tip.scale
+	var g: Rect2 = host.get_global_rect()
+	var pos := Vector2(g.position.x - sz.x - 12.0, g.position.y)
+	if will_strip != null and will_strip.visible:
+		var strip: Rect2 = Rect2(will_strip.global_position, will_strip.size).grow(8.0)
+		if Rect2(pos, sz).intersects(strip):
+			pos.y = strip.end.y
+	var vp: Vector2 = get_viewport_rect().size
+	pos.x = clampf(pos.x, 8.0, maxf(8.0, vp.x - sz.x - 8.0))
+	pos.y = clampf(pos.y, 8.0, maxf(8.0, vp.y - sz.y - 8.0))
+	fly_tip.global_position = pos
 
 
 func _on_rest_defeated_boss_unhovered() -> void:
@@ -6332,8 +6364,9 @@ func soup_cook() -> void:
 	## Dungeon Delve Score: bank this cook's soup pips across the outing.
 	if _outing_open():
 		DELVE_SCORE.add_cook(_outing, pips)
-		if rope_exit != null and rope_exit.has_method("set_delve_score"):
-			rope_exit.set_delve_score(DELVE_SCORE.of(_outing), true)
+		## The score on the wall waits: the pot bursts first, then its sparks roll it up.
+		if rope_exit != null and rope_exit.has_method("arm_delve_jackpot"):
+			rope_exit.arm_delve_jackpot(DELVE_SCORE.of(_outing))
 	## The picks come from the same roll, so coming back to this room deals them again.
 	rng.seed = _soup_seed
 	var dice := RandomNumberGenerator.new()
@@ -6562,8 +6595,9 @@ func _play_blocked_portal_auto_soup() -> void:
 	_soup_auto_home = true
 	_soup_done = true
 	_soup_cooking = false
-	if rope_exit != null and rope_exit.has_method("set_delve_score"):
-		rope_exit.set_delve_score(DELVE_SCORE.of(_outing), true)
+	## Same show as a clicked pot: the score rolls up as the haul's sparks reach it.
+	if rope_exit != null and rope_exit.has_method("arm_delve_jackpot"):
+		rope_exit.arm_delve_jackpot(DELVE_SCORE.of(_outing))
 	_telem("delve_final_pour", DELVE_SCORE.line_vars(_outing))
 	_telem("blocked_portal_auto_soup", {
 		"items": home_items.size(),
