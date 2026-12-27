@@ -35310,8 +35310,13 @@ func _apply_wallflower_on_spin() -> void:
 			wheel[idx]["wallflower_bonus"] = 0
 			wheel[idx]["atk_mod"] = 0
 			wheel[idx]["atk_zeroed"] = false
-			wheel[idx]["atk"] = 2
-			wheel[idx]["atk_innate"] = 2
+			## Commander / Warcry is a passive applied after everything else.
+			## A locked seat keeps its innate Attack with the Commander bonus baked in,
+			## and the next refresh peels that bonus before re-applying it. Store 2 plus the
+			## bonus still recorded on the seat so the peel leaves 2 and Commander lands after.
+			var cmd_aura: int = int(wheel[idx].get("aura_atk", 0))
+			wheel[idx]["atk"] = 2 + cmd_aura
+			wheel[idx]["atk_innate"] = 2 + cmd_aura
 			_log("on_spin", "Bashful  →  Attack 2")
 		else:
 			wheel[idx]["wallflower_bonus"] = int(wheel[idx].get("wallflower_bonus", 0)) + 2
