@@ -5412,7 +5412,112 @@
       "cooldown_ms": 40,
       "max_voices": 3,
       "priority": 1,
-      "doc": "Deflating-bag / sad-pffft when a token or curse tosses into the soup for +0."
+      "doc": "Deflating-bag / sad-pffft when a token or unknown curse tosses into the soup for +0."
+    },
+    "cabin.soup_spider_egg": {
+      "files": [
+        "cabin_soup_spider_egg"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Spider Egg curse lands in Bartleby's soup (+0 dud)."
+    },
+    "cabin.soup_gelatinous_cube_curse": {
+      "files": [
+        "cabin_soup_gelatinous_cube_curse"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Gelatinous Cube curse lands in Bartleby's soup (+0 dud)."
+    },
+    "cabin.soup_rust": {
+      "files": [
+        "cabin_soup_rust"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Rust curse lands in Bartleby's soup (+0 dud)."
+    },
+    "cabin.soup_toll": {
+      "files": [
+        "cabin_soup_toll"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Toll curse lands in Bartleby's soup (+0 dud)."
+    },
+    "cabin.soup_blood_pact": {
+      "files": [
+        "cabin_soup_blood_pact"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Blood Pact curse lands in Bartleby's soup (+0 dud)."
+    },
+    "cabin.soup_exhaustion": {
+      "files": [
+        "cabin_soup_exhaustion"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Exhaustion curse lands in Bartleby's soup (+0 dud)."
+    },
+    "cabin.soup_bag_of_holding": {
+      "files": [
+        "cabin_soup_bag_of_holding"
+      ],
+      "bus": "SFX",
+      "db": -8,
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "cooldown_ms": 40,
+      "max_voices": 3,
+      "priority": 1,
+      "doc": "Cursed Bag of Holding lands in Bartleby's soup (still pays pips; replaces the normal pop)."
     },
     "cabin.item_burst": {
       "files": [
