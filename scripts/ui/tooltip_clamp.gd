@@ -72,3 +72,50 @@ static func _clamp(pos: Vector2, sz: Vector2, box: Rect2) -> Vector2:
 		clampf(pos.x, box.position.x, maxf(box.position.x, box.end.x - sz.x)),
 		clampf(pos.y, box.position.y, maxf(box.position.y, box.end.y - sz.y))
 	)
+
+
+## Wave 3 rule (Nathan, 2026-12-26): a tooltip never covers the card it explains. It may
+## cover other cards or the wheel to manage that. `own` is the list of rects it must stay
+## off (the card, and for a keyword stack the plate it hangs from). Returns `pos` when it
+## is already clear; otherwise the nearest seat beside one of those rects that is clear of
+## all of them and inside the screen. With no clear seat at all, the one covering least.
+static func keep_off(vp: Vector2, pos: Vector2, sz: Vector2, own: Array, gap: float = 12.0, margin: float = 8.0) -> Vector2:
+	var rects: Array = []
+	for o in own:
+		if typeof(o) == TYPE_RECT2 and (o as Rect2).size.x >= 1.0 and (o as Rect2).size.y >= 1.0:
+			rects.append(o)
+	if rects.is_empty() or cover_area(Rect2(pos, sz), rects) <= 0.0:
+		return pos
+	var box := Rect2(margin, margin, maxf(8.0, vp.x - margin * 2.0), maxf(8.0, vp.y - margin * 2.0))
+	var seats: Array = []
+	for r0 in rects:
+		var r: Rect2 = r0
+		for y in [pos.y, r.position.y, r.end.y - sz.y, r.get_center().y - sz.y * 0.5]:
+			seats.append(Vector2(r.position.x - gap - sz.x, y))
+			seats.append(Vector2(r.end.x + gap, y))
+		for x in [pos.x, r.position.x, r.end.x - sz.x, r.get_center().x - sz.x * 0.5]:
+			seats.append(Vector2(x, r.position.y - gap - sz.y))
+			seats.append(Vector2(x, r.end.y + gap))
+	var best: Vector2 = pos
+	var best_cover: float = cover_area(Rect2(pos, sz), rects)
+	var best_far: float = 0.0
+	for s0 in seats:
+		var s: Vector2 = _clamp(s0, sz, box)
+		var cover: float = cover_area(Rect2(s, sz), rects)
+		var far: float = s.distance_squared_to(pos)
+		if cover < best_cover - 0.5 or (absf(cover - best_cover) <= 0.5 and best_cover <= 0.0 and far < best_far):
+			best = s
+			best_cover = cover
+			best_far = far
+	return best
+
+
+static func cover_area(tip: Rect2, rects: Array) -> float:
+	var total: float = 0.0
+	for r0 in rects:
+		var r: Rect2 = r0
+		## Touching edges is not covering.
+		var hit: Rect2 = tip.intersection(r)
+		if hit.size.x > 0.5 and hit.size.y > 0.5:
+			total += hit.get_area()
+	return total

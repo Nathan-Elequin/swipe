@@ -59,7 +59,7 @@ func _run() -> void:
 
 	var rooms := {
 		"main": _make_room("main", Vector2(216, 172) * 4.0),
-		"hall": _make_room("hall", Vector2(386, 172) * 4.0),
+		"hall": _make_room("hall", Vector2(NibHost.IDLE_NATIVE_X, 172) * 4.0),
 	}
 	(rooms["hall"]["nib"] as CanvasItem).visible = false
 	(rooms["hall"]["spots"]["Nib"] as CanvasItem).visible = false
@@ -74,7 +74,7 @@ func _run() -> void:
 
 	## Simulate successful relocate commit (walk/dialog covered by source asserts).
 	cabin.nib_in_hall = true
-	(rooms["hall"]["nib"] as Node2D).position = Vector2(386, 172) * 4.0
+	(rooms["hall"]["nib"] as Node2D).position = Vector2(NibHost.IDLE_NATIVE_X, 172) * 4.0
 	NIB_HOST.apply_visibility(cabin)
 	failed = _check(rows, failed, "reloc.flag", cabin.nib_in_hall == true) or failed
 	failed = _check(rows, failed, "reloc.host_hall", NIB_HOST.room_id(cabin) == "hall") or failed
@@ -82,7 +82,7 @@ func _run() -> void:
 	failed = _check(rows, failed, "reloc.hall_visible", (rooms["hall"]["nib"] as CanvasItem).visible == true) or failed
 	failed = _check(
 		rows, failed, "reloc.idle_x",
-		absf((rooms["hall"]["nib"] as Node2D).position.x - 386.0 * 4.0) < 2.0
+		absf((rooms["hall"]["nib"] as Node2D).position.x - NibHost.IDLE_NATIVE_X * 4.0) < 2.0
 	) or failed
 
 	## Round-trip visibility when flag flips.

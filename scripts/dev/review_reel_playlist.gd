@@ -5,7 +5,7 @@ extends RefCounted
 ##   id      short name, printed by the selftest
 ##   title   plain title on the caption bar
 ##   look    one or two plain sentences: what to look at, hover or click
-##   scene   "fight" | "rest" | "will_hall" | "credits_hall"
+##   scene   "fight" | "rest" | "will_hall" | "cabin" | "credits_hall" | "unlock_reveal"
 ##   after   steps run once, right after the scene is staged
 ##   replay  steps run when R is pressed
 ##   auto    true = also run `replay` on arrival
@@ -15,7 +15,15 @@ extends RefCounted
 ##   hp, blk, monster_hp, delve (false = no dungeon behind the fight, so a kill deals no loot),
 ##   endless_floor, endless_best, goal_ring,
 ##   item_fields {item id: {field: value}}  (a value "@uid:<item id>" becomes that item's uid)
-## scene "rest": areas (names in order), here (index of the area just cleared), items
+## scene "rest": areas (names in order), here (index of the area just cleared), items,
+##   and optionally beaten (Bosses beaten this outing: their trophies), waiting (Bosses of
+##   the next dungeon: their threat panels), score (the Dungeon Delve Score on the wall)
+## scene "cabin": room = "main" (Front Room) | "hall" | "study" | "workshop" | "loft" |
+##   "designed_with" (the Workshop, then the walk in through its Designed with Friends door)
+##
+## scene "unlock_reveal": the Unlock Reveal screen on a real notch of Grandpa's Will (two
+##   items, two monsters). flipped = how many cards are already face up when the stop
+##   opens (leave it out to watch the screen open from the start)
 ##
 ## Steps ({"do": ...}):
 ##   use_item {id}            click the item for real; the first choice / first legal target is taken
@@ -28,8 +36,15 @@ extends RefCounted
 ##   pick2 {items:[a, b]}     open a real Pick-2 over the fight with these two items
 ##   rail_hop                 Sprout hops one area along the compass rail (rest scene)
 ##   sign_cycle               the hanging sign shows the next area (rest scene)
+##   rest_tour                the Rest Area's next state (rest scene): the mouse on the waiting
+##                            Boss named by the stop's `hover`, then the soup bursting and adding
+##                            `score_add` to the score, then the room at rest. `tour_looks` holds
+##                            the caption of each state (at rest, hover, soup)
 ##   will_burst {id, pts}     Grandpa's Will bar: +pts launch, rising ticks, impact
+##   reveal_click {n}         click the Unlock Reveal screen n times, each after the last has played
 ##   hover_credit {id}        show that card in the credits hall as if hovered
+##   hover_spot {id}          hover a thing in the cabin room on screen (scene "cabin"):
+##                            a hotspot name such as "Hatch", or "ReturnDoor" inside the hall
 ##   wait {sec}, refresh
 
 const AREAS := ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"]
@@ -205,6 +220,29 @@ const STOPS := [
 		"restage": false,
 	},
 	{
+		"id": "rest_area_wall",
+		"title": "Rest Area: Bosses, Trophy, Score",
+		"look": "Red panels: Bosses still waiting, alive and moving. Top-left: the beaten Spider Queen is a bare shield. Hearts and Moves sit clear of the ladder. R: hover the Dragon.",
+		"tour_looks": [
+			"Red panels: Bosses still waiting, alive and moving. Top-left: the beaten Spider Queen is a bare shield. Hearts and Moves sit clear of the ladder. R: hover the Dragon.",
+			"The mouse rests on the Dragon: its pop-up opens beside the panel, stays up and reads cleanly, clear of Grandpa's Will. R: the soup bursts.",
+			"The soup bursts and gold sparks fly into the Dungeon Delve Score; its two numbers roll up only as they land. R: back to the room at rest.",
+		],
+		"scene": "rest",
+		"areas": AREAS,
+		"here": 1,
+		"items": ["shield", "sledgehammer", "net", "throwing_knife"],
+		"beaten": ["spider_queen"],
+		"waiting": ["amalgam", "dragon"],
+		"score": 6,
+		"hover": "dragon",
+		"score_add": 12,
+		"replay": [
+			{"do": "rest_tour"},
+		],
+		"restage": false,
+	},
+	{
 		"id": "will_hall",
 		"title": "Grandpa's Will Hall",
 		"look": "The Will bar slides into the hall. R launches +16 from the shelf: ticks rise in pitch as the bar fills, then it lands with a burst of gold sparks and a shake.",
@@ -215,6 +253,51 @@ const STOPS := [
 		"auto": true,
 		"restage": false,
 	},
+	## --- Wave 3 Batch 3: Unlock Reveal, four states in a row ---
+	{
+		"id": "unlock_reveal_summon",
+		"title": "Unlock Reveal 1: Will bar and chest",
+		"look": "The Will bar fills to the notch, a colour per area. Sparks run to the small chest and it brings out two card backs: rarity and small picture, rank and a breathing shape. R plays it again.",
+		"scene": "unlock_reveal",
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "unlock_reveal_item",
+		"title": "Unlock Reveal 2: Item flip",
+		"look": "The item's card back swirls, then turns over in sparkles into its real in-game card, and the Items counter ticks up. Hover the card for its usual pop-up. R plays the flip again.",
+		"scene": "unlock_reveal",
+		"flipped": 0,
+		"replay": [
+			{"do": "reveal_click", "n": 1},
+		],
+		"auto": true,
+		"restage": true,
+	},
+	{
+		"id": "unlock_reveal_monster",
+		"title": "Unlock Reveal 3: Monster flip",
+		"look": "One heavy hit and the monster steps forward into its idle. HP and Attack sit right under it, the numbers inside the heart and the burst. Hover it. R plays the flip again.",
+		"scene": "unlock_reveal",
+		"flipped": 1,
+		"replay": [
+			{"do": "reveal_click", "n": 1},
+		],
+		"auto": true,
+		"restage": true,
+	},
+	{
+		"id": "unlock_reveal_counters",
+		"title": "Unlock Reveal 4: Counters and next area",
+		"look": "The first pair is put away as small tiles by the counters, the second pair comes out and turns. Both counters tick up; the scroll's top line counts unlocks to the next area. R replays.",
+		"scene": "unlock_reveal",
+		"flipped": 2,
+		"replay": [
+			{"do": "reveal_click", "n": 3},
+		],
+		"auto": true,
+		"restage": true,
+	},
 	{
 		"id": "credits_hall",
 		"title": "Designed with Friends Hall",
@@ -223,6 +306,62 @@ const STOPS := [
 		"expect_credit": {"id": "fungal_colony", "plaque": "by Logan"},
 		"replay": [
 			{"do": "hover_credit", "id": "fungal_colony"},
+		],
+		"restage": false,
+	},
+	## --- Cabin Overhaul ---
+	{
+		"id": "cabin_front_room",
+		"title": "Cabin: Front Room",
+		"look": "The hearth glow breathes, dust drifts in the firelight and the firefly jar glows on the radio. The Will ledger stands by the fire. Both doors carry a name plaque under a swaying sign. R hovers the ledger.",
+		"scene": "cabin",
+		"room": "main",
+		"replay": [
+			{"do": "hover_spot", "id": "WillLedger"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_will_hall",
+		"title": "Cabin: Will Hall",
+		"look": "The Will Hall: the board with its count, the page dots, and Nib standing clear of the frame. The doorway back has a name plaque. R hovers the doorway: its label sits clear of the plaque.",
+		"scene": "cabin",
+		"room": "hall",
+		"replay": [
+			{"do": "hover_spot", "id": "BackDoor"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_workshop_doorway",
+		"title": "Cabin: Workshop Doorway",
+		"look": "The Designed with Friends sign hangs just under the pegboard, clear of it, over the lit door. The lamp sways; sawdust and a few sparks drift over the bench. R hovers the door: the label stays off the sign.",
+		"scene": "cabin",
+		"room": "workshop",
+		"replay": [
+			{"do": "hover_spot", "id": "CodesignerDoor"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_designed_with",
+		"title": "Cabin: Designed with Friends Walk-in",
+		"look": "From the Workshop the view walks in through the door and the candlelit hall comes up: rug, bench, plinths. R hovers the doorway on the left wall: its label sits above the sign, not on it.",
+		"scene": "cabin",
+		"room": "designed_with",
+		"replay": [
+			{"do": "hover_spot", "id": "ReturnDoor"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "cabin_loft",
+		"title": "Cabin: Loft",
+		"look": "Motes fall through the moonlight, the candle smokes, the cat breathes in its basket. Bottom left: the floor hatch glows inside a brass rim under a Workshop plaque with an arrow down. R hovers the hatch.",
+		"scene": "cabin",
+		"room": "loft",
+		"replay": [
+			{"do": "hover_spot", "id": "Hatch"},
 		],
 		"restage": false,
 	},

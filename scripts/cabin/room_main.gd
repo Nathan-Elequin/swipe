@@ -3,6 +3,7 @@ extends "res://scripts/cabin/cabin_room.gd"
 ## Left door → study chain. Right door → trophy hall.
 
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
+const WILL_LEDGER := preload("res://scripts/cabin/will_ledger.gd")
 ## Rock overlays use measured 128×128 anchors on the Wave 1.5 Sprout (`hero_rock_f*`).
 const WEARABLES_ON := true
 
@@ -13,6 +14,8 @@ var prompt_lab
 var gear_layers: Dictionary = {}
 var _prompt_rest: Vector2 = Vector2.ZERO
 var _prompt_tw: Tween
+## Cabin slice 2: Grandpa's Will as a standing ledger, where the radio used to be.
+var will_ledger: Control
 
 
 func _build_special() -> void:
@@ -33,6 +36,7 @@ func _build_special() -> void:
 	)
 	firefly.z_index = 4
 	firefly.name = "RadioFireflyAnim"
+	_build_firefly_glow(ff_origin)
 	add_child(firefly)
 	if firefly.sprite_frames:
 		firefly.play("fly")
@@ -41,6 +45,8 @@ func _build_special() -> void:
 		radio.start_idle_pulse()
 	## Wave 2 Priority 1: upscaled hearth rug layer (Nearest), same floor z as painted rug.
 	_place_hearth_rug()
+	_build_cozy()
+	_build_will_ledger()
 	nib = AnimatedSprite2D.new()
 	nib.name = "NibSprite"
 	nib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -88,6 +94,84 @@ func _build_special() -> void:
 	prompt_lab = KIT.label("nib.prompt", KIT.BUBBLE_FONT, KIT.INK)
 	prompt.add_child(prompt_lab)
 	_fit_prompt()
+
+
+## Cabin slice 3: the hearth breathes, dust hangs in the firelight, and the two picture
+## signs sway over doors that now carry their names.
+func _build_cozy() -> void:
+	## Warm light around the mouth of the fireplace and out across the floor in front.
+	_glow("HearthGlow", Rect2(40, 536, 656, 368), {
+		"color": Color(1.0, 0.5, 0.18),
+		"band_alpha": 0.06,
+		"bands": 4,
+		"breath": 0.4,
+		"period": 3.4,
+		"flicker": 0.12,
+	}, 2)
+	_motes("DustMotes", {
+		"spawn": Rect2(140, 150, 1280, 600),
+		"count": 14,
+		"vel": Vector2(7, -3),
+		"vel_jitter": Vector2(4, 3),
+		"sway_px": 10.0,
+		"sway_hz": 0.12,
+		"life": Vector2(7.0, 12.0),
+		"color_from": Color(1.0, 0.9, 0.68),
+		"color_to": Color(1.0, 0.82, 0.55),
+		"alpha": Vector2(0.24, 0.46),
+		"twinkle_hz": 0.25,
+	}, 6)
+	_sway_sign("SignStudy", "LeftDoor", 0.0)
+	_sway_sign("SignHall", "SideDoor", 1.9)
+	_add_plaque("LeftDoor", "cabin.hot.door_study", 88.0, 500.0)
+	_add_plaque("SideDoor", "cabin.hot.door_hall", 1544.0, 500.0)
+
+
+## The firefly jar in the radio: a soft halo that swells and dims, and a few glints
+## of her light drifting around the jar.
+func _build_firefly_glow(jar_native: Vector2) -> void:
+	var mid: Vector2 = jar_native * PX + Vector2(24, 32)
+	_glow("FireflyGlow", Rect2(mid - Vector2(56, 56), Vector2(112, 112)), {
+		"color": Color(0.72, 1.0, 0.35),
+		"band_alpha": 0.06,
+		"bands": 3,
+		"breath": 0.45,
+		"period": 2.6,
+		"row": 4.0,
+	}, 4)
+	_motes("FireflyGlints", {
+		"spawn": Rect2(mid - Vector2(36, 44), Vector2(72, 72)),
+		"count": 3,
+		"vel": Vector2(0, -4),
+		"vel_jitter": Vector2(5, 3),
+		"sway_px": 8.0,
+		"sway_hz": 0.3,
+		"life": Vector2(3.0, 5.0),
+		"color_from": Color(0.85, 1.0, 0.45),
+		"color_to": Color(0.6, 0.95, 0.3),
+		"alpha": Vector2(0.4, 0.75),
+		"twinkle_hz": 0.6,
+	}, 5)
+
+
+## The standing Will ledger. It reports as the "Will" hotspot, so the cabin opens the Will
+## the same way the Study's does, and it shows the Will's hover label.
+func _build_will_ledger() -> void:
+	will_ledger = WILL_LEDGER.new()
+	will_ledger.setup(cabin)
+	add_child(will_ledger)
+	spots["WillLedger"] = will_ledger
+	will_ledger.activated.connect(func() -> void:
+		hotspot_activated.emit("Will")
+	)
+	will_ledger.hovered.connect(func(hit: Control) -> void:
+		hotspot_hovered.emit("WillLedger", "cabin.hot.will", hit)
+	)
+	will_ledger.unhovered.connect(func() -> void:
+		hotspot_unhovered.emit("WillLedger")
+	)
+	if cabin != null and cabin.has_method("will_ledger_facts"):
+		will_ledger.set_facts(cabin.will_ledger_facts())
 
 
 func _place_hearth_rug() -> void:
@@ -192,6 +276,8 @@ func _refresh_doors() -> void:
 			if left.hover_tex == null:
 				left.hover_tex = closed_l
 			left.set_idle_tex(closed_l)
+	_plaque_text("SideDoor", "cabin.hot.door_hall", hall_open)
+	_plaque_text("LeftDoor", "cabin.hot.door_study", study_open)
 	## Package A: centre RunDoor (Toward the Outpost) removed from layout.
 	_refresh_gear()
 

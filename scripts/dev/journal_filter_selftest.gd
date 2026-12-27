@@ -174,7 +174,10 @@ func _cabinet_layout() -> void:
 		F.band_label("bestiary", 1).to_lower().begins_with("minion"))
 	## Keyword pills present on specimen for Attack/Block/Spin cards.
 	_check("specimen keywords painted",
-		overlay._spec_kw != null and str(overlay._spec_kw.text).find("[bgcolor=") >= 0)
+		overlay._spec_kw != null and str(overlay._spec_kw.text).find("[color=") >= 0 and str(overlay._spec_kw.text).find("[img=") >= 0)
+	## Wave 3 (Nathan, 2026-12-26): no tinted highlight box behind a keyword.
+	_check("specimen keywords have no highlight box",
+		overlay._spec_kw != null and str(overlay._spec_kw.text).find("[bgcolor") < 0)
 	_check("filter bar has rank chips",
 		overlay._filter_rank_row != null and overlay._filter_rank_row.get_child_count() >= 4)
 	_check("filter bar has keyword capsules",

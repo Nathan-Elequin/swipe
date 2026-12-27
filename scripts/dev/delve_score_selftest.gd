@@ -48,7 +48,8 @@ func _run() -> void:
 	_check("no arch light build loop", rope.find("ArchLight%d") < 0)
 
 	var soup := FileAccess.get_file_as_string("res://scripts/cabin/soup_pot.gd")
-	_check("vitals over pot", soup.find("Rect2(392, 192") >= 0)
+	## Wave 3 Batch 4 (#31): the HP / Moves board moved down-left, clear of the ladder.
+	_check("vitals over pot", soup.find("const VITALS := Rect2(316, 242") >= 0)
 	_check("sums caption suppressed", soup.find("Wave 2 Batch D: no") >= 0 or soup.find("_sums_unused") >= 0)
 
 	var chain := FileAccess.get_file_as_string("res://scripts/ui/biome_chain.gd")
@@ -66,9 +67,11 @@ func _run() -> void:
 
 	## Batch 5 Option A: brass odometer + carved defeated mounts.
 	var pylon := FileAccess.get_file_as_string("res://scripts/ui/delve_score_pylon.gd")
-	_check("brass odometer housing", pylon.find("OdometerHousing") >= 0 and pylon.find("_flip_drum") >= 0)
+	## Wave 3 Batch 4 (#28): the odometer became a two-reel jackpot.
+	_check("jackpot housing", pylon.find("JackpotHousing") >= 0 and pylon.find("_flip_drum") >= 0)
 	var trophies := FileAccess.get_file_as_string("res://scripts/ui/defeated_boss_trophies.gd")
 	_check("carved boss mounts", trophies.find("boss_trophy_mount_%s.png") >= 0)
-	_check("Crimson Pro trophy nameplates", trophies.find("dress_card_title") >= 0)
+	## Wave 3 Batch 4 (#29): the shield placard only, no nameplate.
+	_check("trophy mounts have no nameplate", trophies.find("ShieldPlacard") >= 0 and trophies.find("Nameplate") < 0)
 
 	print(OK if _failed == 0 else FAIL)

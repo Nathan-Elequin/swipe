@@ -5,6 +5,9 @@ const ATLAS_PATH := "res://assets/dungeon/atlas.png"
 const LIST_PATH := "res://assets/dungeon/tile_list.txt"
 ## Shared idle advance for wheel seats and fight callout (200ms per frame).
 const IDLE_FRAME_SEC := 0.2
+const BEGGAR_HOLD := preload("res://scripts/fx/beggar_hold.gd")
+## Monsters with a held-item pose strip (`<id>_wheel_hold_f0..f3.png`).
+const HOLD_POSE_IDS: Array[String] = ["beggar"]
 
 const MONSTER_STEM := {
 	"wizard": "wizzard_m",
@@ -868,6 +871,22 @@ func monster_wheel_pull_frames(card_id: String) -> Array:
 	return out
 
 
+## Held-item pose strip (Beggar with his stolen item): `<id>_wheel_hold_f0..f3.png`
+## beside the wheel idle strip. Empty unless every frame is on disk, so callers
+## fall back cleanly to the idle strip while the art is still being drawn.
+func monster_hold_frames(card_id: String) -> Array:
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id == "":
+		return out
+	for i in BEGGAR_HOLD.HOLD_FRAME_COUNT:
+		var t: Texture2D = _load_tex(BEGGAR_HOLD.HOLD_FRAME_PATH % [id, i])
+		if t == null:
+			return []
+		out.append(t)
+	return out
+
+
 ## Seat strip for one monster — same result wheel_frames_all() stores for that id
 ## (byte-dup skip + facing fallback). Rebuilds the seen walk in MONSTER_PNG order.
 func monster_seat_frames(card_id: String) -> Array:
@@ -912,6 +931,10 @@ func wheel_frames_all() -> Dictionary:
 		if not frames.is_empty():
 			d[str(id)] = frames
 	d["shadow_puppet"] = _shadow_shrug_frames()
+	for hold_id in HOLD_POSE_IDS:
+		var hold: Array = monster_hold_frames(hold_id)
+		if not hold.is_empty():
+			d[BEGGAR_HOLD.frames_key(hold_id)] = hold
 	return d
 
 
@@ -929,19 +952,41 @@ func _file_sig(path: String) -> String:
 
 
 var _portrait_cache: Dictionary = {}
+## Top-left of each cropped portrait strip inside its source canvas, by cache key.
+var _portrait_origin: Dictionary = {}
+
+
+## The held-item strip is cached under its own key, pose art on disk or not.
+func _portrait_key(card_id: String, hold: bool) -> String:
+	var id: String = str(card_id).strip_edges()
+	return BEGGAR_HOLD.frames_key(id) if hold else id
+
+
+## Where the cropped portrait strip sits in the source canvas (pixels). Zero when the
+## strip was not cropped. Lets a caller place something by source-canvas coordinates.
+func monster_portrait_origin(card_id: String, hold: bool = false) -> Vector2:
+	var key: String = _portrait_key(card_id, hold)
+	if not _portrait_cache.has(key):
+		monster_portrait_frames(card_id, hold)
+	return _portrait_origin.get(key, Vector2.ZERO)
 
 
 ## Seat (wheel) idle with backdrop knocked and every frame cropped to one union box.
 ## Fight callout only. Falls back to facing idle when no seat strip exists.
-func monster_portrait_frames(card_id: String) -> Array:
-	var id: String = str(card_id).strip_edges()
-	if id == "":
+## `hold` asks for the held-item pose strip; without one on disk it is the seat idle
+## strip, so the hand anchors (written against that 48x48 canvas) still apply.
+func monster_portrait_frames(card_id: String, hold: bool = false) -> Array:
+	var seat_id: String = str(card_id).strip_edges()
+	if seat_id == "":
 		return []
+	var id: String = _portrait_key(seat_id, hold)
 	if _portrait_cache.has(id):
 		return _portrait_cache[id]
-	var src: Array = monster_seat_frames(id)
+	var src: Array = monster_hold_frames(seat_id) if hold else []
 	if src.is_empty():
-		src = monster_facing_idle(id)
+		src = monster_seat_frames(seat_id)
+	if src.is_empty():
+		src = monster_facing_idle(seat_id)
 	var imgs: Array = []
 	for t in src:
 		if t == null:
@@ -973,6 +1018,7 @@ func monster_portrait_frames(card_id: String) -> Array:
 			region = Rect2i(Vector2i.ZERO, img.get_size())
 		out.append(ImageTexture.create_from_image(img.get_region(region)))
 	_portrait_cache[id] = out
+	_portrait_origin[id] = Vector2(union.position)
 	return out
 
 

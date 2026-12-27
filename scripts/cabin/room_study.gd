@@ -29,6 +29,10 @@ func _build_special() -> void:
 	var drawer = spots.get("Drawer", null)
 	if drawer is CanvasItem:
 		(drawer as CanvasItem).modulate = Color(1.28, 1.18, 1.05)
+	## Cabin slice 3: the Workshop sign sways, and both ways out carry their names.
+	_sway_sign("SignWorkshop", "SideDoor", 0.8)
+	_add_plaque("SideDoor", "cabin.hot.door_workshop", 104.0, 500.0)
+	_add_plaque("BackDoor", "cabin.hot.back_main", 1592.0, 468.0)
 
 
 func _glint_wait() -> void:
@@ -56,6 +60,7 @@ func _refresh_doors() -> void:
 			if side.hover_tex == null:
 				side.hover_tex = closed
 			side.set_idle_tex(closed)
+	_plaque_text("SideDoor", "cabin.hot.door_workshop", shop_open)
 	var back = spots.get("BackDoor", null)
 	if back is CabinHotspot:
 		back.tag_key = "cabin.hot.back_main"

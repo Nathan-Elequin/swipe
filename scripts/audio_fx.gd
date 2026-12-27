@@ -83,9 +83,10 @@ var _music_front: int = 0
 var _loop_players: Dictionary = {}
 ## Per loop cue: the fade in flight, the level it is fading to, and whether it should be
 ## sounding. A late fade-out must never stop a loop that has since been started again.
-var _loop_tws: Dictionary = {}
-var _loop_target_db: Dictionary = {}
+var _loop_fades: Dictionary = {}
+var _loop_leaving: Dictionary = {}
 var _loop_want: Dictionary = {}
+var _loop_target_db: Dictionary = {}
 var _beds: Dictionary = {}
 var _bed_pos: Dictionary = {}
 var _current_bed: StringName = &""
@@ -400,7 +401,8 @@ func _build_players() -> void:
 	_force_music_stream_playback(_forge_c)
 	add_child(_forge_c)
 	music = _music_a
-	for cue_id in ["amb.fire", "amb.cat_purr", "amb.radio_static", "amb.magneton_pull"]:
+	## amb.will_hall: the Will Hall's quiet room tone (cabin slice 1).
+	for cue_id in ["amb.fire", "amb.cat_purr", "amb.radio_static", "amb.will_hall", "amb.magneton_pull"]:
 		var lp := AudioStreamPlayer.new()
 		lp.bus = "Ambience"
 		lp.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -909,6 +911,7 @@ func loop_start(cue_id: StringName, fade_s: float, db_override: float = INF) -> 
 	if not player.playing:
 		player.volume_db = -40.0
 		player.play()
+	_loop_leaving[id] = false
 	_loop_fade(id, player, target + _loop_pause_db(id), fade_s, false)
 
 
@@ -919,6 +922,7 @@ func loop_stop(cue_id: StringName, fade_s: float = 0.4) -> void:
 	var player: AudioStreamPlayer = _loop_players.get(id, null)
 	if player == null or not player.playing:
 		return
+	_loop_leaving[id] = true
 	_loop_fade(id, player, -40.0, fade_s, true)
 
 
@@ -927,19 +931,21 @@ func loop_wanted(cue_id: StringName) -> bool:
 	return bool(_loop_want.get(String(cue_id), false))
 
 
+## One fade per loop at a time. A fade-out that is still running when the loop is asked
+## for again (walking out of a room and straight back in) must not reach its stop().
 func _loop_fade(id: String, player: AudioStreamPlayer, to_db: float, fade_s: float, then_stop: bool) -> void:
-	var old: Variant = _loop_tws.get(id, null)
-	if old is Tween and is_instance_valid(old):
+	var old: Variant = _loop_fades.get(id, null)
+	if old is Tween and (old as Tween).is_valid():
 		(old as Tween).kill()
 	var tw := create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.tween_property(player, "volume_db", to_db, maxf(fade_s, 0.01))
 	if then_stop:
 		tw.tween_callback(player.stop)
-	_loop_tws[id] = tw
+	_loop_fades[id] = tw
 
 
-## Extra dip for a loop while the pause menu is open (the cue's `pause_duck_db`).
+## Extra dip for a loop while the pause menu is open (the cue's pause_duck_db).
 func _loop_pause_db(id: String) -> float:
 	if _pause_duck >= 0.0:
 		return 0.0
@@ -961,6 +967,12 @@ func _loops_on_pause(fade_s: float) -> void:
 		if player == null or not player.playing:
 			continue
 		_loop_fade(id, player, float(_loop_target_db.get(id, -10.0)) + _loop_pause_db(id), fade_s, false)
+
+
+## True while a loop is playing and not on its way out (self-tests and room ambience).
+func loop_is_on(cue_id: StringName) -> bool:
+	var player: AudioStreamPlayer = _loop_players.get(String(cue_id), null)
+	return player != null and player.playing and not bool(_loop_leaving.get(String(cue_id), false))
 
 
 func loop_stop_all(fade_s: float) -> void:

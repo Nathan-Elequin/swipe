@@ -278,8 +278,6 @@ const HEAL := "#8FD18F"
 const ALWAYS := "#E8C36A" ## Kept / gold
 const ITEM_NAME := "#E8C36A" ## Item names — warm gold (bold, no underline)
 const UNPLAYABLE := "#C8C2BA"
-## Chip fill alpha nibble appended to ink hex for [bgcolor=#RRGGBBAA].
-const CHIP_BG_ALPHA := "40"
 
 
 ## Same color the wheel uses for a monster's call name (the subtitle under the name).
@@ -439,20 +437,8 @@ static func _option_a_paint_id(id: String) -> bool:
 	return _option_b_paint_id(id)
 
 
-static func _chip_bg_hex(ink: String) -> String:
-	## Build #RRGGBBAA for RichTextLabel [bgcolor]. Ink may already be #RRGGBB or #RRGGBBAA.
-	var h: String = ink.strip_edges()
-	if not h.begins_with("#"):
-		h = "#" + h
-	if h.length() >= 9:
-		return h.substr(0, 7) + CHIP_BG_ALPHA
-	if h.length() >= 7:
-		return h.substr(0, 7) + CHIP_BG_ALPHA
-	return ALWAYS + CHIP_BG_ALPHA
-
-
 static func chip_bbcode(word: String, id: String, ink_hex: String, paper: bool = false, with_icon: bool = true) -> String:
-	## Keyword chip (Option B): outlined icon + bold coloured word inside a tinted bgcolor chip.
+	## Keyword chip (Option B): outlined icon + bold coloured word. No box behind it.
 	## Hover stays on [url] when the tip body exists; no underline on the chip.
 	## Idempotent + path-leak safe (PR #897): never put res:// into the visible [b] word.
 	var kid: String = id.strip_edges().to_lower()
@@ -485,8 +471,10 @@ static func chip_bbcode(word: String, id: String, ink_hex: String, paper: bool =
 	if with_icon and tex_ok:
 		## B1-06: non-breaking space so the icon never wraps away from its keyword.
 		inner = "[img=20x20 valign=center,center]%s[/img]%s%s" % [icon, LEG.NBSP, word_bb]
-	## Rounded/tinted chip via bgcolor (Godot RTL has no border-radius BBCode).
-	var painted: String = "[bgcolor=%s]%s%s%s[/bgcolor]" % [_chip_bg_hex(ink), LEG.NBSP, inner, LEG.NBSP]
+	## Wave 3 (Nathan, 2026-12-26): no tinted highlight box behind a keyword, anywhere.
+	## The icon and the coloured bold word are the whole chip. This is the one place every
+	## card, tooltip, log line and description gets its keyword paint from.
+	var painted: String = inner
 	## No tip body → paint only (Attack / Block / HP). Tip body → wrap [url] for hover.
 	if not tip_ok or kid == "hp":
 		return painted
@@ -659,10 +647,8 @@ static func _on_def_hover(meta: Variant, tip: Node, anchor: Control = null) -> v
 		if main != null and main.has_method("keyword_monster_callout") and tip.has_method("show_callout"):
 			tip.show_callout(main.keyword_monster_callout(id), anchor, id)
 			return
-	## Unseen keywords: first-sighting teach owns the open (queues if busy).
-	if tip.has_method("offer_teach") and tip.has_method("_has_seen") and not tip.call("_has_seen", id):
-		tip.offer_teach(id, anchor)
-		return
+	## Wave 3: every keyword opens the same way, seen before or not: a long hover, the
+	## quick gold blink, then the card. No separate first-sighting show that lingers.
 	if tip.has_method("show_def_hover"):
 		tip.show_def_hover(def_of(id), anchor, id)
 	elif tip.has_method("show_def"):
@@ -675,12 +661,17 @@ static func _on_def_unhover(_meta: Variant, tip: Node, anchor: Control = null) -
 		return
 	if tip != null and _flag(tip.get("_pinned")):
 		return
-	if tip != null and _flag(tip.get("_teach_dismiss_pending")):
+	## Only the card that is itself showing a first sighting waits for the player. (The
+	## flag is shared by every card, so asking it alone left unrelated cards up for good.)
+	if tip != null and tip.has_method("is_teaching") and tip.is_teaching():
 		return
 	if anchor != null and _flag(anchor.get("_pin_always")) and anchor.has_method("pin_always_def"):
 		anchor.pin_always_def()
 		return
-	if tip != null and tip.has_method("hide_def"):
+	## Wave 3: gone within a second of the pointer leaving the keyword (a short fade).
+	if tip != null and tip.has_method("fade_def"):
+		tip.fade_def()
+	elif tip != null and tip.has_method("hide_def"):
 		tip.hide_def()
 
 
@@ -931,6 +922,9 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 	## Formula lines are the output, even when they name an input stat (Neighbor ATK on Bracers).
 	if formula and out_k != "" and colored:
 		return "[color=%s]%s[/color]" % [num_hex, t]
+	## A card's name is never read as a keyword ("Cursed Scroll" is not a curse).
+	var name_guard: Dictionary = guard_card_names(t)
+	t = str(name_guard["text"])
 	var phrases: Array = [
 		["item if i never swing", gold],
 		["no attack damage", gold],
@@ -1058,7 +1052,7 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		if colored and kid == "" and plow == "hp":
 			shown = chip_bbcode(shown, "hp", hex if hex != "" else HP, paper_inks, true)
 		elif kid != "" and kid != "phoenix" and kid != "phoenix_egg":
-			## Option B: tinted bgcolor chip + url.
+			## Option B: icon + coloured word + url (no box behind it).
 			shown = with_def_link(shown, piece, hex if hex != "" else ALWAYS, paper_inks)
 		elif colored:
 			shown = chip(shown, hex)
@@ -1066,7 +1060,7 @@ static func paint(raw: String, colored: bool = true, num_hex: String = "#E07A7A"
 		else:
 			shown = with_def_link(shown, piece)
 		out = out.substr(0, a2) + shown + out.substr(b2)
-	return out
+	return unguard_card_names(out, name_guard["names"])
 
 
 static func _format_keyword(piece: String) -> String:
@@ -1198,7 +1192,7 @@ static func _stem_hex(low: String, gold: String, hp_c: String, atk_c: String, va
 		return gold
 	if low == "freeze" or low == "freezes" or low == "frozen" or low.begins_with("freeze"):
 		return gold
-	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("beggar") or low.begins_with("junkie"):
+	if low == "hex" or low == "toll" or low == "curse" or low.begins_with("junkie"):
 		return gold
 	if low == "shroud" or low.begins_with("shrouded"):
 		return gold
@@ -1368,9 +1362,9 @@ static func bold_item_names(bb: String) -> String:
 		var needle: String = nm
 		var idx: int = out.findn(needle)
 		while idx >= 0:
-			## Do not bold inside an existing [tag].
-			var before: String = out.substr(0, idx)
-			if before.rfind("[") > before.rfind("]"):
+			## Do not bold inside an existing [tag], an icon's file path ("kw_marble.png"
+			## holds the name Marble) or a keyword chip. Wrapping there broke the icon.
+			if index_inside_bbcode(out, idx, idx + needle.length()):
 				idx = out.findn(needle, idx + needle.length())
 				continue
 			var after_i: int = idx + needle.length()
@@ -1379,6 +1373,104 @@ static func bold_item_names(bb: String) -> String:
 			var wrapped: String = "[b][color=%s]%s[/color][/b]" % [ITEM_NAME, chunk]
 			out = out.substr(0, idx) + wrapped + out.substr(after_i)
 			idx = out.findn(needle, idx + needle.length() + wrapped.length())
+	return out
+
+
+## --- A card's name is a name, not a keyword (Wave 3, Nathan 2026-12-26). ---
+## "Cursed Scroll" is not a curse and "Poison Flask" is not Poison. Before any painter
+## looks for keywords, every item or monster name of two or more words is swapped for one
+## private character, and put back afterwards. A name that IS a keyword ("Bear Trap",
+## "Toll", "Rust") is left alone, so real curses and keywords keep their paint.
+
+const NAME_GUARD_FIRST := 0xE000
+const NAME_GUARD_LAST := 0xF8FF
+static var _card_name_rx: RegEx = null
+static var _card_name_rx_tried: bool = false
+
+
+static func _card_name_guard_rx() -> RegEx:
+	if _card_name_rx_tried:
+		return _card_name_rx
+	_card_name_rx_tried = true
+	var path := "res://data/catalog.json"
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return null
+	var keyword_forms: PackedStringArray = KeywordDefs.words()
+	var seen: Dictionary = {}
+	var names: Array = []
+	for group in ["items", "monsters"]:
+		var rows: Variant = (parsed as Dictionary).get(group, [])
+		if typeof(rows) == TYPE_DICTIONARY:
+			rows = (rows as Dictionary).values()
+		if typeof(rows) != TYPE_ARRAY:
+			continue
+		for row in rows as Array:
+			if typeof(row) != TYPE_DICTIONARY:
+				continue
+			var nm: String = str((row as Dictionary).get("name", "")).strip_edges()
+			var low: String = nm.to_lower()
+			## One-word names cannot hide a keyword inside them.
+			if nm.find(" ") < 0 or seen.has(low):
+				continue
+			if keyword_forms.has(low) or low == "phoenix egg":
+				continue
+			seen[low] = true
+			names.append(nm)
+	if names.is_empty():
+		return null
+	## Longest first so "Bag Of Marbles" wins over a shorter name inside it.
+	names.sort_custom(func(a, b): return str(a).length() > str(b).length())
+	var alts: PackedStringArray = PackedStringArray()
+	var esc := RegEx.create_from_string("([\\\\.^$|?*+()\\[\\]{}])")
+	for n in names:
+		alts.append(esc.sub(str(n), "\\\\$1", true))
+	var rx := RegEx.new()
+	if rx.compile("(?i)(?<![A-Za-z0-9])(?:%s)(?![A-Za-z0-9])" % "|".join(alts)) != OK:
+		return null
+	_card_name_rx = rx
+	return _card_name_rx
+
+
+## Returns {"text": the text with names swapped out, "names": what to put back}.
+static func guard_card_names(t: String) -> Dictionary:
+	var out := {"text": t, "names": []}
+	if t.length() < 5 or t.find(" ") < 0:
+		return out
+	var rx: RegEx = _card_name_guard_rx()
+	if rx == null:
+		return out
+	var hits: Array = rx.search_all(t)
+	if hits.is_empty():
+		return out
+	var kept: Array = []
+	var text := ""
+	var at: int = 0
+	for m in hits:
+		var hit: RegExMatch = m
+		if index_inside_bbcode(t, hit.get_start(), hit.get_end()):
+			continue
+		if NAME_GUARD_FIRST + kept.size() > NAME_GUARD_LAST:
+			break
+		text += t.substr(at, hit.get_start() - at) + String.chr(NAME_GUARD_FIRST + kept.size())
+		kept.append(hit.get_string())
+		at = hit.get_end()
+	text += t.substr(at)
+	out["text"] = text
+	out["names"] = kept
+	return out
+
+
+static func unguard_card_names(t: String, names: Array) -> String:
+	var out := t
+	for i in names.size():
+		out = out.replace(String.chr(NAME_GUARD_FIRST + i), str(names[i]))
 	return out
 
 

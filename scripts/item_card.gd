@@ -215,11 +215,6 @@ var _cabinet_badge: Label
 var _new_star: TextureRect
 ## Plain Control host so PanelContainer stretches the holder, not the 28×28 star.
 var _new_star_holder: Control
-var _beggar_on: bool = false
-var _beggar_lab: Label
-var _beggar_icon: TextureRect
-var _beggar_flash: float = 0.0
-var _beggar_punch: Tween
 var _junkie_on: bool = false
 var _junkie_icon: TextureRect
 var _junkie_flash: float = 0.0
@@ -339,7 +334,7 @@ func setup(
 	pad.add_child(col)
 	_col = col
 	# Overlays live under `pad` so PanelContainer does not stretch them to the
-	# full card (that was the giant G / giant Beggar portrait).
+	# full card (that was the giant G portrait).
 	_chrome = Control.new()
 	_chrome.name = "Chrome"
 	_chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -707,7 +702,7 @@ func set_gaze_warn(on: bool) -> void:
 		_set_warn_chip("Will be Frozen.")
 	else:
 		_clear_warn_chip_if("Will be Frozen.")
-		if _aura_role == AURA_WARN and not _decay_warn and not _beggar_on and not _junkie_warn:
+		if _aura_role == AURA_WARN and not _decay_warn and not _junkie_warn:
 			# Caller re-applies READY/CHOICE/off after clearing.
 			pass
 	queue_redraw()
@@ -721,7 +716,7 @@ func set_crystal_shard_hint(on: bool) -> void:
 		_set_warn_chip("Click → Medium Shard")
 	else:
 		_clear_warn_chip_if("Click → Medium Shard")
-		if _aura_role == AURA_WARN and not _gaze_warn and not _decay_warn and not _beggar_on and not _junkie_warn:
+		if _aura_role == AURA_WARN and not _gaze_warn and not _decay_warn and not _junkie_warn:
 			pass
 	queue_redraw()
 
@@ -2048,39 +2043,6 @@ func set_choice_badge(text: String) -> void:
 		lab.position = Vector2(maxf(4.0, face_w - w - 8.0), 2.0)
 
 
-func set_beggar_mark(on: bool, tex: Texture2D = null) -> void:
-	_beggar_on = on
-	if on:
-		var lab := _ensure_beggar_label()
-		lab.visible = false
-		if tex != null and _beggar_icon != null:
-			_beggar_icon.texture = tex
-		if _beggar_icon:
-			_beggar_icon.visible = true
-			_beggar_icon.tooltip_text = "When you Spin the Beggar, this Item will be Discarded"
-		# Direction A: thin WARNING outline (not the old overloaded ember).
-		if _aura_role != AURA_WARN:
-			set_aura_role(AURA_WARN)
-		_place_beggar_label()
-	elif _beggar_lab != null:
-		_beggar_lab.visible = false
-		if _beggar_icon:
-			_beggar_icon.visible = false
-	queue_redraw()
-
-
-func play_beggar_pick() -> void:
-	set_beggar_mark(true)
-	_beggar_flash = 1.0
-	pivot_offset = size * 0.5
-	scale = Vector2(1.2, 1.2)
-	if _beggar_punch != null:
-		_beggar_punch.kill()
-	_beggar_punch = create_tween()
-	_beggar_punch.tween_property(self, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	queue_redraw()
-
-
 ## Marked transform target — tin dashed rim + bottom-right stamp + always-on preview chip.
 ## preview_name / preview_tex: last Common copy face (empty → "Spin → Last Common").
 func set_junkie_mark(on: bool, tex: Texture2D = null, preview_name: String = "", preview_tex: Texture2D = null) -> void:
@@ -2097,7 +2059,7 @@ func set_junkie_mark(on: bool, tex: Texture2D = null, preview_name: String = "",
 		_place_junkie_icon()
 		_set_junkie_preview(preview_name, preview_tex)
 		## Rest state is galvanized tin — WARN only on hover escalation / pick flash.
-		if not _junkie_warn and _aura_role == AURA_WARN and not _beggar_on and not _decay_warn and not _gaze_warn:
+		if not _junkie_warn and _aura_role == AURA_WARN and not _decay_warn and not _gaze_warn:
 			set_aura_role(AURA_OFF)
 	else:
 		if _junkie_icon != null:
@@ -2114,7 +2076,7 @@ func set_junkie_warn(on: bool) -> void:
 	if _junkie_warn:
 		if _aura_role != AURA_WARN:
 			set_aura_role(AURA_WARN)
-	elif _junkie_on and _aura_role == AURA_WARN and not _beggar_on and not _decay_warn and not _gaze_warn:
+	elif _junkie_on and _aura_role == AURA_WARN and not _decay_warn and not _gaze_warn:
 		set_aura_role(AURA_OFF)
 	queue_redraw()
 
@@ -2404,74 +2366,6 @@ func _place_junkie_kept_edge() -> void:
 	if _junkie_kept_edge == null:
 		return
 	_junkie_kept_edge.visible = false
-
-
-func _ensure_beggar_label() -> Label:
-	if _beggar_lab != null:
-		return _beggar_lab
-	if _beggar_icon == null:
-		_beggar_icon = TextureRect.new()
-		_beggar_icon.name = "BeggarIcon"
-		_beggar_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_beggar_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_beggar_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_beggar_icon.texture_filter = TEXTURE_FILTER_NEAREST
-		_beggar_icon.z_index = 16
-		# ~1/8 of the hotbar card, pinned top-right. Never grow to the portrait.
-		_beggar_icon.custom_minimum_size = Vector2(18, 18)
-		_beggar_icon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		_beggar_icon.offset_left = -20
-		_beggar_icon.offset_top = 2
-		_beggar_icon.offset_right = -2
-		_beggar_icon.offset_bottom = 20
-		for path in [
-			"res://assets/dungeon/anim/facing/beggar_facing_idle_f0.png",
-			"res://assets/dungeon/anim/wheel/beggar_wheel_base.png",
-			"res://assets/dungeon/extra/beggar.png",
-		]:
-			if ResourceLoader.exists(path):
-				_beggar_icon.texture = load(path) as Texture2D
-				break
-		_overlay_host().add_child(_beggar_icon)
-		if not resized.is_connected(_place_beggar_label):
-			resized.connect(_place_beggar_label)
-	var lab := Label.new()
-	lab.name = "BeggarMark"
-	lab.text = "Beggar"
-	lab.tooltip_text = "When you Spin the Beggar, this Item will be Discarded"
-	lab.mouse_filter = Control.MOUSE_FILTER_STOP
-	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lab.add_theme_font_size_override("font_size", 13)
-	lab.add_theme_color_override("font_color", Color("ffb24a"))
-	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-	lab.add_theme_constant_override("outline_size", 5)
-	lab.z_index = 8
-	lab.custom_minimum_size = Vector2(80, 18)
-	lab.gui_input.connect(func(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _playable:
-			picked.emit()
-			lab.accept_event()
-	)
-	_overlay_host().add_child(lab)
-	_beggar_lab = lab
-	_place_beggar_label()
-	return lab
-
-
-func _place_beggar_label() -> void:
-	if _beggar_icon != null:
-		_beggar_icon.anchor_left = 1.0
-		_beggar_icon.anchor_top = 0.0
-		_beggar_icon.anchor_right = 1.0
-		_beggar_icon.anchor_bottom = 0.0
-		_beggar_icon.offset_left = -20.0
-		_beggar_icon.offset_top = 2.0
-		_beggar_icon.offset_right = -2.0
-		_beggar_icon.offset_bottom = 20.0
-		_beggar_icon.size = Vector2(18, 18)
-	if _beggar_lab == null:
-		return
-	_beggar_lab.visible = false
 
 
 func set_cabinet_badge(on: bool, label: String, tip: String = "") -> void:
@@ -2863,8 +2757,6 @@ func _sync_shroud_vis() -> void:
 		_cabinet_badge.visible = false
 	if _choice_badge != null:
 		_choice_badge.visible = false
-	if _beggar_icon != null:
-		_beggar_icon.visible = false
 	if _warn_chip != null:
 		_warn_chip.visible = false
 	if _bag_stamp != null:
@@ -3554,8 +3446,6 @@ func _place_cancel_mark() -> void:
 
 
 func _process(delta: float) -> void:
-	if _beggar_flash > 0.0:
-		_beggar_flash = maxf(0.0, _beggar_flash - delta * 1.6)
 	if _junkie_flash > 0.0:
 		_junkie_flash = maxf(0.0, _junkie_flash - delta * 1.6)
 		queue_redraw()
@@ -3564,7 +3454,7 @@ func _process(delta: float) -> void:
 		_tick_waiting_hover()
 	# Attack/slash heavy: pause shimmer and breathe so the hotbar does not
 	# compete with the banner. Active sai/marble item FX still tick.
-	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _beggar_flash <= 0.0 and _junkie_flash <= 0.0 and not _waiting_entry:
+	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _junkie_flash <= 0.0 and not _waiting_entry:
 		return
 	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on or _waste_selected:
 		_glow_t += delta
@@ -4381,16 +4271,12 @@ func _draw() -> void:
 	## Shroud emphasis sits on top of the curse rim — void rim so it is not "just a dark card".
 	if _shrouded:
 		_draw_dashed_ring(Color(0.22, 0.14, 0.30, 0.95), 2.5, 0.55)
-	if _beggar_on:
-		# Thin WARNING dashed outline (Direction A) — flash still punches the mark.
-		var flash: float = clampf(_beggar_flash, 0.0, 1.0)
-		_draw_dashed_ring(COL_WARN.lerp(Color("ffe08a"), flash * 0.35), 2.0 + flash * 1.5, 0.0)
-	elif _junkie_on and (_junkie_warn or _junkie_flash > 0.05):
+	if _junkie_on and (_junkie_warn or _junkie_flash > 0.05):
 		## Marked hover / pick escalation — AURA_WARN red, distinct from rest tin.
 		var jflash: float = clampf(_junkie_flash, 0.0, 1.0)
 		_draw_dashed_ring(COL_WARN.lerp(Color("ffe08a"), jflash * 0.35), 3.0 + jflash * 1.0, 0.0)
 	elif _junkie_on:
-		## Rest Marked rim: galvanized tin dashed (not Beggar/Gaze generic red).
+		## Rest Marked rim: galvanized tin dashed (not Gaze generic red).
 		_draw_dashed_ring(COL_JUNKIE_TIN, 3.0, 0.0)
 	if _glow:
 		var period: float = 1.45 if _tier <= 1 else (1.05 if _tier == 2 else 0.72)

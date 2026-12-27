@@ -285,27 +285,8 @@ func _check_will_reveal_tile(rows: Array, failed: bool) -> bool:
 		failed = _check(rows, failed, "will.tile_min_size",
 			tile.size.x >= 220.0 and tile.size.y >= 300.0,
 			"size=%s" % str(tile.size)) or failed
-		var rules_lab: Label = null
-		var labs: Array = []
-		_collect_labels(tile, labs)
-		for lab in labs:
-			if str(lab.text).find("Cannot") >= 0:
-				rules_lab = lab
-				break
-		failed = _check(rows, failed, "will.rules_label", rules_lab != null) or failed
-		if rules_lab != null:
-			failed = _check(rows, failed, "will.rules_font",
-				_font_size_of(rules_lab) >= LEG.FLOOR_CARD_RULES,
-				"font_size=%d text=%s" % [_font_size_of(rules_lab), rules_lab.text]) or failed
-			var ink: Color = rules_lab.get_theme_color("font_color")
-			failed = _check(rows, failed, "will.rules_contrast",
-				LEG.contrast_ok(ink, BG_PARCH),
-				"ink=%s ratio=%.2f" % [str(ink), LEG.contrast_ratio(ink, BG_PARCH)]) or failed
-			## Autowrap width must leave room inside the tile padding.
-			var need_w: float = rules_lab.get_combined_minimum_size().x
-			failed = _check(rows, failed, "will.rules_no_clip_width",
-				need_w <= tile.size.x,
-				"need_w=%.1f tile_w=%.1f" % [need_w, tile.size.x]) or failed
+		## Wave 3 batch 3: the tile no longer carries its own rules paper; pointing at it
+		## opens the real in-game pop-up, which has its own rows in this test.
 	card.queue_free()
 	return failed
 

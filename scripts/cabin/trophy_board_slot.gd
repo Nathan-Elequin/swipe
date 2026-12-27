@@ -30,6 +30,7 @@ var _recess: Control
 var _glow: ColorRect
 var _aura: AnimatedSprite2D
 var _sprite: TextureRect
+var _rim: TextureRect
 var _shine: ColorRect
 var _compact: bool = false
 var _gentle_pulse: bool = false
@@ -116,6 +117,20 @@ func _build() -> void:
 	_aura.z_index = 1
 	add_child(_aura)
 	_place_pulse_ring()
+	## Cabin slice 2: a thin pale edge around a dark outline, so an item still down in the
+	## mountain reads as a shape against the slate and not as a hole in it.
+	_rim = TextureRect.new()
+	_rim.name = "SilhouetteRim"
+	_rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rim.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_rim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rim.z_index = 2
+	_rim.position = Vector2.ZERO
+	_rim.size = size
+	_rim.material = _rim_material(_compact)
+	_rim.visible = false
+	add_child(_rim)
 	_sprite = TextureRect.new()
 	_sprite.name = "Sprite"
 	_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -187,6 +202,8 @@ func set_item_texture(tex: Texture2D) -> void:
 	if _sprite:
 		_sprite.texture = tex
 		_apply_sprite_rest()
+	if _rim:
+		_rim.texture = tex
 
 
 ## Transparent bottom rows × display scale so the icon rests on the slab top face (y=128 / y=80).
@@ -212,6 +229,9 @@ func _apply_sprite_rest() -> void:
 		return
 	_sprite.position = Vector2(0.0, _rest_pad)
 	_sprite.size = size
+	if _rim != null:
+		_rim.position = _sprite.position
+		_rim.size = size
 
 
 func apply_state(st: StringName, force_silhouette := false) -> void:
@@ -238,6 +258,9 @@ func apply_state(st: StringName, force_silhouette := false) -> void:
 			_sprite.modulate = Color(1.08, 1.06, 1.02, 1.0)
 		else:
 			_sprite.modulate = _resting_tint()
+	if _rim != null:
+		_rim.texture = _sprite.texture if _sprite != null else null
+		_rim.visible = silhouette_rim_on()
 	if _aura:
 		if claimed:
 			_refresh_aura_visual()
@@ -251,6 +274,47 @@ func apply_state(st: StringName, force_silhouette := false) -> void:
 		else:
 			_aura.visible = false
 			_aura.stop()
+
+
+## True while this slot shows a dark outline (not brought home, not seen): the pale edge is on.
+func silhouette_rim_on() -> bool:
+	return _sprite != null and _sprite.texture != null and slot_state != &"claimed" and slot_state != &"revealed"
+
+
+## Two shared materials (small slots, large slots): a pale line about two screen pixels
+## wide just outside the picture's shape.
+static var _rim_mats: Dictionary = {}
+
+
+static func _rim_material(compact: bool = false) -> ShaderMaterial:
+	if not _rim_mats.has(compact):
+		var sh := Shader.new()
+		sh.code = """shader_type canvas_item;
+uniform vec4 rim : source_color = vec4(0.88, 0.80, 0.62, 0.85);
+uniform float reach = 1.0;
+void fragment() {
+	vec2 px = TEXTURE_PIXEL_SIZE * reach;
+	float a = texture(TEXTURE, UV).a;
+	float r = step(0.5, texture(TEXTURE, UV + vec2(px.x, 0.0)).a);
+	float l = step(0.5, texture(TEXTURE, UV - vec2(px.x, 0.0)).a);
+	float d = step(0.5, texture(TEXTURE, UV + vec2(0.0, px.y)).a);
+	float u = step(0.5, texture(TEXTURE, UV - vec2(0.0, px.y)).a);
+	float n = max(max(r, l), max(d, u));
+	n = max(n, texture(TEXTURE, UV + px * 0.7).a);
+	n = max(n, texture(TEXTURE, UV - px * 0.7).a);
+	n = max(n, texture(TEXTURE, UV + vec2(px.x, -px.y) * 0.7).a);
+	n = max(n, texture(TEXTURE, UV + vec2(-px.x, px.y) * 0.7).a);
+	// A gap closed in on three sides or more is a hole in the picture, not its edge.
+	float edge = step(0.5, n) * (1.0 - step(0.5, a)) * (1.0 - step(2.5, r + l + d + u));
+	COLOR = vec4(rim.rgb, rim.a * edge);
+}
+"""
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		## Small slots show pictures at 1.25x, large ones at 2x: both get a 2 px line.
+		mat.set_shader_parameter("reach", 1.6 if compact else 1.0)
+		_rim_mats[compact] = mat
+	return _rim_mats[compact]
 
 
 func _resting_tint() -> Color:

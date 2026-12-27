@@ -108,8 +108,8 @@ static func promote(dealt_list: Array, count: int, rng: RandomNumberGenerator, p
 	return out
 
 
-## One id of the higher rank that is not already in the dungeon. Fresh ones that get on
-## with everybody first, then met ones, then anyone at all.
+## One id of the higher rank that is not already in the dungeon. Fresh ones first (those
+## that get on with everybody before the rest): a met one only when no fresh one is left.
 static func _draw(pool: Array, used: Array, list: Array, seat: int, contra: Dictionary, rng: RandomNumberGenerator) -> String:
 	var others: Array = list.duplicate()
 	others.remove_at(seat)
@@ -119,8 +119,8 @@ static func _draw(pool: Array, used: Array, list: Array, seat: int, contra: Dict
 			continue
 		var met: bool = used.has(id)
 		if not _clashes(id, others, contra):
-			(tiers[1 if met else 0] as Array).append(id)
-		(tiers[3 if met else 2] as Array).append(id)
+			(tiers[2 if met else 0] as Array).append(id)
+		(tiers[3 if met else 1] as Array).append(id)
 	for t in tiers:
 		if not (t as Array).is_empty():
 			return str(t[rng.randi_range(0, (t as Array).size() - 1)])

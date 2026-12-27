@@ -8,6 +8,12 @@ const CAT_SLEEP := Vector2(176, 196)
 const CAT_RUB := Vector2(180, 196)
 
 var _cat_bob: float = 0.0
+## Cabin slice 3: the cat's chest rises and falls about one art pixel, slowly.
+const CAT_BREATH_S := 3.4
+const CAT_BREATH_RISE := 0.1
+## The floor hatch back down to the Workshop, in room px (the dark opening in the art).
+const HATCH_HOLE := Rect2(56, 804, 196, 64)
+var hatch_cue: Control
 
 
 func _build_special() -> void:
@@ -37,19 +43,98 @@ func _build_special() -> void:
 	new_tag = KIT.tex_rect("fx/new_tag.png", Vector2(126, 182), Vector2(16, 10), 5)
 	new_tag.visible = false
 	add_child(new_tag)
+	_build_cozy()
+
+
+## Cabin slice 3: motes in the moonlight, and a hatch that reads as the way down.
+func _build_cozy() -> void:
+	## Pale specks falling slowly through the beam from the round window to its pool.
+	_motes("MoonMotes", {
+		"spawn": Rect2(640, 190, 440, 620),
+		"count": 12,
+		"vel": Vector2(-2, 6),
+		"vel_jitter": Vector2(3, 3),
+		"sway_px": 8.0,
+		"sway_hz": 0.1,
+		"life": Vector2(7.0, 12.0),
+		"color_from": Color(0.78, 0.86, 1.0),
+		"color_to": Color(0.62, 0.72, 1.0),
+		"alpha": Vector2(0.3, 0.56),
+		"twinkle_hz": 0.2,
+	}, 6)
+	_build_hatch_cue()
+
+
+## The hatch: Workshop lamplight glowing up through the opening, a brass rim around it,
+## and a plaque on the lid with the room's name and an arrow down.
+func _build_hatch_cue() -> void:
+	hatch_cue = Control.new()
+	hatch_cue.name = "HatchCue"
+	hatch_cue.position = HATCH_HOLE.position
+	hatch_cue.size = HATCH_HOLE.size
+	hatch_cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hatch_cue.z_index = 2
+	hatch_cue.draw.connect(_draw_hatch_rim)
+	add_child(hatch_cue)
+	cozy["HatchCue"] = hatch_cue
+	var glow: Control = _glow("HatchGlow", HATCH_HOLE, {
+		"color": Color(1.0, 0.72, 0.32),
+		"band_alpha": 0.085,
+		"bands": 4,
+		"breath": 0.3,
+		"period": 2.8,
+		"shape": "rise",
+	}, 2)
+	_tie_sign("Hatch", glow)
+	var p: Control = _add_plaque("Hatch", "cabin.hot.hatch", HATCH_HOLE.get_center().x, 740.0, Vector2.DOWN, 20)
+	if p != null:
+		p.z_index = 4
+
+
+func _draw_hatch_rim() -> void:
+	var w: float = hatch_cue.size.x
+	var h: float = hatch_cue.size.y
+	var brass := Color("d9a441")
+	var dark := Color("1a100a")
+	## A brass frame set into the floor around the opening.
+	for r in [Rect2(-8, -8, w + 16, 8), Rect2(-8, h, w + 16, 8), Rect2(-8, 0, 8, h), Rect2(w, 0, 8, h)]:
+		hatch_cue.draw_rect(r, dark)
+	for r in [Rect2(-4, -4, w + 8, 4), Rect2(-4, h, w + 8, 4), Rect2(-4, 0, 4, h), Rect2(w, 0, 4, h)]:
+		hatch_cue.draw_rect(r, brass)
+	for c in [Vector2(-4, -4), Vector2(w, -4), Vector2(-4, h), Vector2(w, h)]:
+		hatch_cue.draw_rect(Rect2(c, Vector2(4, 4)), Color("f6dc8a"))
 
 
 func _process(delta: float) -> void:
 	if cat_sleep == null or cat_sleep.animation != "z":
 		return
-	_cat_bob += delta
-	var bob: float = sin(_cat_bob * 1.7) * 4.0
-	cat_sleep.position = CAT_SLEEP * KIT.PX + Vector2(bob * 0.35, bob)
+	var rest: Vector2 = CAT_SLEEP * KIT.PX
+	if COZY.motion_off(self, cabin):
+		cat_sleep.scale = Vector2.ONE
+		cat_sleep.position = rest
+		return
+	_cat_bob += minf(delta, 0.1)
+	## Breathing: the body swells upward from the basket and settles, feet never moving.
+	var k: float = 0.5 - 0.5 * cos(_cat_bob * TAU / CAT_BREATH_S)
+	var rise: float = CAT_BREATH_RISE * k
+	var h: float = 48.0
+	if cat_sleep.sprite_frames != null and cat_sleep.sprite_frames.get_frame_count("z") > 0:
+		h = float(cat_sleep.sprite_frames.get_frame_texture("z", 0).get_height())
+	cat_sleep.scale = Vector2(1.0, 1.0 + rise)
+	cat_sleep.position = rest + Vector2(0.0, -h * rise)
+
+
+## How far the cat's breath has lifted it right now, 0 to 1 (0 with Reduce Motion).
+func cat_breath() -> float:
+	if cat_sleep == null:
+		return 0.0
+	return clampf((cat_sleep.scale.y - 1.0) / CAT_BREATH_RISE, 0.0, 1.0)
 
 
 func play_rub() -> bool:
 	if not _rub_ready():
 		return false
+	cat_sleep.scale = Vector2.ONE
 	cat_sleep.position = CAT_RUB * KIT.PX
 	cat_sleep.play("rub")
 	return true
@@ -59,6 +144,7 @@ func pose_rub_frame(frame_i: int) -> void:
 	if not _rub_ready():
 		return
 	var count := cat_sleep.sprite_frames.get_frame_count("rub")
+	cat_sleep.scale = Vector2.ONE
 	cat_sleep.position = CAT_RUB * KIT.PX
 	cat_sleep.play("rub")
 	cat_sleep.pause()

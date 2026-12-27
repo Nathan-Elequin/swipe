@@ -5,10 +5,12 @@ extends RefCounted
 ## Poison and the trap mark already have their own hover; they are not here.
 
 const COPY := preload("res://scripts/player_copy.gd")
+const BEGGAR_HOLD := preload("res://scripts/fx/beggar_hold.gd")
 
 ## Plate order: what switches the ability off first, then what changes the numbers.
 ## Berserker's "Fired up" line is retired (Wave 1): its Attack number already shows it.
-const ORDER: Array[String] = ["silenced", "noped", "kissed", "immune", "fled_once", "commanded"]
+## "holding" (Beggar and the item he stole) comes last and names the item.
+const ORDER: Array[String] = ["silenced", "noped", "kissed", "immune", "fled_once", "commanded", "holding"]
 
 
 ## State keys for one seat, in plate order. `facts` may carry "silenced" and "noped"
@@ -32,6 +34,8 @@ static func keys_for(s: Dictionary, facts: Dictionary = {}) -> Array[String]:
 		out.append("fled_once")
 	if bool(s.get("cmd_buff", false)):
 		out.append("commanded")
+	if BEGGAR_HOLD.holding(s):
+		out.append("holding")
 	return out
 
 
@@ -60,9 +64,24 @@ static func icon_tag(state: String) -> String:
 		return ""
 	return "[img=24x24]%s[/img] " % p
 
+## "Holding: <item>" for a monster holding a stolen item. `icon_path` is the item's
+## picture (main.gd knows it); without one the line is words only.
+static func holding_line(s: Dictionary, icon_path: String = "") -> String:
+	var held: Dictionary = BEGGAR_HOLD.item_of(s)
+	if held.is_empty():
+		return ""
+	var t: String = COPY.fill(copy_key("holding"), {"item": str(held.get("name", "?"))}, "Holding: {item}")
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		return "[img=24x24]%s[/img] %s" % [icon_path, t]
+	return t
+
+
 static func lines_for(s: Dictionary, facts: Dictionary = {}) -> PackedStringArray:
 	var out := PackedStringArray()
 	for k in keys_for(s, facts):
+		if k == "holding":
+			out.append(holding_line(s, str(facts.get("held_icon", ""))))
+			continue
 		var t: String = line(k)
 		if t != "":
 			out.append(icon_tag(k) + t)

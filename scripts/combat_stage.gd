@@ -13,6 +13,7 @@ const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const BEGGAR_HOLD := preload("res://scripts/fx/beggar_hold.gd")
 
 var art
 var card_id: String = ""
@@ -76,6 +77,10 @@ var _shadow_bloom: float = 0.0
 var _rage_rim_t: float = 0.0
 var _hit_stop_hold: bool = false
 var _afterimages: Array = [] ## {x, a}
+## Item the monster holds (Beggar's stolen item), drawn at his hand anchor.
+var _held_tex: Texture2D
+## Top-left of the idle strip's crop in the source 48x48 canvas; INF = not known.
+var _idle_origin: Vector2 = Vector2.INF
 
 
 func setup(p_art) -> void:
@@ -131,14 +136,8 @@ func show_monster(id: String, p_tier: int = 1, look_id: String = "") -> void:
 	_look_id = look_id if look_id != "" else id
 	_as_shadow = id == "shadow_puppet"
 	_tier = p_tier
-	_idle = []
-	if art:
-		if art.has_method("monster_portrait_frames"):
-			_idle = art.monster_portrait_frames(_look_id)
-		if _idle.is_empty() and art.has_method("monster_facing_idle"):
-			_idle = art.monster_facing_idle(_look_id)
-		if _idle.is_empty():
-			_idle = art.monster_idle(_look_id)
+	_held_tex = null
+	_load_idle()
 	_run = art.monster_run(_look_id) if art else []
 	_mode = "idle"
 	_fi = 0.0
@@ -164,6 +163,65 @@ func show_monster(id: String, p_tier: int = 1, look_id: String = "") -> void:
 	_recompute_strip_fit()
 	_place_sprite()
 	_play_entrance_by_rarity()
+
+
+## Idle strip for the monster on show: the held-item pose while it holds something
+## (when that art exists), else the usual portrait strip.
+func _load_idle() -> void:
+	_idle = []
+	_idle_origin = Vector2.INF
+	if art == null:
+		return
+	if _held_tex != null and art.has_method("monster_portrait_origin"):
+		## Own copy: `hide_stage` empties `_idle`, and this strip must survive that.
+		_idle = (art.monster_portrait_frames(_look_id, true) as Array).duplicate()
+		if not _idle.is_empty():
+			_idle_origin = art.monster_portrait_origin(_look_id, true)
+	elif art.has_method("monster_portrait_frames"):
+		_idle = art.monster_portrait_frames(_look_id)
+	if _idle.is_empty() and art.has_method("monster_facing_idle"):
+		_idle = art.monster_facing_idle(_look_id)
+	if _idle.is_empty():
+		_idle = art.monster_idle(_look_id)
+
+
+## Beggar's stolen item (or null). Swaps to the held-item pose and back.
+func set_held_item(tex: Texture2D) -> void:
+	if tex == _held_tex:
+		return
+	var pose_changed: bool = (tex != null) != (_held_tex != null)
+	_held_tex = tex
+	if pose_changed:
+		_load_idle()
+		_shown_fi = -1
+		_placed_sig = ""
+		_recompute_strip_fit()
+	_place_sprite()
+	queue_redraw()
+	if _fx:
+		_fx.queue_redraw()
+
+
+func held_item() -> Texture2D:
+	return _held_tex
+
+
+## Where the held item is drawn, in this control's space. Empty when nothing is
+## held or the idle strip cannot be mapped back to the 48x48 canvas.
+func held_item_rect() -> Rect2:
+	if _held_tex == null or _sprite == null or _crop == null or _idle.is_empty():
+		return Rect2()
+	if _mode != "idle" or not _idle_origin.is_finite():
+		return Rect2()
+	var region: Rect2 = _crop.region
+	if region.size.x < 1.0 or region.size.y < 1.0:
+		return Rect2()
+	var k: float = _sprite.size.x / region.size.x
+	var at: Vector2 = BEGGAR_HOLD.anchor_px(int(_fi) % _idle.size()) - _idle_origin - region.position
+	if _sprite.flip_h:
+		at.x = region.size.x - at.x
+	var side: float = BEGGAR_HOLD.HELD_PX * k
+	return Rect2(_sprite.position + at * k - Vector2(side, side) * 0.5, Vector2(side, side))
 
 
 ## PR-A #14: Minion drop+squash; Elite overshoot + dust; Boss rise+shake+shadow.
@@ -959,6 +1017,12 @@ func _draw() -> void:
 
 
 func _paint_fx(ci: Control) -> void:
+	var held_at: Rect2 = held_item_rect()
+	if held_at.size.x >= 1.0:
+		var ink := Color(0.06, 0.05, 0.05, _sprite.modulate.a)
+		for k in 4:
+			ci.draw_texture_rect(_held_tex, Rect2(held_at.position + Vector2.from_angle(float(k) * TAU / 4.0) * 2.0, held_at.size), false, ink)
+		ci.draw_texture_rect(_held_tex, held_at, false, _sprite.modulate)
 	if _watch_tex != null and _watch_t > 0.0:
 		var pulse: float = 0.85 + sin(_bob * 10.0) * 0.08
 		var wz := Vector2(48, 48) * pulse

@@ -79,12 +79,12 @@
     "cab_door_creak"
    ],
    "bus": "SFX",
-   "db": -10,
+   "db": -16,
    "pitch": [
     0.95,
     1.02
    ],
-   "cooldown_ms": 0,
+   "cooldown_ms": 500,
    "max_voices": 1,
    "priority": 1
   },

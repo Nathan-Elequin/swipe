@@ -36,6 +36,41 @@ const ROOM_H := 1040.0
 const VIEW_FRAME := preload("res://scripts/ui/view_frame.gd")
 ## Left of fireplace: study → workshop → loft. Right: trophy hall.
 const ROOM_ORDER: Array[String] = ["loft", "workshop", "study", "main", "hall"]
+## Cabin slice 1: rooms sit on a grid, not one strip. The Loft is ABOVE the Workshop (the
+## ladder goes up); Workshop, Study, Front Room and Will Hall stay side by side below it.
+## ROOM_ORDER is still the list of rooms; it no longer says where a room is.
+const ROOM_GRID: Dictionary = {
+	"loft": Vector2(0, 0),
+	"workshop": Vector2(0, 1),
+	"study": Vector2(1, 1),
+	"main": Vector2(2, 1),
+	"hall": Vector2(3, 1),
+}
+const ROOM_GRID_SIZE := Vector2(4, 2)
+## The ground floor, left to right: what the left / right keys walk along.
+const ROOM_ROW: Array[String] = ["workshop", "study", "main", "hall"]
+## The room a diagonal move turns its corner in (the foot of the ladder).
+const ROOM_CORNER := "workshop"
+## Where each door, the ladder and the hatch lead.
+const DOOR_DEST: Dictionary = {
+	"main": {"SideDoor": "hall", "LeftDoor": "study"},
+	"study": {"SideDoor": "workshop", "BackDoor": "main"},
+	"workshop": {"BackDoor": "study", "Ladder": "loft"},
+	"loft": {"Hatch": "workshop"},
+	"hall": {"BackDoor": "main"},
+}
+## Sideways pan: soft ease in and out, no overshoot. Each extra room adds a little.
+const PAN_SIDE_S := 0.6
+const PAN_SIDE_EXTRA_S := 0.1
+const PAN_SIDE_MAX_S := 0.8
+## Ladder / hatch pan (one room up or down).
+const PAN_CLIMB_S := 0.62
+## Reduce motion: a very short move, no flourish.
+const PAN_RM_S := 0.1
+## The door swings open this long before the view starts to move.
+const DOOR_BEAT_S := 0.16
+## Two rung grips on the ladder before the view climbs.
+const LADDER_BEAT_S := 0.28
 const CAMPAIGN_SHELL := preload("res://scripts/campaign_shell.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
@@ -54,7 +89,7 @@ const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const STATION_BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
 ## SCREEN §9 — hall idle x (native) after relocation.
-const NIB_HALL_IDLE_X := 386.0
+const NIB_HALL_IDLE_X := 382.0
 const RUG_SECRET_ID := "poison_flask"
 const RUG_COPY := {
 	"nib.rug.1": "Grandpa stuffed a Poison Flask under the rug. He said the mice had it coming.",
@@ -117,6 +152,9 @@ var gear_worn: Dictionary = {"head": "", "eyes": "", "belt": ""}
 var letters_read: Array = []
 var bestiary_read: Array = []
 var will_read: bool = false
+## Cabin slice 2: Will points the player has already seen at the Front Room ledger
+## (-1 = never looked). More points than this is "new progress".
+var will_ledger_seen: int = -1
 var drawer_hint_said: bool = false
 var drawer_opened: bool = false
 var geode_on_mantel: bool = false
@@ -173,6 +211,9 @@ var trunk_open: bool = false
 var _current_room: String = "main"
 var _overlay_name: String = ""
 var _pan_busy: bool = false
+## A door or ladder beat is playing before its pan. A clock, not a flag, so it cannot stick.
+var _nav_beat_until_ms: int = 0
+var _climb_cue_ms: int = -100000
 var _menu_on: bool = false
 var _homecoming_kind: String = ""
 var _held_ids: Array = []
@@ -1254,6 +1295,9 @@ func open_cabin(p_items: Dictionary, p_tex: Dictionary, p_buckets: int, walk_in:
 
 func show_menu(room: String = "main") -> void:
 	items_by_id = items_by_id
+	if _dw_busy and _codesigner != null and _codesigner.visible:
+		_codesigner.close()
+	_dw_abort()
 	visible = true
 	_menu_on = true
 	_dismiss_locked_bubble()
@@ -2144,7 +2188,7 @@ func _build() -> void:
 	_rooms_host = Control.new()
 	_rooms_host.name = "RoomsHost"
 	_rooms_host.position = Vector2.ZERO
-	_rooms_host.size = Vector2(ROOM_W * float(ROOM_ORDER.size()), 1040.0)
+	_rooms_host.size = Vector2(ROOM_W, ROOM_H) * ROOM_GRID_SIZE
 	_rooms_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rooms_clip.add_child(_rooms_host)
 	_build_rooms()
@@ -2965,13 +3009,13 @@ func _start_interior_loops() -> void:
 	if _fire.sprite_frames:
 		_fire.play("burn")
 	_ensure_hearth_embers()
-	if sfx:
+	## The fire's "whoomp" and crackle belong to the Front Room; the purr to the Loft.
+	## _sync_room_ambience starts whichever loop the current room owns.
+	if sfx and _current_room == "main":
 		if sfx.has_method("play_event"):
 			sfx.play_event(&"cabin.fire_start")
 		else:
 			sfx.play("confirm", -12.0)
-		if sfx.has_method("loop_start"):
-			sfx.loop_start(&"amb.cat_purr", 1.2)
 	_sync_trophy_room_ambience()
 
 
@@ -3017,13 +3061,49 @@ func _ensure_hearth_embers() -> void:
 
 
 ## Nathan 2026-11-15: trophy-room amb bed removed (layered rumble over fire + music).
-## Keep this hook so room enters still ensure any leftover loop is stopped.
-## Fire, cat purr, music, and one-shot board SFX (board.rumble, etc.) stay.
+## Cabin slice 1 (Nathan, 2026-12-26): the Will Hall gets a room tone back, but a new,
+## much quieter one (amb.will_hall), and the fire no longer plays under it.
+## Keep this hook so room enters still ensure any leftover old loop is stopped.
 func _sync_trophy_room_ambience() -> void:
 	if sfx == null:
 		return
 	if sfx.has_method("loop_stop"):
 		sfx.loop_stop(&"amb.trophy_room", 0.8)
+	_sync_room_ambience()
+
+
+## Each loop belongs to one room: fire crackle to the Front Room, cat purr to the Loft,
+## the low room tone to the Will Hall. Called with the room being walked INTO when a pan
+## starts, so the old room fades out during the walk, and again on arrival.
+func _sync_room_ambience(room: String = "", fade_s: float = 0.8) -> void:
+	if sfx == null or not sfx.has_method("loop_start") or not sfx.has_method("loop_stop"):
+		return
+	## Only while the inside of the cabin is on screen. Leaving the cabin stops every loop
+	## elsewhere; a room snap made while the cabin is hidden must not start one.
+	if not visible or _int_root == null or not _int_root.visible:
+		return
+	if room == "":
+		room = _current_room
+	for pair in ROOM_LOOPS:
+		var loop_id: StringName = pair[0]
+		if str(pair[1]) == room:
+			sfx.loop_start(loop_id, fade_s)
+		else:
+			sfx.loop_stop(loop_id, fade_s)
+
+
+const ROOM_LOOPS: Array = [
+	[&"amb.fire", "main"],
+	[&"amb.cat_purr", "loft"],
+	[&"amb.will_hall", "hall"],
+]
+
+
+## A quiet one-shot for the room just walked into (never on a snap or on cabin entry).
+func _cue_room_arrival(room: String, from_room: String) -> void:
+	if room == from_room:
+		return
+	KIT.cue(sfx, StringName("cabin.arrive.%s" % room))
 
 
 func _make_gallery_door(left: bool) -> Control:
@@ -4317,6 +4397,7 @@ func _apply_defaults() -> void:
 	letters_read = []
 	bestiary_read = []
 	will_read = false
+	will_ledger_seen = -1
 	drawer_hint_said = false
 	drawer_opened = false
 	geode_on_mantel = false
@@ -4444,6 +4525,7 @@ func _read_v2(parsed: Dictionary) -> void:
 	for b in parsed.get("bestiary_read", []):
 		bestiary_read.append(str(b))
 	will_read = bool(parsed.get("will_read", false))
+	will_ledger_seen = int(parsed.get("will_ledger_seen", -1))
 	drawer_hint_said = bool(parsed.get("drawer_hint_said", false))
 	drawer_opened = bool(parsed.get("drawer_opened", false))
 	geode_on_mantel = bool(parsed.get("geode_on_mantel", false))
@@ -4564,6 +4646,7 @@ func _save() -> void:
 	data["letters_read"] = letters_read
 	data["bestiary_read"] = bestiary_read
 	data["will_read"] = will_read
+	data["will_ledger_seen"] = will_ledger_seen
 	data["drawer_hint_said"] = drawer_hint_said
 	data["drawer_opened"] = drawer_opened
 	data["geode_on_mantel"] = geode_on_mantel
@@ -4670,6 +4753,7 @@ func debug_seed(owned: int, seen_only: int, buckets: int) -> void:
 
 
 func debug_pose(beat: String) -> void:
+	_dw_abort()
 	_arriving = false
 	_door_busy = false
 	_beat = beat
@@ -4905,6 +4989,15 @@ func _input(event: InputEvent) -> void:
 			_arrow(1)
 		get_viewport().set_input_as_handled()
 		return
+	## The ladder: up from the Workshop, down from the Loft. Other rooms leave the keys alone.
+	if event.is_action_pressed("ui_up") and _int_root.visible and _current_room == "workshop":
+		_arrow_climb(-1)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_down") and _int_root.visible and _current_room == "loft":
+		_arrow_climb(1)
+		get_viewport().set_input_as_handled()
+		return
 
 
 func _escape() -> void:
@@ -5004,6 +5097,10 @@ func stop_story() -> void:
 		_dialog.visible = false
 	elif _dialog:
 		_dialog.visible = false
+	## Whatever stops the story also stops a walk through the Designed with Friends door.
+	_dw_abort()
+	if _codesigner != null and _codesigner.visible:
+		_codesigner.close()
 	_close_top_overlay()
 	_arriving = false
 	_room_busy = false
@@ -5302,18 +5399,55 @@ func _arrow(delta: int) -> void:
 	## not this path — ordinary left/right must not cancel an in-flight tour.
 	if _busy():
 		return
-	var i: int = ROOM_ORDER.find(_current_room)
+	## Left / right walk the ground floor only. The Loft is reached by the ladder (up / down).
+	var i: int = ROOM_ROW.find(_current_room)
 	var nxt: int = i + delta
-	if nxt < 0 or nxt >= ROOM_ORDER.size():
+	if i < 0 or nxt < 0 or nxt >= ROOM_ROW.size():
 		_bump()
 		return
-	var dest: String = ROOM_ORDER[nxt]
+	var dest: String = ROOM_ROW[nxt]
 	if is_room_unlocked(dest):
 		pan_to(dest)
 	else:
-		_bump()
+		## Locked: the view stays completely still, so it never reads as a failed pan.
 		KIT.cue(sfx, &"cabin.locked")
 		say_bubble("cabin.locked")
+
+
+## Up in the Workshop climbs the ladder; down in the Loft takes the hatch.
+func _arrow_climb(delta: int) -> void:
+	if _busy():
+		return
+	if delta < 0 and _current_room == "workshop":
+		_on_room_door("workshop", "Ladder")
+	elif delta > 0 and _current_room == "loft":
+		_on_room_door("loft", "Hatch")
+
+
+## Top-left corner of a room inside the rooms host.
+static func room_origin(room: String) -> Vector2:
+	var cell: Vector2 = ROOM_GRID.get(room, ROOM_GRID["main"])
+	return Vector2(cell.x * ROOM_W, cell.y * ROOM_H)
+
+
+## Which way the view moves through a door: (-1,0) left, (1,0) right, (0,-1) up, (0,1) down.
+static func door_dir(room: String, node_name: String) -> Vector2:
+	var dest: String = str((DOOR_DEST.get(room, {}) as Dictionary).get(node_name, ""))
+	if dest == "":
+		return Vector2.ZERO
+	var d: Vector2 = room_origin(dest) - room_origin(room)
+	return Vector2(signf(d.x), signf(d.y))
+
+
+func _apply_door_hints() -> void:
+	for room_id in DOOR_DEST.keys():
+		var room = _rooms.get(room_id)
+		if room == null:
+			continue
+		for node_name in (DOOR_DEST[room_id] as Dictionary).keys():
+			var hs = room.spots.get(node_name, null)
+			if hs is CabinHotspot:
+				(hs as CabinHotspot).set_dir_hint(door_dir(str(room_id), str(node_name)))
 
 
 func _build_rooms() -> void:
@@ -5329,13 +5463,14 @@ func _build_rooms() -> void:
 		var id: String = ROOM_ORDER[i]
 		var room = scripts[id].new()
 		room.name = "Room" + id.capitalize()
-		room.position = Vector2(float(i) * ROOM_W, 0)
+		room.position = room_origin(id)
 		room.setup(self, id, rooms_layout.get(id, []), extra)
 		room.hotspot_activated.connect(_on_hotspot.bind(id))
 		room.hotspot_hovered.connect(_on_spot_hover)
 		room.hotspot_unhovered.connect(_on_spot_unhover)
 		_rooms_host.add_child(room)
 		_rooms[id] = room
+	_apply_door_hints()
 	var main_room = _rooms.get("main")
 	_fire_glow = main_room.spots.get("room_main_fire_glow", null)
 	_fire = AnimatedSprite2D.new()
@@ -5547,7 +5682,7 @@ func _apply_view_frame() -> void:
 	_rooms_clip.size = fr.size
 	_rooms_clip.clip_contents = true
 	if _rooms_host:
-		_rooms_host.size = Vector2(ROOM_W * float(ROOM_ORDER.size()), ROOM_H)
+		_rooms_host.size = Vector2(ROOM_W, ROOM_H) * ROOM_GRID_SIZE
 	_snap_to(_current_room)
 
 
@@ -5556,12 +5691,8 @@ func _snap_to(room: String) -> void:
 	if room != _current_room:
 		clear_nib_pointer()
 	_current_room = room
-	var i: int = ROOM_ORDER.find(room)
-	if i < 0:
-		i = 0
 	if _rooms_host:
-		_rooms_host.position.x = -float(i) * ROOM_W
-		_rooms_host.position.y = 0
+		_rooms_host.position = -room_origin(room)
 	var r = _rooms.get(room)
 	if r and r.has_method("ensure_bg"):
 		r.ensure_bg()
@@ -5576,13 +5707,13 @@ func pan_to(room: String) -> void:
 	_sync_progress_doors()
 	if _pan_busy or not is_room_unlocked(room):
 		if not is_room_unlocked(room):
-			_bump()
+			## Locked: no camera nudge. The door rattles; the view stays put.
 			KIT.cue(sfx, &"cabin.locked")
 			say_bubble("cabin.locked")
 		return
-	var i: int = ROOM_ORDER.find(room)
-	if i < 0:
+	if not ROOM_GRID.has(room):
 		return
+	var from_room: String = _current_room
 	## Camera slide / room change clears any line-bound pointer.
 	if room != _current_room:
 		clear_nib_pointer()
@@ -5594,31 +5725,11 @@ func pan_to(room: String) -> void:
 	var session: int = _begin_cabin_session()
 	_pan_busy = true
 	_rooms_host.mouse_filter = Control.MOUSE_FILTER_STOP
-	KIT.cue(sfx, &"cabin.pan")
 	var r = _rooms.get(room)
 	if r and r.has_method("request_bg"):
 		r.request_bg()
 		r.ensure_bg()
-	var tw := create_tween()
-	_cabin_motion = tw
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	var target_x: float = -float(i) * ROOM_W
-	if reduce_motion or JuiceUi.reduce_motion_enabled(self):
-		## RM: original single 0.45 SINE glide.
-		tw.set_trans(Tween.TRANS_SINE)
-		tw.set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(_rooms_host, "position:x", target_x, 0.45)
-	else:
-		## 0.39 CUBIC to target −8×dir, then 0.06 BACK settle.
-		var from_x: float = _rooms_host.position.x
-		var dir: float = signf(target_x - from_x)
-		if dir == 0.0:
-			dir = 1.0
-		var overshoot_x: float = target_x - 8.0 * dir
-		tw.tween_property(_rooms_host, "position:x", overshoot_x, 0.39) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(_rooms_host, "position:x", target_x, 0.06) \
-			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tw: Tween = _pan_tween_to(room)
 	_nested_phase = "pan_to_await"
 	var pan_ok: bool = await _await_cabin_tween(tw, session)
 	## Stale A must not clear B's pan_busy / room / presentation / motion pointer.
@@ -5633,6 +5744,8 @@ func pan_to(room: String) -> void:
 	_current_room = room
 	_pan_busy = false
 	_rooms_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rooms_host.position = -room_origin(room)
+	_cue_room_arrival(room, from_room)
 	_show_toast("cabin.room.%s" % room)
 	_sync_trophy_room_ambience()
 	if room == "hall":
@@ -5640,6 +5753,74 @@ func pan_to(room: String) -> void:
 		call_deferred("_offer_bank_sequence")
 	## Entering / leaving Trophy Wall: refresh Will HUD tuck + corner chrome.
 	call_deferred("_sync_playtest_fab")
+
+
+func _cabin_rm() -> bool:
+	return reduce_motion or JuiceUi.reduce_motion_enabled(self)
+
+
+## The one camera move for every room change. The view goes sideways along the ground
+## floor and straight up or down the ladder; a move that needs both (Loft to Front Room)
+## turns its corner at the foot of the ladder, so it never cuts across empty space.
+## Each leg changes one axis only, so there is no drift on the other.
+func _pan_tween_to(room: String) -> Tween:
+	var tw := create_tween()
+	_cabin_motion = tw
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var rm: bool = _cabin_rm()
+	var at: Vector2 = _rooms_host.position
+	var goal: Vector2 = -room_origin(room)
+	var stops: Array[Vector2] = []
+	if absf(at.x - goal.x) > 0.5 and absf(at.y - goal.y) > 0.5:
+		stops.append(-room_origin(ROOM_CORNER))
+	stops.append(goal)
+	## The room being left starts to fade out now, the new one to fade in.
+	_sync_room_ambience(room, 0.7)
+	var legs: int = 0
+	for stop in stops:
+		var d: Vector2 = stop - at
+		if d.length() < 0.5:
+			continue
+		var climb: bool = absf(d.y) > absf(d.x)
+		if legs == 0:
+			_cue_pan_leg(climb)
+		else:
+			tw.tween_callback(_cue_pan_leg.bind(climb))
+		var dur: float = PAN_RM_S
+		if not rm:
+			if climb:
+				dur = PAN_CLIMB_S
+			else:
+				var rooms_far: float = maxf(1.0, absf(d.x) / ROOM_W)
+				dur = minf(PAN_SIDE_MAX_S, PAN_SIDE_S + PAN_SIDE_EXTRA_S * (rooms_far - 1.0))
+		## Soft ease in and out, no overshoot and no settle bounce.
+		tw.tween_property(_rooms_host, "position", stop, dur) \
+			.set_trans(Tween.TRANS_SINE if rm or climb else Tween.TRANS_CUBIC) \
+			.set_ease(Tween.EASE_IN_OUT)
+		at = stop
+		legs += 1
+	if legs == 0:
+		tw.tween_interval(0.01)
+	return tw
+
+
+## Sound of one leg of a room change. Sideways: a soft door creak and wooden footsteps.
+## Up or down: the ladder's own rung grips. No whoosh.
+func _cue_pan_leg(climb: bool) -> void:
+	if climb:
+		_cue_ladder_climb()
+		return
+	KIT.cue(sfx, &"cabin.door_creak")
+	KIT.cue(sfx, &"cabin.pan")
+
+
+## The ladder beat and the climb that follows it are one sound, not two.
+func _cue_ladder_climb() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _climb_cue_ms < 700:
+		return
+	_climb_cue_ms = now
+	KIT.cue(sfx, &"cabin.ladder_climb")
 
 
 ## Returns false when owner_gen/session is stale — no room/pan/bank side effects after await.
@@ -5653,23 +5834,17 @@ func _pan_unlocked(room: String, owner_gen: int) -> bool:
 			rooms_unlocked.append(room)
 			_save()
 			_refresh_rooms()
-	var i: int = ROOM_ORDER.find(room)
-	if i < 0:
+	if not ROOM_GRID.has(room):
 		return _key_ring_owns(owner_gen) and _owns_cabin_session(session)
+	var from_room: String = _current_room
 	if room != _current_room:
 		clear_nib_pointer()
 	_pan_busy = true
-	KIT.cue(sfx, &"cabin.pan")
 	var r = _rooms.get(room)
 	if r and r.has_method("request_bg"):
 		r.request_bg()
 		r.ensure_bg()
-	var tw := create_tween()
-	_cabin_motion = tw
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_SINE)
-	tw.set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_rooms_host, "position:x", -float(i) * ROOM_W, 0.45)
+	var tw: Tween = _pan_tween_to(room)
 	_nested_phase = "pan_unlocked_await"
 	var ok: bool = await _await_cabin_tween(tw, session)
 	## Ownership check BEFORE room change / pan_busy clear / bank defer.
@@ -5679,6 +5854,8 @@ func _pan_unlocked(room: String, owner_gen: int) -> bool:
 	_nested_mark("pan_unlocked", "apply", owner_gen)
 	_current_room = room
 	_pan_busy = false
+	_rooms_host.position = -room_origin(room)
+	_cue_room_arrival(room, from_room)
 	_show_toast("cabin.room.%s" % room)
 	_sync_trophy_room_ambience()
 	if room == "hall":
@@ -6172,6 +6349,7 @@ func _refresh_trophy_after_cheat() -> void:
 
 
 func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: String = "") -> void:
+	_hover_avoid = []
 	var t: String = KIT.fill_text(key, vars) if vars.size() > 0 else KIT.copy_text(key)
 	if t == "":
 		t = fallback
@@ -6184,6 +6362,68 @@ func show_hover_tag(key: String, hit: Control, vars: Dictionary = {}, fallback: 
 		## FitLabelBox grows a frame later — re-seat so Study tops don't clip.
 		_place_hover_tag_above.call_deferred(hit)
 	_hover_tag.visible = true
+
+
+## Cabin slice 3: the same label, kept off the signs and plaques in `avoid` (Controls),
+## so hovering a door never covers the words on that door's own sign.
+var _hover_avoid: Array = []
+
+
+func show_hover_tag_clear(key: String, hit: Control, avoid: Array, vars: Dictionary = {}, fallback: String = "") -> void:
+	show_hover_tag(key, hit, vars, fallback)
+	if hit == null or not _hover_tag.visible:
+		return
+	_hover_avoid = avoid
+	_hover_tag_dodge(hit)
+	## The label takes a frame to grow to its text; dodge again once it has.
+	_hover_tag_dodge.call_deferred(hit)
+
+
+func _hover_tag_dodge(hit: Control) -> void:
+	if hit == null or not is_instance_valid(hit) or _hover_tag == null or not _hover_tag.visible:
+		return
+	var rects: Array[Rect2] = []
+	for c in _hover_avoid:
+		if c is Control and is_instance_valid(c) and (c as Control).is_visible_in_tree():
+			rects.append((c as Control).get_global_rect().grow(6.0))
+	if rects.is_empty():
+		return
+	var r: Rect2 = hit.get_global_rect()
+	var sz: Vector2 = _hover_tag.size
+	var view: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(KIT.ROOM_W, KIT.ROOM_H)
+	var gap: float = 4.0 * PX
+	var top: float = r.position.y
+	for a in rects:
+		top = minf(top, a.position.y)
+	## Where it already is, then above the sign, beside the door, and last below it.
+	var tries: Array[Vector2] = [
+		_hover_tag.global_position,
+		Vector2(r.position.x, top - gap - sz.y),
+		Vector2(r.end.x + gap, r.position.y),
+		Vector2(r.position.x - gap - sz.x, r.position.y),
+		Vector2(r.position.x, r.end.y + gap),
+	]
+	for want in tries:
+		var p := Vector2(
+			clampf(want.x, 16.0, maxf(16.0, view.x - sz.x - 16.0)),
+			clampf(want.y, 16.0, maxf(16.0, view.y - sz.y - 16.0))
+		)
+		var box := Rect2(p, sz)
+		var clear := true
+		for a in rects:
+			if box.intersects(a):
+				clear = false
+				break
+		if clear:
+			_hover_tag.global_position = p
+			return
+
+
+## The hover label as a box on screen (empty when hidden). For selftests.
+func hover_tag_rect() -> Rect2:
+	if _hover_tag == null or not _hover_tag.visible:
+		return Rect2()
+	return _hover_tag.get_global_rect()
 
 
 ## Seat a hover tag just above `hit`, clamped on-screen (Study portrait / lockbox).
@@ -6486,7 +6726,7 @@ func _tidy_blocking() -> void:
 		_overlay_name = ""
 	elif _overlay_name == "drawer" and (_drawer == null or not _drawer.visible):
 		_overlay_name = ""
-	elif _overlay_name == "codesigner" and (_codesigner == null or not _codesigner.visible):
+	elif _overlay_name == "codesigner" and not _dw_busy and (_codesigner == null or not _codesigner.visible):
 		_overlay_name = ""
 	elif _overlay_name == "designed_with" and (_card == null or not _card.visible) \
 			and (_codesigner == null or not _codesigner.visible):
@@ -6513,8 +6753,8 @@ func _busy() -> bool:
 	## so What's new and the Will strip stay forced off for the whole Journal / Will modal.
 	if _cabin_overlay_visible():
 		return true
-	return _pan_busy or _room_busy or _arriving or _bank_busy or _homecoming_bank_staging \
-		or _tithe_ceremony_busy \
+	return _pan_busy or _room_busy or _arriving or _bank_busy or _homecoming_bank_staging or _dw_busy \
+		or _tithe_ceremony_busy or Time.get_ticks_msec() < _nav_beat_until_ms \
 		or (_dialog and _dialog.is_open()) or _overlay_name != "" \
 		or (_cutscene and _cutscene.is_playing()) or (_road_frame != null and _road_frame.is_open())
 
@@ -6608,7 +6848,7 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 		"DesignedWith", "CodesignerDoor":
 			_open_designed_with()
 		"Ladder":
-			pan_to("loft")
+			_on_room_door(room, "Ladder")
 		"Bed":
 			_on_bed()
 		"Telescope":
@@ -6627,11 +6867,21 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 		"Cat":
 			_on_cat()
 		"Hatch":
-			pan_to("workshop")
+			_on_room_door(room, "Hatch")
 
 
 func _on_spot_hover(n: String, key: String, hit: Control) -> void:
-	show_hover_tag(key, hit, {}, str(KEEPSAKE_NAMES.get(n, "")))
+	## Cabin slice 3: a door's label stays off that door's own sign and name plaque.
+	var avoid: Array = []
+	var p: Node = hit
+	while p != null and not (p is CabinRoom):
+		p = p.get_parent()
+	if p != null:
+		avoid = (p as CabinRoom).signs_for(n)
+	if avoid.is_empty():
+		show_hover_tag(key, hit, {}, str(KEEPSAKE_NAMES.get(n, "")))
+	else:
+		show_hover_tag_clear(key, hit, avoid, {}, str(KEEPSAKE_NAMES.get(n, "")))
 
 
 func _on_spot_unhover(_n: String) -> void:
@@ -6742,6 +6992,82 @@ func _open_will() -> void:
 	_overlay_name = "will"
 	_sync_playtest_fab()
 	_will.open_will()
+	## Opening the Will is reading the news: the Front Room ledger stops glowing.
+	_ledger_mark_seen()
+
+
+## --- Cabin slice 2: the standing Will ledger in the Front Room (scripts/cabin/will_ledger.gd). ---
+
+## How long the ledger keeps glowing with nobody opening it, counted only while the
+## Front Room is on screen and nothing else is going on.
+const LEDGER_NEWS_S := 14.0
+var _ledger_news: bool = false
+var _ledger_news_left: float = 0.0
+
+
+## The Will at a glance, for the ledger's page. {} while the Will is switched off.
+func will_ledger_facts() -> Dictionary:
+	if _will == null or not _will.has_method("ledger_facts"):
+		return {}
+	var f: Dictionary = _will.ledger_facts()
+	if not f.is_empty():
+		## Points earned since the player last looked here (0 on the very first look).
+		f["gain"] = maxi(0, int(f.get("points", 0)) - will_ledger_seen) if will_ledger_seen >= 0 else 0
+	return f
+
+
+## The ledger asks this about twice a second (`dt` seconds since it last asked). True
+## while there is Will progress the player has not seen at the ledger yet: more points
+## than the last time they opened it or let its glow run out.
+func will_ledger_news(dt: float = 0.0) -> bool:
+	var f: Dictionary = will_ledger_facts()
+	if f.is_empty():
+		_ledger_news = false
+		return false
+	var points: int = int(f.get("points", 0))
+	## First look ever, or the save started over: nothing to compare with, so no news.
+	if will_ledger_seen < 0 or points < will_ledger_seen:
+		will_ledger_seen = points
+		_ledger_news = false
+		return false
+	if points > will_ledger_seen and not _ledger_news:
+		_ledger_news = true
+		_ledger_news_left = LEDGER_NEWS_S
+	if _ledger_news:
+		var watching: bool = visible and _int_root != null and _int_root.visible \
+			and _current_room == "main" and not _busy()
+		if watching:
+			_ledger_news_left -= dt
+			if _ledger_news_left <= 0.0:
+				_ledger_mark_seen()
+	return _ledger_news
+
+
+## The news has been read (the Will was opened) or has had its time.
+func _ledger_mark_seen() -> void:
+	var f: Dictionary = will_ledger_facts()
+	var was: bool = _ledger_news
+	_ledger_news = false
+	_ledger_news_left = 0.0
+	if f.is_empty():
+		return
+	var points: int = int(f.get("points", 0))
+	if points != will_ledger_seen or was:
+		will_ledger_seen = points
+		_save()
+	var main_room = _rooms.get("main")
+	if main_room != null and main_room.get("will_ledger") != null:
+		main_room.will_ledger.set_news(false)
+
+
+## True while the standing ledger is the Will's home on screen: the Front Room, with the
+## Will switched on. The corner scroll stays put away there (see main.gd `_will_cabin_sync`).
+func will_ledger_showing() -> bool:
+	if not visible or _int_root == null or not _int_root.visible or _current_room != "main":
+		return false
+	var main_room = _rooms.get("main")
+	return main_room != null and main_room.get("will_ledger") != null \
+		and (main_room.will_ledger as CanvasItem).visible
 
 
 func _on_nib() -> void:
@@ -6820,64 +7146,156 @@ func _on_cat() -> void:
 
 
 func _on_side_door(room: String) -> void:
-	await _flash_side_door_open(room, "SideDoor")
-	match room:
-		"main", "hall":
-			pan_to("hall")
-		"study":
-			## After H-flip: SideDoor faces workshop (further left).
-			pan_to("workshop")
+	await _on_room_door(room, "SideDoor")
 
 
 func _on_left_door(room: String) -> void:
-	await _flash_side_door_open(room, "LeftDoor")
-	match room:
-		"main":
-			## Left door → study chain.
-			pan_to("study")
-
-
-func _flash_side_door_open(room: String, node_name: String = "SideDoor") -> void:
-	var r = _rooms.get(room)
-	if r == null:
-		return
-	var hs = r.spots.get(node_name, null)
-	if hs == null or not (hs is CabinHotspot) or hs.locked:
-		return
-	var open_tex: Texture2D = KIT.load_tex("doors/side_door_open.png")
-	if open_tex == null:
-		return
-	var closed: Texture2D = hs.idle_tex
-	hs.texture = open_tex
-	hs.position = hs.origin_native * PX
-	hs.size = open_tex.get_size()
-	if not (reduce_motion or JuiceUi.reduce_motion_enabled(self)):
-		## Hinge-side pivot by flip_h; scale.x 1→0.94→1 + warm spill.
-		var hinge_x: float = hs.size.x if hs.flip_h else 0.0
-		hs.pivot_offset = Vector2(hinge_x, hs.size.y * 0.5)
-		hs.modulate = Color(1.25, 1.15, 0.9, 1.0)
-		var tw := create_tween()
-		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tw.set_parallel(true)
-		tw.tween_property(hs, "scale:x", 0.94, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(hs, "modulate", Color.WHITE, 0.18)
-		tw.chain().tween_property(hs, "scale:x", 1.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await _wait(0.12)
-	if closed:
-		hs.set_idle_tex(closed)
-	hs.scale = Vector2.ONE
-	hs.modulate = Color.WHITE
+	await _on_room_door(room, "LeftDoor")
 
 
 func _on_back_door(room: String) -> void:
-	match room:
-		"hall":
-			pan_to("main")
-		"study":
-			## After H-flip: back faces main (right).
-			pan_to("main")
-		"workshop":
-			pan_to("study")
+	await _on_room_door(room, "BackDoor")
+
+
+## Every door, the ladder and the hatch: a short beat on the thing clicked, then the pan.
+## Doors swing open, the ladder gets two rung grips, the hatch just goes down.
+func _on_room_door(room: String, node_name: String) -> void:
+	var dest: String = str((DOOR_DEST.get(room, {}) as Dictionary).get(node_name, ""))
+	if dest == "" or dest == room:
+		return
+	_sync_progress_doors()
+	if not is_room_unlocked(dest):
+		## pan_to says "locked" and leaves the view still.
+		pan_to(dest)
+		return
+	var session: int = _cabin_session
+	_nav_beat_until_ms = Time.get_ticks_msec() + 600
+	if node_name == "Ladder":
+		await _ladder_climb_beat(room)
+	elif node_name != "Hatch":
+		await _door_open_beat(room, node_name)
+	_nav_beat_until_ms = 0
+	## Anything that took the cabin over during the beat wins; never pan under it.
+	if not visible or session != _cabin_session or not _int_root.visible or _current_room != room or _busy():
+		return
+	pan_to(dest)
+
+
+## One frame-accurate timer (the stepped _wait rounds a short beat up by a third).
+func _beat_wait(sec: float) -> void:
+	await get_tree().create_timer(sec, true, false, true).timeout
+
+
+func _door_spot(room: String, node_name: String) -> CabinHotspot:
+	var r = _rooms.get(room)
+	if r == null or not ("spots" in r):
+		return null
+	var hs = r.spots.get(node_name, null)
+	if hs is CabinHotspot and not (hs as CabinHotspot).locked:
+		return hs as CabinHotspot
+	return null
+
+
+## The door opens before the view moves: the open-door art swings on its hinge with a
+## warm spill of light, and stays open while the view walks through. A painted doorway
+## (no door art) gets the spill only. Reduce motion: the art swap, no swing, no wait.
+func _door_open_beat(room: String, node_name: String = "SideDoor") -> void:
+	var hs: CabinHotspot = _door_spot(room, node_name)
+	if hs == null:
+		return
+	KIT.cue(sfx, &"cabin.door_creak")
+	var rm: bool = _cabin_rm()
+	var old: Variant = hs.get_meta("door_beat_tw") if hs.has_meta("door_beat_tw") else null
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).custom_step(10.0)
+	## The hotspot's own click bounce also drives scale; the swing owns it from here.
+	hs._kill_juice()
+	hs.scale = Vector2.ONE
+	var closed: Texture2D = hs.idle_tex
+	var open_tex: Texture2D = KIT.load_tex("doors/side_door_open.png") if closed != null else null
+	if open_tex != null:
+		hs.texture = open_tex
+		hs.position = hs.origin_native * PX
+		hs.size = open_tex.get_size()
+	var tw := hs.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	hs.set_meta("door_beat_tw", tw)
+	if rm:
+		tw.tween_interval(0.5)
+	else:
+		_door_light_spill(hs)
+		if open_tex != null:
+			## Hinge on the wall side; the door narrows as it swings away from the viewer.
+			var hinge_x: float = hs.size.x if hs.flip_h else 0.0
+			hs.pivot_offset = Vector2(hinge_x, hs.size.y * 0.5)
+			hs.scale = Vector2.ONE
+			tw.tween_property(hs, "scale:x", 0.78, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(hs, "scale:x", 0.84, 0.07).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		## Stay open until the view has left the room, then close out of sight.
+		tw.tween_interval(PAN_SIDE_S + 0.1)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(hs):
+			return
+		hs.scale = Vector2.ONE
+		hs.modulate = Color.WHITE
+		if closed != null:
+			hs.set_idle_tex(closed)
+	)
+	if not rm:
+		await _beat_wait(DOOR_BEAT_S)
+
+
+## Warm light through the opening door: a soft cream wash over the door, in and out.
+func _door_light_spill(hs: CabinHotspot) -> void:
+	var hit: Control = hs.get_node_or_null("Hit") as Control
+	if hit == null:
+		return
+	var spill: ColorRect = hs.get_node_or_null("DoorSpill") as ColorRect
+	if spill == null:
+		spill = ColorRect.new()
+		spill.name = "DoorSpill"
+		spill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spill.z_index = 1
+		hs.add_child(spill)
+	## Door art: wash the door itself. Painted doorway: wash the clickable opening.
+	if hs.texture != null:
+		spill.position = Vector2.ZERO
+		spill.size = hs.size
+	else:
+		spill.position = hit.position
+		spill.size = hit.size
+	spill.color = Color(1.0, 0.86, 0.55, 0.0)
+	var tw := spill.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(spill, "color:a", 0.22, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(spill, "color:a", 0.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Workshop ladder: two quick rung grips (the ladder dips and springs back twice) with the
+## climb sound, then the view goes up. Reduce motion: sound only, no wait.
+func _ladder_climb_beat(room: String) -> void:
+	var hs: CabinHotspot = _door_spot(room, "Ladder")
+	_cue_ladder_climb()
+	if hs == null or _cabin_rm():
+		return
+	var old: Variant = hs.get_meta("door_beat_tw") if hs.has_meta("door_beat_tw") else null
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).custom_step(10.0)
+	var base_y: float = hs.position.y
+	var grip: float = LADDER_BEAT_S * 0.25
+	var tw := hs.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	hs.set_meta("door_beat_tw", tw)
+	hs.modulate = Color(1.18, 1.1, 0.92, 1.0)
+	for n in 2:
+		tw.tween_property(hs, "position:y", base_y + 6.0, grip).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(hs, "position:y", base_y, grip).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(hs):
+			hs.position.y = base_y
+			hs.modulate = Color.WHITE
+	)
+	await _beat_wait(LADDER_BEAT_S)
 
 
 func _on_chair() -> void:
@@ -7244,7 +7662,8 @@ func _open_patents() -> void:
 ## B04 / Visual Picker: workshop door + cabinet open the Co-Designer Credits room.
 ## Title-screen Credits and Patents Pending stay on their parchment cards.
 func _open_designed_with() -> void:
-	KIT.cue(sfx, &"cabin.scroll")
+	## A wooden plaque knock and a gentle chime (was the paper scroll sound).
+	KIT.cue(sfx, &"cabin.designed_with_enter")
 	_dismiss_locked_bubble()
 	hide_hover_tag()
 	if _codesigner == null:
@@ -7252,8 +7671,198 @@ func _open_designed_with() -> void:
 		_overlay_name = "designed_with"
 		_card.open_card("cabin.designed_with.title", DESIGNED_WITH.cabinet_text(catalog), "cabin.credits.close")
 		return
+	## Already walking in, or already inside: nothing more to do.
+	if _dw_busy or _codesigner.visible:
+		return
 	_overlay_name = "codesigner"
+	## Cabin slice 2: from the Workshop the player walks in through the doorway. From
+	## anywhere else (dev poses) there is no door on screen, so the hall just opens.
+	if visible and is_inside_tree() and _int_root != null and _int_root.visible and _current_room == "workshop":
+		_dw_walk_in()
+		return
 	_codesigner.open_room(catalog, art)
+
+
+## --- Cabin slice 2: Designed with Friends is a room off the Workshop. Going in, the
+## door opens, the view moves into the doorway and the warm dark of the door frame
+## passes over it, and the hall comes up on the far side. Coming back is the same walk
+## the other way. Reduce Motion: a short fade, no movement. ---
+
+const DW_ZOOM := 1.34
+const DW_IN_S := 0.44
+const DW_VEIL_S := 0.22
+const DW_OUT_S := 0.36
+const DW_RM_S := 0.12
+var _dw_busy: bool = false
+var _dw_token: int = 0
+var _dw_veil: ColorRect
+var _dw_tw: Tween
+
+
+## True while the walk in or out of Designed with Friends is playing.
+func _dw_walking() -> bool:
+	return _dw_busy
+
+
+func _dw_veil_node() -> ColorRect:
+	if _dw_veil == null or not is_instance_valid(_dw_veil):
+		_dw_veil = ColorRect.new()
+		_dw_veil.name = "DoorwayVeil"
+		## The inside of a door frame by candlelight, not black.
+		_dw_veil.color = Color("160d08")
+		_dw_veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		_dw_veil.z_index = 80
+		_dw_veil.visible = false
+		_dw_veil.modulate.a = 0.0
+		_dw_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_dw_veil)
+	return _dw_veil
+
+
+## The Workshop's Designed with Friends door, as a point on screen.
+func _dw_door_point() -> Vector2:
+	var hs: CabinHotspot = _door_spot("workshop", "CodesignerDoor")
+	var room = _rooms.get("workshop")
+	if hs == null or room == null:
+		return Vector2(ROOM_W, ROOM_H) * 0.5
+	return (room as Control).position + hs.origin_native * PX + hs.size * 0.5 + (_rooms_host.position as Vector2)
+
+
+func _dw_tween() -> Tween:
+	if _dw_tw != null and _dw_tw.is_valid():
+		_dw_tw.kill()
+	_dw_tw = create_tween()
+	_dw_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_dw_tw.set_parallel(true)
+	return _dw_tw
+
+
+## Stops a walk in mid-step and puts the view back as it was. Safe to call any time.
+func _dw_abort() -> void:
+	_dw_token += 1
+	if _dw_tw != null and _dw_tw.is_valid():
+		_dw_tw.kill()
+	_dw_tw = null
+	if _rooms_clip != null:
+		_rooms_clip.scale = Vector2.ONE
+	if _codesigner != null:
+		_codesigner.scale = Vector2.ONE
+		_codesigner.modulate.a = 1.0
+	if _dw_veil != null and is_instance_valid(_dw_veil):
+		_dw_veil.visible = false
+		_dw_veil.modulate.a = 0.0
+		_dw_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _dw_busy:
+		_dw_busy = false
+		if _overlay_name == "codesigner" and (_codesigner == null or not _codesigner.visible):
+			_overlay_name = ""
+
+
+func _dw_stale(token: int, session: int) -> bool:
+	return token != _dw_token or session != _cabin_session or not visible or not is_inside_tree()
+
+
+func _dw_walk_in() -> void:
+	_dw_abort()
+	var token: int = _dw_token
+	var session: int = _cabin_session
+	_dw_busy = true
+	var veil: ColorRect = _dw_veil_node()
+	veil.modulate.a = 0.0
+	veil.visible = true
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _cabin_rm():
+		_dw_tween().tween_property(veil, "modulate:a", 1.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_codesigner.open_room(catalog, art)
+		_overlay_name = "codesigner"
+		_dw_tween().tween_property(veil, "modulate:a", 0.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_dw_abort()
+		return
+	## The door swings open (its own creak and spill of light), then the steps through.
+	await _door_open_beat("workshop", "CodesignerDoor")
+	if _dw_stale(token, session):
+		return
+	KIT.cue(sfx, &"cabin.pan")
+	_rooms_clip.pivot_offset = _dw_door_point() - (_rooms_clip.position as Vector2)
+	var tw: Tween = _dw_tween()
+	tw.tween_property(_rooms_clip, "scale", Vector2.ONE * DW_ZOOM, DW_IN_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(veil, "modulate:a", 1.0, DW_VEIL_S).set_delay(DW_IN_S - DW_VEIL_S)
+	await _beat_wait(DW_IN_S)
+	if _dw_stale(token, session):
+		return
+	_rooms_clip.scale = Vector2.ONE
+	_codesigner.open_room(catalog, art)
+	_overlay_name = "codesigner"
+	## The hall arrives from its own doorway on the left wall.
+	if _codesigner.has_method("return_door_rect"):
+		_codesigner.pivot_offset = (_codesigner.return_door_rect() as Rect2).get_center()
+	_codesigner.scale = Vector2.ONE * 1.07
+	tw = _dw_tween()
+	tw.tween_property(_codesigner, "scale", Vector2.ONE, DW_OUT_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(veil, "modulate:a", 0.0, DW_OUT_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _beat_wait(DW_OUT_S)
+	if _dw_stale(token, session):
+		return
+	_dw_abort()
+
+
+## Leaving the hall: back out through its doorway into the Workshop.
+func _leave_designed_with() -> void:
+	if _codesigner == null or not _codesigner.visible or _dw_busy:
+		return
+	hide_hover_tag()
+	var to_workshop: bool = visible and is_inside_tree() and _int_root != null and _int_root.visible and _current_room == "workshop"
+	if not to_workshop:
+		_codesigner.close()
+		return
+	_dw_abort()
+	var token: int = _dw_token
+	var session: int = _cabin_session
+	_dw_busy = true
+	var veil: ColorRect = _dw_veil_node()
+	veil.modulate.a = 0.0
+	veil.visible = true
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _cabin_rm():
+		_dw_tween().tween_property(veil, "modulate:a", 1.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_codesigner.close()
+		_dw_tween().tween_property(veil, "modulate:a", 0.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_dw_abort()
+		return
+	KIT.cue(sfx, &"cabin.pan")
+	if _codesigner.has_method("return_door_rect"):
+		_codesigner.pivot_offset = (_codesigner.return_door_rect() as Rect2).get_center()
+	var tw: Tween = _dw_tween()
+	tw.tween_property(_codesigner, "scale", Vector2.ONE * 1.07, DW_VEIL_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(veil, "modulate:a", 1.0, DW_VEIL_S)
+	await _beat_wait(DW_VEIL_S)
+	if _dw_stale(token, session):
+		return
+	_codesigner.scale = Vector2.ONE
+	_codesigner.close()
+	## Back in the Workshop, close to the door, which stands open and then shuts behind.
+	_rooms_clip.pivot_offset = _dw_door_point() - (_rooms_clip.position as Vector2)
+	_rooms_clip.scale = Vector2.ONE * DW_ZOOM
+	_door_open_beat("workshop", "CodesignerDoor")
+	tw = _dw_tween()
+	tw.tween_property(_rooms_clip, "scale", Vector2.ONE, DW_IN_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(veil, "modulate:a", 0.0, DW_OUT_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _beat_wait(DW_IN_S)
+	if _dw_stale(token, session):
+		return
+	_dw_abort()
 
 
 ## Public for selftests / harness — enter the Co-Designer room from workshop.
@@ -7306,6 +7915,18 @@ func _on_trunk() -> void:
 
 
 func _close_top_overlay() -> bool:
+	## Cabin slice 2: Escape during the walk into Designed with Friends turns back; once
+	## inside, it walks out through the doorway like the door and the button do.
+	if _dw_busy:
+		_dw_abort()
+		if _codesigner != null and _codesigner.visible:
+			_codesigner.close()
+		_overlay_name = ""
+		return true
+	if _codesigner != null and _codesigner.visible and visible and _int_root != null and _int_root.visible \
+			and _current_room == "workshop" and is_inside_tree():
+		_leave_designed_with()
+		return true
 	for o in [_codesigner, _journal, _will, _drawer, _card, _radio]:
 		if o and o.visible:
 			if o.has_method("close"):

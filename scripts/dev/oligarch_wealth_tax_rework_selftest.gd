@@ -94,7 +94,7 @@ func _tier_of_uid(uid: int) -> int:
 
 
 func _stage_fighting(items: Array, face: String = "goblin") -> bool:
-	if not lib.stage(["oligarch", "wraith", "snitch", "beggar", face], face, items):
+	if not lib.stage(["oligarch", "wraith", "snitch", "golem", face], face, items):
 		return false
 	main.phase = "fighting"
 	main.hp = 10

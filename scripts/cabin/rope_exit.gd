@@ -163,6 +163,10 @@ var _tally_debug: int = -1
 const TALLY_ORIGIN := Vector2(368, 328)
 const TALLY_SIZE := Vector2(224, 176)
 const TALLY_MAX := 50
+## Nathan's locked call (TBL-1): the chalk tally marks stay off the Rest Area wall. The
+## space they had is where the HP / Moves board hangs now (soup_pot.VITALS). The drawing
+## code stays for the day he wants them back; flip this and they return.
+const TALLY_ON := false
 ## Option A (2026-11-03): measured plant from Nathan F5 + Pixel annot.
 ## Hatch plate coords kept for shaft center math; art hidden when ladder shows.
 ## Gate posts on floor (bottom ≈ 891).
@@ -210,7 +214,8 @@ const SPILL_FLOOR_BOTTOM := 1032.0
 ## Climb hit: the full ladder column.
 const LADDER_HIT := Rect2(721, 0, 200, 920)
 const EXIT_SIGN := Rect2(920, 204, 232, 140)
-const SOUP_SIGN := Rect2(328, 316, 408, 212)
+## Hangs between the HP / Moves board above it and the pot below it.
+const SOUP_SIGN := Rect2(328, 384, 408, 212)
 const HOT_MOD := Color(1.12, 1.1, 0.95, 1.0)
 const HOT_IDLE := Color(1, 1, 1, 1)
 const LADDER_IDLE_FPS := 1000.0 / 220.0
@@ -335,6 +340,16 @@ func setup(p_cabin, p_extra: Dictionary) -> void:
 	add_child(_chain)
 	_delve_pylon = DELVE_PYLON.new()
 	add_child(_delve_pylon)
+	_delve_pylon.ticked.connect(func(_n: int) -> void:
+		KIT.cue(cabin.sfx if cabin else null, &"ui.slider_tick")
+	)
+	_delve_pylon.landed.connect(func(_n: int) -> void:
+		KIT.cue(cabin.sfx if cabin else null, &"cabin.shelf_chime")
+	)
+	## Bosses still waiting below: the game's usual monster pop-up, like the trophies.
+	if soup.get("_bosses") != null and soup._bosses.has_signal("monster_hovered"):
+		soup._bosses.monster_hovered.connect(_on_waiting_boss_hovered)
+		soup._bosses.monster_unhovered.connect(_on_defeated_boss_unhovered)
 	_defeated_trophies = DEFEATED_TROPHIES.new()
 	_defeated_trophies.monster_hovered.connect(_on_defeated_boss_hovered)
 	_defeated_trophies.monster_unhovered.connect(_on_defeated_boss_unhovered)
@@ -511,6 +526,42 @@ func delve_score() -> int:
 	if _delve_pylon != null and _delve_pylon.has_method("score"):
 		return int(_delve_pylon.score())
 	return 0
+
+
+## Wave 3 Batch 4: the pot was clicked (or a blocked portal poured the haul in). The
+## score on the wall now owes `n`, but holds its old number until sparks from the soup
+## feed it and the pot lets it go.
+func arm_delve_jackpot(n: int) -> void:
+	if _delve_pylon != null:
+		_delve_pylon.arm(n)
+
+
+## A spark from the soup landed on the score: roll up by `k`.
+func feed_delve_score(k: int) -> void:
+	if _delve_pylon != null:
+		_delve_pylon.feed(k)
+
+
+## The pot is done sending: roll the rest of the way (instant = show it at once).
+func settle_delve_score(instant: bool = false) -> void:
+	if _delve_pylon != null:
+		_delve_pylon.settle(instant)
+
+
+## How much this cook adds to the score on the wall (0 when nothing is waiting).
+func delve_score_owed() -> int:
+	return int(_delve_pylon.owed()) if _delve_pylon != null else 0
+
+
+## Where sparks fly to: the middle of the score's two numbers.
+func delve_score_point() -> Vector2:
+	return _delve_pylon.window_center() if _delve_pylon != null else Vector2(108, 520)
+
+
+func _on_waiting_boss_hovered(row: Dictionary, host: Control) -> void:
+	var host_main = get_parent()
+	if host_main != null and host_main.has_method("_on_rest_waiting_boss_hovered"):
+		host_main._on_rest_waiting_boss_hovered(row, host)
 
 
 func set_defeated_boss_trophies(rows: Array) -> void:
@@ -710,6 +761,15 @@ func set_tally_debug(count: int) -> void:
 
 func _refresh_tallies() -> void:
 	if _tally_host == null:
+		return
+	_tally_host.visible = TALLY_ON
+	if not TALLY_ON:
+		for c in _tally_host.get_children():
+			if c != _tally_bartleby:
+				_tally_host.remove_child(c)
+				c.free()
+		if _tally_bartleby:
+			_tally_bartleby.visible = false
 		return
 	for c in _tally_host.get_children():
 		if c == _tally_bartleby:
@@ -1473,6 +1533,10 @@ func _build_chrome() -> void:
 	## cannot flash them back on. Boss preview remains the one permanent wall board.
 	_sign = _hang_sign("rope.sign", EXIT_SIGN, 26)
 	_soup_sign = _hang_sign("soup.sign", SOUP_SIGN, 24)
+	## The sign now hangs lower (the Hearts and Moves board took its old wall), down where
+	## the spoon sticks out of the pot: it hangs in front of the pot so no word is covered.
+	_soup_sign.z_index = 16
+	(_soup_sign.get_meta("lab") as CanvasItem).z_index = 16
 	# Option A: Climb/Delve chrome planks removed. Hotspots on ladder + gate drive exits.
 	_peek_btn = null
 
