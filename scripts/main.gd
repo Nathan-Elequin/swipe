@@ -1984,6 +1984,8 @@ func _build_ui() -> void:
 	cue_label.z_index = 5
 	tray.z_index = 7
 	wheel_view.slice_clicked.connect(_on_slice_clicked)
+	if wheel_view.has_signal("magnet_tug"):
+		wheel_view.magnet_tug.connect(_on_magneton_tug)
 	wheel_view.slice_hovered.connect(_on_slice_hovered)
 	wheel_view.slice_right_clicked.connect(_on_slice_right_clicked)
 	wheel_view.segment_passed.connect(func(_i: int, speed01: float) -> void:
@@ -12112,6 +12114,9 @@ func _on_bribe_mode() -> void:
 func _process(delta: float) -> void:
 	_anim_t += delta
 	_sync_leave_warning()
+	## Before the early returns below: leaving for the cabin or the title must
+	## stop Magneton's pull sound on the very next frame.
+	_sync_magneton_telegraph()
 	if _queued_click_uid >= 0:
 		_poll_queued_click()
 	if hub_cue != null and hub_cue.visible:
@@ -49275,6 +49280,102 @@ func _magneton_move_block_tip() -> String:
 	return "Magnanimous: must Move towards Magneton"
 
 
+## --- Magnanimous telegraph (look and sound only; the rule is above) ----------
+const MAGNETON_AMB_CUE := &"amb.magneton_pull"
+const MAGNETON_RESIST_CUE := &"mon.ability.magneton_resist"
+## The one shared pull loop is on. Never one per Magneton.
+var _magneton_amb_on: bool = false
+## Times the loop was started / a tug sound was played (self-tests read these).
+var _magneton_amb_starts: int = 0
+var _magneton_resist_plays: int = 0
+## Blocked Move arrow under the pointer right now (+1 left / -1 right / 0 none).
+var _magneton_tug_dir: int = 0
+
+
+## A dungeon's wheel is on screen. False on the title, at the cabin, in the rest
+## room and after the run ends, so the pull sound can never follow the player out.
+func _magneton_telegraph_live() -> bool:
+	if wheel_view == null or not wheel_view.is_visible_in_tree():
+		return false
+	if _unlock_screen or _cabin_up():
+		return false
+	return phase == "ready" or phase == "spinning" or phase == "fighting" or phase == "slaying" or phase == "draft"
+
+
+## True only when Magneton is the one thing greying this Move arrow: with him
+## gone (or Silenced) the Move would be legal. Out of Moves, outside the Move
+## window, the over-10 toss and tutorial locks are all "no".
+func _magneton_blocks_move(dir: int) -> bool:
+	if _cap_discard_open():
+		return false
+	if not _moves_window_open() or moves_left <= 0:
+		return false
+	if _live_neighbor_seat(facing_index, dir) < 0:
+		return false
+	if in_tutorial and not _tut_free:
+		return false
+	return not _magneton_dir_ok(dir)
+
+
+## Active Magnetons that this Move would not be towards: the ones holding it back.
+func _magneton_opposing_seats(dir: int) -> Array:
+	var out: Array = []
+	for seat in _magneton_active_seats():
+		if not _magneton_dir_towards_seat(facing_index, seat, dir):
+			out.append(seat)
+	return out
+
+
+## Direction of the Magneton-blocked Move arrow the pointer is resting on, or 0.
+func _magneton_hover_dir() -> int:
+	if btn_move_left != null and btn_move_left.visible and btn_move_left.has_method("pointer_over") and btn_move_left.pointer_over():
+		if _magneton_blocks_move(1):
+			return 1
+	if btn_move_right != null and btn_move_right.visible and btn_move_right.has_method("pointer_over") and btn_move_right.pointer_over():
+		if _magneton_blocks_move(-1):
+			return -1
+	return 0
+
+
+## Every frame, and after every Move UI refresh: who is pulling, which arrows
+## warble, whether the shared pull loop plays, and whether the wheel is being
+## tugged back from a blocked arrow. Silence, a defeat, a Move, a Spin or leaving
+## the dungeon all end up here and switch the matching part off.
+func _sync_magneton_telegraph() -> void:
+	var seats: Array = []
+	if _magneton_telegraph_live():
+		for seat in _magneton_active_seats():
+			seats.append(seat)
+	var pull: bool = not seats.is_empty()
+	var dir: int = _magneton_hover_dir() if pull else 0
+	var flare: Array = _magneton_opposing_seats(dir) if dir != 0 else []
+	_magneton_tug_dir = dir
+	if wheel_view != null and wheel_view.has_method("set_magnet_state"):
+		wheel_view.set_magnet_state(seats, flare, dir)
+	for btn in [btn_move_left, btn_move_right]:
+		if btn != null and "magnet_pull" in btn and bool(btn.magnet_pull) != pull:
+			btn.magnet_pull = pull
+			btn.queue_redraw()
+	if pull == _magneton_amb_on:
+		return
+	_magneton_amb_on = pull
+	if sfx == null:
+		return
+	if pull:
+		_magneton_amb_starts += 1
+		if sfx.has_method("loop_start"):
+			sfx.loop_start(MAGNETON_AMB_CUE, 0.5)
+	elif sfx.has_method("loop_stop"):
+		sfx.loop_stop(MAGNETON_AMB_CUE, 0.06)
+
+
+## One tug of the wheel against a blocked arrow (boss_wheel.magnet_tug).
+func _on_magneton_tug(_dir: int) -> void:
+	_magneton_resist_plays += 1
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(MAGNETON_RESIST_CUE)
+
+
 func _sync_move_ui() -> void:
 	if move_box == null:
 		return
@@ -49325,6 +49426,7 @@ func _sync_move_ui() -> void:
 			btn_move_right.tooltip_text = PLAYER_COPY.text("combat.move_right", "Move ▶")
 		btn_move_right.queue_redraw()
 	_place_move_arrows()
+	_sync_magneton_telegraph()
 	if wheel_view and wheel_view.has_method("set_moves"):
 		wheel_view.set_moves(moves_left, maxi(DELVE_MOVES, moves_left))
 	_nitrous_drop_sync_amount()

@@ -81,8 +81,12 @@ var _forge_drums: bool = false
 var _forge_heat: bool = false
 var _music_front: int = 0
 var _loop_players: Dictionary = {}
+## Per loop cue: the fade in flight, the level it is fading to, and whether it should be
+## sounding. A late fade-out must never stop a loop that has since been started again.
 var _loop_fades: Dictionary = {}
 var _loop_leaving: Dictionary = {}
+var _loop_want: Dictionary = {}
+var _loop_target_db: Dictionary = {}
 var _beds: Dictionary = {}
 var _bed_pos: Dictionary = {}
 var _current_bed: StringName = &""
@@ -398,7 +402,7 @@ func _build_players() -> void:
 	add_child(_forge_c)
 	music = _music_a
 	## amb.will_hall: the Will Hall's quiet room tone (cabin slice 1).
-	for cue_id in ["amb.fire", "amb.cat_purr", "amb.radio_static", "amb.will_hall"]:
+	for cue_id in ["amb.fire", "amb.cat_purr", "amb.radio_static", "amb.will_hall", "amb.magneton_pull"]:
 		var lp := AudioStreamPlayer.new()
 		lp.bus = "Ambience"
 		lp.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -902,35 +906,67 @@ func loop_start(cue_id: StringName, fade_s: float, db_override: float = INF) -> 
 	var target: float = float(cue.get("db", -10))
 	if db_override != INF:
 		target = db_override
+	_loop_want[id] = true
+	_loop_target_db[id] = target
 	if not player.playing:
 		player.volume_db = -40.0
 		player.play()
 	_loop_leaving[id] = false
-	var tw := _loop_fade_tween(id)
-	tw.tween_property(player, "volume_db", target, maxf(fade_s, 0.01))
+	_loop_fade(id, player, target + _loop_pause_db(id), fade_s, false)
 
 
 func loop_stop(cue_id: StringName, fade_s: float = 0.4) -> void:
 	stop_cue_voices(cue_id)
-	var player: AudioStreamPlayer = _loop_players.get(String(cue_id), null)
+	var id: String = String(cue_id)
+	_loop_want[id] = false
+	var player: AudioStreamPlayer = _loop_players.get(id, null)
 	if player == null or not player.playing:
 		return
-	_loop_leaving[String(cue_id)] = true
-	var tw := _loop_fade_tween(String(cue_id))
-	tw.tween_property(player, "volume_db", -40.0, maxf(fade_s, 0.01))
-	tw.tween_callback(player.stop)
+	_loop_leaving[id] = true
+	_loop_fade(id, player, -40.0, fade_s, true)
+
+
+## True from loop_start until loop_stop, whatever the fade is doing.
+func loop_wanted(cue_id: StringName) -> bool:
+	return bool(_loop_want.get(String(cue_id), false))
 
 
 ## One fade per loop at a time. A fade-out that is still running when the loop is asked
 ## for again (walking out of a room and straight back in) must not reach its stop().
-func _loop_fade_tween(id: String) -> Tween:
+func _loop_fade(id: String, player: AudioStreamPlayer, to_db: float, fade_s: float, then_stop: bool) -> void:
 	var old: Variant = _loop_fades.get(id, null)
 	if old is Tween and (old as Tween).is_valid():
 		(old as Tween).kill()
 	var tw := create_tween()
 	tw.set_ignore_time_scale(true)
+	tw.tween_property(player, "volume_db", to_db, maxf(fade_s, 0.01))
+	if then_stop:
+		tw.tween_callback(player.stop)
 	_loop_fades[id] = tw
-	return tw
+
+
+## Extra dip for a loop while the pause menu is open (the cue's pause_duck_db).
+func _loop_pause_db(id: String) -> float:
+	if _pause_duck >= 0.0:
+		return 0.0
+	var cue: Variant = _cues.get(id, {})
+	if typeof(cue) != TYPE_DICTIONARY:
+		return 0.0
+	return minf(0.0, float((cue as Dictionary).get("pause_duck_db", 0.0)))
+
+
+func _loops_on_pause(fade_s: float) -> void:
+	for raw in _loop_players.keys():
+		var id: String = str(raw)
+		if not bool(_loop_want.get(id, false)):
+			continue
+		var cue: Variant = _cues.get(id, {})
+		if typeof(cue) != TYPE_DICTIONARY or not (cue as Dictionary).has("pause_duck_db"):
+			continue
+		var player: AudioStreamPlayer = _loop_players[raw]
+		if player == null or not player.playing:
+			continue
+		_loop_fade(id, player, float(_loop_target_db.get(id, -10.0)) + _loop_pause_db(id), fade_s, false)
 
 
 ## True while a loop is playing and not on its way out (self-tests and room ambience).
@@ -1850,10 +1886,12 @@ func on_pause(open: bool) -> void:
 		_pause_duck = -6.0
 		_mix_duck(0.15)
 		_set_ambience_cutoff(1200.0, 0.2)
+		_loops_on_pause(0.15)
 	else:
 		_pause_duck = 0.0
 		_mix_duck(0.3)
 		_set_ambience_cutoff(20000.0, 0.3)
+		_loops_on_pause(0.3)
 
 
 func _apply_cue_duck(cue: Dictionary) -> void:

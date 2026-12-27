@@ -9791,6 +9791,38 @@
       "cooldown_ms": 40,
       "note": "Temporary reuse until dedicated Magnanimous audio ships."
     },
+    "amb.magneton_pull": {
+      "files": [
+        "mon_magneton_pull_loop"
+      ],
+      "bus": "Ambience",
+      "db": -13,
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "cooldown_ms": 0,
+      "max_voices": 1,
+      "priority": 0,
+      "loop": true,
+      "pause_duck_db": -10,
+      "note": "one shared loop while any Magneton that is not Silenced is on the wheel (main._sync_magneton_telegraph); never one per Magneton. Made by tools/audio/make_magneton_sfx.py"
+    },
+    "mon.ability.magneton_resist": {
+      "files": [
+        "mon_magneton_resist"
+      ],
+      "bus": "SFX",
+      "db": -7,
+      "pitch": [
+        0.98,
+        1.02
+      ],
+      "cooldown_ms": 250,
+      "max_voices": 1,
+      "priority": 1,
+      "note": "one per tug while the pointer rests on a Move arrow Magneton is blocking (boss_wheel.magnet_tug). Made by tools/audio/make_magneton_sfx.py"
+    },
     "mon.ability.crystal_warden": {
       "files": [
         "mon_ability_vampire"

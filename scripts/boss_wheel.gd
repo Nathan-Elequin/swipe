@@ -5,6 +5,9 @@ signal slice_clicked(index: int)
 signal slice_hovered(index: int)
 signal slice_right_clicked(index: int)
 signal segment_passed(index: int, speed01: float)
+## One beat of the blocked-arrow tug: the wheel starts to twist towards `dir`
+## and Magneton slingshots it back. main plays the resistance sound on it.
+signal magnet_tug(dir: int)
 signal atk_ticked(going_up: bool)
 signal hp_ticked
 signal stat_style_changed(style: int)
@@ -284,6 +287,29 @@ var move_hint_dir: int = 0
 var move_hint_amt: float = 0.0
 ## Signed hover nudge, in radians. Wedges, sprites, and name tags all read this.
 var _hint_ang: float = 0.0
+## Magneton (Magnanimous) telegraph. main owns the rules and hands the result in
+## through set_magnet_state; the wheel only shows it.
+const MAGNET_ID := "magneton"
+## One tug, in seconds. tools/audio/make_magneton_sfx.py uses the same beat.
+const MAGNET_TUG_PERIOD := 0.95
+## Part of the beat spent twisting out before the slingshot.
+const MAGNET_TUG_STRAIN := 0.5
+## How far the tug twists, in radians. About half the normal hover twist (0.32).
+const MAGNET_TUG_ANG := 0.17
+## Within this much of straight up or down, the leaning art is not mirrored.
+const MAGNET_SIDE_DEAD := 0.12
+## Seats of Magnetons that are alive and not Silenced.
+var magnet_seats: Array = []
+## Seats lit up because the player is hovering a Move arrow they are blocking.
+var magnet_flare_seats: Array = []
+## Direction of the blocked arrow under the pointer (+1 left / -1 right), 0 = none.
+var magnet_tug_dir: int = 0
+## Tug beats started since the wheel was made (self-tests read this).
+var magnet_tug_count: int = 0
+var _magnet_tug_t: float = 0.0
+var _magnet_pull_tex: Array = []
+var _magnet_face_tex: Array = []
+var _magnet_tex_ready: bool = false
 var _scale_note: Dictionary = {}
 var _ability_avoids: Array = []
 var hub_poison: int = 0
@@ -1804,9 +1830,12 @@ func _process(delta: float) -> void:
 	# One angle for the whole wheel. Seats used to snap in 0.02 rad steps while the wedges eased, so the art looked like it was stuttering against the rim.
 	var hint_goal: float = -0.32 * float(move_hint_dir)
 	var hint_k: float = 1.0 - exp(-delta * 8.0)
-	_hint_ang = lerpf(_hint_ang, hint_goal, hint_k)
-	if absf(_hint_ang - hint_goal) < 0.0004:
-		_hint_ang = hint_goal
+	if _magnet_tugging():
+		_magnet_tug_tick(delta)
+	else:
+		_hint_ang = lerpf(_hint_ang, hint_goal, hint_k)
+		if absf(_hint_ang - hint_goal) < 0.0004:
+			_hint_ang = hint_goal
 	move_hint_amt = clampf(absf(_hint_ang) / 0.32, 0.0, 1.0)
 	var anim_dirty: bool = false
 	for k in _bond_anim.keys():
@@ -1938,6 +1967,9 @@ func _wheel_wants_live_draw() -> bool:
 	if hurt_preview or draft_glow or hub_poison > 0:
 		return true
 	if absf(_hint_ang) > 0.0004:
+		return true
+	# Magneton never stops pulling: his seat keeps animating while unfaced.
+	if _magnet_any_live() and not JUICE.reduce_motion_on(self):
 		return true
 	for s in slices:
 		if bool(s.get("rage_fire", false)):
@@ -2591,6 +2623,11 @@ func _wheel_tex(i: int) -> Texture2D:
 			var slash_tex: Texture2D = over[slash_i] as Texture2D
 			if slash_tex != null:
 				return slash_tex
+	var mag: Array = magnet_seat_strip(i)
+	if not mag.is_empty():
+		var mag_tex: Texture2D = mag[_magnet_frame(i, mag.size())] as Texture2D
+		if mag_tex != null:
+			return mag_tex
 	var vis: int = _shadow_display_index(i)
 	var pid: String = str(slices[vis].get("card_id", ""))
 	var frames: Array = tex_wheel_frames.get(pid, [])
@@ -2663,11 +2700,204 @@ func _wheel_idle_held(i: int) -> bool:
 	if spinning:
 		return true
 	# Same seats _draw_slice_contents draws dimmed while a fight is facing someone else.
+	# Magneton is the exception: his pull never rests, so his seat keeps moving
+	# (Reduce Motion puts him back under the normal rule).
 	if facing_index >= 0 and i != facing_index and i != hover_index:
-		return true
+		if not magnet_pulling(i) or JUICE.reduce_motion_on(self):
+			return true
 	if FX_BUDGET.hold_low_priority_idles():
 		return true
 	return false
+
+
+## --- Magneton (Magnanimous) telegraph ---------------------------------------
+
+## main hands in the seats of Magnetons that are alive and not Silenced, the ones
+## to light up, and the direction of the blocked Move arrow under the pointer
+## (0 = none). Silence or a defeat simply drops the seat from `active`.
+func set_magnet_state(active: Array, flare: Array = [], tug_dir: int = 0) -> void:
+	var dirty: bool = false
+	if active != magnet_seats:
+		magnet_seats = active.duplicate()
+		dirty = true
+	if flare != magnet_flare_seats:
+		magnet_flare_seats = flare.duplicate()
+		dirty = true
+	var dir: int = signi(tug_dir)
+	if magnet_seats.is_empty():
+		dir = 0
+	if dir != magnet_tug_dir:
+		magnet_tug_dir = dir
+		_magnet_tug_t = 0.0
+		dirty = true
+		if dir != 0:
+			_magnet_tug_beat()
+	if dirty:
+		queue_redraw()
+
+
+func _magnet_tug_beat() -> void:
+	magnet_tug_count += 1
+	magnet_tug.emit(magnet_tug_dir)
+
+
+## The tug runs only while the wheel is at rest and no real Move hover is up.
+func _magnet_tugging() -> bool:
+	return magnet_tug_dir != 0 and move_hint_dir == 0 and not spinning and not busy
+
+
+func _magnet_tug_tick(delta: float) -> void:
+	_magnet_tug_t += delta
+	while _magnet_tug_t >= MAGNET_TUG_PERIOD:
+		_magnet_tug_t -= MAGNET_TUG_PERIOD
+		_magnet_tug_beat()
+	if JUICE.reduce_motion_on(self):
+		# Reduce Motion: the beat (sound, lit Magneton) stays, the wheel does not twist.
+		_hint_ang = lerpf(_hint_ang, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+	else:
+		_hint_ang = -MAGNET_TUG_ANG * float(magnet_tug_dir) * magnet_tug_curve(_magnet_tug_t / MAGNET_TUG_PERIOD)
+	queue_redraw()
+
+
+## Twist over one beat, 0..1 in, about -0.2..1 out: strain towards the hovered
+## side with a growing shudder, slingshot back past rest, settle, wait.
+static func magnet_tug_curve(u: float) -> float:
+	var strain: float = MAGNET_TUG_STRAIN
+	if u < strain:
+		var x: float = u / strain
+		return (1.0 - (1.0 - x) * (1.0 - x)) + 0.045 * x * sin(x * 38.0)
+	var snap_end: float = strain + 0.13
+	if u < snap_end:
+		var y: float = (u - strain) / 0.13
+		return lerpf(1.0, -0.2, y * y)
+	var settle_end: float = snap_end + 0.2
+	if u < settle_end:
+		var z: float = (u - snap_end) / 0.2
+		return -0.2 * (1.0 - z) * cos(z * PI * 1.5)
+	return 0.0
+
+
+func _magnet_any_live() -> bool:
+	for raw in magnet_seats:
+		if magnet_seat_active(int(raw)):
+			return true
+	return false
+
+
+## An alive Magneton that is not Silenced sits here.
+func magnet_seat_active(i: int) -> bool:
+	if i < 0 or i >= slices.size() or not magnet_seats.has(i):
+		return false
+	var s: Dictionary = slices[i]
+	return str(s.get("card_id", "")) == MAGNET_ID and int(s.get("hp", 0)) > 0
+
+
+## The faced seat. Mid-spin nobody is faced.
+func _magnet_faced(i: int) -> bool:
+	return i == facing_index and not spinning
+
+
+## He leans and pulls from every seat but the faced one.
+func magnet_pulling(i: int) -> bool:
+	return magnet_seat_active(i) and not _magnet_faced(i)
+
+
+func magnet_flaring(i: int) -> bool:
+	return magnet_seat_active(i) and magnet_flare_seats.has(i)
+
+
+## Which half of the wheel seat i is on right now: -1 left, +1 right, 0 straight
+## up or down. Uses the wheel's real angle, not the hover twist, so a tug cannot
+## flip him back and forth.
+func magnet_side(i: int) -> int:
+	var starts: PackedFloat32Array = _wedge_starts(rot)
+	if i < 0 or i >= starts.size():
+		return 0
+	var x: float = cos(starts[i] + _span(i) * 0.5)
+	if absf(x) < MAGNET_SIDE_DEAD:
+		return 0
+	return 1 if x > 0.0 else -1
+
+
+## The leaning art faces right. On the wheel's left half (and straight up) it is
+## drawn as is, leaning down-right towards the Move arrows; on the right half it
+## is mirrored to lean down-left. Faced or Silenced: never mirrored.
+func magnet_flip_h(i: int) -> bool:
+	return magnet_pulling(i) and magnet_side(i) > 0
+
+
+## "pull" (leaning), "facing" (the faced seat) or "idle" (upright: Silenced,
+## defeated, or not a Magneton at all).
+func magnet_pose(i: int) -> String:
+	if i < 0 or i >= slices.size() or str(slices[i].get("card_id", "")) != MAGNET_ID:
+		return "idle"
+	if _magnet_faced(i):
+		return "facing"
+	if magnet_seat_active(i):
+		return "pull"
+	return "idle"
+
+
+func _magnet_load_tex() -> void:
+	if _magnet_tex_ready or _art == null:
+		return
+	_magnet_tex_ready = true
+	if _art.has_method("monster_wheel_pull_frames"):
+		_magnet_pull_tex = _art.monster_wheel_pull_frames(MAGNET_ID)
+	if _art.has_method("monster_facing_idle"):
+		_magnet_face_tex = _art.monster_facing_idle(MAGNET_ID)
+
+
+## True once Pixel's magneton_wheel_pull_f0..f3.png are in assets/dungeon/anim/wheel.
+func magnet_pull_art_ready() -> bool:
+	_magnet_load_tex()
+	return not _magnet_pull_tex.is_empty()
+
+
+## Frames for a Magneton seat when they are not the plain upright wheel idle.
+## Empty = use tex_wheel_frames as for any monster (also the fallback until the
+## pull PNGs exist).
+func magnet_seat_strip(i: int) -> Array:
+	var pose: String = magnet_pose(i)
+	if pose == "idle":
+		return []
+	_magnet_load_tex()
+	return _magnet_face_tex if pose == "facing" else _magnet_pull_tex
+
+
+func _magnet_frame(i: int, count: int) -> int:
+	if count <= 1 or _wheel_idle_held(i):
+		return 0
+	return int(_glow_t / DUNGEON_ART.IDLE_FRAME_SEC + float(i) * 0.37) % count
+
+
+## Field rings closing in on Magneton: faint while he pulls, bright and fast while
+## the player leans on a Move arrow he is blocking.
+func _draw_magnet_aura(at: Vector2, plate_r: float, dim: float, i: int) -> void:
+	var flare: bool = magnet_flaring(i)
+	var still: bool = JUICE.reduce_motion_on(self)
+	var cool := Color("7fd0ff")
+	var hot := Color("ff5a4a")
+	if flare:
+		var beat: float = 1.0 if still else 0.6 + 0.4 * absf(sin(_glow_t * TAU / MAGNET_TUG_PERIOD))
+		draw_circle(at, plate_r + 14.0, Color(hot.r, hot.g, hot.b, 0.26 * beat * dim))
+		draw_arc(at, plate_r + 20.0, 0.0, TAU, 32, Color(1.0, 0.86, 0.72, 0.85 * beat * dim), 4.0, true)
+	var rings: int = 3 if flare else 2
+	var speed: float = 1.9 if flare else 0.75
+	for k in rings:
+		var u: float = float(k) / float(rings)
+		if not still:
+			u = fposmod(_glow_t * speed + u, 1.0)
+		var r: float = plate_r + lerpf(34.0 if flare else 26.0, 6.0, u)
+		var a: float = sin(u * PI) * (0.85 if flare else 0.30) * dim
+		if still:
+			a = (0.7 if flare else 0.24) * dim
+		var col: Color = hot.lerp(cool, u) if flare else cool
+		col.a = a
+		# Two opposite arcs, like the two poles of his magnet.
+		var turn: float = (0.0 if still else _glow_t * (1.4 if flare else 0.5)) + float(k) * 0.9
+		draw_arc(at, r, turn, turn + PI * 0.62, 14, col, 3.4 if flare else 2.0, true)
+		draw_arc(at, r, turn + PI, turn + PI * 1.62, 14, col, 3.4 if flare else 2.0, true)
 
 
 func _breathe_bob(_i: int) -> bool:
@@ -3842,6 +4072,8 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 		if fade_escape_sprite and i == slay_index and slay_kind == "escape":
 			dim *= maxf(0.0, 1.0 - clampf(slay_t * 1.15, 0.0, 1.0))
 		if dim > 0.04:
+			if magnet_seat_active(i):
+				_draw_magnet_aura(port_pos, plate_r, dim, i)
 			_draw_wheel_sprite(i, sp, s, dim)
 	_draw_shroud_uncover_overlay(sprite_rect, i)
 	_draw_who_ring(i, sp)
@@ -4944,6 +5176,8 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 		return
 	var card_id := str(s.get("card_id", ""))
 	var flip: bool = _art != null and _art.has_method("monster_flip_h") and _art.monster_flip_h(card_id, "L")
+	if card_id == MAGNET_ID and magnet_flip_h(_i):
+		flip = not flip
 	var src := Rect2(0, 0, tex.get_width(), tex.get_height())
 	if flip:
 		draw_set_transform(Vector2(2.0 * shadow_at.x, 0.0), 0.0, Vector2(-1.0, 1.0))

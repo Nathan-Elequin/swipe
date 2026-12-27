@@ -850,6 +850,27 @@ func monster_facing_idle(card_id: String) -> Array:
 	return monster_idle(card_id)
 
 
+## How many frames a leaning "pull" seat strip has. All of them or none.
+const WHEEL_PULL_FRAMES := 4
+
+
+## Leaning "pull" seat strip: anim/wheel/{id}_wheel_pull_f0..f3.png, drawn facing
+## right (the wheel mirrors it on its right half). Magneton only, today. Empty
+## until all four PNGs are in the folder; the wheel then keeps the upright
+## {id}_wheel_idle strip. Same canvas as the idle strip (48 x 48 for a Minion).
+func monster_wheel_pull_frames(card_id: String) -> Array:
+	var id: String = str(card_id).strip_edges()
+	var out: Array = []
+	if id == "":
+		return out
+	for i in WHEEL_PULL_FRAMES:
+		var t: Texture2D = _load_tex("res://assets/dungeon/anim/wheel/%s_wheel_pull_f%d.png" % [id, i])
+		if t == null:
+			return []
+		out.append(t)
+	return out
+
+
 ## Held-item pose strip (Beggar with his stolen item): `<id>_wheel_hold_f0..f3.png`
 ## beside the wheel idle strip. Empty unless every frame is on disk, so callers
 ## fall back cleanly to the idle strip while the art is still being drawn.
