@@ -12126,6 +12126,8 @@ func _on_bribe_mode() -> void:
 
 func _process(delta: float) -> void:
 	_anim_t += delta
+	## Ouroboros Band: "Discard this once you have a full inventory" - checked after every way the hand can fill.
+	_ouroboros_watch_full_hand()
 	_sync_leave_warning()
 	## Before the early returns below: leaving for the cabin or the title must
 	## stop Magneton's pull sound on the very next frame.
@@ -28017,6 +28019,32 @@ func _present_infinite_copy_fx(uid: int) -> void:
 	elif card.has_method("play_update_pulse"):
 		card.play_update_pulse("gold")
 
+
+var _ouroboros_watch_queued: bool = false
+
+## Every acquisition path (defeat loot, draws, gifts, Cube, copies, returns) ends with the
+## Band still in a full hand if nothing called the check. Watch the hand itself so the
+## Band discards itself whenever the inventory is full, however it got there.
+func _ouroboros_watch_full_hand() -> void:
+	if _ouroboros_watch_queued or _ouroboros_popping:
+		return
+	if hotbar.size() < HAND_LIMIT:
+		return
+	if _undo_busy:
+		return
+	var has_band: bool = false
+	for it in hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) == "ouroboros_band" and not bool(it.get("spent", false)):
+			has_band = true
+			break
+	if not has_band:
+		return
+	_ouroboros_watch_queued = true
+	call_deferred("_ouroboros_watch_run")
+
+func _ouroboros_watch_run() -> void:
+	_ouroboros_watch_queued = false
+	await _ouroboros_check_full_hand()
 
 func _ouroboros_check_full_hand() -> void:
 	## Instant auto-discard of the leftmost Ouroboros Band whenever the hand hits 10.
