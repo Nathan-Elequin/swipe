@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Sprout left stares down the 6 seeded starting-wheel monsters across the vista.
 ## Wave 3 batch 5: those six are black shapes standing on his ground line, in random
 ## places, all looking left at him (see MONSTER_* and SPLASH_FACES below).
+## 2026-12-27: sizes follow the wheel, and the monsters gather as an irregular horde.
 ## All player words come from PLAYER_COPY keys. Never invent copy. Never show Tier.
 
 signal dismissed
@@ -35,28 +36,34 @@ const SPROUT_SIDE_IDLE := "res://assets/dungeon/anim/player/sprout_side_idle_f%d
 const SPROUT_SIDE_PATH := "res://assets/dungeon/anim/player/sprout_side_f0.png"  ## legacy single-frame fallback
 const SPROUT_SIDE_FPS := 5.0
 ## Visual Picker: Sprout shifted left so he stares across the 6 monsters.
-const SPROUT_POS := Vector2(180.0, 432.0)
-const SPROUT_SIZE := Vector2(320.0, 320.0)
+## Sprout is smaller than before (was 320): 3.5x, feet still on y 737.
+const SPROUT_POS := Vector2(180.0, 523.5)
+const SPROUT_SIZE := Vector2(224.0, 224.0)
 const SPROUT_SHADOW_POS := Vector2(304.0, 744.0)
-const SPROUT_SHADOW_SIZE := Vector2(144.0, 16.0)
+const SPROUT_SHADOW_SIZE := Vector2(104.0, 12.0)
 ## Wave 3 batch 5 (#36): the six monsters of the wheel ahead stand as black shapes on
 ## Sprout's own ground line, in a random order with random gaps, all looking at him.
 const MONSTER_SEATS := 6
 ## The strip of ground the monsters share: from a step clear of Sprout to the right edge.
 const MONSTER_BAND_X1 := 1636.0
 const SPROUT_GAP := 56.0
-## What one monster may take up, measured on the pixels you can see (not the texture).
-const MONSTER_MAX_W := 172.0
-const MONSTER_MAX_H := 204.0
-const MONSTER_MAX_SCALE := 4.0
-const MONSTER_MIN_GAP := 10.0
+## The wheel is the rough gauge: each monster's visible size there, compared with Sprout's.
+## The entrance scene gives the whole horde a little more presence, and its bosses more still.
+const WHEEL_PATH := "res://scripts/boss_wheel.gd"
+const HORDE_EMPHASIS := 1.25
+const HORDE_BOSS_EMPHASIS := 1.55
+## Neighbours may overlap by at most this part of the narrower one's width.
+const HORDE_MAX_OVERLAP := 0.20
+## Feet stand within this band of the foreground ground, around Sprout's feet.
+const HORDE_DEPTH_BACK := 26.0
+const HORDE_DEPTH_FRONT := 30.0
 ## Sprout's feet when his picture cannot be measured (frame 0: row 61 of 64, drawn 5x).
 const GROUND_FALLBACK_Y := 737.0
 ## A pixel this solid or more is part of the shape; anything fainter is not drawn at all.
 const ALPHA_CUT := 0.1
 ## A low band of pale mist behind the row, so a black shape still reads on dark art
 ## (Shadow Abyss, and the darkened corners of every area). The shapes stay pure black.
-const MIST_RISE := 250.0
+const MIST_RISE := 330.0
 const MIST_SINK := 90.0
 const MIST_ALPHA := 0.34
 const MONSTER_IDLE_FPS := 5.0
@@ -144,6 +151,8 @@ var _layout_seed_picked: bool = false
 static var _silhouette_mat: ShaderMaterial = null
 ## Texture -> Rect2i of the pixels you can see. Read once per picture.
 static var _visible_px_cache: Dictionary = {}
+static var _wheel_ratios: Dictionary = {}
+static var _catalog_ranks: Dictionary = {}
 var _dungeon_art = null
 var _sprout_shadow: ColorRect
 
@@ -356,10 +365,64 @@ func _fresh_layout_seed() -> int:
 	return int(dice.randi() & 0x7fffffff)
 
 
-## Left edges for shapes of these widths, in a shuffled order with random gaps, inside
-## x0..x1 and never closer than min_gap. Returns {"lefts": [x per shape], "shrink": k}:
-## k < 1 when they cannot all fit and every shape must be drawn that much smaller.
-static func layout_lefts(widths: Array, x0: float, x1: float, min_gap: float, layout_seed_n: int) -> Dictionary:
+## Visible width and height of a monster on the wheel, divided by Sprout's visible height there.
+## Uses the same textures and drawing sizes as boss_wheel.gd; clear padding is ignored.
+static func wheel_ratio(monster_id: String, art) -> Vector2:
+	if _wheel_ratios.has(monster_id):
+		return _wheel_ratios[monster_id]
+	if art == null:
+		return Vector2.ZERO
+	var wheel: Script = load(WHEEL_PATH) as Script
+	if wheel == null:
+		return Vector2.ZERO
+	var consts: Dictionary = wheel.get_script_constant_map()
+	var seat_scale: float = float(consts.get("WHEEL_SPRITE_SCALE", 2.0))
+	var hero_px: float = float(wheel.call("hub_sprout_draw_px"))
+	var hero_h := 0.0
+	for t in art.sprout_anim("idle"):
+		var ht := t as Texture2D
+		if ht != null and ht.get_height() > 0:
+			hero_h = maxf(hero_h, float(visible_px(ht).size.y) * hero_px / float(ht.get_height()))
+	if hero_h <= 0.0:
+		return Vector2.ZERO
+	var frames: Array = art._seat_frames_for(monster_id, {})
+	if monster_id == "shadow_puppet":
+		frames = art.monster_idle(monster_id)
+	if frames.is_empty():
+		frames = art.monster_idle(monster_id)
+	if frames.is_empty():
+		return Vector2.ZERO
+	var first := frames[0] as Texture2D
+	if first == null:
+		return Vector2.ZERO
+	var dest: Vector2 = first.get_size() * seat_scale
+	var w := 0.0
+	var h := 0.0
+	for t in frames:
+		var tex := t as Texture2D
+		if tex == null or tex.get_width() <= 0 or tex.get_height() <= 0:
+			continue
+		var px: Rect2i = visible_px(tex)
+		w = maxf(w, float(px.size.x) * dest.x / float(tex.get_width()))
+		h = maxf(h, float(px.size.y) * dest.y / float(tex.get_height()))
+	var out := Vector2(w, h) / hero_h
+	_wheel_ratios[monster_id] = out
+	return out
+
+
+static func splash_emphasis(monster_id: String) -> float:
+	if _catalog_ranks.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
+		if typeof(parsed) == TYPE_DICTIONARY:
+			for m in (parsed as Dictionary).get("monsters", []):
+				if typeof(m) == TYPE_DICTIONARY:
+					_catalog_ranks[str(m.get("id", ""))] = int(m.get("tier", 1))
+	return HORDE_BOSS_EMPHASIS if int(_catalog_ranks.get(monster_id, 1)) >= 3 else HORDE_EMPHASIS
+
+
+## Left edges for an irregular horde: shuffled order, some neighbours slightly overlapping,
+## others with uneven gaps. Shrinks everyone together only if the horde cannot fit.
+static func layout_lefts(widths: Array, x0: float, x1: float, layout_seed_n: int) -> Dictionary:
 	var n: int = widths.size()
 	var lefts: Array = []
 	lefts.resize(n)
@@ -367,34 +430,68 @@ static func layout_lefts(widths: Array, x0: float, x1: float, min_gap: float, la
 		return {"lefts": lefts, "shrink": 1.0}
 	var dice := RandomNumberGenerator.new()
 	dice.seed = layout_seed_n
-	var total := 0.0
-	for w in widths:
-		total += float(w)
-	var room: float = maxf(1.0, x1 - x0)
-	var gaps_min: float = min_gap * float(n - 1)
-	var shrink := 1.0
-	if total + gaps_min > room:
-		shrink = maxf(0.1, (room - gaps_min) / maxf(1.0, total))
-	var spare: float = maxf(0.0, room - gaps_min - total * shrink)
 	var order: Array = range(n)
 	for i in range(n - 1, 0, -1):
 		var j: int = dice.randi_range(0, i)
 		var tmp = order[i]
 		order[i] = order[j]
 		order[j] = tmp
-	## n + 1 gaps share the spare room in random parts (one before, one after, n - 1 between).
+	var room: float = maxf(1.0, x1 - x0)
+	var total := 0.0
+	for w in widths:
+		total += float(w)
+	## Negative gaps are overlaps. Start with a mix, guaranteeing some overlap.
+	var gaps: Array = []
+	var limits: Array = []
+	var overlap_at: int = dice.randi_range(0, maxi(0, n - 2))
+	for k in range(n - 1):
+		var narrow: float = minf(float(widths[order[k]]), float(widths[order[k + 1]]))
+		limits.append(narrow * HORDE_MAX_OVERLAP)
+		if k == overlap_at or dice.randf() < 0.62:
+			gaps.append(-narrow * dice.randf_range(0.07, 0.16))
+		else:
+			gaps.append(dice.randf_range(8.0, 36.0))
+	var used := total
+	for g in gaps:
+		used += float(g)
+	if used > room:
+		## Close the gaps and overlap a little more before shrinking anyone.
+		var capacity := 0.0
+		for k in gaps.size():
+			capacity += float(gaps[k]) + float(limits[k])
+		var need: float = used - room
+		var take: float = minf(1.0, need / capacity) if capacity > 0.0 else 0.0
+		for k in gaps.size():
+			gaps[k] = float(gaps[k]) - (float(gaps[k]) + float(limits[k])) * take
+		used -= capacity * take
+	var shrink := 1.0
+	if used > room:
+		shrink = maxf(0.1, room / used)
+		for k in gaps.size():
+			gaps[k] = float(gaps[k]) * shrink
+		used *= shrink
+	## Spread part of any spare room unevenly; keep the horde gathered toward Sprout.
+	var spare: float = maxf(0.0, room - used)
+	var lead: float = minf(spare, dice.randf_range(0.0, 45.0))
+	spare -= lead
+	var spread: float = spare * dice.randf_range(0.65, 0.9)
 	var parts: Array = []
 	var parts_sum := 0.0
-	for i in n + 1:
-		var part: float = 0.2 + dice.randf()
-		parts.append(part)
-		parts_sum += part
-	var x: float = x0
+	for k in range(n - 1):
+		var v: float = dice.randf_range(0.0, 1.0)
+		v = v * v if float(gaps[k]) < 0.0 else v + 0.35
+		parts.append(v)
+		parts_sum += v
+	for k in parts.size():
+		if parts_sum > 0.0:
+			gaps[k] = float(gaps[k]) + spread * float(parts[k]) / parts_sum
+	var x: float = x0 + lead
 	for k in n:
-		x += spare * float(parts[k]) / parts_sum
-		var idx: int = int(order[k])
+		var idx: int = order[k]
 		lefts[idx] = x
-		x += float(widths[idx]) * shrink + min_gap
+		x += float(widths[idx]) * shrink
+		if k < n - 1:
+			x += float(gaps[k])
 	return {"lefts": lefts, "shrink": shrink}
 
 
@@ -1343,8 +1440,7 @@ func _rebuild_monster_vista() -> void:
 	_layout_monsters()
 
 
-## Stand every monster on the ground line: random order, random gaps, feet level with
-## Sprout's, clear of him and of each other, inside the screen.
+## Stand every monster on the foreground ground as an irregular horde, clear of Sprout.
 func _layout_monsters() -> void:
 	var n: int = _monster_sprites.size()
 	if n == 0:
@@ -1363,8 +1459,22 @@ func _layout_monsters() -> void:
 		var k: float = float(spr.get_meta("fit_scale", 1.0))
 		spr.scale = Vector2(k, k)
 		widths.append(rel.size.x * k)
-	var plan: Dictionary = layout_lefts(widths, x0, MONSTER_BAND_X1, MONSTER_MIN_GAP, _layout_seed)
+	var plan: Dictionary = layout_lefts(widths, x0, MONSTER_BAND_X1, _layout_seed)
 	var shrink: float = float(plan["shrink"])
+	var depth := RandomNumberGenerator.new()
+	depth.seed = _layout_seed + 7919
+	## Alternate back and front rows in shuffled order so neighbours rarely share a line.
+	var offsets: Array = []
+	for i in n:
+		if i % 2 == 0:
+			offsets.append(depth.randf_range(-HORDE_DEPTH_BACK, -4.0))
+		else:
+			offsets.append(depth.randf_range(4.0, HORDE_DEPTH_FRONT))
+	for i in range(n - 1, 0, -1):
+		var j: int = depth.randi_range(0, i)
+		var tmp = offsets[i]
+		offsets[i] = offsets[j]
+		offsets[j] = tmp
 	for i in n:
 		var spr := _monster_sprites[i] as AnimatedSprite2D
 		var rel: Rect2 = spr.get_meta("visible_rel", Rect2())
@@ -1372,8 +1482,12 @@ func _layout_monsters() -> void:
 			rel = Rect2(Vector2(-rel.end.x, rel.position.y), rel.size)
 		var k: float = float(spr.get_meta("fit_scale", 1.0)) * shrink
 		spr.scale = Vector2(k, k)
-		## Left edge of what you can see on its mark; lowest pixel you can see on the ground.
-		spr.position = Vector2(float(plan["lefts"][i]) - rel.position.x * k, ground - rel.end.y * k)
+		spr.position = Vector2(float(plan["lefts"][i]) - rel.position.x * k, ground + float(offsets[i]) - rel.end.y * k)
+	## Monsters standing farther back are drawn first.
+	var drawing: Array = _monster_sprites.duplicate()
+	drawing.sort_custom(func(p, q): return monster_visible_rect(_monster_sprites.find(p)).end.y < monster_visible_rect(_monster_sprites.find(q)).end.y)
+	for i in drawing.size():
+		_monster_host.move_child(drawing[i], i)
 
 
 func _clear_monster_vista() -> void:
@@ -1445,7 +1559,17 @@ func _make_monster_sprite(monster_id: String, art) -> AnimatedSprite2D:
 		rel = r if rel.size == Vector2.ZERO else rel.merge(r)
 	if rel.size.x < 1.0 or rel.size.y < 1.0:
 		rel = Rect2(-32.0, -32.0, 64.0, 64.0)
-	var scale_n: float = minf(MONSTER_MAX_SCALE, minf(MONSTER_MAX_W / rel.size.x, MONSTER_MAX_H / rel.size.y))
+	var scale_n: float = 3.0
+	var ratio: Vector2 = wheel_ratio(monster_id, art)
+	var sprout_h: float = sprout_visible_rect().size.y
+	if sprout_h <= 0.0:
+		sprout_h = SPROUT_SIZE.y * 59.0 / 64.0
+	if ratio.x > 0.0 and ratio.y > 0.0:
+		var target: Vector2 = ratio * sprout_h * splash_emphasis(monster_id)
+		## Uniform scale. When the splash uses different art (the Mimic), keep the same visual area.
+		scale_n = sqrt((target.x / rel.size.x) * (target.y / rel.size.y))
+	else:
+		scale_n = minf(sprout_h * 0.85 / rel.size.x, sprout_h * 0.85 / rel.size.y)
 	spr.scale = Vector2(scale_n, scale_n)
 	## Look left, at Sprout: mirror the pictures that are drawn looking right.
 	var want_flip: bool = splash_flip_h(monster_id)
