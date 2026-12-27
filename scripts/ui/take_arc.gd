@@ -76,6 +76,10 @@ var lethal_warn: bool = false
 var safe_contrast: bool = false
 ## Wastebasket live preview: Block that will be gained if Take confirms (≥1 when picks ≥1).
 var block_preview_gain: int = 0
+## A used item still waiting to act (Rubber Vest): its picture rides the top-right
+## corner of the Block shield until it resolves. Null = nothing waiting.
+var pending_tex: Texture2D
+const PENDING_SIDE := 32.0
 var _down: bool = false
 var _pop_tw: Tween
 ## Extra outer radius during the land pop. Layout/hit-test ignore this (inner rim stays put).
@@ -175,6 +179,48 @@ func set_combat(block_amt: int, net_take: int, word: String, burst: Texture2D, p
 	show_burst = burst != null and (mystery or net_take >= 0)
 	set_process(lethal_warn or block_preview_gain > 0)
 	queue_redraw()
+
+
+## Pin (or with null, remove) the waiting item's picture on the Block shield's corner.
+func set_pending_badge(tex: Texture2D) -> void:
+	if tex == pending_tex:
+		return
+	pending_tex = tex
+	queue_redraw()
+
+
+func has_pending_badge() -> bool:
+	return pending_tex != null
+
+
+## Where the waiting item's picture sits, in this control's own space.
+func pending_badge_rect(press: Vector2 = Vector2.ZERO) -> Rect2:
+	var tex: Texture2D = _block_texture()
+	var sz: Vector2 = _icon_draw_size(tex) if tex != null else Vector2(48.0, 48.0)
+	var span: Vector2 = _arc_span()
+	var ang: float = span.x + span.y * (SPLIT_T * 0.5)
+	var at: Vector2 = guide_c + Vector2.from_angle(ang) * _content_radius() + press
+	at = Vector2(floor(at.x), floor(at.y))
+	var c := at + Vector2(floor(sz.x * 0.5) - 4.0, -floor(sz.y * 0.5) + 2.0)
+	return Rect2(c - Vector2(PENDING_SIDE, PENDING_SIDE) * 0.5, Vector2(PENDING_SIDE, PENDING_SIDE))
+
+
+func pending_badge_global_rect() -> Rect2:
+	var r: Rect2 = pending_badge_rect()
+	var xf: Transform2D = get_global_transform()
+	return Rect2(xf * r.position, r.size * xf.get_scale())
+
+
+func _draw_pending_badge(press: Vector2) -> void:
+	if pending_tex == null:
+		return
+	var r: Rect2 = pending_badge_rect(press)
+	var c: Vector2 = r.position + r.size * 0.5
+	## Dark coin with a warm rim so the small picture reads on the cream arc.
+	draw_circle(c, r.size.x * 0.5 + 4.0, Color("100e0c"))
+	draw_circle(c, r.size.x * 0.5 + 2.5, Color("e8c36a"))
+	draw_circle(c, r.size.x * 0.5 + 1.0, Color("2a1d14"))
+	draw_texture_rect(pending_tex, r, false)
 
 
 ## Live "+N" over the Block shield while Wastebasket picks are queued (0 clears).
@@ -431,6 +477,7 @@ func _draw() -> void:
 	_draw_divider(pal, press, grow)
 	## Always-on Block shield (item-card pip), including at 0.
 	_draw_block_pip(press)
+	_draw_pending_badge(press)
 	_draw_take_side(press)
 	if lethal_warn and live:
 		_draw_lethal_skull(press)

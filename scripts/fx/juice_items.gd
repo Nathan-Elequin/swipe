@@ -1740,6 +1740,63 @@ static func rubber_vest_ring(host: Node, at: Vector2, art = null) -> void:
 	await host.get_tree().create_timer(0.18).timeout
 
 
+## Flying Saucer's delayed Block landing: the saucer drops onto the Block shield, a blue
+## ring opens and "+N" rises off it.
+static func saucer_block_arrive(host: Node, at: Vector2, n: int, art = null) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	if _pass3_headless(host):
+		return
+	var blue := Color("7fc8ff")
+	if JUICE.reduce_motion_on(host):
+		_spawn_ring(host, at, blue, 0.2)
+		return
+	var layer := CanvasLayer.new()
+	layer.name = "SaucerBlockArriveFx"
+	layer.layer = 64
+	host.add_child(layer)
+	var spr := Sprite2D.new()
+	spr.centered = true
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if art != null and art.has_method("item_tex"):
+		spr.texture = art.item_tex("flying_saucer")
+	## About the size of the shield it lands on, whatever size the picture is drawn at.
+	var k: float = 1.0
+	if spr.texture != null and spr.texture.get_width() > 0:
+		k = 60.0 / float(spr.texture.get_width())
+	spr.scale = Vector2(k, k)
+	spr.position = at + Vector2(0.0, -130.0)
+	spr.modulate = Color(1, 1, 1, 0.0)
+	layer.add_child(spr)
+	var label := Label.new()
+	label.text = "+%d" % maxi(0, n)
+	label.add_theme_font_size_override("font_size", 34)
+	label.add_theme_color_override("font_color", Color("d8f0ff"))
+	label.add_theme_color_override("font_outline_color", Color("100e0c"))
+	label.add_theme_constant_override("outline_size", 8)
+	label.size = Vector2(120.0, 44.0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.position = at + Vector2(-60.0, -96.0)
+	label.modulate = Color(1, 1, 1, 0.0)
+	layer.add_child(label)
+	var tw: Tween = host.create_tween()
+	tw.tween_property(spr, "modulate:a", 1.0, 0.08)
+	tw.parallel().tween_property(spr, "position", at + Vector2(0.0, -40.0), 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(host):
+			_spawn_ring(host, at, blue, 0.34)
+			_spawn_burst(host, at, blue, 0.16)
+	)
+	tw.tween_property(label, "modulate:a", 1.0, 0.06)
+	tw.parallel().tween_property(spr, "scale", Vector2(k * 1.18, k * 1.18), 0.10)
+	tw.tween_property(label, "position", at + Vector2(-60.0, -132.0), 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.40)
+	tw.tween_property(label, "modulate:a", 0.0, 0.16)
+	tw.tween_callback(JUICE.queue_free_id.bind(layer.get_instance_id()))
+	## Hand back once the saucer has touched down; the "+N" keeps rising over the gain.
+	await host.get_tree().create_timer(0.36).timeout
+
+
 ## Blood Pact: crimson tether between hub and enemy, both chip.
 static func blood_pact_tether(host: Node, from: Vector2, to: Vector2, art = null) -> void:
 	if host == null or not is_instance_valid(host):

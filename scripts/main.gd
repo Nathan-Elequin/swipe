@@ -498,6 +498,10 @@ var _stone_armed: bool = false
 var _saucer_blk_due: int = 0
 ## Rubber Vest: after Flee auto-Spin lands, facing monster attacks itself once.
 var _rubber_vest_due: bool = false
+## How many times the delayed Block's arrival was shown (tests read this).
+var _saucer_fx_count: int = 0
+## How many slash portraits each monster has been given (card id: count), for checks.
+var _announce_counts: Dictionary = {}
 var last_item_copy: Dictionary = {}
 ## Last Common (pack_tier 1) tracked for Junkie preview / legacy undo snaps.
 var last_common_copy: Dictionary = {}
@@ -508,11 +512,16 @@ var _junkie_use_spin_gen: int = -1
 var _junkie_use_fight_epoch: int = -1
 ## Over-cap dump / abort paths must not re-Gain via Cheap Habit.
 var _junkie_suppress_copy: bool = false
+## `_enforce_hand_cap` calls in flight, and whether a late check is already queued.
+var _hand_cap_depth: int = 0
+var _hand_cap_late_queued: bool = false
 var last_discarded_item: Dictionary = {}
 var _echo_resolving: bool = false
 var _pending_echo_snap: Dictionary = {}
 ## Paper Cut re-entrancy guard (Discard mid-resolve must not nest Paper Cut).
 var _bookworm_paper_cut_busy: bool = false
+## How many Paper Cuts have played their light tell (tests read this).
+var _paper_cut_fx_count: int = 0
 ## Extra Discard counts queued by Recycler fires (drained by `_apply_bookworm_on_discard`).
 var _bookworm_queued_discards: int = 0
 var silenced: Dictionary = {}
@@ -550,6 +559,14 @@ var _spin_entering: bool = false
 ## The last item used this fight, so an HP cost that kills can name it (run_end telemetry).
 var _last_used_item_id: String = ""
 var _auto_spin_lock: bool = false
+## A monster drawn from the Dungeon Deck and not seated yet: {raw, index}. Empty once
+## it sits on the wheel.
+var _deck_transit: Dictionary = {}
+## The enemy whose fight is being ended right now (its seat uid), so one fight can only
+## end once however many callers notice the corpse. -1 between endings.
+var _ending_seat_uid: int = -1
+## How many second endings were turned away (tests read this).
+var _fight_end_dupes: int = 0
 var _auto_spin_again: bool = false
 var _harpy_did_spin_hit: bool = false
 ## Set while Harpy's Impatient banner is up: her lunge makes the swing sound, so the
@@ -3084,6 +3101,8 @@ func _latest_seat_dungeon(mons: PackedStringArray) -> void:
 	_phantom_hold_enter = true
 	_empty_wheel(DELVE_SEATS)
 	delve_deck.clear()
+	_deck_transit = {}
+	_ending_seat_uid = -1
 	delve_draft_plan.clear()
 	delve_pick_i = 0
 	if dungeon_deck_ui:
@@ -3731,6 +3750,8 @@ func _reset_run() -> void:
 	delve_seat_tiers = [1, 1, 1, 1, 1, 1]
 	_delve_busy = false
 	delve_deck.clear()
+	_deck_transit = {}
+	_ending_seat_uid = -1
 	delve_aim = -1
 	_brick_flood_from = -1
 	_unspin_armed = false
@@ -3861,6 +3882,8 @@ func _reset_run() -> void:
 	_echo_resolving = false
 	_bookworm_paper_cut_busy = false
 	_bookworm_queued_discards = 0
+	_hand_cap_depth = 0
+	_hand_cap_late_queued = false
 	silenced = {}
 	nope_silenced = {}
 	pending_feed = {}
@@ -3957,6 +3980,18 @@ func _end_item_resolve() -> void:
 
 
 func _enter_dungeon_clear() -> void:
+	## A monster drawn from the Dungeon Deck is still on its way to the wheel: the
+	## dungeon is not over (final-monster Phoenix leaving its Egg, 2026-12-26).
+	if in_delve and not _deck_transit.is_empty():
+		if not _deck_draw_fx_ctx.is_empty():
+			return
+		## Nothing is carrying it any more (its draw was cut short): seat it now, so
+		## neither the monster nor the dungeon is lost.
+		_deck_transit_rescue()
+		if _monsters_left() > 0:
+			_refresh()
+			_maybe_auto_spin.call_deferred()
+			return
 	_nitrous_drop_clear()
 	_beggar_return_all()
 	if not _find_loaded_bag().is_empty():
@@ -4881,6 +4916,8 @@ func _campaign_roll_deal() -> Dictionary:
 	var loop_n: int = CAMPAIGN_SHELL.biomes_of(_campaign.rules).size()
 	var idx: int = int(_campaign.state.get("run", {}).get("biome_index", 0))
 	var deal: Dictionary
+	## The bags before this deal: a monster swapped out of it unseen goes back by them.
+	var bag_before: Dictionary = (CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state) as Dictionary).duplicate(true)
 	if _endless_run() and loop_n > 0 and idx >= loop_n:
 		var seen: Dictionary = CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state)
 		## Each time round, Endless quietly promotes one more monster a rank (no mark on screen).
@@ -4890,7 +4927,9 @@ func _campaign_roll_deal() -> Dictionary:
 		)
 	else:
 		deal = CAMPAIGN_SHELL.consume_next_run_deal(_campaign.rules, _campaign.state, rows, biome, rng)
-	return CAMPAIGN_SHELL.will_rig(_campaign.rules, _campaign.state, rows, deal)
+	deal = CAMPAIGN_SHELL.will_rig(_campaign.rules, _campaign.state, rows, deal)
+	## The bags follow what is really dealt, not draws that were swapped away unseen.
+	return CAMPAIGN_SHELL.settle_deal(_campaign.state, rows, bag_before, deal)
 
 
 ## Walking into the rest room deals the next dungeon now, so its Bosses can be named and
@@ -4899,15 +4938,34 @@ func _campaign_roll_deal() -> Dictionary:
 func _campaign_deal_ahead(force: bool = false) -> void:
 	if not _campaign_on or _campaign == null or not _campaign_can_push():
 		return
-	if force:
-		(_campaign.state["run"] as Dictionary)["ahead"] = {}
 	var waiting: Dictionary = CAMPAIGN_SHELL.ahead_ready(_campaign.state)
 	if not waiting.is_empty():
 		waiting["swaps"] = {}
+		if force:
+			## The same ten stay (the Boss list over the portal may already be read, and a
+			## second deal would cost ten more draws). Only monsters the Will just opened
+			## take a seat; whoever they send away goes back in its bag.
+			_will_sync_opened()
+			var at: int = int((_campaign.state["run"] as Dictionary).get("biome_index", 0))
+			(_campaign.state["run"] as Dictionary)["biome_index"] = at + 1
+			var next_biome: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+			var next_rows: Array = CAMPAIGN_SHELL.rows_for_biome(_campaign.rules, _campaign.state, _campaign_rows(false), next_biome)
+			(_campaign.state["run"] as Dictionary)["biome_index"] = at
+			var rigged: Dictionary = CAMPAIGN_SHELL.will_rig(_campaign.rules, _campaign.state, next_rows, {"ids": (waiting.get("ids", []) as Array).duplicate()})
+			if typeof(waiting.get("bag", null)) == TYPE_DICTIONARY:
+				rigged = CAMPAIGN_SHELL.settle_deal(_campaign.state, next_rows, waiting["bag"], rigged)
+				waiting["telegraph"] = (rigged.get("telegraph", []) as Array).duplicate()
+			waiting["ids"] = (rigged.get("ids", []) as Array).duplicate()
+			_campaign.write()
 		return
+	## A deal left over for some other dungeon was never used: its draws go back first.
+	CAMPAIGN_SHELL.ahead_drop(_campaign.state)
 	CAMPAIGN_SHELL.normalize(_campaign.state)
 	var run: Dictionary = _campaign.state["run"]
 	var here: int = int(run.get("biome_index", 0))
+	## The bags as they stand before this deal, so a deal thrown away gives its draws back.
+	var bag_before: Dictionary = (CAMPAIGN_SHELL.mill_seen_monsters_of(_campaign.state) as Dictionary).duplicate(true)
+	var will_dealt_before: Array = ((run.get("will_dealt", []) as Array).duplicate()) if typeof(run.get("will_dealt", null)) == TYPE_ARRAY else []
 	## Deal as if already standing there, then step back.
 	run["biome_index"] = here + 1
 	var deal: Dictionary = _campaign_roll_deal()
@@ -4920,6 +4978,8 @@ func _campaign_deal_ahead(force: bool = false) -> void:
 		"ids": (deal.get("ids", []) as Array).duplicate(),
 		"telegraph": (deal.get("telegraph", []) as Array).duplicate(),
 		"swaps": {},
+		"bag": bag_before,
+		"will_dealt": will_dealt_before,
 	}
 	_campaign.write()
 
@@ -4942,6 +5002,8 @@ func _campaign_arm_delve() -> void:
 		CAMPAIGN_SHELL.ahead_settle(_campaign.state, _campaign_rows(false))
 		run = _campaign.state["run"]
 	else:
+		## An early deal for some other dungeon was never used: its draws go back first.
+		CAMPAIGN_SHELL.ahead_drop(_campaign.state)
 		deal = _campaign_roll_deal()
 	(_campaign.state["run"] as Dictionary)["ahead"] = {}
 	_campaign.write()
@@ -5989,7 +6051,7 @@ func _reset_soup_for_rest(p_seed: int = 0) -> void:
 	if _will_showing():
 		## Drop any ahead dealt before this reveal so the portal waits for the show.
 		if _campaign != null:
-			(_campaign.state["run"] as Dictionary)["ahead"] = {}
+			CAMPAIGN_SHELL.ahead_drop(_campaign.state)
 	else:
 		_campaign_deal_ahead()
 	_rest_top_up()
@@ -6752,6 +6814,8 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_echo_resolving = false
 	_bookworm_paper_cut_busy = false
 	_bookworm_queued_discards = 0
+	_hand_cap_depth = 0
+	_hand_cap_late_queued = false
 	silenced = {}
 	nope_silenced = {}
 	pending_feed = {}
@@ -8067,6 +8131,23 @@ func _delve_take_monster() -> String:
 		if forced != "":
 			return forced
 	var t: int = _delve_roll_tier()
+	## The campaign never deals outside the outing's bags, even for a seat the deal left
+	## empty: one more draw of that rank, by the same no-repeats rule.
+	if _campaign_on and _campaign != null and bool(_campaign.state.get("run", {}).get("active", false)):
+		var holds: Array = []
+		for seat in wheel:
+			if typeof(seat) == TYPE_DICTIONARY and str((seat as Dictionary).get("kind", "")) == "monster":
+				holds.append(str((seat as Dictionary).get("card_id", "")))
+		for card in delve_deck:
+			holds.append(_deck_card_id(card))
+		var bag_rows: Array = CAMPAIGN_SHELL.rows_for_biome(
+			_campaign.rules, _campaign.state, _campaign_rows(false),
+			CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
+		)
+		var drawn: String = CAMPAIGN_SHELL.draw_one(_campaign.state, rng, bag_rows, holds, t)
+		if drawn != "":
+			monster_pool.erase(drawn)
+			return drawn
 	var id: String = _delve_take_monster_filtered(t)
 	if id == "":
 		id = _delve_take_monster_filtered(0)
@@ -8547,6 +8628,8 @@ func _delve_seat_dungeon(upgrade: bool) -> void:
 	_phantom_hold_enter = true
 	_empty_wheel(DELVE_SEATS)
 	delve_deck.clear()
+	_deck_transit = {}
+	_ending_seat_uid = -1
 	delve_draft_plan.clear()
 	delve_pick_i = 0
 	if dungeon_deck_ui:
@@ -8745,6 +8828,7 @@ func _delve_begin_play() -> void:
 	phase = "ready"
 	_await_first_spin = true
 	delve_aim = -1
+	_outing_seed_dungeon()
 	if wheel_view:
 		wheel_view.selected_index = -1
 	_walker_busy = true
@@ -9444,6 +9528,10 @@ func _fill_delve_hole(i: int) -> void:
 		return
 	if not bool(wheel[i].get("delve_hole", false)):
 		return
+	## A monster is already on its way to this very seat (drawn, hanging over it while
+	## the loot pick is open). A second fill must not close the seat under it.
+	if not _deck_transit.is_empty() and int(_deck_transit.get("index", -1)) == i:
+		return
 	_fill_delve_hole_depth += 1
 	await _fill_delve_hole_run(i)
 	_fill_delve_hole_depth = maxi(0, _fill_delve_hole_depth - 1)
@@ -9704,6 +9792,7 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 	var was_shrouded: bool = dungeon_deck_ui != null and bool(dungeon_deck_ui.shroud_top)
 	var raw: Variant = delve_deck.pop_front()
 	var nid: String = _deck_card_id(raw)
+	_deck_transit = {"raw": raw, "index": index}
 	## Consume the top visual card first (keeps busy so set_peek does not flash the next face).
 	if dungeon_deck_ui != null and dungeon_deck_ui.has_method("fx_begin_draw"):
 		dungeon_deck_ui.fx_begin_draw()
@@ -9880,6 +9969,7 @@ func _deck_draw_fx_seat() -> void:
 		held["spin_locked"] = false
 		_stamp_pack(held, _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1))), "draft")
 		wheel[index] = held
+		_deck_transit = {}
 		_sync_wheel_stats()
 		wheel[index]["enter_pending"] = true
 		_deck_draw_fx_ctx["seated"] = true
@@ -9890,6 +9980,7 @@ func _deck_draw_fx_seat() -> void:
 	m["spin_locked"] = false
 	_stamp_pack(m, _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1))), "draft")
 	wheel[index] = m
+	_deck_transit = {}
 	_sync_wheel_stats()
 	if not _monster_shrouded(wheel[index]):
 		_log("on_place", "%s → %s" % [m["name"], m["slot"]])
@@ -10040,6 +10131,7 @@ func _delve_refill_or_collapse(index: int) -> void:
 			return
 		var raw: Variant = delve_deck.pop_front()
 		var nid: String = _deck_card_id(raw)
+		_deck_transit = {"raw": raw, "index": index}
 		if dungeon_deck_ui and not dungeon_deck_ui.is_busy():
 			dungeon_deck_ui.set_count(delve_deck.size())
 		if wheel_view:
@@ -10175,6 +10267,8 @@ func _delve_after_fight() -> void:
 	_sync_wheel_stats()
 	await _maybe_leech_takeovers()
 	phase = "ready"
+	## The fight is over from here: the Spins below belong to the next one.
+	_ending_seat_uid = -1
 	if _monsters_left() == 0:
 		if await _try_release_bag():
 			_refresh()
@@ -10521,6 +10615,8 @@ func _seat_opener(si: int, mid: String, pack_kind: String) -> void:
 	m["spin_locked"] = false
 	_stamp_pack(m, _pack_tier_for(mid, monsters_by_id, int(monsters_by_id.get(mid, {}).get("tier", 1))), pack_kind)
 	wheel[si] = m
+	if pack_kind == "draft":
+		_deck_transit = {}
 	_sync_wheel_stats()
 	if _phantom_hold_enter:
 		wheel[si]["enter_pending"] = true
@@ -12624,18 +12720,70 @@ func _outing_note_clear() -> void:
 		return
 	var area_id: String = CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state)
 	RUN_BESTS.note_clear(_outing, area_id, CAMPAIGN_SHELL.biome_name(_campaign.rules, area_id), _endless_run())
+	## The dungeon is cleared: every Boss dealt into it counts, once, however it left.
+	if _outing_open() and typeof(_outing.get("seeded_bosses", null)) == TYPE_ARRAY:
+		for sid in (_outing["seeded_bosses"] as Array):
+			_outing_credit_boss(str(sid))
 	_will_dungeon_clear()
+
+
+## The dungeon's play begins: note which Bosses were dealt into it. The postcard
+## credits each of those once when it is beaten, whatever shape it is in by then.
+func _outing_seed_dungeon() -> void:
+	if not _outing_open():
+		return
+	var ids: Array = []
+	for seat in wheel:
+		if typeof(seat) != TYPE_DICTIONARY or str((seat as Dictionary).get("kind", "")) != "monster":
+			continue
+		if _tier_of(seat) >= MOMENT_RULES.BOSS_RANK:
+			ids.append(_seeded_id(seat))
+	for card in delve_deck:
+		var did: String = _deck_card_id(card)
+		if int((monsters_by_id.get(did, {}) as Dictionary).get("tier", 0)) >= MOMENT_RULES.BOSS_RANK:
+			ids.append(did)
+	_outing["seeded_bosses"] = ids
+	_outing["boss_credit"] = []
+
+
+## Who this monster was dealt as: itself, unless something turned it into another.
+func _seeded_id(m: Dictionary) -> String:
+	var sid: String = str(m.get("seeded_as", "")).strip_edges()
+	return sid if sid != "" else str(m.get("card_id", "")).strip_edges()
+
+
+## A seat changes shape (Polymorph, a takeover): it is still the monster it was dealt as.
+func _carry_seed(was: Dictionary, now: Dictionary) -> void:
+	if str(was.get("kind", "")) == "monster":
+		now["seeded_as"] = _seeded_id(was)
 
 
 func _outing_note_beaten(m: Dictionary) -> void:
 	_will_beaten(m)
-	if not _outing_open() or _tier_of(m) < MOMENT_RULES.BOSS_RANK:
+	if not _outing_open():
 		return
-	var nm: String = _title_case(str(m.get("name", ""))).strip_edges()
+	var bid: String = _seeded_id(m)
+	## Dealt Bosses only, once each per dungeon: a Phoenix beaten again after its egg, an
+	## egg, or a copy made mid-fight is not another Boss on the postcard.
+	if typeof(_outing.get("seeded_bosses", null)) == TYPE_ARRAY:
+		if not (_outing["seeded_bosses"] as Array).has(bid):
+			return
+	elif _tier_of(m) < MOMENT_RULES.BOSS_RANK:
+		return
+	_outing_credit_boss(bid, str(m.get("name", "")))
+
+
+func _outing_credit_boss(bid: String, fallback_name: String = "") -> void:
+	var credit: Array = _outing.get("boss_credit", []) as Array
+	if bid != "" and credit.has(bid):
+		return
+	credit.append(bid)
+	_outing["boss_credit"] = credit
+	var card: Dictionary = monsters_by_id.get(bid, {}) as Dictionary
+	var nm: String = _title_case(str(card.get("name", fallback_name))).strip_edges()
 	if nm != "":
 		(_outing["bosses"] as Array).append(nm)
-		_outing["boss_id"] = str(m.get("card_id", ""))
-	var bid: String = str(m.get("card_id", "")).strip_edges()
+		_outing["boss_id"] = bid
 	if bid != "":
 		var ids: Array = _outing.get("defeated_boss_ids", []) as Array
 		if not ids.has(bid):
@@ -16969,11 +17117,27 @@ func _trace_resolve(msg: String) -> void:
 		print("[resolve] ", msg)
 
 
+## The delayed Block (Flying Saucer) and the delayed bounce (Rubber Vest) both wait for
+## a Spin that leaves a living enemy in front of the player. A Spin that ends at once
+## (Sandbag walks off, Poison or Hex takes the enemy, a monster's own Spin ability
+## finishes it) passes them on to the next Spin, so they are never wasted.
+func _delayed_use_can_land() -> bool:
+	if phase != "fighting" or hp <= 0:
+		return false
+	if facing_index < 0 or facing_index >= wheel.size():
+		return false
+	var face: Dictionary = wheel[facing_index]
+	return str(face.get("kind", "")) == "monster" and int(face.get("hp", 0)) > 0
+
+
 func _grant_saucer_block() -> bool:
-	if _saucer_blk_due <= 0 or phase != "fighting" or hp <= 0:
+	if _saucer_blk_due <= 0 or not _delayed_use_can_land():
 		return false
 	var n: int = _saucer_blk_due
 	_saucer_blk_due = 0
+	## Nothing can be pressed until the Block has landed: Take must never beat it.
+	_lock_item_fx()
+	await _play_saucer_block_fx(n)
 	await _gain_blk(n)
 	_log("blk", "+%s  →  %s" % [n, blk])
 	_refresh()
@@ -16987,15 +17151,11 @@ func _grant_rubber_vest_bounce() -> bool:
 	## After Flee auto-Spin lands and on-Spin resolves: facing monster attacks itself.
 	## Like `_grant_saucer_block`, require fighting so the post-Flee item unlock
 	## (phase ready) does not consume the pending flag before auto-Spin lands.
-	if not _rubber_vest_due or phase != "fighting" or hp <= 0:
-		return false
-	if facing_index < 0 or facing_index >= wheel.size():
-		return false
-	if int(wheel[facing_index].get("hp", 0)) <= 0:
-		## Landed seat already dead from on-Spin — nothing to bounce into.
-		_rubber_vest_due = false
+	## A seat already dead from on-Spin keeps the vest waiting for the next Spin.
+	if not _rubber_vest_due or not _delayed_use_can_land():
 		return false
 	_rubber_vest_due = false
+	_sync_pending_badge()
 	var src: int = facing_index
 	var snap: int = int(wheel[src].get("atk", 0))
 	var hits: int = _hit_count(src)
@@ -17024,6 +17184,19 @@ func _grant_rubber_vest_bounce() -> bool:
 		return true
 	_refresh()
 	return true
+
+
+## Flying Saucer's Block arriving: the saucer drops onto the Block shield, a ring opens
+## and "+N" rises, so the late Block is never missed. The number itself changes in
+## `_gain_blk` right after. Nothing to draw in a run with no screen.
+func _play_saucer_block_fx(n: int) -> void:
+	_saucer_fx_count += 1
+	if _qa_instant() or DisplayServer.get_name() == "headless":
+		return
+	var at: Vector2 = _hub_blk_pos()
+	if at == Vector2.ZERO:
+		return
+	await JUICE_ITEMS.saucer_block_arrive(self, at, n, art)
 
 
 ## Bounce SFX + hub/enemy juice + Rubber Vest slash, right before the self-attack.
@@ -17275,13 +17448,40 @@ func _exit_ended(clockwork_split: bool = false, banner: String = "slay") -> void
 	if facing_index < 0:
 		return
 	var token: int = _undo_gen
+	## One ending per fight. A second caller for the same enemy waits for the first to
+	## finish and then does nothing: it must not clear the seat again or Spin again.
+	var end_uid: int = _seat_uid_at(facing_index)
+	if await _fight_end_taken(end_uid, token):
+		return
 	await _play_ended_visuals(banner)
 	if _undo_stale(token):
+		_fight_end_release(end_uid)
 		return
 	await _clear_after_fight(clockwork_split)
+	_fight_end_release(end_uid)
 	if _undo_stale(token):
 		return
 	await _maybe_auto_spin()
+
+
+## True when another ending of this same fight is already running (after waiting for it).
+## False: the caller owns the ending now.
+func _fight_end_taken(end_uid: int, token: int) -> bool:
+	if end_uid < 0:
+		return false
+	if _ending_seat_uid != end_uid:
+		_ending_seat_uid = end_uid
+		return false
+	_fight_end_dupes += 1
+	_trace_resolve("fight end already running for seat uid %s" % end_uid)
+	while is_instance_valid(self) and is_inside_tree() and _ending_seat_uid == end_uid and not _undo_stale(token):
+		await get_tree().process_frame
+	return true
+
+
+func _fight_end_release(end_uid: int) -> void:
+	if _ending_seat_uid == end_uid:
+		_ending_seat_uid = -1
 
 
 func _exit_leave(clockwork_split: bool = true) -> void:
@@ -17289,8 +17489,13 @@ func _exit_leave(clockwork_split: bool = true) -> void:
 		return
 	if facing_index < 0:
 		return
+	var leave_token: int = _undo_gen
+	var leave_uid: int = _seat_uid_at(facing_index)
+	if await _fight_end_taken(leave_uid, leave_token):
+		return
 	await _play_leave_visuals()
 	await _clear_after_fight(clockwork_split)
+	_fight_end_release(leave_uid)
 	await _maybe_auto_spin()
 
 
@@ -18072,6 +18277,7 @@ func _clear_after_fight(_clockwork_split: bool = false) -> void:
 	await _slay_pending_ogres()
 	await _maybe_leech_takeovers()
 	phase = "ready"
+	_ending_seat_uid = -1
 	if _monsters_left() == 0:
 		_trace_resolve("clear dungeon clear")
 		if await _try_release_bag():
@@ -18337,7 +18543,7 @@ func _capture_run() -> Dictionary:
 		"monster_pool": monster_pool.duplicate(true),
 		"dungeons_cleared": dungeons_cleared,
 		"dungeon_index": dungeon_index,
-		"delve_deck": delve_deck.duplicate(true),
+		"delve_deck": _deck_with_transit(),
 		"delve_aim": delve_aim,
 		"await_first_spin": _await_first_spin,
 		"delve_seat_tiers": delve_seat_tiers.duplicate(true),
@@ -18399,7 +18605,11 @@ func _await_bound_tween(tw: Tween) -> void:
 ## soft-lock and killed tweens cannot hang forever.
 func _undo_invalidate_inflight() -> void:
 	_undo_gen += 1
+	_ending_seat_uid = -1
 	_cancel_bear_trap_snap()
+	## A monster drawn from the Dungeon Deck but not seated yet (it hangs over its seat
+	## while the loot pick is open) must not vanish with the cancelled pick.
+	_deck_transit_rescue()
 	_abort_open_loot()
 	_undo_kill_motion()
 	_clear_fx_banners()
@@ -18720,6 +18930,54 @@ func _undo_clear_stray_cards() -> void:
 				child.queue_free()
 
 
+## The Dungeon Deck as a snapshot must see it: a monster already drawn but not yet on
+## the wheel still counts as its top card.
+func _deck_with_transit() -> Array:
+	var out: Array = delve_deck.duplicate(true)
+	if not _deck_transit.is_empty() and _deck_card_id(_deck_transit.get("raw", "")) != "":
+		var raw: Variant = _deck_transit.get("raw", "")
+		out.push_front((raw as Dictionary).duplicate(true) if typeof(raw) == TYPE_DICTIONARY else raw)
+	return out
+
+
+## Whatever cancelled the draw, the monster that left the deck ends up somewhere: in
+## the seat it was heading for, or back on top of the deck when that seat is gone.
+## Nothing is ever lost between the two (Fairweather vanished this way, 2026-12-26).
+func _deck_transit_rescue() -> void:
+	if _deck_transit.is_empty():
+		return
+	var raw: Variant = _deck_transit.get("raw", "")
+	var index: int = int(_deck_transit.get("index", -1))
+	_deck_transit = {}
+	var nid: String = _deck_card_id(raw)
+	if nid == "" or not monsters_by_id.has(nid):
+		return
+	if deck_draw_fx != null and deck_draw_fx.has_method("halt"):
+		deck_draw_fx.halt()
+	if index >= 0 and index < wheel.size() and str(wheel[index].get("kind", "")) != "monster" and bool(wheel[index].get("delve_hole", false)):
+		var m: Dictionary = _make_monster(nid)
+		m["slot"] = SLOT_ORDER[index] if index < SLOT_ORDER.size() else str(index)
+		m["spin_locked"] = false
+		_stamp_pack(m, _pack_tier_for(nid, monsters_by_id, int(monsters_by_id.get(nid, {}).get("tier", 1))), "draft")
+		wheel[index] = m
+		_sync_wheel_stats()
+		if typeof(raw) == TYPE_DICTIONARY:
+			_apply_deck_scars(index, raw)
+		_log("on_place", "%s → %s" % [m["name"], m["slot"]])
+		if wheel_view:
+			_stamp_atk_variants()
+			wheel_view.set_slices(wheel, facing_index, "none")
+		## Enter abilities still happen, just not awaited here.
+		_deck_draw_fx_enter_gains(index)
+	else:
+		delve_deck.push_front(raw)
+	if dungeon_deck_ui != null:
+		if dungeon_deck_ui.has_method("fx_abort"):
+			dungeon_deck_ui.fx_abort()
+		dungeon_deck_ui.set_count(delve_deck.size())
+	_sync_delve_peek()
+
+
 func _abort_open_loot() -> void:
 	_loot_epoch += 1
 	_delve_loot_wait = false
@@ -18743,6 +19001,9 @@ func _restore_run(snap: Dictionary) -> void:
 	if snap.is_empty():
 		return
 	var undoing_defeat: bool = phase == "defeat"
+	## The snapshot holds its own deck (a monster mid-draw counts as its top card), so
+	## nothing needs rescuing onto the board that is about to be replaced.
+	_deck_transit = {}
 	## One shared invalidate (gen bump + kill tweens + clear busy) before board write.
 	_undo_invalidate_inflight()
 	hp = int(snap.get("hp", hp))
@@ -19853,6 +20114,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				_rubber_vest_due = false
 				return
 			_rubber_vest_due = true
+			_sync_pending_badge()
 			_refresh()
 			return
 		"player_flee_keep":
@@ -24397,6 +24659,8 @@ func _junkie_copy_on_discard(snap: Dictionary) -> void:
 		return
 	_recycle_insert_copy(snap)
 	_log("on_draft", "Junkie copy %s" % snap.get("name", "?"))
+	## The copy can push the hand back over ten after the discard prompt has closed.
+	_kick_hand_cap_late()
 	if not _qa_busy():
 		var back_card: Control = _hotbar_card_by_uid(uid_seq)
 		if back_card != null and back_card.has_method("play_recycle_return"):
@@ -24818,13 +25082,57 @@ func _dump_incoming_over_cap() -> void:
 	_refresh()
 
 
+## Over ten items: keep asking for a discard until the hand is back to ten. A discard
+## that hands an item straight back (Junkie's Cheap Habit copy, Recycler) does not end
+## it: the prompt comes up again for as long as the hand is over (Nathan 2026-12-26).
+## Only when nothing in the hand may be thrown away does the incoming item go instead.
 func _enforce_hand_cap() -> void:
-	while hotbar.size() > HAND_LIMIT and is_instance_valid(self):
+	_hand_cap_depth += 1
+	var guard: int = 0
+	while hotbar.size() > HAND_LIMIT and is_instance_valid(self) and guard < 64:
+		guard += 1
 		await _forced_gain_tax()
-		if pending_feed.is_empty() and hotbar.size() > HAND_LIMIT:
-			await _dump_incoming_over_cap()
+		if not is_instance_valid(self):
+			return
+		if hotbar.size() <= HAND_LIMIT:
 			break
+		if not pending_feed.is_empty():
+			## Some other choice took the floor. It is not ours to close.
+			break
+		if not _filter_toss_uids(_hand_all_uids(), true, true).is_empty():
+			## Still over and something can still go: ask again.
+			continue
+		await _dump_incoming_over_cap()
+		break
+	_hand_cap_depth = maxi(0, _hand_cap_depth - 1)
 	_incoming_gain_uids.clear()
+
+
+## A copy landed in a hand that was already full while nobody was asking for a discard
+## (the copy arrives a beat after the discard that caused it). Ask now.
+func _enforce_hand_cap_late() -> void:
+	_hand_cap_late_queued = false
+	if _hand_cap_depth > 0 or hotbar.size() <= HAND_LIMIT:
+		return
+	if phase == "defeat" or phase == "victory" or phase == "rest" or phase == "title" or hp <= 0:
+		return
+	if not pending_feed.is_empty():
+		## Another choice is open. Come back once it has been answered.
+		var waited: int = 0
+		while is_instance_valid(self) and not pending_feed.is_empty() and waited < 3600:
+			waited += 1
+			await get_tree().process_frame
+		if not is_instance_valid(self) or _hand_cap_depth > 0 or hotbar.size() <= HAND_LIMIT:
+			return
+	await _enforce_hand_cap()
+	_refresh()
+
+
+func _kick_hand_cap_late() -> void:
+	if hotbar.size() <= HAND_LIMIT or _hand_cap_late_queued:
+		return
+	_hand_cap_late_queued = true
+	call_deferred("_enforce_hand_cap_late")
 
 
 func _is_forced_gain_feed(kind: String) -> bool:
@@ -28932,6 +29240,7 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 		call_n = "Cut And Run"
 	if call_n == "" and str(s.get("name", "")).strip_edges() == "":
 		return
+	_announce_counts[mid] = int(_announce_counts.get(mid, 0)) + 1
 	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
 	## Follow-up beams/hits at 2× after this monster's slash was already seen in-biome.
 	var follow_ds: float = ds
@@ -29545,6 +29854,11 @@ func _try_phoenix_cycle(index: int) -> bool:
 		return false
 	if not monsters_by_id.has(to_id):
 		return false
+	## One hatch, one slash portrait. A second caller that notices the same beaten Egg
+	## while the first is still showing it has nothing left to do.
+	if bool(s.get("hatching", false)):
+		return true
+	wheel[index]["hatching"] = true
 	await _announce_slice(index, _slice_from(index), false, true)
 	if index < 0 or index >= wheel.size():
 		return false
@@ -29552,6 +29866,7 @@ func _try_phoenix_cycle(index: int) -> bool:
 		return false
 	var nxt: Dictionary = _make_monster(to_id)
 	nxt["slot"] = str(s.get("slot", ""))
+	_carry_seed(s, nxt)
 	wheel[index] = nxt
 	_sync_wheel_stats()
 	if wheel_view:
@@ -29649,6 +29964,7 @@ func _goblin_queen_apply_goblin_swap(index: int) -> void:
 	var from_name: String = str(s.get("name", s.get("card_id", "?")))
 	var nxt: Dictionary = _make_monster("goblin")
 	nxt["slot"] = str(s.get("slot", ""))
+	_carry_seed(s, nxt)
 	wheel[index] = nxt
 	_sync_wheel_stats()
 	if wheel_view:
@@ -29917,6 +30233,7 @@ func _fungal_infect(src_i: int, dst_i: int) -> void:
 	copy["pack_tier"] = int(src.get("pack_tier", copy.get("pack_tier", 2)))
 	copy["pack_kind"] = str(src.get("pack_kind", copy.get("pack_kind", "draft")))
 	var old_name: String = str(wheel[dst_i].get("name", "?"))
+	_carry_seed(wheel[dst_i], copy)
 	wheel[dst_i] = copy
 	_sync_wheel_stats()
 	_log("on_resolve", "Cordycepticide %s → %s" % [old_name, str(wheel[dst_i].get("name", nid))])
@@ -30038,6 +30355,7 @@ func _apply_polymorph(index: int, it: Dictionary) -> void:
 	copy["poisoned"] = int(copy["poison"]) > 0
 	copy["spin_locked"] = true
 	copy["polymorphed_this_fight"] = true
+	_carry_seed(wheel[facing_index], copy)
 	copy["shroud_seen"] = true
 	copy["shroud_from"] = []
 	copy["phantom_shroud"] = false
@@ -30510,6 +30828,7 @@ func _leech_takeover_one(index: int) -> void:
 	copy["spin_locked"] = false
 	copy["leech_takeover_copy"] = true
 	copy["leech_spawn_done"] = true
+	_carry_seed(wheel[victim], copy)
 	wheel[victim] = copy
 	_sync_wheel_stats()
 	_log("on_place", "Leech League took over %s" % who)
@@ -30566,7 +30885,6 @@ func _grant_leech_hp(index: int) -> void:
 
 
 func _step_berserkers() -> void:
-	var base_n: int = _card_base_atk("berserker")
 	var any := false
 	for i in range(wheel.size()):
 		var s: Dictionary = wheel[i]
@@ -30579,12 +30897,15 @@ func _step_berserkers() -> void:
 		var hot := rng.randf() < 0.5
 		if has_meta("qa_berserker_hot"):
 			hot = bool(get_meta("qa_berserker_hot"))
-		var intrinsic: int = base_n + int(s.get("outburst", 0))
-		var nxt: int = P1.next_intrinsic_atk(intrinsic, hot)
-		var delta: int = nxt - intrinsic
+		## The roll moves the Attack he has right now, whatever else has changed it
+		## (other monsters' gifts, an item's cut). A −3 always takes all it can: with
+		## less than 3 Attack he drops to 0, never below (Nathan 2026-12-26).
+		var shown: int = maxi(0, int(s.get("atk", 0)))
+		var nxt: int = P1.next_intrinsic_atk(shown, hot)
+		var delta: int = nxt - shown
 		var rolled: int = 4 if hot else -3
 		any = true
-		## Floor at 0 can eat a −3. Log the roll, never a fake +0.
+		## Floor at 0 can eat part of a −3. Log the roll, never a fake +0.
 		_log("var", "Hot and Cold %s%d  →  %s" % ["+" if rolled > 0 else "−", absi(rolled), nxt])
 		if delta != 0:
 			if i == facing_index and combat_stage:
@@ -30599,10 +30920,32 @@ func _step_berserkers() -> void:
 			_berserk_talk_index = i
 			_place_speech()
 		var atk_before: int = int(s.get("atk", 0))
-		s["outburst"] = nxt - base_n
+		s["outburst"] = int(s.get("outburst", 0)) + delta
 		wheel[i] = s
 		_sync_wheel_stats()
 		var atk_after: int = int(wheel[i].get("atk", 0))
+		if atk_after != nxt:
+			s = wheel[i]
+			var gap: int = nxt - atk_after
+			if bool(s.get("spin_locked", false)) or bool(s.get("atk_locked", false)):
+				## The Berserker you are facing keeps his number through the fight, so
+				## the roll moves that kept number itself. (It used to wait, unseen,
+				## until the next Spin.)
+				s["atk_innate"] = maxi(0, int(s.get("atk_innate", atk_after)) + gap)
+				s["atk"] = maxi(0, atk_after + gap)
+				wheel[i] = s
+				_sync_wheel_stats()
+			else:
+				## Something sits on top of his Attack (a cut from an item). Close the
+				## gap so the roll lands in full.
+				s["outburst"] = int(s.get("outburst", 0)) + gap
+				wheel[i] = s
+				_sync_wheel_stats()
+				if int(wheel[i].get("atk", 0)) != nxt:
+					## Still held (Attack pinned at 0 by an item): do not bank the extra.
+					wheel[i]["outburst"] = int(wheel[i].get("outburst", 0)) - gap
+					_sync_wheel_stats()
+			atk_after = int(wheel[i].get("atk", 0))
 		if atk_after != atk_before:
 			var origin: Vector2 = _slice_outward(i, false) if atk_after > atk_before else _stat_pip_pos(i, false)
 			await _play_stat_count(i, false, atk_before, atk_after, origin)
@@ -34410,6 +34753,11 @@ func _apply_bookworm_on_discard(times: int = 1) -> void:
 		return
 	_bookworm_paper_cut_busy = true
 	var bw_rep: int = 0
+	## With no Bookworm to cut, this does nothing at all. It used to run the dead sweep
+	## after every discard anyway, which could start a second "fight is over" beside the
+	## one the killing item was already running (2026-12-26: a second Spin on a kill,
+	## and a final-monster Phoenix whose Egg never reached its seat).
+	var cut_any: bool = false
 	for _t in n:
 		var seats: Array = []
 		for i in range(wheel.size()):
@@ -34439,21 +34787,29 @@ func _apply_bookworm_on_discard(times: int = 1) -> void:
 			var dest: Vector2 = _slice_hp_pos(idx)
 			if dest == Vector2.ZERO:
 				dest = _slice_from(idx)
-			if ability_slash != null:
-				await _announce_slice(idx, dest, false, true, ds)
-			else:
-				_pulse_monster_auto_trigger_seat(idx)
-			_sfx_ability("bookworm")
+			## No slash portrait: Paper Cut fires on every item that leaves the hand, so
+			## it uses Ogre's light tell only, a line to her HP and the number ticking
+			## down (Nathan 2026-12-26). Later cuts in the same burst play faster.
+			_paper_cut_fx_count += 1
+			cut_any = true
+			_pulse_monster_auto_trigger_seat(idx)
+			_log_begin_monster(idx)
 			_log("on_resolve", "Paper Cut  →  −1 HP")
+			if dest != Vector2.ZERO:
+				await _radiate_causal(_slice_from(idx), dest, "paper_cut", true, "", ds)
 			await _chip_hp(idx, 1)
-			await _show_hp_loss_pips(idx, before)
+			var cut: int = (before - int(wheel[idx].get("hp", 0))) if idx < wheel.size() else 0
+			if cut > 0:
+				## The count starts at the HP pip itself: the line above already led there.
+				await _play_stat_count(idx, true, before, before - cut, _stat_pip_pos(idx, true))
 			bw_rep += 1
 	_bookworm_paper_cut_busy = false
 	## Nested Discards during Paper Cut (rare) flush after this pulse.
 	var nested: int = _bookworm_queued_discards
 	_bookworm_queued_discards = 0
-	_refresh()
-	await _run_dead_sweep()
+	if cut_any:
+		_refresh()
+		await _run_dead_sweep()
 	if nested > 0:
 		await _apply_bookworm_on_discard(nested)
 
@@ -49078,7 +49434,19 @@ func _dock_cascade_ticker() -> void:
 		cascade_ticker.dock_to_wheel(wheel_view)
 
 
+## Rubber Vest used and still waiting for an enemy to bounce: its picture stays pinned
+## to the corner of the Block shield through every Spin until it resolves.
+func _sync_pending_badge() -> void:
+	if take_arc == null or not take_arc.has_method("set_pending_badge"):
+		return
+	var tex: Texture2D = null
+	if _rubber_vest_due and art != null:
+		tex = art.item_tex("rubber_vest")
+	take_arc.set_pending_badge(tex)
+
+
 func _place_take_arc() -> void:
+	_sync_pending_badge()
 	if take_arc == null or wheel_view == null:
 		return
 	var parent: Control = take_arc.get_parent() as Control

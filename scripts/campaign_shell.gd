@@ -1210,15 +1210,21 @@ static func telegraph_seen_ids(state: Dictionary) -> Array:
 	return out
 
 
-## Pick one id of this rank. Mutates `seen[tier]`. After the leftover bag is empty,
-## clears that rank's seen and may repeat an id already in `chosen` (keep the mix).
+## Pick one id of this rank out of its bag. Mutates `seen[tier]` (the cards already drawn).
+## `available` is who may be picked right now; `universe` is the whole bag for the rank
+## (defaults to `available`). The bag only reshuffles when every card in `universe` has
+## been drawn: if undrawn cards exist but none may be picked right now, this returns ""
+## and the caller relaxes its own rule instead. On a reshuffle the cards of this rank
+## already in `chosen` (this dungeon) stay out, like cards still on the table. Only when
+## the whole rank is on the table may a name repeat inside one dungeon (keep the mix).
 static func pull_from_rank_bag(
 	rng: RandomNumberGenerator,
 	available: Array,
 	seen: Dictionary,
 	tier: int,
 	chosen: Array,
-	exclude: Array = []
+	exclude: Array = [],
+	universe: Array = []
 ) -> String:
 	var key := str(maxi(1, tier))
 	_coerce_mill_seen(seen)
@@ -1228,39 +1234,51 @@ static func pull_from_rank_bag(
 		var eid := str(raw_ex)
 		if eid != "":
 			skip[eid] = true
-	var leftover: Array = []
+	var cands: Array = []
 	for raw_a in available:
 		var aid := str(raw_a)
-		if aid == "" or skip.has(aid) or used.has(aid):
-			continue
-		if not leftover.has(aid):
-			leftover.append(aid)
-	var reset := false
-	if leftover.is_empty():
-		used.clear()
-		reset = true
-		for raw_b in available:
-			var bid := str(raw_b)
-			if bid == "":
-				continue
-			if skip.has(bid) and available.size() > skip.size():
-				continue
-			if not leftover.has(bid):
-				leftover.append(bid)
-		if leftover.is_empty():
-			for raw_c in available:
-				var cid := str(raw_c)
-				if cid != "" and not leftover.has(cid):
-					leftover.append(cid)
-	if leftover.is_empty():
+		if aid != "" and not cands.has(aid):
+			cands.append(aid)
+	if cands.is_empty():
 		return ""
-	if not reset:
-		var unique_only: Array = []
-		for raw_u in leftover:
-			if not chosen.has(str(raw_u)):
-				unique_only.append(str(raw_u))
-		if not unique_only.is_empty():
-			leftover = unique_only
+	var whole: Array = []
+	for raw_w in (universe if not universe.is_empty() else cands):
+		var wid := str(raw_w)
+		if wid != "" and not whole.has(wid):
+			whole.append(wid)
+	for c in cands:
+		if not whole.has(c):
+			whole.append(c)
+	var leftover: Array = []
+	for c in cands:
+		if not skip.has(c) and not used.has(c):
+			leftover.append(c)
+	if leftover.is_empty():
+		for w in whole:
+			if not used.has(w):
+				## Undrawn cards remain, they just may not be picked right now.
+				return ""
+		## The bag is empty: every card of this rank shuffles back in, except the ones
+		## this dungeon already holds.
+		used.clear()
+		for raw_c in chosen:
+			var held := str(raw_c)
+			if whole.has(held) and not used.has(held):
+				used.append(held)
+		for c in cands:
+			if not skip.has(c) and not used.has(c):
+				leftover.append(c)
+		if leftover.is_empty():
+			for c in cands:
+				if not used.has(c):
+					leftover.append(c)
+		if leftover.is_empty():
+			## The whole rank is already in this dungeon.
+			for c in cands:
+				if not skip.has(c):
+					leftover.append(c)
+		if leftover.is_empty():
+			leftover = cands.duplicate()
 	var pick := str(leftover[rng.randi_range(0, leftover.size() - 1)])
 	if pick != "" and not used.has(pick):
 		used.append(pick)
@@ -1296,7 +1314,15 @@ static func take_item_from_bag(
 	if available.is_empty():
 		return ""
 	if tier > 0:
-		return pull_from_rank_bag(rng, available, seen, tier, [], exclude)
+		## Items keep their own rule: the bag counts as empty once every item that is not
+		## excluded has been handed out.
+		var pickable: Array = []
+		for raw_p in available:
+			if not exclude.has(raw_p) and not exclude.has(str(raw_p)):
+				pickable.append(raw_p)
+		if pickable.is_empty():
+			pickable = available
+		return pull_from_rank_bag(rng, pickable, seen, tier, [], [])
 	var skip := {}
 	for raw_ex in exclude:
 		var eid := str(raw_ex)
@@ -1361,7 +1387,7 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 		while left > 0:
 			var id := ""
 			if not home.is_empty():
-				id = _pull_bagged(rng, home, chosen, tier, seen, false)
+				id = _pull_bagged(rng, home, chosen, tier, seen, false, open)
 			if id == "":
 				id = _pull_bagged(rng, open, chosen, tier, seen, false)
 			if id == "":
@@ -1370,20 +1396,23 @@ static func compose(rules: Dictionary, rng: RandomNumberGenerator, monsters: Arr
 				break
 			chosen.append(id)
 			left -= 1
+	## Short of the mix (a rank with nobody in it): fill from the other ranks' own bags,
+	## Bosses last and never past the Boss count.
 	while chosen.size() < need:
 		var filler := ""
-		if not home.is_empty():
-			filler = _pull_bagged(rng, home, chosen, 0, seen, false)
-		if filler == "":
-			filler = _pull_bagged(rng, open, chosen, 0, seen, true)
+		for ftier in [1, 2, 3]:
+			if ftier == 3 and _count_tier(open, chosen, 3) >= int(want.get(3, 0)):
+				continue
+			if not home.is_empty():
+				filler = _pull_bagged(rng, home, chosen, ftier, seen, false, open)
+			if filler == "":
+				filler = _pull_bagged(rng, open, chosen, ftier, seen, false)
+			if filler == "":
+				filler = _pull_bagged(rng, open, chosen, ftier, seen, true)
+			if filler != "":
+				break
 		if filler == "":
 			break
-		var ft := _tier_of_id(open, filler)
-		if ft == 3 and _count_tier(open, chosen, 3) >= int(want.get(3, 0)):
-			var other := _pull(rng, open, chosen, -3, true)
-			if other != "":
-				filler = other
-				_mark_seen_id(seen, open, filler)
 		chosen.append(filler)
 	if chosen.size() < need and not open.is_empty():
 		var guard := 0
@@ -1751,21 +1780,40 @@ static func _fill_remaining(
 				break
 			ids.append(id)
 	while ids.size() < need:
-		var filler := _pull_bagged(rng, rows, ids, 0, seen, true)
+		var filler := ""
+		for ftier in [1, 2, 3]:
+			if ftier == 3 and _count_tier(rows, ids, 3) >= int(want.get(3, 0)):
+				continue
+			filler = _pull_bagged(rng, rows, ids, ftier, seen, false)
+			if filler == "":
+				filler = _pull_bagged(rng, rows, ids, ftier, seen, true)
+			if filler != "":
+				break
 		if filler == "":
 			break
 		ids.append(filler)
 
 
+## One monster of `tier` from its bag. `relax` false keeps apart monsters that may not
+## share a dungeon; the caller asks again with `relax` true when that leaves nobody.
+## `whole` is the list the rank's full bag is read from (defaults to `monsters`).
 static func _pull_bagged(
 	rng: RandomNumberGenerator,
 	monsters: Array,
 	chosen: Array,
 	tier: int,
 	seen: Dictionary,
-	relax: bool
+	relax: bool,
+	whole: Array = []
 ) -> String:
+	if tier <= 0:
+		for t in [1, 2, 3]:
+			var got := _pull_bagged(rng, monsters, chosen, t, seen, relax, whole)
+			if got != "":
+				return got
+		return ""
 	var available: Array = _ids_of_tier(monsters, tier)
+	var universe: Array = _ids_of_tier(whole if not whole.is_empty() else monsters, tier)
 	if not relax:
 		var legal: Array = []
 		for aid in available:
@@ -1780,13 +1828,21 @@ static func _pull_bagged(
 		available = legal
 	if available.is_empty():
 		return ""
-	var use_tier: int = tier if tier > 0 else 1
-	if tier <= 0:
-		for raw in monsters:
-			if str((raw as Dictionary).get("id", "")) == str(available[0]):
-				use_tier = maxi(1, int((raw as Dictionary).get("tier", 1)))
-				break
-	return pull_from_rank_bag(rng, available, seen, use_tier, chosen, [])
+	return pull_from_rank_bag(rng, available, seen, tier, chosen, [], universe)
+
+
+## One more monster of `tier` (0 = any rank, Minions first) drawn mid-dungeon from the
+## outing's bags, for the rare seat the deal could not fill. `chosen` is who the dungeon
+## already holds. Same no-repeats rule as a deal.
+static func draw_one(state: Dictionary, rng: RandomNumberGenerator, rows: Array, chosen: Array, tier: int) -> String:
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	var id := _pull_bagged(rng, rows, chosen, tier, seen, false)
+	if id == "":
+		id = _pull_bagged(rng, rows, chosen, tier, seen, true)
+	if id == "" and tier > 0:
+		id = _pull_bagged(rng, rows, chosen, 0, seen, true)
+	_write_monster_seen(state, seen)
+	return id
 
 
 static func _idle_run() -> Dictionary:
@@ -1939,15 +1995,24 @@ static func ahead_weaker(state: Dictionary, rows: Array, rank: int) -> Dictionar
 	var used: Array = mill_seen_monsters_of(state).get(str(rank - 1), [])
 	var fresh: Array = []
 	var met: Array = []
+	## Is anybody of the lower rank still undrawn this outing? Then only they may be
+	## offered: a monster already dealt cannot come back before its rank's bag is empty.
+	var bag_left := false
 	for raw in rows:
 		var row: Dictionary = raw
 		var id := str(row.get("id", ""))
-		if id == "" or int(row.get("tier", 0)) != rank - 1 or coming.has(id) or dealt.has(id) or _blocked(rows, coming, row):
+		if id == "" or int(row.get("tier", 0)) != rank - 1:
+			continue
+		if not used.has(id):
+			bag_left = true
+		if coming.has(id) or dealt.has(id) or _blocked(rows, coming, row):
 			continue
 		if used.has(id):
 			met.append(id)
 		else:
 			fresh.append(id)
+	if bag_left:
+		met = []
 	return {"fresh": fresh, "met": met}
 
 
@@ -1980,6 +2045,15 @@ static func endless_promote(rules: Dictionary, state: Dictionary, rows: Array, d
 		var old_bag: Variant = seen.get(str(maxi(1, _tier_of_id(rows, old_id))), [])
 		if typeof(old_bag) == TYPE_ARRAY:
 			(old_bag as Array).erase(old_id)
+		## A newcomer already drawn this outing only comes when its rank's bag is empty:
+		## that rank reshuffles, keeping out who this dungeon already holds.
+		var new_rank: int = maxi(1, _tier_of_id(rows, str(new_id)))
+		var new_bag: Variant = seen.get(str(new_rank), [])
+		if typeof(new_bag) == TYPE_ARRAY and (new_bag as Array).has(str(new_id)):
+			(new_bag as Array).clear()
+			for held in got["list"]:
+				if _tier_of_id(rows, str(held)) == new_rank and str(held) != str(new_id):
+					(new_bag as Array).append(str(held))
 		_mark_seen_id(seen, rows, str(new_id))
 	var out: Dictionary = deal.duplicate()
 	out["ids"] = got["list"]
@@ -1997,11 +2071,33 @@ static func endless_promote(rules: Dictionary, state: Dictionary, rows: Array, d
 static func will_rig(rules: Dictionary, state: Dictionary, rows: Array, deal: Dictionary) -> Dictionary:
 	if not WILL.is_on(rules):
 		return deal
-	var got: Dictionary = WILL.rig_deal(_will_of(state), deal.get("ids", []), rows)
+	## A new monster takes a seat once per outing. If it was dealt already (and maybe never
+	## faced, so it still counts as new), forcing it in again would be a repeat.
+	## The outing keeps its own list of them: a bag that has since reshuffled forgets.
+	var seen: Dictionary = mill_seen_monsters_of(state)
+	var will: Dictionary = _will_of(state).duplicate()
+	var run: Dictionary = state.get("run", {})
+	var seated: Array = _clean_id_list(run.get("will_dealt", []))
+	var due: Array = []
+	for raw_f in will.get("fresh", []):
+		var fid := str(raw_f)
+		var fbag: Variant = seen.get(str(maxi(1, _tier_of_id(rows, fid))), [])
+		var in_deal: bool = (deal.get("ids", []) as Array).has(fid)
+		var in_bag: bool = typeof(fbag) == TYPE_ARRAY and (fbag as Array).has(fid)
+		if in_deal or (not in_bag and not seated.has(fid)):
+			due.append(fid)
+		if (in_deal or in_bag) and not seated.has(fid):
+			seated.append(fid)
+	will["fresh"] = due
+	var got: Dictionary = WILL.rig_deal(will, deal.get("ids", []), rows)
 	var swaps: Dictionary = got["swaps"]
+	for new_seat in swaps:
+		if not seated.has(str(new_seat)):
+			seated.append(str(new_seat))
+	if typeof(state.get("run", null)) == TYPE_DICTIONARY:
+		(state["run"] as Dictionary)["will_dealt"] = seated
 	if swaps.is_empty():
 		return deal
-	var seen: Dictionary = mill_seen_monsters_of(state)
 	for new_id in swaps:
 		var bag: Variant = seen.get(str(_tier_of_id(rows, str(new_id))), [])
 		if typeof(bag) == TYPE_ARRAY:
@@ -2013,12 +2109,102 @@ static func will_rig(rules: Dictionary, state: Dictionary, rows: Array, deal: Di
 	return out
 
 
+## The last word on a deal, after any Endless promotion or new monster has taken a seat.
+## `before` is the bags before this deal; `deal` is {ids, telegraph}. Two things:
+## 1. Nobody comes a second time while a monster of their rank is still undealt. A draw
+##    that was made and then swapped away unseen can leave exactly that, so the one who
+##    would repeat gives their seat to the one never shown (kept apart from monsters it
+##    may not share a dungeon with).
+## 2. The bags are then read off the final ten: a rank nobody repeated in just adds its
+##    monsters; a rank where somebody came again has run out and reshuffled, so only
+##    this dungeon's own are marked.
+## Returns the deal with its final ids and Bosses.
+static func settle_deal(state: Dictionary, rows: Array, before: Dictionary, deal: Dictionary) -> Dictionary:
+	var was: Dictionary = _coerce_mill_seen(before.duplicate(true))
+	var ids: Array = []
+	for raw in deal.get("ids", []):
+		ids.append(str(raw))
+	for tier in [1, 2, 3]:
+		var key := str(tier)
+		var used: Array = was[key]
+		var missing: Array = []
+		for u in _ids_of_tier(rows, tier):
+			if not used.has(str(u)) and not ids.has(str(u)):
+				missing.append(str(u))
+		for i in ids.size():
+			if missing.is_empty():
+				break
+			var id := str(ids[i])
+			if _tier_of_id(rows, id) != tier or not used.has(id):
+				continue
+			var rest: Array = ids.duplicate()
+			rest.remove_at(i)
+			for m in missing.size():
+				var row: Dictionary = {}
+				for raw_r in rows:
+					if str((raw_r as Dictionary).get("id", "")) == str(missing[m]):
+						row = raw_r
+						break
+				if row.is_empty() or _blocked(rows, rest, row):
+					continue
+				ids[i] = str(missing[m])
+				missing.remove_at(m)
+				break
+		var mine: Array = []
+		var again := false
+		for raw_id in ids:
+			var sid := str(raw_id)
+			if sid == "" or mine.has(sid) or maxi(1, _tier_of_id(rows, sid)) != tier:
+				continue
+			mine.append(sid)
+			if used.has(sid):
+				again = true
+		if again:
+			was[key] = mine
+		else:
+			for sid in mine:
+				used.append(sid)
+	_write_monster_seen(state, was)
+	var out: Dictionary = deal.duplicate()
+	out["ids"] = ids
+	var telegraph: Array = []
+	for id2 in ids:
+		if _tier_of_id(rows, str(id2)) == 3:
+			telegraph.append(str(id2))
+	out["telegraph"] = telegraph
+	return out
+
+
+## The early deal is thrown away unused: its monsters go back in their bags, exactly as
+## they were before it was dealt, so a preview never costs a draw.
+static func ahead_drop(state: Dictionary) -> void:
+	var run: Variant = state.get("run", {})
+	if typeof(run) != TYPE_DICTIONARY:
+		return
+	var a: Variant = (run as Dictionary).get("ahead", {})
+	if typeof(a) == TYPE_DICTIONARY and typeof((a as Dictionary).get("bag", null)) == TYPE_DICTIONARY:
+		_write_monster_seen(state, ((a as Dictionary)["bag"] as Dictionary).duplicate(true))
+		if typeof((a as Dictionary).get("will_dealt", null)) == TYPE_ARRAY:
+			(state["run"] as Dictionary)["will_dealt"] = ((a as Dictionary)["will_dealt"] as Array).duplicate()
+	(state["run"] as Dictionary)["ahead"] = {}
+
+
 ## Walking in: whoever the soup made counts as met this outing, like any dealt monster.
 static func ahead_settle(state: Dictionary, rows: Array) -> void:
 	var raw_swaps: Variant = ahead_of(state).get("swaps", {})
 	if typeof(raw_swaps) != TYPE_DICTIONARY or (raw_swaps as Dictionary).is_empty():
 		return
 	var seen: Dictionary = mill_seen_monsters_of(state)
+	var coming: Array = ahead_left(ahead_of(state))
 	for to in (raw_swaps as Dictionary).values():
+		## The soup only offers a monster already dealt once its rank's bag is empty, so
+		## taking one is that rank's reshuffle: everyone goes back in but this dungeon's own.
+		var rank: int = maxi(1, _tier_of_id(rows, str(to)))
+		var bag: Variant = seen.get(str(rank), [])
+		if typeof(bag) == TYPE_ARRAY and (bag as Array).has(str(to)):
+			(bag as Array).clear()
+			for held in coming:
+				if _tier_of_id(rows, str(held)) == rank and not (bag as Array).has(str(held)):
+					(bag as Array).append(str(held))
 		_mark_seen_id(seen, rows, str(to))
 	_write_monster_seen(state, seen)

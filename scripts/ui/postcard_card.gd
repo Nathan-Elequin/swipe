@@ -481,6 +481,11 @@ func _item_cell(nm: String, id: String, tier: int, home: bool, is_new: bool) -> 
 		pip.color = BRASS_BRIGHT
 		pip.size = Vector2(8, 8)
 		pip.position = Vector2(4, 4)
+		## The mount stretches whatever it holds: without these the pip filled the whole
+		## tile and a new item showed as a blank yellow square.
+		pip.custom_minimum_size = Vector2(8, 8)
+		pip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		pip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(pip)
 	return cell
