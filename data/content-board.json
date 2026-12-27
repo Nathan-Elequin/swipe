@@ -3093,6 +3093,7 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
+			"contradiction_ids": [],
 			"count": 1,
 			"defined": "Per-card counter blood_bank_n starts at 0 when gained and resets to 0 at the start of each new dungeon. Whenever the player loses actual HP (lost > 0), every Blood Bank in hand increments blood_bank_n by lost — including while Frozen. Frozen only blocks playing. On Use: if facing enemy HP < blood_bank_n, standard Defeat & Discard via _begin_slay (Phoenix, Wick, Toll, Blood Diamond Immune, Lich Keep). Homunculus does not scale the threshold or the increment. Copies (Echo Bell / Infinite / Recycler) and Undo preserve blood_bank_n.",
 			"exceptions": "2026-12-26 locked Blood Bank. Pixel PNG wired at assets/dungeon/items/blood_bank.png.",
@@ -3144,8 +3145,7 @@
 			"status": "live",
 			"tier": 2,
 			"type": "I",
-			"usable_when": "enemy_hp < blood_bank_n",
-			"contradiction_ids": []
+			"usable_when": "enemy_hp < blood_bank_n"
 		},
 		{
 			"ability": "Block 3 if you have no playable Items that Block. Attack 3 if you have no playable Items that Attack.",
@@ -5430,20 +5430,15 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
+			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Playable in fighting whenever ≥1 living wheel monster. Opens pending_mark wheel picker (any living seat; facing allowed; dead/empty/bagged excluded). Cancel leaves item unspent. On pick: consume (count+toss), chosen seat warhorn_bonus += 3 (sticky dungeon Attack via _sticky_atk_bonus; survives Spin/Flee while alive; Undo reverts), sync stats, then _gain_blk(min living Attack after buff) + _flush_rust_from_block. 0 Attack → 0 Block.",
-			"exceptions": "Pool 2 Crystal Cavern. Uncommon Defense. Art from Pixel warhorn-final.",
-			"explainer": "Pick any living Monster on the wheel to gain +3 Attack for the rest of the dungeon, then gain Block equal to the lowest Attack among living Monsters on the wheel.",
-			"flags": {
-				"art": true,
-				"dev": false,
-				"hide": false
-			},
+			"explainer": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
 			"flow": "Playable in fighting whenever ≥1 living wheel monster. Opens pending_mark wheel picker (any living seat; facing allowed; dead/empty/bagged excluded). Cancel leaves item unspent. On pick: consume (count+toss), chosen seat warhorn_bonus += 3 (sticky dungeon Attack via _sticky_atk_bonus; survives Spin/Flee while alive; Undo reverts), sync stats, then _gain_blk(min living Attack after buff) + _flush_rust_from_block. 0 Attack → 0 Block.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "warhorn",
-			"locked_at": "2026-12-25",
+			"kind": "item",
+			"locked_at": "2026-12-27",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -5473,17 +5468,24 @@
 			"ops": {
 				"kind": "warhorn"
 			},
-			"poc": false,
+			"pending_fields": {
+				"explainer": {
+					"from": "Pick any living Monster on the wheel to gain +3 Attack for the rest of the dungeon, then gain Block equal to the lowest Attack among living Monsters on the wheel.",
+					"to": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster."
+				},
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
-			"tier": 2,
-			"type": "I",
-			"contradiction_ids": []
+			"review_note": "Rewrite text to be: Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
+			"status": "todo",
+			"tier": 2
 		},
 		{
 			"ability": "Flee, then the next Monster you Spin immediately attacks itself.",
@@ -5720,6 +5722,7 @@
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "chaos",
+			"contradiction_ids": [],
 			"count": 1,
 			"explainer": "Unplayable. On Spin, mark one Item Infinite. At a full hand, this Discards itself.",
 			"flow": "Unplayable passive (ops.kind ouroboros). _apply_ouroboros_on_spin after Boulder/Nebula/Freeze Ray, before enemy On-Spin. Both Bands fire left-to-right. Infinite Use mint after _apply_ops keep/toss. _ouroboros_check_full_hand pops leftmost Band at HAND_LIMIT. Cleanse on Band leave.",
@@ -5764,8 +5767,7 @@
 			"review": "polish",
 			"review_note": "",
 			"status": "live",
-			"tier": 3,
-			"contradiction_ids": []
+			"tier": 3
 		}
 	],
 	"monsters": [
@@ -8034,6 +8036,7 @@
 			"author_lock": true,
 			"call_name": "God of Empathy",
 			"card_color": "",
+			"contradiction_ids": [],
 			"count": 1,
 			"defined": "Whenever any other living Monster on the wheel loses HP (Attack damage, Poison, direct chips — actual_lost = before - after > 0), each other alive unsilenced Ohhhhhgr loses actual_lost HP (no overkill). Blocked / 0-damage and Defeat without HP loss do not trigger. Recursive: HP loss on an Ohhhhhgr from God of Empathy queues the same reaction on every other alive unsilenced Ohhhhhgr (bounded iterative queue, max 64). Each trigger plays _announce_slice with accelerating dur_scale (JUICE.repeat_dur_scale). Silence/Nope disables. Can kill Ohhhhhgr (normal death/loot). Undo restores exact HP/alive. Printed Attack 9 / HP 22. Pool 5 Boss.",
 			"exceptions": "Pool 5 Boss. Additive alongside Hydra / Clockwork Knight / Phantom / Collector. Recursive looping between multiple Ohhhhhgrs enabled (Nathan [t99u]). Art: Pixel pack.",
@@ -8047,6 +8050,7 @@
 			"hp_base": 22,
 			"hp_formula": "",
 			"id": "ohhhhhgr",
+			"kind": "monster",
 			"locked_at": "2026-12-25",
 			"locked_fields": [
 				"name",
@@ -8081,9 +8085,7 @@
 			"review": "finished",
 			"review_note": "",
 			"status": "live",
-			"tier": 3,
-			"kind": "monster",
-			"contradiction_ids": []
+			"tier": 3
 		},
 		{
 			"ability": "When you Spin me, I Decay two of your Items.",
@@ -9017,6 +9019,7 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 1 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
+			"designed_with": "Logan",
 			"explainer": "On Spin: 1 Poison to Neighbors. If a monster dies to Poison, you gain that Poison",
 			"flags": {
 				"art": true,
@@ -9047,8 +9050,7 @@
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
-			"designed_with": "Logan"
+			"tier": 2
 		},
 		{
 			"ability": "When you Spin me and when I take Atk damage from any source, you Gain 2 Poison",
@@ -9379,6 +9381,7 @@
 			"author_lock": true,
 			"call_name": "Loner",
 			"card_color": "",
+			"contradiction_ids": [],
 			"count": 1,
 			"defined": "Living monsters currently on the wheel, including Loner himself. Bagged, Fled, or Defeated do not count. HP max = 2 + N; Attack = max(0, 16 - 2*N). Dynamic: whenever living count changes (spawn, defeat, Bag, flee, summon, undo), recalculate. When N drops: clamp current HP to new max only (never subtract HP or kill Loner because another died). When N rises: raise hp_max and current hp by +delta. Silence/Nope freezes current HP, max HP, and Attack. Undo restores exact prior HP/max/Attack. External Attack mods (Net atk_mod) stack on top of Loner's innate Attack.",
 			"exceptions": "Pool 3 Ashen Crypt Elite. Additive 9th Pool 3 Elite. Design traits Always / living count. Pixel art wired 2026-12-25.",
@@ -9392,6 +9395,7 @@
 			"hp_base": 2,
 			"hp_formula": "",
 			"id": "loner",
+			"kind": "monster",
 			"locked_at": "2026-12-25",
 			"locked_fields": [
 				"name",
@@ -9426,9 +9430,7 @@
 			"review": "finished",
 			"review_note": "",
 			"status": "live",
-			"tier": 2,
-			"kind": "monster",
-			"contradiction_ids": []
+			"tier": 2
 		},
 		{
 			"ability": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
@@ -10767,5 +10769,5 @@
 			"tier": 1
 		}
 	],
-	"updated": "2026-12-22"
+	"updated": "2026-12-27"
 }

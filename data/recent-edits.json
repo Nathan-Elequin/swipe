@@ -1,5 +1,69 @@
 {
 	"cards": {
+		"admirer": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "admirer",
+			"kind": "monster",
+			"note": "Devoted Pool 3 Minion shipped"
+		},
+		"bookworm": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "bookworm",
+			"kind": "monster",
+			"note": "Paper Cut Pool 3 Elite shipped"
+		},
+		"crystal_warden": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "crystal_warden",
+			"kind": "monster",
+			"note": "Rock of Ages Pool 4 Elite shipped"
+		},
+		"fairweather": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "fairweather",
+			"kind": "monster",
+			"note": "Fairweather Pool 2 Minion shipped"
+		},
 		"item:abacus": 1796972035.76,
 		"item:ale_flagon": 1797546278,
 		"item:anchor": 1797539692,
@@ -42,6 +106,10 @@
 		"item:exhaustion": 1797049200,
 		"item:fan_knives": 1796972035.76,
 		"item:fangs": 1792282200,
+		"item:flare_gun": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"item:flying_saucer": 1793342400,
 		"item:glass_cannon": 1798012800,
 		"item:grappling_hook": 1794539638,
@@ -115,8 +183,42 @@
 			"note": "On Spin: Poison = missing HP; Unplayable Keep"
 		},
 		"item:wand_of_nope": 1797545368,
+		"item:warhorn": 1798389504,
 		"item:wastebasket": 1796971731.5631,
 		"item:wrecking_ball": 1797546872,
+		"loner": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "loner",
+			"kind": "monster",
+			"note": "Loner Pool 3 Elite shipped"
+		},
+		"magneton": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "magneton",
+			"kind": "monster",
+			"note": "Magnanimous Pool 3 Minion shipped"
+		},
+		"monster:admirer": 1798179652.68366,
 		"monster:almighty_worm": 1794006227,
 		"monster:amalgam": 1792430764,
 		"monster:anvil": 1797620799.56136,
@@ -140,13 +242,19 @@
 			],
 			"name": "Blood Diamond"
 		},
+		"monster:bookworm": 1798200001,
 		"monster:brick": 1797358192,
 		"monster:bushido": 1793238694,
 		"monster:cleric": 1791944780,
 		"monster:clockwork_knight": 1793651427,
+		"monster:cloud_of_daggers": {
+			"at": "2026-12-24",
+			"note": "Wave 2 Batch C"
+		},
 		"monster:collector": 1797548484,
 		"monster:commander": 1792136735.68746,
 		"monster:cowardly_king": 1794500000,
+		"monster:crystal_warden": 1798200100,
 		"monster:cultist": 1792438800,
 		"monster:damsel_in_distress": 1792136735.68746,
 		"monster:death_bell": 1797620799.56136,
@@ -173,8 +281,10 @@
 		"monster:leech_league": 1795118245,
 		"monster:lich": 1797552001,
 		"monster:living_armor": 1797657160.2468,
+		"monster:loner": 1798179652.68366,
 		"monster:lurker": 1797552000,
 		"monster:magicat": 1797568076,
+		"monster:magneton": 1798250000,
 		"monster:martyr": 1796850458,
 		"monster:merchant": 1794126501.74756,
 		"monster:mimic": 1797091200,
@@ -184,13 +294,17 @@
 			"note": "Wave 2 Batch C"
 		},
 		"monster:needleback": 1794704446,
+		"monster:oddjob": 1798210000,
 		"monster:ogre": 1792207050,
+		"monster:ohhhhhgr": 1798200000,
 		"monster:oligarch": 1793319300,
 		"monster:phantom": 1797552001,
 		"monster:phoenix": 1793640769,
 		"monster:phoenix_egg": 1792508400,
+		"monster:pincushion": 1798256294.66722,
 		"monster:plague_doctor": 1793382580,
 		"monster:poison_frog": 1792507800,
+		"monster:powder_keg": 1798185404.62263,
 		"monster:prism": 1797620799.56136,
 		"monster:quicksand_crab": 1796845754,
 		"monster:rust_bucket": 1793655600,
@@ -206,218 +320,105 @@
 		"monster:skeleton": 1793740860,
 		"monster:slime_boss": 1793597353,
 		"monster:snitch": 1797049200,
+		"monster:snowball": 1798180125.68366,
 		"monster:speed_demon": 1797547071,
 		"monster:spider_queen": 1793651440,
 		"monster:three_seeker": 1792461402,
 		"monster:triclops": 1793244402,
 		"monster:vampire": 1794006248,
+		"monster:wallflower": 1798200000,
 		"monster:wick": 1792689329,
 		"monster:wizard": 1792790558.82853,
 		"monster:zombie": 1794599918.52554,
-		"item:flare_gun": {
-			"at": "2026-12-24",
-			"note": "Wave 2 Batch C"
+		"oddjob": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "oddjob",
+			"kind": "monster",
+			"note": "Oddity Pool 2 Minion shipped"
 		},
-		"monster:cloud_of_daggers": {
-			"at": "2026-12-24",
-			"note": "Wave 2 Batch C"
+		"ohhhhhgr": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
+			"id": "ohhhhhgr",
+			"kind": "monster",
+			"note": "Ohhhhhgr Pool 5 Boss shipped"
 		},
 		"pincushion": {
-			"id": "pincushion",
-			"kind": "monster",
 			"at": "2026-12-26T03:50:00Z",
 			"fields": [
 				"atk_base"
 			],
-			"note": "Editor Save ATK 1\u21922 applied with Pass 2"
+			"id": "pincushion",
+			"kind": "monster",
+			"note": "Editor Save ATK 1→2 applied with Pass 2"
 		},
-		"monster:pincushion": 1798256294.6672244,
 		"powder_keg": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
 			"id": "powder_keg",
 			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
 			"note": "Short Fuse Pool 3 Minion shipped"
 		},
-		"monster:powder_keg": 1798185404.6226323,
-		"loner": {
-			"id": "loner",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Loner Pool 3 Elite shipped"
-		},
-		"monster:loner": 1798179652.683658,
-		"admirer": {
-			"id": "admirer",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Devoted Pool 3 Minion shipped"
-		},
-		"magneton": {
-			"id": "magneton",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Magnanimous Pool 3 Minion shipped"
-		},
-		"monster:magneton": 1798250000,
-		"monster:admirer": 1798179652.683658,
 		"snowball": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
 			"id": "snowball",
 			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
 			"note": "Slow Roller Pool 2 Minion shipped"
 		},
-		"monster:snowball": 1798180125.683658,
 		"wallflower": {
+			"at": "2026-12-25T12:00:00Z",
+			"fields": [
+				"name",
+				"ability",
+				"call_name",
+				"atk_base",
+				"hp_base",
+				"pool",
+				"tier",
+				"status"
+			],
 			"id": "wallflower",
 			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
 			"note": "Bashful Pool 2 Minion shipped"
-		},
-		"monster:wallflower": 1798200000.0,
-		"fairweather": {
-			"id": "fairweather",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Fairweather Pool 2 Minion shipped"
-		},
-		"bookworm": {
-			"id": "bookworm",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Paper Cut Pool 3 Elite shipped"
-		},
-		"monster:bookworm": 1798200001.0,
-		"crystal_warden": {
-			"id": "crystal_warden",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Rock of Ages Pool 4 Elite shipped"
-		},
-		"oddjob": {
-			"id": "oddjob",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Oddity Pool 2 Minion shipped"
-		},
-		"monster:oddjob": 1798210000.0,
-		"monster:crystal_warden": 1798200100.0,
-		"ohhhhhgr": {
-			"id": "ohhhhhgr",
-			"kind": "monster",
-			"at": "2026-12-25T12:00:00Z",
-			"fields": [
-				"name",
-				"ability",
-				"call_name",
-				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
-			],
-			"note": "Ohhhhhgr Pool 5 Boss shipped"
-		},
-		"monster:ohhhhhgr": 1798200000.0
+		}
 	},
 	"id": "boss-rush-recent-edits",
 	"item:blight_flight": 1797653858.23221,
@@ -425,6 +426,12 @@
 	"item:scary_mask": 1797654207.42849,
 	"item:signpost": 1792450564.02935,
 	"item:sling": 1797055538.13005,
+	"item:venom_veins": 1798148713,
+	"monster:admirer": {
+		"at": "2026-12-25",
+		"id": "admirer",
+		"note": "Admirer Devoted Pool 3 Minion locked 2026-12-25"
+	},
 	"monster:blood_diamond": {
 		"at": "2026-12-17",
 		"fields": [
@@ -440,74 +447,17 @@
 		],
 		"name": "Blood Diamond"
 	},
-	"monster:gelatinous_cube": 1797553263,
-	"monster:ice_queen": {
-		"at": "2026-12-17",
-		"id": "ice_queen",
-		"note": "Ice Queen Blizzard locked 2026-12-17"
-	},
-	"monster:mouse": 1794125579.34569,
-	"monster:plague_doctor": 1793347200,
-	"stamps": {
-		"item:blight_flight": "2026-12-19",
-		"monster:ice_queen": "2026-12-17",
-		"monster:pincushion": "2026-12-25",
-		"monster:powder_keg": "2026-12-25",
-		"monster:loner": "2026-12-25",
-		"monster:junkie": "2026-12-25",
-		"monster:admirer": "2026-12-25",
-		"monster:magneton": "2026-12-25",
-		"monster:snowball": "2026-12-25",
-		"monster:wallflower": "2026-12-25",
-		"monster:fairweather": "2026-12-25",
-		"monster:bookworm": "2026-12-25",
-		"monster:oddjob": "2026-12-25",
-		"monster:crystal_warden": "2026-12-25",
-		"monster:ohhhhhgr": "2026-12-25"
-	},
-	"updated": "2026-12-26T03:30:00",
-	"item:venom_veins": 1798148713,
-	"monster:pincushion": {
-		"at": "2026-12-26",
-		"fields": [
-			"atk_base"
-		],
-		"name": "Pincushion"
-	},
-	"monster:powder_keg": {
+	"monster:bookworm": {
 		"at": "2026-12-25",
-		"id": "powder_keg",
-		"note": "Powder Keg Short Fuse Pool 3 Minion locked 2026-12-25"
+		"id": "bookworm",
+		"note": "Bookworm Paper Cut Pool 3 Elite locked 2026-12-25"
 	},
-	"monster:loner": {
+	"monster:crystal_warden": {
 		"at": "2026-12-25",
-		"id": "loner",
-		"note": "Loner Pool 3 Elite locked 2026-12-25"
-	},
-	"monster:junkie": 1798184446.3194466,
-	"monster:admirer": {
-		"at": "2026-12-25",
-		"id": "admirer",
-		"note": "Admirer Devoted Pool 3 Minion locked 2026-12-25"
-	},
-	"monster:magneton": {
-		"at": "2026-12-25",
-		"id": "magneton",
-		"note": "Magneton Magnanimous Pool 3 Minion locked 2026-12-25"
-	},
-	"monster:snowball": {
-		"at": "2026-12-25",
-		"id": "snowball",
-		"note": "Snowball Slow Roller Pool 2 Minion locked 2026-12-25"
-	},
-	"monster:wallflower": {
-		"at": "2026-12-25",
-		"id": "wallflower",
-		"note": "Wallflower Bashful Pool 2 Minion locked 2026-12-25"
+		"id": "crystal_warden",
+		"note": "Crystal Warden Rock of Ages Pool 4 Elite locked 2026-12-25"
 	},
 	"monster:fairweather": {
-		"id": "fairweather",
-		"kind": "monster",
 		"at": "2026-12-25T12:00:00Z",
 		"fields": [
 			"name",
@@ -519,26 +469,77 @@
 			"tier",
 			"status"
 		],
+		"id": "fairweather",
+		"kind": "monster",
 		"note": "Fairweather Pool 2 Minion shipped"
 	},
-	"monster:bookworm": {
-		"at": "2026-12-25",
-		"id": "bookworm",
-		"note": "Bookworm Paper Cut Pool 3 Elite locked 2026-12-25"
+	"monster:gelatinous_cube": 1797553263,
+	"monster:ice_queen": {
+		"at": "2026-12-17",
+		"id": "ice_queen",
+		"note": "Ice Queen Blizzard locked 2026-12-17"
 	},
+	"monster:junkie": 1798184446.31945,
+	"monster:loner": {
+		"at": "2026-12-25",
+		"id": "loner",
+		"note": "Loner Pool 3 Elite locked 2026-12-25"
+	},
+	"monster:magneton": {
+		"at": "2026-12-25",
+		"id": "magneton",
+		"note": "Magneton Magnanimous Pool 3 Minion locked 2026-12-25"
+	},
+	"monster:mouse": 1794125579.34569,
 	"monster:oddjob": {
 		"at": "2026-12-25",
 		"id": "oddjob",
 		"note": "Oddjob Oddity Pool 2 Minion locked 2026-12-25"
 	},
-	"monster:crystal_warden": {
-		"at": "2026-12-25",
-		"id": "crystal_warden",
-		"note": "Crystal Warden Rock of Ages Pool 4 Elite locked 2026-12-25"
-	},
 	"monster:ohhhhhgr": {
 		"at": "2026-12-25",
 		"id": "ohhhhhgr",
 		"note": "Ohhhhhgr Pool 5 Boss locked 2026-12-25"
-	}
+	},
+	"monster:pincushion": {
+		"at": "2026-12-26",
+		"fields": [
+			"atk_base"
+		],
+		"name": "Pincushion"
+	},
+	"monster:plague_doctor": 1793347200,
+	"monster:powder_keg": {
+		"at": "2026-12-25",
+		"id": "powder_keg",
+		"note": "Powder Keg Short Fuse Pool 3 Minion locked 2026-12-25"
+	},
+	"monster:snowball": {
+		"at": "2026-12-25",
+		"id": "snowball",
+		"note": "Snowball Slow Roller Pool 2 Minion locked 2026-12-25"
+	},
+	"monster:wallflower": {
+		"at": "2026-12-25",
+		"id": "wallflower",
+		"note": "Wallflower Bashful Pool 2 Minion locked 2026-12-25"
+	},
+	"stamps": {
+		"item:blight_flight": "2026-12-19",
+		"monster:admirer": "2026-12-25",
+		"monster:bookworm": "2026-12-25",
+		"monster:crystal_warden": "2026-12-25",
+		"monster:fairweather": "2026-12-25",
+		"monster:ice_queen": "2026-12-17",
+		"monster:junkie": "2026-12-25",
+		"monster:loner": "2026-12-25",
+		"monster:magneton": "2026-12-25",
+		"monster:oddjob": "2026-12-25",
+		"monster:ohhhhhgr": "2026-12-25",
+		"monster:pincushion": "2026-12-25",
+		"monster:powder_keg": "2026-12-25",
+		"monster:snowball": "2026-12-25",
+		"monster:wallflower": "2026-12-25"
+	},
+	"updated": "2026-12-27T16:38:24"
 }
