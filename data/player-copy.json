@@ -11412,6 +11412,41 @@
 			"where": "Unlock 2-panel when this notch has no monsters"
 		},
 		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.next_biome_one",
+			"text": "1 more unlock until {area}.",
+			"where": "Unlock screen, Will bar: one notch left before the next area opens"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.prompt_flip",
+			"text": "Click the card to turn it over",
+			"where": "Unlock screen, under the card back that is next"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.prompt_more",
+			"text": "Click to bring out the next cards",
+			"where": "Unlock screen, when the pair on the table has been seen and more wait in the chest"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.flip",
+			"text": "Reveal",
+			"where": "Unlock screen button while a card back is waiting"
+		},
+		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.reveal.more",
+			"text": "More",
+			"where": "Unlock screen button when more cards wait in the chest"
+		},
+		{
 			"key": "defeat.feedback.bug",
 			"text": "Report bug",
 			"where": "Wave 2 Batch A"

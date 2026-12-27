@@ -107,7 +107,7 @@ func _run() -> void:
 
 	## --- F9 turns it on ---
 	var total: int = PLAYLIST.STOPS.size()
-	_check("the playlist has 17 stops", total == 17, "n=%d" % total)
+	_check("the playlist has 21 stops", total == 21, "n=%d" % total)
 	_editor_suspend_guard()
 	_check("off before F9", not reel.active and not reel.visible)
 	_key(KEY_F9)
@@ -479,8 +479,36 @@ func _hung_stop_cannot_block(total: int) -> void:
 
 ## --- per-stop checks: is the real thing on screen? ---
 
+## The Unlock Reveal stops: the screen is open on its unlocks page, with `flipped` cards
+## face up and never more than two on the table.
+func _unlock_reveal_check(flipped: int) -> String:
+	var card = main.will_card
+	if card == null or not card.is_open() or card.page_kind() != "unlocks":
+		return "the unlock screen is not open"
+	if card.card_count() < 4:
+		return "the notch has %d cards, not two items and two monsters" % card.card_count()
+	if flipped >= 0 and int(card.flipped_count()) != flipped:
+		return "%d cards are face up, not %d" % [int(card.flipped_count()), flipped]
+	if card._slots.filter(func(s): return s.visible and not s.chipped).size() > 2:
+		return "more than two cards are on the table"
+	if not card._bar.is_visible_in_tree() or card._bar.segment_colors().size() < 5:
+		return "the Will bar's area stretches are not showing"
+	if not str(card._bar.callout_text()).contains("more unlock"):
+		return "the scroll does not count unlocks to the next area: '%s'" % str(card._bar.callout_text())
+	if not card.find_children("Star", "", true, false).is_empty():
+		return "a star is on the screen"
+	return ""
+
+
 func _staged_check(id: String) -> String:
 	match id:
+		"unlock_reveal_summon":
+			return _unlock_reveal_check(0)
+		"unlock_reveal_item":
+			## Arrival plays the flip by itself, so one card may already be up.
+			return _unlock_reveal_check(-1)
+		"unlock_reveal_monster", "unlock_reveal_counters":
+			return _unlock_reveal_check(-1)
 		"combat_overhaul":
 			if not main.in_delve or not main._hotbar_uses_seats():
 				return "the hotbar is not the leather belt"
@@ -643,6 +671,23 @@ func _cabin_hover_check(spot: String) -> String:
 
 func _replayed_check(id: String) -> String:
 	match id:
+		"unlock_reveal_summon":
+			return _unlock_reveal_check(0)
+		"unlock_reveal_item":
+			var why_item := _unlock_reveal_check(1)
+			if why_item == "" and main.will_card._bar.item_badge.value != int(main.will_card._timeline()["items_before"]) + 1:
+				return "the Items counter did not tick up"
+			return why_item
+		"unlock_reveal_monster":
+			var why_mon := _unlock_reveal_check(2)
+			if why_mon == "" and (main.will_card._slots[1].hp_icon == null or main.will_card._slots[1].atk_icon == null):
+				return "the monster shows no HP and Attack"
+			return why_mon
+		"unlock_reveal_counters":
+			var why_all := _unlock_reveal_check(4)
+			if why_all == "" and not (main.will_card._slots[0].chipped and main.will_card._slots[1].chipped):
+				return "the first pair was not put away"
+			return why_all
 		"poison_fx":
 			var golem_alive := false
 			for m in main.wheel:
@@ -798,7 +843,7 @@ func _bar_checks() -> void:
 	var title: Label = bar.find_child("Title", true, false) as Label
 	var legend: Label = bar.find_child("Legend", true, false) as Label
 	var look: Label = bar.find_child("Look", true, false) as Label
-	_check("the bar reads Stop 1 / 17", title != null and title.text.begins_with("Stop 1 / 17 — "), title.text if title != null else "")
+	_check("the bar reads Stop 1 / 21", title != null and title.text.begins_with("Stop 1 / 21 — "), title.text if title != null else "")
 	_check("the bar has the key legend", legend != null and legend.text.find("Space / → Next") >= 0 and legend.text.find("← Prev") >= 0 \
 		and legend.text.find("Prev") >= 0 and legend.text.find("R Replay FX") >= 0 and legend.text.find("T Move Bar") >= 0 and legend.text.find("Esc Exit") >= 0)
 	_check("the bar says what to look at", look != null and look.text.length() > 20)
