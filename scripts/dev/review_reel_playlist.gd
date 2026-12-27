@@ -5,7 +5,7 @@ extends RefCounted
 ##   id      short name, printed by the selftest
 ##   title   plain title on the caption bar
 ##   look    one or two plain sentences: what to look at, hover or click
-##   scene   "fight" | "rest" | "will_hall" | "cabin" | "credits_hall"
+##   scene   "fight" | "rest" | "will_hall" | "cabin" | "credits_hall" | "unlock_reveal"
 ##   after   steps run once, right after the scene is staged
 ##   replay  steps run when R is pressed
 ##   auto    true = also run `replay` on arrival
@@ -19,6 +19,10 @@ extends RefCounted
 ## scene "cabin": room = "main" (Front Room) | "hall" | "study" | "workshop" | "loft" |
 ##   "designed_with" (the Workshop, then the walk in through its Designed with Friends door)
 ##
+## scene "unlock_reveal": the Unlock Reveal screen on a real notch of Grandpa's Will (two
+##   items, two monsters). flipped = how many cards are already face up when the stop
+##   opens (leave it out to watch the screen open from the start)
+##
 ## Steps ({"do": ...}):
 ##   use_item {id}            click the item for real; the first choice / first legal target is taken
 ##   call {fn, args, wait}    call a function on the main game; wait=true awaits it.
@@ -31,6 +35,7 @@ extends RefCounted
 ##   rail_hop                 Sprout hops one area along the compass rail (rest scene)
 ##   sign_cycle               the hanging sign shows the next area (rest scene)
 ##   will_burst {id, pts}     Grandpa's Will bar: +pts launch, rising ticks, impact
+##   reveal_click {n}         click the Unlock Reveal screen n times, each after the last has played
 ##   hover_credit {id}        show that card in the credits hall as if hovered
 ##   hover_spot {id}          hover a thing in the cabin room on screen (scene "cabin"):
 ##                            a hotspot name such as "Hatch", or "ReturnDoor" inside the hall
@@ -218,6 +223,51 @@ const STOPS := [
 		],
 		"auto": true,
 		"restage": false,
+	},
+	## --- Wave 3 Batch 3: Unlock Reveal, four states in a row ---
+	{
+		"id": "unlock_reveal_summon",
+		"title": "Unlock Reveal 1: Will bar and chest",
+		"look": "The Will bar fills to the notch, a colour per area. Sparks run to the small chest and it brings out two card backs: rarity and small picture, rank and a breathing shape. R plays it again.",
+		"scene": "unlock_reveal",
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "unlock_reveal_item",
+		"title": "Unlock Reveal 2: Item flip",
+		"look": "The item's card back swirls, then turns over in sparkles into its real in-game card, and the Items counter ticks up. Hover the card for its usual pop-up. R plays the flip again.",
+		"scene": "unlock_reveal",
+		"flipped": 0,
+		"replay": [
+			{"do": "reveal_click", "n": 1},
+		],
+		"auto": true,
+		"restage": true,
+	},
+	{
+		"id": "unlock_reveal_monster",
+		"title": "Unlock Reveal 3: Monster flip",
+		"look": "One heavy hit and the monster steps forward into its idle. HP and Attack sit right under it, the numbers inside the heart and the burst. Hover it. R plays the flip again.",
+		"scene": "unlock_reveal",
+		"flipped": 1,
+		"replay": [
+			{"do": "reveal_click", "n": 1},
+		],
+		"auto": true,
+		"restage": true,
+	},
+	{
+		"id": "unlock_reveal_counters",
+		"title": "Unlock Reveal 4: Counters and next area",
+		"look": "The first pair is put away as small tiles by the counters, the second pair comes out and turns. Both counters tick up; the scroll's top line counts unlocks to the next area. R replays.",
+		"scene": "unlock_reveal",
+		"flipped": 2,
+		"replay": [
+			{"do": "reveal_click", "n": 3},
+		],
+		"auto": true,
+		"restage": true,
 	},
 	{
 		"id": "credits_hall",

@@ -136,17 +136,14 @@ func _will() -> void:
 		{"kind": "monster", "name": "Skeleton", "rank": 1, "tex": icon, "atk": 1, "hp": 2, "line": "Rises again."},
 	], {}, "cabin", func(_n: String) -> void: pass)
 	await process_frame
-	_check("the cards start as shapes in crates", card.revealing() and card.page_kind() == "item" and card._slots.size() == 1 and card._slots[0]._crate.visible)
-	_check("Items heading is the larger size", card._heads.get_child_count() > 0 and (card._heads.get_child(0) as Label).get_theme_font_size("font_size") >= 58)
-	await _until(func() -> bool: return not card.revealing())
-	_check("then the item is open", not card._slots[0]._crate.visible)
+	## Wave 3 batch 3: one page, item and monster side by side, both face down; a click
+	## turns the next one (item first), and the real pop-up does the reading.
+	_check("the cards start face down, item beside monster", card.revealing() and card.page_kind() == "unlocks" and card._slots.size() == 2 and card._slots[0].kind == "item" and card._slots[1].kind == "monster" and card.flipped_count() == 0)
+	card.skip_to(1)
+	_check("then the item is open", card.flipped_count() == 1 and card._slots[0].flipped and not card._slots[1].flipped)
 	_check("its header", card.title_text().contains("more dangerous"))
-	card.next_page()
-	await process_frame
-	await _until(func() -> bool: return card.page_kind() == "monster" and not card.revealing())
-	_check("then the monster page", card._slots.size() == 1 and not card._slots[0]._crate.visible)
-	card._slots[0].read(true)
-	_check("a monster's ability shows on pointing", card._slots[0].reading())
+	card.skip_to(2)
+	_check("then the monster", card.flipped_count() == 2 and card._slots[1].flipped and not card.revealing())
 	card.close_card()
 	card.queue_free()
 

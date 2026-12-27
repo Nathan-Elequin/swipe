@@ -34,6 +34,7 @@ signal replay_finished(index: int, error: String)
 signal saves_restored
 signal left
 
+const WILL_RULES := preload("res://scripts/will_rules.gd")
 const SELF_PATH := "res://scripts/dev/review_reel.gd"
 const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -481,6 +482,8 @@ func _stage(stop: Dictionary, gen: int = -1) -> String:
 			err = await _scene_cabin(stop)
 		"credits_hall":
 			err = await _scene_credits_hall(stop)
+		"unlock_reveal":
+			err = await _scene_unlock_reveal(stop)
 		_:
 			err = "unknown scene '%s'" % str(stop.get("scene", ""))
 	if err != "":
@@ -579,6 +582,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_hover_credit(str(step.get("id", "")))
 		"hover_spot":
 			return await _do_hover_spot(str(step.get("id", "")))
+		"reveal_click":
+			return await _do_reveal_click(int(step.get("n", 1)), fx)
 		_:
 			return "unknown step '%s'" % str(step.get("do", ""))
 	return ""
@@ -841,6 +846,92 @@ func _cabin_open(room: String) -> String:
 		return "the cabin opened on '%s', not on '%s'" % [str(c.get("_current_room")), room]
 	if main.settings_ui != null and bool(main.settings_ui.get("reduce_motion")):
 		stop_notes.append("Reduce motion is on, so the bar fills without sparks.")
+	return ""
+
+
+## The Unlock Reveal screen on a real notch of Grandpa's Will: the first one that brings
+## two items and two monsters and opens no area, so the scroll says how far the next
+## area is. `flipped` (optional) stands the screen on "that many cards are face up" with
+## no motion; without it the screen opens the way a player sees it.
+func _scene_unlock_reveal(stop: Dictionary) -> String:
+	if not main.has_method("_will_show_notch") or main._campaign == null:
+		return "the unlock screen is not in this build"
+	_close_title_layers()
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	main.phase = "title"
+	main.in_delve = false
+	main.in_tutorial = false
+	_put("_campaign_on", false)
+	_put("_outing", {})
+	var plan: Array = main._will_plan()
+	var at := -1
+	for i in plan.size():
+		if (plan[i]["items"] as Array).size() >= 2 and (plan[i]["monsters"] as Array).size() >= 2 and str(plan[i]["opens"]) == "":
+			at = i
+			break
+	if at < 0:
+		return "Grandpa's Will has no notch with two items and two monsters"
+	## In memory only: everything before this notch has been watched. The reel writes
+	## nothing and reloads the game on exit.
+	var will: Dictionary = WILL_RULES.blank()
+	will["points"] = int(plan[at - 1]["at"]) if at > 0 else 0
+	WILL_RULES.reveal_due(will, plan)
+	will["shown"] = will["notches"]
+	WILL_RULES.catch_up(will, plan)
+	will["fresh"] = []
+	main._campaign.state["will"] = will
+	if main.overlay != null:
+		main.overlay.visible = false
+	main._will_show_notch(plan[at])
+	var card = null
+	var end_ms: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < end_ms:
+		await _frames(1)
+		if not _main_ok():
+			return "the game went away"
+		card = main.get("will_card")
+		if card != null and card.is_open():
+			break
+	if card == null or not card.is_open():
+		return "the unlock screen did not open"
+	var flipped: int = int(stop.get("flipped", -1))
+	if flipped >= 0:
+		card.skip_to(flipped)
+	await _frames(3)
+	if main.settings_ui != null and bool(main.settings_ui.get("reduce_motion")):
+		stop_notes.append("Reduce motion is on, so every card is already face up.")
+	return ""
+
+
+## Click the Unlock Reveal screen `n` times, each once the last click has finished
+## playing: a click turns the next card, or brings out the next pair.
+func _do_reveal_click(n: int, fx: int) -> String:
+	var card = main.get("will_card")
+	if card == null or not card.is_open():
+		return "the unlock screen is not open"
+	for k in n:
+		var end_ms: int = Time.get_ticks_msec() + 8000
+		while card.step_busy() and Time.get_ticks_msec() < end_ms:
+			await _frames(1)
+			if fx != _fx_gen or not active or not _main_ok():
+				return ""
+		## Reduce motion (or a player's own clicks) already turned everything.
+		if not card.is_open() or not card.revealing():
+			return ""
+		var was_flipped: int = int(card.flipped_count())
+		var was_summons: int = int(card.summons)
+		card._hurry_or_close()
+		while Time.get_ticks_msec() < end_ms:
+			await _frames(1)
+			if fx != _fx_gen or not active or not _main_ok():
+				return ""
+			if not card.step_busy() and (int(card.flipped_count()) > was_flipped or int(card.summons) > was_summons):
+				break
+		if int(card.flipped_count()) == was_flipped and int(card.summons) == was_summons:
+			return "the click turned nothing"
 	return ""
 
 

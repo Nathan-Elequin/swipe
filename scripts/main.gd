@@ -49,6 +49,7 @@ const WILL_RULES := preload("res://scripts/will_rules.gd")
 const WILL_TALLY := preload("res://scripts/will_tally.gd")
 const WILL_STRIP := preload("res://scripts/ui/will_strip.gd")
 const WILL_CARD := preload("res://scripts/ui/will_reveal_card.gd")
+const UNLOCK_MODEL := preload("res://scripts/ui/unlock_reveal_model.gd")
 const WILL_FLIP := preload("res://scripts/ui/will_flip.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
@@ -7428,7 +7429,7 @@ func _on_unlock_card_hovered(kind: String, card_id: String, slot: Control) -> vo
 			str(irule.get("value", "")),
 			str(irule.get("equation", "")),
 			str(irule.get("body", "")),
-			str(irule.get("warn", "")),
+			"",  # shown off, not played: no "you are not in a fight" line
 			null,
 			"item",
 			card_id,
@@ -13351,7 +13352,18 @@ func _will_progress_at(shown_i: int) -> Dictionary:
 		"area": area_name,
 		"gold_now": left == 0,
 		"stirring": stirring,
+		"timeline": _will_timeline(shown_i),
 	}
+
+
+## What the Unlock Reveal screen's Will bar draws while notch `shown_i` is watched: a
+## stretch per area, the counters, and how far the next area is. Read from the real plan.
+func _will_timeline(shown_i: int) -> Dictionary:
+	var names := {}
+	for raw in CAMPAIGN_SHELL.biomes_of(_campaign.rules):
+		if typeof(raw) == TYPE_DICTIONARY:
+			names[str(raw.get("id", ""))] = str(raw.get("name", ""))
+	return UNLOCK_MODEL.timeline(_will_plan(), shown_i, names)
 
 
 ## Next few unrevealed Will monsters after `shown_i` — honest global forecast for Portal Ignition.
@@ -13380,6 +13392,10 @@ func _will_show_notch(notch: Dictionary) -> void:
 	if will_card == null:
 		will_card = WILL_CARD.new()
 		add_child(will_card)
+		## A card that is face up explains itself with the same pop-up as in a fight.
+		will_card.card_hovered.connect(_on_unlock_card_hovered)
+		will_card.card_unhovered.connect(_on_unlock_card_unhovered)
+	will_card.sfx_node = sfx
 	var cards: Array = []
 	var names := {"item": [], "monster": [], "boss": []}
 	for id in notch["items"]:
@@ -13403,6 +13419,8 @@ func _will_show_notch(notch: Dictionary) -> void:
 		b["line"] = str(monsters_by_id[str(id)].get("ability", b["line"])).trim_prefix("---")
 		b["kind"] = "monster"
 		b["call"] = str(monsters_by_id[str(id)].get("call_name", "")).strip_edges()
+		## Its idle, so the unlock screen shows it breathing, not a still picture.
+		b["frames"] = art.monster_portrait_frames(str(id)) if art != null and art.has_method("monster_portrait_frames") else []
 		cards.append(b)
 		names["boss" if int(b["rank"]) >= MOMENT_RULES.BOSS_RANK else "monster"].append(b["name"])
 	var where: PackedStringArray = []
