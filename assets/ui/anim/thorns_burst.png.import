@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2a09757fac78798f"
-path="res://.godot/imported/thorns_burst.png-ee25da522c861dbb701fde429239929c.ctex"
+uid="uid://b8veuxw1y56vj"
+path="res://.godot/imported/thorns_burst.png-4d2b60de893b932379aa3a5eaaf129c9.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/ui/anim/thorns_burst.png"
-dest_files=["res://.godot/imported/thorns_burst.png-ee25da522c861dbb701fde429239929c.ctex"]
+dest_files=["res://.godot/imported/thorns_burst.png-4d2b60de893b932379aa3a5eaaf129c9.ctex"]
 
 [params]
 

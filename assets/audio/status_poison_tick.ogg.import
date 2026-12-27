@@ -2,13 +2,13 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-uid="uid://yunj1kb3jdwwi"
-path="res://.godot/imported/status_poison_tick.ogg-fd230cf5cff52b652280d435e72b27af.oggvorbisstr"
+uid="uid://bn7ch7sk45odw"
+path="res://.godot/imported/status_poison_tick.ogg-fd7eefe85d0a6421c4a34d2ec789c631.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/audio/status_poison_tick.ogg"
-dest_files=["res://.godot/imported/status_poison_tick.ogg-fd230cf5cff52b652280d435e72b27af.oggvorbisstr"]
+dest_files=["res://.godot/imported/status_poison_tick.ogg-fd7eefe85d0a6421c4a34d2ec789c631.oggvorbisstr"]
 
 [params]
 

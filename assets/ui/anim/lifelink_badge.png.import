@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b9a4315eaa9703537"
-path="res://.godot/imported/lifelink_badge.png-97563bf6e9895f6e05996e0271613809.ctex"
+uid="uid://cw3bxw8mcn41q"
+path="res://.godot/imported/lifelink_badge.png-fa7a876534cc27cb5747ce8486137ab7.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/ui/anim/lifelink_badge.png"
-dest_files=["res://.godot/imported/lifelink_badge.png-97563bf6e9895f6e05996e0271613809.ctex"]
+dest_files=["res://.godot/imported/lifelink_badge.png-fa7a876534cc27cb5747ce8486137ab7.ctex"]
 
 [params]
 

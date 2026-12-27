@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfreeze_ray_item01"
-path="res://.godot/imported/freeze_ray.png-fb568fc200ed5949d5de48b40c16f43f.ctex"
+uid="uid://bywlirg27rgbv"
+path="res://.godot/imported/freeze_ray.png-e5c3f993857f3ddc0298b88239fbca2c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/dungeon/items/freeze_ray.png"
-dest_files=["res://.godot/imported/freeze_ray.png-fb568fc200ed5949d5de48b40c16f43f.ctex"]
+dest_files=["res://.godot/imported/freeze_ray.png-e5c3f993857f3ddc0298b88239fbca2c.ctex"]
 
 [params]
 

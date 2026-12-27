@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bef6333c082758cab"
-path="res://.godot/imported/silence_badge.png-d55344ee2b001e1f6e1308b52901d26b.ctex"
+uid="uid://c0ir36qwu2sl2"
+path="res://.godot/imported/silence_badge.png-cb37c98e0b9a1b819490bfa5ee422823.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/ui/anim/silence_badge.png"
-dest_files=["res://.godot/imported/silence_badge.png-d55344ee2b001e1f6e1308b52901d26b.ctex"]
+dest_files=["res://.godot/imported/silence_badge.png-cb37c98e0b9a1b819490bfa5ee422823.ctex"]
 
 [params]
 
