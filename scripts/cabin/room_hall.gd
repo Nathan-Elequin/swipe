@@ -11,7 +11,7 @@ const BOARD_DAIS_PATH := "res://assets/ui/trophy/board_dais.png"
 ## Wired dais art: 1376×96 at screen (152, 812). Replaces depth/bench_stand when present.
 const BOARD_DAIS_RECT := Rect2(152, 812, 1376, 96)
 ## SCREEN §2 / §9 — idle spot right of the board (native). Prefer NIB_HOST.hall_idle_native().
-const NIB_IDLE_NATIVE := Vector2(386, 164)
+const NIB_IDLE_NATIVE := Vector2(382, 164)
 
 ## Depth layers (full 1680×1040 plates). See assets/ui/trophy_board/depth/LAYERS.md.
 const DEPTH_BEHIND := [

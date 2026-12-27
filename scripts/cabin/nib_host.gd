@@ -8,7 +8,9 @@ const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const MODEL := preload("res://scripts/cabin/trophy_board_model.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 ## Idle X stays right of the board; Y keeps feet on HALL_FLOOR_Y at NIB_SCALE.
-const IDLE_NATIVE_X := 386.0
+## Cabin slice 2: 382 (was 386) so all of Nib is on screen, and he still stands clear of
+## the right end of the board's lower rail (the dais ends at x 1528).
+const IDLE_NATIVE_X := 382.0
 ## Scale hooks live on CabinKit so Pixel mock-ups retune one place.
 const NIB_SCALE := 1.5 ## mirrors CabinKit.SCALE_HALL_NIB
 ## Shipped idle frame is already 96×128 (24×32 ×4). Scale 1.5 → 144×192 on screen.
@@ -38,8 +40,8 @@ static func hall_idle_native() -> Vector2:
 
 
 ## Back-compat aliases used across cabin scripts.
-const IDLE_NATIVE := Vector2(386, 164) ## approximate; prefer hall_idle_native()
-const IDLE_PX := Vector2(1544, 656)
+const IDLE_NATIVE := Vector2(382, 164) ## approximate; prefer hall_idle_native()
+const IDLE_PX := Vector2(1528, 656)
 
 
 static func room_id(cabin) -> String:

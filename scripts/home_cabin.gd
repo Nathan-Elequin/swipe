@@ -89,7 +89,7 @@ const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const STATION_BEDS := ["cabin", "station_inn", "station_rag", "station_harp"]
 ## SCREEN §9 — hall idle x (native) after relocation.
-const NIB_HALL_IDLE_X := 386.0
+const NIB_HALL_IDLE_X := 382.0
 const RUG_SECRET_ID := "poison_flask"
 const RUG_COPY := {
 	"nib.rug.1": "Grandpa stuffed a Poison Flask under the rug. He said the mice had it coming.",
@@ -152,6 +152,9 @@ var gear_worn: Dictionary = {"head": "", "eyes": "", "belt": ""}
 var letters_read: Array = []
 var bestiary_read: Array = []
 var will_read: bool = false
+## Cabin slice 2: Will points the player has already seen at the Front Room ledger
+## (-1 = never looked). More points than this is "new progress".
+var will_ledger_seen: int = -1
 var drawer_hint_said: bool = false
 var drawer_opened: bool = false
 var geode_on_mantel: bool = false
@@ -1292,6 +1295,9 @@ func open_cabin(p_items: Dictionary, p_tex: Dictionary, p_buckets: int, walk_in:
 
 func show_menu(room: String = "main") -> void:
 	items_by_id = items_by_id
+	if _dw_busy and _codesigner != null and _codesigner.visible:
+		_codesigner.close()
+	_dw_abort()
 	visible = true
 	_menu_on = true
 	_dismiss_locked_bubble()
@@ -4391,6 +4397,7 @@ func _apply_defaults() -> void:
 	letters_read = []
 	bestiary_read = []
 	will_read = false
+	will_ledger_seen = -1
 	drawer_hint_said = false
 	drawer_opened = false
 	geode_on_mantel = false
@@ -4518,6 +4525,7 @@ func _read_v2(parsed: Dictionary) -> void:
 	for b in parsed.get("bestiary_read", []):
 		bestiary_read.append(str(b))
 	will_read = bool(parsed.get("will_read", false))
+	will_ledger_seen = int(parsed.get("will_ledger_seen", -1))
 	drawer_hint_said = bool(parsed.get("drawer_hint_said", false))
 	drawer_opened = bool(parsed.get("drawer_opened", false))
 	geode_on_mantel = bool(parsed.get("geode_on_mantel", false))
@@ -4638,6 +4646,7 @@ func _save() -> void:
 	data["letters_read"] = letters_read
 	data["bestiary_read"] = bestiary_read
 	data["will_read"] = will_read
+	data["will_ledger_seen"] = will_ledger_seen
 	data["drawer_hint_said"] = drawer_hint_said
 	data["drawer_opened"] = drawer_opened
 	data["geode_on_mantel"] = geode_on_mantel
@@ -4744,6 +4753,7 @@ func debug_seed(owned: int, seen_only: int, buckets: int) -> void:
 
 
 func debug_pose(beat: String) -> void:
+	_dw_abort()
 	_arriving = false
 	_door_busy = false
 	_beat = beat
@@ -5087,6 +5097,10 @@ func stop_story() -> void:
 		_dialog.visible = false
 	elif _dialog:
 		_dialog.visible = false
+	## Whatever stops the story also stops a walk through the Designed with Friends door.
+	_dw_abort()
+	if _codesigner != null and _codesigner.visible:
+		_codesigner.close()
 	_close_top_overlay()
 	_arriving = false
 	_room_busy = false
@@ -6649,7 +6663,7 @@ func _tidy_blocking() -> void:
 		_overlay_name = ""
 	elif _overlay_name == "drawer" and (_drawer == null or not _drawer.visible):
 		_overlay_name = ""
-	elif _overlay_name == "codesigner" and (_codesigner == null or not _codesigner.visible):
+	elif _overlay_name == "codesigner" and not _dw_busy and (_codesigner == null or not _codesigner.visible):
 		_overlay_name = ""
 	elif _overlay_name == "designed_with" and (_card == null or not _card.visible) \
 			and (_codesigner == null or not _codesigner.visible):
@@ -6676,7 +6690,7 @@ func _busy() -> bool:
 	## so What's new and the Will strip stay forced off for the whole Journal / Will modal.
 	if _cabin_overlay_visible():
 		return true
-	return _pan_busy or _room_busy or _arriving or _bank_busy or _homecoming_bank_staging \
+	return _pan_busy or _room_busy or _arriving or _bank_busy or _homecoming_bank_staging or _dw_busy \
 		or _tithe_ceremony_busy or Time.get_ticks_msec() < _nav_beat_until_ms \
 		or (_dialog and _dialog.is_open()) or _overlay_name != "" \
 		or (_cutscene and _cutscene.is_playing()) or (_road_frame != null and _road_frame.is_open())
@@ -6905,6 +6919,82 @@ func _open_will() -> void:
 	_overlay_name = "will"
 	_sync_playtest_fab()
 	_will.open_will()
+	## Opening the Will is reading the news: the Front Room ledger stops glowing.
+	_ledger_mark_seen()
+
+
+## --- Cabin slice 2: the standing Will ledger in the Front Room (scripts/cabin/will_ledger.gd). ---
+
+## How long the ledger keeps glowing with nobody opening it, counted only while the
+## Front Room is on screen and nothing else is going on.
+const LEDGER_NEWS_S := 14.0
+var _ledger_news: bool = false
+var _ledger_news_left: float = 0.0
+
+
+## The Will at a glance, for the ledger's page. {} while the Will is switched off.
+func will_ledger_facts() -> Dictionary:
+	if _will == null or not _will.has_method("ledger_facts"):
+		return {}
+	var f: Dictionary = _will.ledger_facts()
+	if not f.is_empty():
+		## Points earned since the player last looked here (0 on the very first look).
+		f["gain"] = maxi(0, int(f.get("points", 0)) - will_ledger_seen) if will_ledger_seen >= 0 else 0
+	return f
+
+
+## The ledger asks this about twice a second (`dt` seconds since it last asked). True
+## while there is Will progress the player has not seen at the ledger yet: more points
+## than the last time they opened it or let its glow run out.
+func will_ledger_news(dt: float = 0.0) -> bool:
+	var f: Dictionary = will_ledger_facts()
+	if f.is_empty():
+		_ledger_news = false
+		return false
+	var points: int = int(f.get("points", 0))
+	## First look ever, or the save started over: nothing to compare with, so no news.
+	if will_ledger_seen < 0 or points < will_ledger_seen:
+		will_ledger_seen = points
+		_ledger_news = false
+		return false
+	if points > will_ledger_seen and not _ledger_news:
+		_ledger_news = true
+		_ledger_news_left = LEDGER_NEWS_S
+	if _ledger_news:
+		var watching: bool = visible and _int_root != null and _int_root.visible \
+			and _current_room == "main" and not _busy()
+		if watching:
+			_ledger_news_left -= dt
+			if _ledger_news_left <= 0.0:
+				_ledger_mark_seen()
+	return _ledger_news
+
+
+## The news has been read (the Will was opened) or has had its time.
+func _ledger_mark_seen() -> void:
+	var f: Dictionary = will_ledger_facts()
+	var was: bool = _ledger_news
+	_ledger_news = false
+	_ledger_news_left = 0.0
+	if f.is_empty():
+		return
+	var points: int = int(f.get("points", 0))
+	if points != will_ledger_seen or was:
+		will_ledger_seen = points
+		_save()
+	var main_room = _rooms.get("main")
+	if main_room != null and main_room.get("will_ledger") != null:
+		main_room.will_ledger.set_news(false)
+
+
+## True while the standing ledger is the Will's home on screen: the Front Room, with the
+## Will switched on. The corner scroll stays put away there (see main.gd `_will_cabin_sync`).
+func will_ledger_showing() -> bool:
+	if not visible or _int_root == null or not _int_root.visible or _current_room != "main":
+		return false
+	var main_room = _rooms.get("main")
+	return main_room != null and main_room.get("will_ledger") != null \
+		and (main_room.will_ledger as CanvasItem).visible
 
 
 func _on_nib() -> void:
@@ -7508,8 +7598,198 @@ func _open_designed_with() -> void:
 		_overlay_name = "designed_with"
 		_card.open_card("cabin.designed_with.title", DESIGNED_WITH.cabinet_text(catalog), "cabin.credits.close")
 		return
+	## Already walking in, or already inside: nothing more to do.
+	if _dw_busy or _codesigner.visible:
+		return
 	_overlay_name = "codesigner"
+	## Cabin slice 2: from the Workshop the player walks in through the doorway. From
+	## anywhere else (dev poses) there is no door on screen, so the hall just opens.
+	if visible and is_inside_tree() and _int_root != null and _int_root.visible and _current_room == "workshop":
+		_dw_walk_in()
+		return
 	_codesigner.open_room(catalog, art)
+
+
+## --- Cabin slice 2: Designed with Friends is a room off the Workshop. Going in, the
+## door opens, the view moves into the doorway and the warm dark of the door frame
+## passes over it, and the hall comes up on the far side. Coming back is the same walk
+## the other way. Reduce Motion: a short fade, no movement. ---
+
+const DW_ZOOM := 1.34
+const DW_IN_S := 0.44
+const DW_VEIL_S := 0.22
+const DW_OUT_S := 0.36
+const DW_RM_S := 0.12
+var _dw_busy: bool = false
+var _dw_token: int = 0
+var _dw_veil: ColorRect
+var _dw_tw: Tween
+
+
+## True while the walk in or out of Designed with Friends is playing.
+func _dw_walking() -> bool:
+	return _dw_busy
+
+
+func _dw_veil_node() -> ColorRect:
+	if _dw_veil == null or not is_instance_valid(_dw_veil):
+		_dw_veil = ColorRect.new()
+		_dw_veil.name = "DoorwayVeil"
+		## The inside of a door frame by candlelight, not black.
+		_dw_veil.color = Color("160d08")
+		_dw_veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		_dw_veil.z_index = 80
+		_dw_veil.visible = false
+		_dw_veil.modulate.a = 0.0
+		_dw_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_dw_veil)
+	return _dw_veil
+
+
+## The Workshop's Designed with Friends door, as a point on screen.
+func _dw_door_point() -> Vector2:
+	var hs: CabinHotspot = _door_spot("workshop", "CodesignerDoor")
+	var room = _rooms.get("workshop")
+	if hs == null or room == null:
+		return Vector2(ROOM_W, ROOM_H) * 0.5
+	return (room as Control).position + hs.origin_native * PX + hs.size * 0.5 + (_rooms_host.position as Vector2)
+
+
+func _dw_tween() -> Tween:
+	if _dw_tw != null and _dw_tw.is_valid():
+		_dw_tw.kill()
+	_dw_tw = create_tween()
+	_dw_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_dw_tw.set_parallel(true)
+	return _dw_tw
+
+
+## Stops a walk in mid-step and puts the view back as it was. Safe to call any time.
+func _dw_abort() -> void:
+	_dw_token += 1
+	if _dw_tw != null and _dw_tw.is_valid():
+		_dw_tw.kill()
+	_dw_tw = null
+	if _rooms_clip != null:
+		_rooms_clip.scale = Vector2.ONE
+	if _codesigner != null:
+		_codesigner.scale = Vector2.ONE
+		_codesigner.modulate.a = 1.0
+	if _dw_veil != null and is_instance_valid(_dw_veil):
+		_dw_veil.visible = false
+		_dw_veil.modulate.a = 0.0
+		_dw_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _dw_busy:
+		_dw_busy = false
+		if _overlay_name == "codesigner" and (_codesigner == null or not _codesigner.visible):
+			_overlay_name = ""
+
+
+func _dw_stale(token: int, session: int) -> bool:
+	return token != _dw_token or session != _cabin_session or not visible or not is_inside_tree()
+
+
+func _dw_walk_in() -> void:
+	_dw_abort()
+	var token: int = _dw_token
+	var session: int = _cabin_session
+	_dw_busy = true
+	var veil: ColorRect = _dw_veil_node()
+	veil.modulate.a = 0.0
+	veil.visible = true
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _cabin_rm():
+		_dw_tween().tween_property(veil, "modulate:a", 1.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_codesigner.open_room(catalog, art)
+		_overlay_name = "codesigner"
+		_dw_tween().tween_property(veil, "modulate:a", 0.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_dw_abort()
+		return
+	## The door swings open (its own creak and spill of light), then the steps through.
+	await _door_open_beat("workshop", "CodesignerDoor")
+	if _dw_stale(token, session):
+		return
+	KIT.cue(sfx, &"cabin.pan")
+	_rooms_clip.pivot_offset = _dw_door_point() - (_rooms_clip.position as Vector2)
+	var tw: Tween = _dw_tween()
+	tw.tween_property(_rooms_clip, "scale", Vector2.ONE * DW_ZOOM, DW_IN_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(veil, "modulate:a", 1.0, DW_VEIL_S).set_delay(DW_IN_S - DW_VEIL_S)
+	await _beat_wait(DW_IN_S)
+	if _dw_stale(token, session):
+		return
+	_rooms_clip.scale = Vector2.ONE
+	_codesigner.open_room(catalog, art)
+	_overlay_name = "codesigner"
+	## The hall arrives from its own doorway on the left wall.
+	if _codesigner.has_method("return_door_rect"):
+		_codesigner.pivot_offset = (_codesigner.return_door_rect() as Rect2).get_center()
+	_codesigner.scale = Vector2.ONE * 1.07
+	tw = _dw_tween()
+	tw.tween_property(_codesigner, "scale", Vector2.ONE, DW_OUT_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(veil, "modulate:a", 0.0, DW_OUT_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _beat_wait(DW_OUT_S)
+	if _dw_stale(token, session):
+		return
+	_dw_abort()
+
+
+## Leaving the hall: back out through its doorway into the Workshop.
+func _leave_designed_with() -> void:
+	if _codesigner == null or not _codesigner.visible or _dw_busy:
+		return
+	hide_hover_tag()
+	var to_workshop: bool = visible and is_inside_tree() and _int_root != null and _int_root.visible and _current_room == "workshop"
+	if not to_workshop:
+		_codesigner.close()
+		return
+	_dw_abort()
+	var token: int = _dw_token
+	var session: int = _cabin_session
+	_dw_busy = true
+	var veil: ColorRect = _dw_veil_node()
+	veil.modulate.a = 0.0
+	veil.visible = true
+	veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _cabin_rm():
+		_dw_tween().tween_property(veil, "modulate:a", 1.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_codesigner.close()
+		_dw_tween().tween_property(veil, "modulate:a", 0.0, DW_RM_S)
+		await _beat_wait(DW_RM_S)
+		if _dw_stale(token, session):
+			return
+		_dw_abort()
+		return
+	KIT.cue(sfx, &"cabin.pan")
+	if _codesigner.has_method("return_door_rect"):
+		_codesigner.pivot_offset = (_codesigner.return_door_rect() as Rect2).get_center()
+	var tw: Tween = _dw_tween()
+	tw.tween_property(_codesigner, "scale", Vector2.ONE * 1.07, DW_VEIL_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(veil, "modulate:a", 1.0, DW_VEIL_S)
+	await _beat_wait(DW_VEIL_S)
+	if _dw_stale(token, session):
+		return
+	_codesigner.scale = Vector2.ONE
+	_codesigner.close()
+	## Back in the Workshop, close to the door, which stands open and then shuts behind.
+	_rooms_clip.pivot_offset = _dw_door_point() - (_rooms_clip.position as Vector2)
+	_rooms_clip.scale = Vector2.ONE * DW_ZOOM
+	_door_open_beat("workshop", "CodesignerDoor")
+	tw = _dw_tween()
+	tw.tween_property(_rooms_clip, "scale", Vector2.ONE, DW_IN_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(veil, "modulate:a", 0.0, DW_OUT_S).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await _beat_wait(DW_IN_S)
+	if _dw_stale(token, session):
+		return
+	_dw_abort()
 
 
 ## Public for selftests / harness — enter the Co-Designer room from workshop.
@@ -7562,6 +7842,18 @@ func _on_trunk() -> void:
 
 
 func _close_top_overlay() -> bool:
+	## Cabin slice 2: Escape during the walk into Designed with Friends turns back; once
+	## inside, it walks out through the doorway like the door and the button do.
+	if _dw_busy:
+		_dw_abort()
+		if _codesigner != null and _codesigner.visible:
+			_codesigner.close()
+		_overlay_name = ""
+		return true
+	if _codesigner != null and _codesigner.visible and visible and _int_root != null and _int_root.visible \
+			and _current_room == "workshop" and is_inside_tree():
+		_leave_designed_with()
+		return true
 	for o in [_codesigner, _journal, _will, _drawer, _card, _radio]:
 		if o and o.visible:
 			if o.has_method("close"):

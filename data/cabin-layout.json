@@ -116,7 +116,7 @@
     "node": "Radio",
     "file": "props/radio.png",
     "origin": [
-     150,
+     307,
      124
     ],
     "size": [
@@ -124,7 +124,7 @@
      72
     ],
     "hotspot": [
-     142,
+     299,
      116,
      60,
      88
@@ -137,7 +137,7 @@
     "node": "RadioFirefly",
     "file": "props/radio_firefly_f0.png",
     "origin": [
-     166,
+     323,
      128
     ],
     "size": [
@@ -544,7 +544,7 @@
     "node": "Nib",
     "file": "nib/nib_idle_f0.png",
     "origin": [
-     386,
+     382,
      172
     ],
     "size": [
@@ -552,7 +552,7 @@
      32
     ],
     "hotspot": [
-     386,
+     382,
      172,
      24,
      32
