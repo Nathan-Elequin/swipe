@@ -252,10 +252,10 @@ const STOPS := [
 	{
 		"id": "biome_entry_splash",
 		"title": "Biome Entry Splash",
-		"look": "Six pure black monsters stand on Sprout's ground line, spread out at random, every one looking left at him. R: the next area, six other monsters, a new line-up. Space: next stop.",
+		"look": "An irregular horde of six pure black monsters faces Sprout: bosses loom large, minions are smaller, as on the wheel. R: next area. Space: next stop.",
 		"scene": "biome_splash",
 		"sets": [
-			{"biome": "b2", "monsters": ["dragon", "mouse", "skeleton", "shark", "ice_queen", "dire_wolf"]},
+			{"biome": "b2", "monsters": ["dragon", "mouse", "almighty_worm", "goblin", "vampire", "dire_wolf"]},
 			{"biome": "b1", "monsters": ["goblin", "poison_frog", "ogre", "scorpion", "zombie", "wraith"]},
 			{"biome": "b4", "monsters": ["bodyguard", "speed_demon", "eel", "needleback", "sandbag", "snitch"]},
 			{"biome": "b3", "monsters": ["lich", "barkeep", "spider_queen", "oligarch", "plague_doctor", "quicksand_crab"]},

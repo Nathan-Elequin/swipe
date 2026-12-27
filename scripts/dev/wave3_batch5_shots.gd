@@ -19,6 +19,11 @@ const AREAS := [
 	## Shadow Abyss cannot be started from the map: it is walked into from Cinder Forge's
 	## Rest Area, so this one takes the game's "push deeper" road.
 	{"n": "4", "index": 3, "file": "04_shadow_abyss", "push": true},
+	## Boss scenes: the sandboxed deal is set before entering, then the real path is walked.
+	{"n": "6", "index": 0, "file": "06_verdant_bosses", "monsters": ["dragon", "mouse", "almighty_worm", "goblin", "vampire", "fairy"]},
+	{"n": "7", "index": 1, "file": "07_crystal_bosses", "monsters": ["almighty_worm", "bookworm", "snowball", "vampire", "wizard", "wallflower"]},
+	{"n": "8", "index": 3, "file": "08_cinder_bosses", "monsters": ["vampire", "imp", "dragon", "skeleton", "admirer", "dire_wolf"]},
+	{"n": "9", "index": 3, "file": "09_shadow_bosses", "push": true, "monsters": ["dragon", "almighty_worm", "vampire", "lich", "slime_boss", "phoenix"]},
 ]
 var lib
 var main
@@ -96,6 +101,14 @@ func _run() -> void:
 func _area(area: Dictionary) -> void:
 	var index: int = int(area["index"])
 	main.home_cabin.visible = false
+	if area.has("monsters") and not bool(area.get("push", false)):
+		var bid: String = main._campaign_biome_id_for_start(index, false)
+		var deals: Dictionary = (main._campaign.state.get("next_run", {}) as Dictionary).get("deals", {})
+		if deals.has(bid):
+			_set_deal(deals[bid], area["monsters"])
+		else:
+			print("FAIL no deal for ", bid)
+			bad += 1
 	if main.campaign_map != null:
 		main.campaign_map.hide_map()
 	if not main._campaign_launch_allowed(index, false, false):
@@ -106,7 +119,7 @@ func _area(area: Dictionary) -> void:
 	main._on_campaign_start(index, false, false)
 	var splash: Node = null
 	if bool(area.get("push", false)):
-		var err: String = await _push_deeper()
+		var err: String = await _push_deeper(area.get("monsters", []))
 		if err != "":
 			print("FAIL %s: %s" % [str(area["file"]), err])
 			bad += 1
@@ -131,6 +144,13 @@ func _area(area: Dictionary) -> void:
 	var feet: Array = []
 	for i in splash.monster_count():
 		feet.append(splash.monster_visible_rect(i).end.y)
+	var sizes: Array = []
+	for i in splash.monster_count():
+		sizes.append(splash.monster_visible_rect(i))
+	print("  %s sprout %s monster rects %s" % [str(area["file"]), str(splash.sprout_visible_rect()), str(sizes)])
+	if area.has("monsters") and not _same_set(ids, area["monsters"]):
+		print("FAIL %s did not show the requested bosses" % str(area["file"]))
+		bad += 1
 	print("area %s: monsters %s art faces %s mirrored %s seed %d ground %.1f feet %s" % [
 		str(area["file"]), str(ids), str(faces), str(flips), int(splash.layout_seed()), ground, str(feet)])
 	if ids.size() != 6:
@@ -157,6 +177,10 @@ func _area(area: Dictionary) -> void:
 	print("  %s on the wheel after the splash: %s  (the same six: %s)" % [str(area["file"]), str(dealt), str(same)])
 	if not same:
 		bad += 1
+	if str(area["n"]) == "6":
+		Engine.time_scale = 1.0
+		await wait(120)
+		await shot("10_wheel_reference")
 	## Back out of the outing so the next area can be started from the map.
 	main._campaign_abort()
 	main._campaign_on = false
@@ -166,6 +190,16 @@ func _area(area: Dictionary) -> void:
 	main.set("_splash_busy", false)
 	main.set("_delve_busy", false)
 	await wait(20)
+
+
+func _set_deal(deal: Dictionary, wanted: Array) -> void:
+	var ids: Array = wanted.duplicate()
+	for id in deal.get("ids", []):
+		if not ids.has(str(id)) and ids.size() < (deal.get("ids", []) as Array).size():
+			ids.append(id)
+	deal["ids"] = ids
+	if deal.has("swaps"):
+		deal["swaps"] = {}
 
 
 func _dealt_ids() -> Array:
@@ -186,7 +220,7 @@ func _same_set(a: Array, b: Array) -> bool:
 
 ## Click through the area just started, stand in its Rest Area with the dungeon cleared,
 ## and walk on through the portal: the game puts the next area's splash up by itself.
-func _push_deeper() -> String:
+func _push_deeper(wanted: Array = []) -> String:
 	var first: Node = null
 	for i in 600:
 		await process_frame
@@ -229,6 +263,8 @@ func _push_deeper() -> String:
 			break
 	var ahead: Dictionary = SHELL.ahead_ready(main._campaign.state)
 	print("  dealt ahead in the Rest Area for %s: %s" % [str(ahead.get("biome", "?")), str((ahead.get("ids", []) as Array).slice(0, 6))])
+	if not wanted.is_empty() and not ahead.is_empty():
+		_set_deal(ahead, wanted)
 	Engine.time_scale = 1.0
 	## The portal (not awaited: it runs on while the splash is read).
 	main._delve_continue()

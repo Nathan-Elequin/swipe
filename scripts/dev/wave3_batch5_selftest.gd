@@ -206,7 +206,7 @@ func _run() -> void:
 						right = maxf(right, spr.position.x + lx1 * spr.scale.x)
 						top = minf(top, spr.position.y + (float(y) - size.y * 0.5) * spr.scale.y)
 						low = maxf(low, spr.position.y + (float(y) + 1.0 - size.y * 0.5) * spr.scale.y)
-			if ok("%s: its lowest visible pixel is on Sprout's ground" % id, absf(low - ground) <= 0.51, "feet %.2f ground %.2f" % [low, ground]):
+			if ok("%s: its lowest visible pixel is on the ground near Sprout" % id, low >= ground - SPLASH.HORDE_DEPTH_BACK - 0.51 and low <= ground + SPLASH.HORDE_DEPTH_FRONT + 0.51, "feet %.2f ground %.2f" % [low, ground]):
 				grounded += 1
 			var seen: Rect2 = s.monster_visible_rect(i)
 			ok("%s: the splash's own measure agrees with the pixels" % id,
@@ -215,7 +215,18 @@ func _run() -> void:
 			ok("%s: on screen" % id, left >= sprout.end.x + 20.0 and right <= 1680.0 - 20.0 and top >= 48.0 + 200.0, "x %.0f..%.0f top %.0f" % [left, right, top])
 			ok("%s: clear of Sprout" % id, not seen.intersects(sprout.grow(8.0)))
 			ok("%s: big enough to read, small enough to share the row" % id,
-				seen.size.x <= SPLASH.MONSTER_MAX_W + 0.5 and seen.size.y <= SPLASH.MONSTER_MAX_H + 0.5 and maxf(seen.size.x, seen.size.y) >= 96.0, str(seen.size))
+				seen.size.x <= 480.0 and seen.size.y <= 480.0 and maxf(seen.size.x, seen.size.y) >= 96.0, str(seen.size))
+			ok("%s: keeps its proportions" % id, absf(spr.scale.x - spr.scale.y) < 0.001)
+			var ratio: Vector2 = SPLASH.wheel_ratio(id, art)
+			ok("%s: has a measured size on the wheel" % id, ratio.x > 0.0 and ratio.y > 0.0, str(ratio))
+			var widths: Array = []
+			for other in s._monster_sprites:
+				widths.append((other.get_meta("visible_rel") as Rect2).size.x * float(other.get_meta("fit_scale")))
+			var plan: Dictionary = SPLASH.layout_lefts(widths, sprout.end.x + SPLASH.SPROUT_GAP, SPLASH.MONSTER_BAND_X1, s.layout_seed())
+			var fit: float = float(plan["shrink"])
+			var want_area: float = ratio.x * ratio.y * sprout.size.y * sprout.size.y * pow(SPLASH.splash_emphasis(id) * fit, 2.0)
+			ok("%s: sized from its visible size on the wheel" % id, absf(seen.size.x * seen.size.y - want_area) <= maxf(2.0, want_area * 0.01),
+				"%s wheel ratio %s fit %.3f" % [str(seen.size), str(ratio), fit])
 			ok("%s: not a plain black box" % id, not SPLASH.is_plain_box(spr.sprite_frames.get_frame_texture("idle", 0)))
 		_no_overlap(s, str(six))
 		layouts += 1
@@ -298,6 +309,34 @@ func _run() -> void:
 	s10.queue_free()
 	await process_frame
 
+	## --- Bosses loom over Sprout and over small minions; the horde overlaps slightly ---
+	for boss in ["dragon", "almighty_worm", "vampire"]:
+		var sb = _make(BIOMES[0], [boss, "mouse", "goblin", "fairy", "wizard", "bookworm"], {"layout_seed": 11})
+		var br: Rect2 = sb.monster_visible_rect(0)
+		var hr: Rect2 = sb.sprout_visible_rect()
+		ok("%s is much wider than Sprout" % boss, br.size.x > hr.size.x * 1.8, "%s vs %s" % [str(br.size), str(hr.size)])
+		ok("Sprout is smaller than before", hr.size.y < 220.0 and hr.size.y > 150.0, str(hr.size))
+		for j in range(1, 6):
+			var mr: Rect2 = sb.monster_visible_rect(j)
+			ok("%s is larger than %s" % [boss, str(sb.splash_monster_ids()[j])], br.size.x * br.size.y > mr.size.x * mr.size.y * 1.5)
+		sb.queue_free()
+	var overlaps := 0
+	var sh = _make(BIOMES[0], ["dragon", "almighty_worm", "vampire", "lich", "slime_boss", "phoenix"], {"layout_seed": 5})
+	for sd in 20:
+		sh.reshuffle(sd)
+		_no_overlap(sh, "six bosses seed %d" % sd)
+		ok("six bosses seed %d: on the ground" % sd, _all_grounded(sh))
+		for i in 6:
+			var r: Rect2 = sh.monster_visible_rect(i)
+			ok("six bosses seed %d: monster %d on screen and clear of Sprout" % [sd, i],
+				r.position.x >= sh.sprout_visible_rect().end.x + 20.0 and r.end.x <= 1660.0 and r.position.y >= 248.0, str(r))
+			for j in range(i + 1, 6):
+				if r.intersects(sh.monster_visible_rect(j)):
+					overlaps += 1
+	ok("the horde overlaps slightly", overlaps > 0, str(overlaps))
+	sh.queue_free()
+	await process_frame
+
 	## --- 5. Words a player can read on the splash ---
 	var banned := RegEx.new()
 	banned.compile("(?i)\\b(tier|tiers|atk)\\b")
@@ -330,7 +369,8 @@ func _run() -> void:
 func _all_grounded(s) -> bool:
 	var ground: float = s.ground_y()
 	for i in s.monster_count():
-		if absf(s.monster_visible_rect(i).end.y - ground) > 0.51:
+		var feet: float = s.monster_visible_rect(i).end.y
+		if feet < ground - SPLASH.HORDE_DEPTH_BACK - 0.51 or feet > ground + SPLASH.HORDE_DEPTH_FRONT + 0.51:
 			return false
 	return s.monster_count() > 0
 
@@ -341,7 +381,8 @@ func _no_overlap(s, label: String) -> void:
 			var a: Rect2 = s.monster_visible_rect(i)
 			var b: Rect2 = s.monster_visible_rect(j)
 			var gap: float = maxf(a.position.x, b.position.x) - minf(a.end.x, b.end.x)
-			ok("%s: monsters %d and %d do not overlap" % [label, i, j], gap >= SPLASH.MONSTER_MIN_GAP - 0.51, "gap %.1f" % gap)
+			var limit: float = minf(a.size.x, b.size.x) * SPLASH.HORDE_MAX_OVERLAP
+			ok("%s: monsters %d and %d overlap only slightly" % [label, i, j], gap >= -limit - 0.51, "gap %.1f limit %.1f" % [gap, limit])
 
 
 func _real_game() -> String:
@@ -377,4 +418,52 @@ func _real_game() -> String:
 		out.append("%s:%s" % [bid, ",".join(PackedStringArray(s.splash_monster_ids()))])
 		s.queue_free()
 		await process_frame
+	## Compare every monster's measurement with what the live wheel holds and draws.
+	var wv = main.wheel_view
+	if ok("the live wheel exists", wv != null):
+		var hero_h := 0.0
+		var hero_rect: Rect2 = wv.hub_sprout_rect_local()
+		for t in wv._hero_frames.get("idle", []):
+			var ht := t as Texture2D
+			hero_h = maxf(hero_h, float(_alpha_bounds(ht).size.y) * hero_rect.size.y / ht.get_size().y)
+		ok("the live wheel's Sprout can be measured", hero_h > 0.0)
+		var cat: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
+		var measured := 0
+		for m in cat["monsters"]:
+			var id := str(m["id"])
+			var frames: Array = wv.tex_wheel_frames.get(id, [])
+			if frames.is_empty():
+				ok("%s without wheel art is the known placeholder" % id, id == "three_seeker")
+				continue
+			var first := frames[0] as Texture2D
+			var dest: Vector2 = first.get_size() * float(wv.get_script().get_script_constant_map()["WHEEL_SPRITE_SCALE"])
+			var w := 0.0
+			var h := 0.0
+			for t in frames:
+				var tex := t as Texture2D
+				var px: Rect2i = _alpha_bounds(tex)
+				w = maxf(w, float(px.size.x) * dest.x / tex.get_size().x)
+				h = maxf(h, float(px.size.y) * dest.y / tex.get_size().y)
+			var ratio: Vector2 = SPLASH.wheel_ratio(id, art)
+			var live := Vector2(w, h) / maxf(hero_h, 0.001)
+			ok("%s: measurement matches the live wheel" % id, ratio.distance_to(live) < 0.002, "%s vs %s" % [str(ratio), str(live)])
+			measured += 1
+			print("WHEEL_SIZE %s rank=%d wheel=%.1fx%.1f sprout_h=%.1f ratio=%.3f,%.3f emphasis=%.2f" % [id, int(m.get("tier", 1)), w, h, hero_h, live.x, live.y, SPLASH.splash_emphasis(id)])
+		out.append("wheel_measured:%d" % measured)
 	return " ".join(PackedStringArray(out))
+
+
+func _alpha_bounds(tex: Texture2D) -> Rect2i:
+	var img: Image = _img(tex)
+	var x0 := img.get_width()
+	var y0 := img.get_height()
+	var x1 := -1
+	var y1 := -1
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).a >= 0.1:
+				x0 = mini(x0, x)
+				y0 = mini(y0, y)
+				x1 = maxi(x1, x)
+				y1 = maxi(y1, y)
+	return Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)

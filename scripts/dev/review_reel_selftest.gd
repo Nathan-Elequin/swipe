@@ -527,7 +527,7 @@ func _splash_check(set_i: int) -> String:
 	var ground: float = splash.ground_y()
 	for i in splash.monster_count():
 		var r: Rect2 = splash.monster_visible_rect(i)
-		if absf(r.end.y - ground) > 0.51:
+		if r.end.y < ground - 26.51 or r.end.y > ground + 30.51:
 			return "monster %d does not stand on Sprout's ground" % i
 		if r.position.x < splash.sprout_visible_rect().end.x or r.end.x > 1680.0:
 			return "monster %d is off screen or behind Sprout" % i
