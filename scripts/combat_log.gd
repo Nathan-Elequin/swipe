@@ -864,6 +864,7 @@ func _leaf_row(kind: String, msg: String, highlight: Dictionary) -> HBoxContaine
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_meta("kw_body", body)
 	row.mouse_entered.connect(_on_row_kw.bind(body))
+	row.mouse_exited.connect(_on_row_out.bind(body))
 	row.add_child(body)
 	return row
 
@@ -906,6 +907,10 @@ func _paint(raw: String) -> String:
 	## Already painted (color chip and/or keyword icon). Calling again must be a no-op.
 	if t == "" or t.find("[color") >= 0 or t.find("[img") >= 0 or t.find("[url=kw:") >= 0:
 		return t
+	## An item's or monster's name is a name: "Cursed Scroll" is not a curse, so no word
+	## inside a name is painted as a keyword. Real curses and keywords still are.
+	var name_guard: Dictionary = UX.guard_card_names(t)
+	t = str(name_guard["text"])
 	t = _color_word(t, "Attack", "#E06C75")
 	t = _color_word(t, "HP", "#E8A0A0")
 	t = _color_word(t, "Block", "#6BB3D9")
@@ -926,7 +931,7 @@ func _paint(raw: String) -> String:
 				continue
 		out += ch
 		i += 1
-	return _link_kws(out)
+	return UX.unguard_card_names(_link_kws(out), name_guard["names"])
 
 
 func _link_kws(t: String) -> String:
@@ -1001,9 +1006,22 @@ func _on_hint(_ctrl: Control, hint: String, highlight: Dictionary) -> void:
 		_kw_stack.show_for_bbcode(hint, _ctrl if _ctrl else self, "log")
 
 
+## Wave 3 (Nathan, 2026-12-26): keyword cards a long hover on a log line opened are gone
+## within a second of the pointer leaving that line. A short fade, never a linger.
+const KW_FADE_OUT := 0.2
+
+
+func _on_row_out(body: RichTextLabel) -> void:
+	if _kw_stack == null or not is_instance_valid(_kw_stack) or not _kw_stack.has_method("hide_stack"):
+		return
+	if _kw_stack.get("_anchor") != body and _kw_stack.get("_pending_anchor") != body:
+		return
+	_kw_stack.hide_stack(KW_FADE_OUT)
+
+
 func _hide_kw() -> void:
 	if _kw_stack != null and _kw_stack.has_method("hide_stack"):
-		_kw_stack.hide_stack()
+		_kw_stack.hide_stack(KW_FADE_OUT)
 
 
 func _process(_delta: float) -> void:

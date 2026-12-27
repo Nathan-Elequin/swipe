@@ -173,7 +173,6 @@ const HOOK_FX := preload("res://scripts/hook_fx.gd")
 const STRAIGHT_SHOT_LINK := preload("res://scripts/fx/straight_shot_link.gd")
 const HOVER_TELEGRAPH := preload("res://scripts/fx/hover_telegraph.gd")
 const NEXT_SPIN := preload("res://scripts/next_spin.gd")
-const NEXT_SPIN_STRIP := preload("res://scripts/ui/next_spin_strip.gd")
 const ABILITY_LINK := preload("res://scripts/fx/ability_link.gd")
 const PLAYTEST_FLAG := preload("res://scripts/playtest_flag.gd")
 const PLAYTEST_HUB := preload("res://scripts/playtest_hub.gd")
@@ -12354,17 +12353,12 @@ func _sync_next_spin() -> void:
 	live = live and ((phase == "ready" and _await_first_spin) or (phase == "fighting" and not _spin_inflight))
 	live = live and not (_clear_resolving or _dungeon_clear_pending) and not (overlay != null and overlay.visible)
 	var facts: Dictionary = _next_spin_facts() if live else {}
-	var line: String = NEXT_SPIN.line(facts, _next_spin_name) if live else ""
 	var lethal: bool = bool(facts.get("lethal", false))
-	if next_spin_strip == null and line != "":
-		next_spin_strip = NEXT_SPIN_STRIP.new()
-		next_spin_strip.name = "NextSpinStrip"
-		play_field.add_child(next_spin_strip)
-	if next_spin_strip != null:
-		var left_edge: float = play_field.global_position.x + 8.0
-		if trophy != null and trophy.visible:
-			left_edge = trophy.global_position.x + trophy.size.x + 8.0
-		next_spin_strip.show_line(line, lethal, wheel_view.get_global_rect() if wheel_view != null else Rect2(), left_edge)
+	## Wave 3: the "Next Spin" strip beside the wheel is gone (Nathan, 2026-12-26). Nothing
+	## is drawn there any more; only the hold under a waiting wheel is left.
+	if next_spin_strip != null and is_instance_valid(next_spin_strip):
+		next_spin_strip.queue_free()
+	next_spin_strip = null
 	## The warning under the wheel is only for a wheel that is standing still, waiting.
 	var warn: bool = lethal and phase == "ready" and _await_first_spin
 	if warn != _next_spin_warned:
@@ -46039,6 +46033,10 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 	var lay: Vector2 = sz
 	var tip_k: float = _hover_text_scale()
 	sz = lay * tip_k
+	## Wave 3: the card this pop-up explains. Set before the docked seat below returns,
+	## so the keyword cards beside a docked pop-up stay off the card too.
+	if fly_tip.has_method("set_own_card"):
+		fly_tip.set_own_card(near if near != null and is_instance_valid(near) else null)
 	if _callout_slot_wanted(near):
 		_place_fly_in_slot(lay, tip_k)
 		return
@@ -46064,6 +46062,15 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 	else:
 		var mouse: Vector2 = KEY_POINTER.global(self)
 		anchor = Rect2(mouse, Vector2(12, 12))
+	## Wave 3: what this pop-up explains. Neither it nor its keyword cards may cover that.
+	var has_owner: bool = (near != null and is_instance_valid(near)) or at.x < 100000.0
+	if fly_tip.has_method("set_own_card"):
+		if near != null and is_instance_valid(near):
+			fly_tip.set_own_card(near)
+		elif has_owner:
+			fly_tip.set_own_card(anchor)
+		else:
+			fly_tip.set_own_card(null)
 	var gap := 12.0
 	var right := Vector2(anchor.end.x + gap, anchor.position.y - 8.0)
 	var left := Vector2(anchor.position.x - sz.x - gap, anchor.position.y - 8.0)
@@ -46212,6 +46219,10 @@ func _place_fly(near: Control = null, at: Vector2 = Vector2.INF) -> void:
 	var safe_box: Rect2 = preload("res://scripts/ui/tooltip_clamp.gd").bounds(vp_sz)
 	pos.x = clampf(pos.x, safe_box.position.x, maxf(safe_box.position.x, safe_box.end.x - sz.x))
 	pos.y = clampf(pos.y, safe_box.position.y, maxf(safe_box.position.y, safe_box.end.y - sz.y))
+	## Wave 3, the last word: a pop-up never covers the card it explains, whatever the
+	## fallbacks above settled for. Covering another card or the wheel to manage it is fine.
+	if has_owner:
+		pos = preload("res://scripts/ui/tooltip_clamp.gd").keep_off(vp_sz, pos, sz, [anchor], gap, preload("res://scripts/ui/tooltip_clamp.gd").SAFE)
 	fly_tip.scale = Vector2(tip_k, tip_k)
 	fly_tip.global_position = pos
 	fly_tip.size = lay
@@ -47653,6 +47664,10 @@ func _set_cue(_t: String) -> void:
 	cue_label.visible = false
 
 
+## How far the two picks may be drawn larger than their own size to fill their lane.
+const PICK2_MAX_SCALE := 1.6
+
+
 func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side: float) -> Dictionary:
 	## Option A — floating side-by-side relic slabs. Never move or resize the wheel.
 	## Dec 24 audit: never cover the Combat Log / top-left Log+? buttons. Prefer the
@@ -47732,19 +47747,18 @@ func _place_delve_draft(sz: Vector2, wheel_y: float, wheel_x: float, wheel_side:
 	var draft_y: float = wheel_y
 	var sc: float = 1.0
 	var placed := false
-	if right_w + 0.5 >= w * 0.55 and below_deck_h + 0.5 >= h * 0.55:
-		## Float under / beside the deck badge, clear of the wheel and hotbar.
-		sc = 1.0
-		if w > right_w:
-			sc = minf(sc, clampf(right_w / w, 0.55, 1.0))
-		if h > below_deck_h:
-			sc = minf(sc, clampf(below_deck_h / h, 0.55, 1.0))
+	## Wave 3 (Nathan, 2026-12-26): the two picks fill the lane between the wheel's right
+	## edge and the screen's right edge, under the Dungeon Deck and above the hand. The
+	## lane starts at the wheel, not past the deck: the picks sit below the deck, so the
+	## deck's width is free room. Grown as far as the lane allows, never over the wheel.
+	var lane_x: float = wheel_x + wheel_side + clear
+	var lane_w: float = maxf(0.0, right_limit - lane_x)
+	if lane_w + 0.5 >= w * 0.55 and below_deck_h + 0.5 >= h * 0.55:
+		sc = clampf(minf(lane_w / maxf(1.0, w), below_deck_h / maxf(1.0, h)), 0.55, PICK2_MAX_SCALE)
 		var shown_w2: float = w * sc
 		var shown_h2: float = h * sc
-		draft_x = right_x + maxf(0.0, (right_w - shown_w2) * 0.5)
-		draft_y = below_deck_y
-		if draft_y + shown_h2 > hot_top:
-			draft_y = maxf(below_deck_y, hot_top - shown_h2)
+		draft_x = lane_x + maxf(0.0, (lane_w - shown_w2) * 0.5)
+		draft_y = below_deck_y + maxf(0.0, (below_deck_h - shown_h2) * 0.5)
 		placed = true
 	elif center_w + 0.5 >= w * 0.55 and (hot_top - wheel_y) + 0.5 >= h * 0.55:
 		## Float in the clear lane between log and wheel (not over the log).
@@ -50650,13 +50664,17 @@ func _hotbar_card_under_pointer() -> Control:
 
 
 func _on_item_unhovered() -> void:
-	if _inspect_pointer_over_keywords():
-		## Still on the plate / defs / wheel, or on the card that is hovered now: keep it.
-		## On a different item card that has not said hello yet, clean up as normal; its
-		## own hover fills the plate again a moment later.
-		var under: Control = _hotbar_card_under_pointer()
-		if under == null or under == _fly_card:
-			return
+	## Still on the card that is hovered now: keep it. On a different item card that has
+	## not said hello yet, clean up as normal; its own hover fills the plate a moment later.
+	var under: Control = _hotbar_card_under_pointer()
+	if under != null and under == _fly_card:
+		return
+	## Wave 3 (Nathan, 2026-12-26): with the mouse, leaving the card takes its pop-ups away
+	## at once, even when the pointer is now on the pop-up, a keyword card or the wheel.
+	## Reading by keyboard (Tab, or a number on a pick) keeps the old rule: those count
+	## as still being on the card.
+	if under == null and KEY_POINTER.active() and _inspect_pointer_over_keywords():
+		return
 	_hide_draft_keywords()
 	_set_gaze_use_warn(-1)
 	_set_decay_partner_warn(-1)
@@ -51444,15 +51462,13 @@ func _present_item_plate(it: Dictionary, card: Control) -> void:
 			var ids: Array = fly_tip._collect_plate_kw_ids() if fly_tip.has_method("_collect_plate_kw_ids") else []
 			var tips_on: bool = fly_tip.get("keyword_tips_enabled") != false
 			fly_tip.hide_plate()
-			_show_draft_keywords(ids if tips_on else [], draft_host)
+			_show_draft_keywords(ids if tips_on else [], draft_host, card)
 		else:
 			_hide_draft_keywords()
 	_place_fly(card)
 
 
 var _draft_kw_stack: Control = null
-var _draft_kw_anchor: Control = null
-const DRAFT_KW_W := 300.0
 
 
 ## The loot-pick or soup-pick panel a card sits in, or null for any other card.
@@ -51465,7 +51481,7 @@ func _draft_panel_of(card: Control) -> Control:
 	return null
 
 
-func _show_draft_keywords(ids: Array, host: Control) -> void:
+func _show_draft_keywords(ids: Array, host: Control, card: Control = null) -> void:
 	if ids.is_empty():
 		_hide_draft_keywords()
 		return
@@ -51475,25 +51491,10 @@ func _show_draft_keywords(ids: Array, host: Control) -> void:
 		add_child(_draft_kw_stack)
 		_draft_kw_stack.setup()
 	var delay: float = float(fly_tip.get("keyword_tips_delay")) if fly_tip != null and fly_tip.get("keyword_tips_delay") != null else 0.8
-	## Hug the panel's right edge. When the panel already touches the screen's right side
-	## there is no room there, so the defs hang from its bottom-right corner instead of
-	## sliding back over the second card.
-	var r: Rect2 = host.get_global_rect()
-	var vp: Vector2 = get_viewport_rect().size
-	var anchor: Control = host
-	if r.end.x + DRAFT_KW_W + 12.0 > vp.x:
-		if _draft_kw_anchor == null or not is_instance_valid(_draft_kw_anchor):
-			_draft_kw_anchor = Control.new()
-			_draft_kw_anchor.name = "DraftKeywordAnchor"
-			_draft_kw_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_draft_kw_anchor.top_level = true
-			add_child(_draft_kw_anchor)
-		_draft_kw_anchor.size = Vector2(1, 1)
-		_draft_kw_anchor.global_position = Vector2(r.end.x - DRAFT_KW_W - 1.0, r.end.y + 8.0)
-		_draft_kw_anchor.visible = true
-		## The teach ring still looks for the keyword word inside the pick panel.
-		_draft_kw_anchor.set_meta("kw_word_host", host)
-		anchor = _draft_kw_anchor
+	## Wave 3 (Nathan, 2026-12-26): the keyword cards hang beside the card being read and
+	## never cover it, by mouse or by key. They may cover the other pick or the wheel.
+	var anchor: Control = card if card != null and is_instance_valid(card) else host
+	_draft_kw_stack.set_own([anchor])
 	_draft_kw_stack.show_ids(ids, anchor, "item", delay)
 	## The pick closes (or the soup moves on): take the defs with it.
 	var on_vis: Callable = _on_draft_host_visibility.bind(host)
@@ -53623,13 +53624,18 @@ func _reconcile_hover_inspect() -> void:
 	if _tut_hold_item_plate():
 		return
 	var mouse: Vector2 = KEY_POINTER.global(self)
-	## Keyword capsules / plate itself still count as "over" the inspect.
-	if _fly_tip_rect().grow(4.0).has_point(mouse):
-		return
-	if fly_tip.has_method("get") and fly_tip.get("_kw_stack") != null:
-		var stack: Control = fly_tip.get("_kw_stack") as Control
-		if stack != null and stack.visible and stack.get_global_rect().grow(4.0).has_point(mouse):
+	## Wave 3: a pop-up opened by resting the mouse on a card or a wheel seat goes the
+	## moment the mouse leaves that card or seat. Being on the pop-up itself no longer
+	## keeps it. Reading by keyboard, and the plate with no owner, keep the old rule.
+	var owned: bool = (_fly_card != null and is_instance_valid(_fly_card)) or _deck_hovering or (str(fly_tip.edit_kind) == "monster" and _hover_slice >= 0)
+	if KEY_POINTER.active() or not owned:
+		## Keyword capsules / plate itself still count as "over" the inspect.
+		if _fly_tip_rect().grow(4.0).has_point(mouse):
 			return
+		if fly_tip.has_method("get") and fly_tip.get("_kw_stack") != null:
+			var stack: Control = fly_tip.get("_kw_stack") as Control
+			if stack != null and stack.visible and stack.get_global_rect().grow(4.0).has_point(mouse):
+				return
 	if _fly_card != null and is_instance_valid(_fly_card):
 		if not _fly_card.get_global_rect().has_point(mouse):
 			_on_item_unhovered()
