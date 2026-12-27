@@ -6124,7 +6124,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Attack = last Block gained this fight",
+			"explainer": "Attack = last Block gained this dungeon",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -6164,7 +6164,7 @@
 			"pool": 1,
 			"priority": 3,
 			"rarity": "starter",
-			"reminder": "Attack = last Block this fight",
+			"reminder": "Attack = last Block this dungeon",
 			"review": "finished",
 			"review_note": "",
 			"status": "live",
