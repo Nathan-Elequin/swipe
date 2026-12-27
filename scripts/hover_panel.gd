@@ -826,7 +826,8 @@ func _fill_rest_mount_monster(title: String, body: String, portrait: Texture2D, 
 		flat.set_border_width_all(2)
 		flat.set_corner_radius_all(8)
 		add_theme_stylebox_override("panel", flat)
-	const REST_W := 300.0
+	## Wide enough for the longest Boss name beside its picture, HP and Attack.
+	const REST_W := 348.0
 	custom_minimum_size = Vector2(220, 0)
 	var ink := Color("f0e6d8")
 	var ink_out := Color("1c120c")
@@ -847,7 +848,10 @@ func _fill_rest_mount_monster(title: String, body: String, portrait: Texture2D, 
 	col.add_child(head)
 
 	if portrait != null:
-		head.add_child(_crisp_monster_portrait(portrait))
+		## The picture keeps its own width: the spare room belongs to the name.
+		var pic: Control = _crisp_monster_portrait(portrait)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		head.add_child(pic)
 
 	var mid := VBoxContainer.new()
 	mid.name = "RestMountMid"
@@ -866,6 +870,10 @@ func _fill_rest_mount_monster(title: String, body: String, portrait: Texture2D, 
 	name_lab.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_lab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## The whole name, never "Drago": the label asks for the width its words need.
+	var name_font: Font = GAME_FONTS.card_title()
+	if name_font != null and title != "":
+		name_lab.custom_minimum_size.x = minf(176.0, ceilf(name_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x) + 8.0)
 	mid.add_child(name_lab)
 
 	var rank_s: String = str(look.get("rank", "")).strip_edges()

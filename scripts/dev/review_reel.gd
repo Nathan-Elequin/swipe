@@ -105,6 +105,11 @@ var _cycle_i: int = 0
 ## Sprout stands on its rail.
 var _rest_stop: Dictionary = {}
 var _rail_here: int = 0
+## Rest stop with a wall to show (Bosses beaten and waiting, a score): the rows of who
+## waits below, which state of its tour R shows next, and whether the reel opened an outing.
+var _rest_waiting: Array = []
+var _rest_tour: int = 0
+var _rest_outing: bool = false
 var _scene_path: String = MAIN_SCENE
 ## How many px the game screen is held off the bottom edge right now (0 = untouched), the
 ## game it was done to, and that game's own bottom offset to give back.
@@ -584,6 +589,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_hover_spot(str(step.get("id", "")))
 		"reveal_click":
 			return await _do_reveal_click(int(step.get("n", 1)), fx)
+		"rest_tour":
+			return await _do_rest_tour(stop, fx)
 		_:
 			return "unknown step '%s'" % str(step.get("do", ""))
 	return ""
@@ -720,7 +727,13 @@ func _scene_rest(stop: Dictionary) -> String:
 	rx.modulate.a = 1.0
 	_rest_stop = stop
 	_rail_here = here
+	_rest_tour = 0
+	var wall_err: String = _stage_rest_wall(stop)
+	if wall_err != "":
+		return wall_err
 	_apply_rest_mode()
+	if _rest_outing:
+		main._refresh()
 	await _frames(4)
 	if not rx.visible:
 		return "the rest room did not open"
@@ -759,6 +772,107 @@ func _keep_rest_rail() -> void:
 	var rail = rx.get("_chain")
 	if rail != null and rail.stops.is_empty():
 		_apply_rest_mode()
+	## Same for who waits below: without a story run the game clears that list.
+	if not _rest_waiting.is_empty() and rx.soup != null:
+		var areas: Array = _rest_stop.get("areas", [])
+		var nxt: int = clampi(int(_rest_stop.get("here", 0)) + 1, 0, maxi(0, areas.size() - 1))
+		rx.soup.show_bosses(str(areas[nxt]) if not areas.is_empty() else "", _rest_waiting, 0)
+		## The redraw built the panels anew: rest the mouse on the Boss again.
+		if _rest_tour == 1 and not replay_busy and main.fly_tip != null and not main.fly_tip.visible:
+			var list = rx.soup.get("_bosses")
+			var panel: Control = list.find_child("BossRow_" + str(_rest_stop.get("hover", "")), true, false) as Control if list != null else null
+			if panel != null:
+				_point_mouse(panel.get_global_rect().get_center())
+
+
+## A rest stop may name Bosses beaten on this outing ("beaten"), Bosses waiting in the next
+## dungeon ("waiting") and a Dungeon Delve Score ("score"). The beaten ones and the score go
+## through an outing held in memory, so the game itself hangs the trophies and shows the score.
+func _stage_rest_wall(stop: Dictionary) -> String:
+	_rest_waiting = []
+	for id in stop.get("waiting", []):
+		var row: Dictionary = main._monster_brief(str(id))
+		if row.is_empty():
+			return "monster '%s' is not in the catalog" % str(id)
+		_rest_waiting.append(row)
+	var beaten: Array = stop.get("beaten", [])
+	for id in beaten:
+		if not main.monsters_by_id.has(str(id)):
+			return "monster '%s' is not in the catalog" % str(id)
+	if beaten.is_empty() and not stop.has("score"):
+		return ""
+	_rest_outing = true
+	_put("_outing", {"open": true, "bosses": [], "defeated_boss_ids": beaten.duplicate(),
+		"moment": "", "delve_score": int(stop.get("score", 0))})
+	_put("_soup_done", false)
+	_put("_soup_cooking", false)
+	return ""
+
+
+## The Rest Area, one state per R: the room at rest, the mouse on a waiting Boss, then the
+## soup bursting and its sparks rolling the Dungeon Delve Score up. The caption follows.
+func _do_rest_tour(stop: Dictionary, fx: int) -> String:
+	var rx = main.rope_exit
+	if rx == null or not rx.visible or rx.soup == null:
+		return "the rest room is not open"
+	var looks: Array = stop.get("tour_looks", [])
+	_rest_tour = (_rest_tour + 1) % 3
+	if _look != null and _rest_tour < looks.size():
+		_look.text = str(looks[_rest_tour])
+		_fit_bar()
+	var list = rx.soup.get("_bosses")
+	match _rest_tour:
+		0:
+			_point_mouse(REST_WALL)
+			await _frames(3)
+		1:
+			var id := str(stop.get("hover", ""))
+			var panel: Control = list.find_child("BossRow_" + id, true, false) as Control if list != null else null
+			if panel == null:
+				return "'%s' is not on the waiting list" % id
+			_point_mouse(panel.get_global_rect().get_center())
+			await _frames(6)
+			if fx != _fx_gen or not active or not _main_ok():
+				return ""
+			if main.fly_tip == null or not main.fly_tip.visible:
+				return "hovering '%s' showed no pop-up" % id
+		2:
+			_point_mouse(REST_WALL)
+			await _frames(3)
+			if bool(main.get("_soup_cooking")) or bool(main.get("_soup_done")):
+				return ""
+			var add: int = maxi(1, int(stop.get("score_add", 12)))
+			var bag: Dictionary = main.get("_outing")
+			bag["delve_score"] = int(bag.get("delve_score", 0)) + add
+			rx.arm_delve_jackpot(int(bag["delve_score"]))
+			rx.soup.set("_score_sent", 0)
+			rx.soup._soup_explosion()
+			await _wait(0.35)
+			if fx != _fx_gen or not active or not _main_ok():
+				return ""
+			rx.soup._pour_score()
+			var pylon = rx.get("_delve_pylon")
+			var end_ms: int = Time.get_ticks_msec() + 6000
+			while Time.get_ticks_msec() < end_ms:
+				await _frames(1)
+				if fx != _fx_gen or not active or not _main_ok():
+					return ""
+				if pylon == null or (not pylon.is_armed() and not pylon.is_rolling()):
+					break
+	return ""
+
+
+## Bare wall in the rest room: the mouse parked here hovers nothing.
+const REST_WALL := Vector2(860, 300)
+
+## Rest the real mouse on a point of the game screen, as a hand would.
+func _point_mouse(at: Vector2) -> void:
+	var win: Window = get_tree().root
+	var ev := InputEventMouseMotion.new()
+	ev.position = win.get_final_transform() * at
+	ev.global_position = ev.position
+	Input.warp_mouse(ev.position)
+	Input.parse_input_event(ev)
 
 
 func _scene_will_hall(_stop: Dictionary) -> String:
@@ -1222,6 +1336,10 @@ func _quiesce() -> void:
 			if not _main_ok():
 				return
 	_rest_stop = {}
+	_rest_waiting = []
+	if _rest_outing:
+		_rest_outing = false
+		_put("_outing", {})
 	tree.paused = false
 	_put("_mill_seq", int(main.get("_mill_seq")) + 1)
 	_put("_playtest_boot", false)

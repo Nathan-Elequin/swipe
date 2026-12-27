@@ -1,24 +1,35 @@
 extends Control
 ## "Who is waiting below": the next dungeon's Bosses, hung over the portal in the rest
-## room. Wave 2 Batch D: horizontal rows — boss portrait on the left, ability on the right.
-## Fed by main.campaign_next_bosses(); knows nothing about dealing itself.
+## room. Fed by main.campaign_next_bosses(); knows nothing about dealing itself.
+##
+## Wave 3 Batch 4: these Bosses are not beaten yet, so they are threats, not trophies.
+## Each one stands in a reddish threat panel (no shield mount), breathing its own idle
+## animation, with its name and rule line inside the panel. Hovering a panel asks the
+## room for the game's usual monster pop-up (signal); alone, it shows its own small card.
 ##
 ## The whole stack lives in the strip of wall ABOVE the hanging area sign (Nathan F5,
 ## 2026-12-26: the second card sat on top of the sign). It is never taller than
 ## MAX_STACK_H: rows are fixed-height boxes that get shorter as more Bosses are named,
 ## and a rule line that does not fit its box shrinks before it would push the stack down.
 
+signal monster_hovered(row: Dictionary, host: Control)
+signal monster_unhovered
+
 const COPY := preload("res://scripts/player_copy.gd")
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const FONTS := preload("res://scripts/ui/game_fonts.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 
-const WIDTH := 500.0
-## Tallest a row may be (one or two Bosses). The portrait is a square of the row height.
+## Narrow enough to leave the wall beside it to Grandpa's Will (see will_strip "rest").
+const WIDTH := 400.0
+## Tallest a row may be (one or two Bosses).
 const ROW_H := 96.0
 const FACE := Vector2(ROW_H, ROW_H)
 ## Shortest a row may get before the text would be too small to read.
 const ROW_H_MIN := 48.0
 const ROW_GAP := 4.0
+## Space between a threat panel's edge and what is inside it.
+const PAD := 6.0
 ## Heading and "and N more" line heights, used to share out the height.
 const HEAD_H := 26.0
 const MORE_H := 24.0
@@ -32,11 +43,16 @@ const CREAM := Color("f0e6d8")
 const TITLE_CREAM := Color("fff3d6")
 const TIP_INK := Color("f0e6d8")
 const INK := Color("1c120c")
+## The threat panel: the dark blood-red of a Boss's pop-up in a fight, with a red rim.
+const THREAT_FILL := Color("4a1012")
+const THREAT_FILL_HOT := Color("5e1518")
+const THREAT_EDGE := Color("c2362c")
+const THREAT_GLOW := Color(0.72, 0.08, 0.06, 0.55)
 ## At most this many Bosses get a full row, so the block still ends above the portal.
 ## Deep Endless can deal up to 5; the rest go in the "And {n} more Bosses" line.
 const MAX_NAMED := 3
-const MOUNT_DIR := "res://assets/dungeon/home/"
-const WHEEL_IDLE := "res://assets/dungeon/anim/wheel/%s_wheel_idle_f0.png"
+const WHEEL_IDLE := "res://assets/dungeon/anim/wheel/%s_wheel_idle_f%d.png"
+const WHEEL_BREATHE := "res://assets/dungeon/anim/wheel/%s_wheel_breathe_f%d.png"
 
 var _col: VBoxContainer
 var _panel: PanelContainer
@@ -45,6 +61,12 @@ var _tip: FitLabelBox
 var shown_rows: Array = []
 var shown_more: int = 0
 var shown_area: String = ""
+## Live idle animation: [{face: TextureRect, frames: Array, i: int}] per row, one clock.
+var _idles: Array = []
+var _clock: float = 0.0
+## How many times a Boss's picture has changed frame since the list was drawn (tests).
+var idle_steps: int = 0
+var _shown_sig: String = ""
 
 
 func _ready() -> void:
@@ -84,7 +106,8 @@ func _build() -> void:
 	_tip.patch_margin_right = 32
 	_tip.patch_margin_top = 16
 	_tip.patch_margin_bottom = 16
-	_tip.font_color = TIP_INK
+	## Dark ink on the parchment (cream on cream could not be read).
+	_tip.font_color = INK
 	add_child(_tip)
 
 
@@ -92,15 +115,24 @@ func _build() -> void:
 ## will be there but cannot be named yet. Hides itself when there is nothing to say.
 func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 	_build()
+	## The room redraws often. The same list is left standing, so a panel under the mouse
+	## is not swapped for a new one (which would close its pop-up until the mouse moved).
+	var sig: String = _sig(area, rows, more)
+	if sig == _shown_sig and _col.get_child_count() > 0 and visible:
+		return
+	_shown_sig = sig
 	for c in _col.get_children():
 		_col.remove_child(c)
 		c.queue_free()
 	_hide_tip()
+	_idles = []
+	idle_steps = 0
 	shown_rows = []
 	shown_more = maxi(0, more)
 	shown_area = area
 	if rows.is_empty() and shown_more <= 0:
 		visible = false
+		_shown_sig = ""
 		return
 	visible = true
 	## Who gets a full row is settled first, so the rows can share the height.
@@ -134,7 +166,7 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 	for i in shown_rows.size():
 		var shown: Dictionary = shown_rows[i]
 		var src: Dictionary = named[i]
-		_col.add_child(_boss_row(str(shown.id), str(shown.name), str(shown.line), src.get("tex", null), row_h))
+		_col.add_child(_boss_row(str(shown.id), str(shown.name), str(shown.line), src.get("tex", null), row_h, src))
 	if shown_more > 0:
 		var key := "pack.bosses.more_one" if shown_more == 1 else "pack.bosses.more_many"
 		var fb := "And one more Boss. No telling who." if shown_more == 1 else "And {n} more Bosses. No telling who."
@@ -146,6 +178,14 @@ func show_bosses(area: String, rows: Array, more: int = 0) -> void:
 		more_l.add_theme_color_override("font_outline_color", INK)
 		more_l.add_theme_constant_override("outline_size", 4)
 		_col.add_child(more_l)
+
+
+func _sig(area: String, rows: Array, more: int) -> String:
+	var bits: PackedStringArray = [area, str(more)]
+	for raw in rows:
+		if typeof(raw) == TYPE_DICTIONARY:
+			bits.append("%s|%s|%s" % [str((raw as Dictionary).get("id", "")), str((raw as Dictionary).get("name", "")), str((raw as Dictionary).get("line", ""))])
+	return "\n".join(bits)
 
 
 ## Row height so heading + n rows (+ the "more" line) never pass MAX_STACK_H.
@@ -165,57 +205,59 @@ func stack_height() -> float:
 	return _panel.get_combined_minimum_size().y
 
 
-## Boss left, ability description right (Wave 2 Batch D horizontal layout).
+## One undefeated Boss: a reddish threat panel with the live Boss on the left and its
+## name and rule line on the right, all inside the panel.
 ## The row is exactly row_h tall: the name box and the rule-line box share that height.
-func _boss_row(id: String, nm: String, line: String, tex: Variant, row_h: float = ROW_H) -> Control:
-	var face_sz := Vector2(row_h, row_h)
+func _boss_row(id: String, nm: String, line: String, tex: Variant, row_h: float = ROW_H, src: Dictionary = {}) -> Control:
+	var inner_h: float = row_h - PAD * 2.0
 	var big: bool = row_h >= 88.0
-	var name_h: float = 28.0 if big else 24.0
-	var text_w: float = WIDTH - row_h - 12.0
-	var wrap := HBoxContainer.new()
+	var name_h: float = 28.0 if big else 22.0
+	var face_w: float = inner_h
+	var text_w: float = WIDTH - PAD * 2.0 - face_w - 10.0
+	var wrap := PanelContainer.new()
 	wrap.name = "BossRow_%s" % (id if id != "" else nm)
 	wrap.custom_minimum_size = Vector2(WIDTH, row_h)
-	wrap.add_theme_constant_override("separation", 12)
+	wrap.add_theme_stylebox_override("panel", _threat_style(false))
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	wrap.focus_mode = Control.FOCUS_ALL
 	wrap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wrap.set_meta("boss_id", id)
+	wrap.set_meta("threat", true)
 
+	var box := HBoxContainer.new()
+	box.name = "Inside"
+	box.add_theme_constant_override("separation", 10)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(box)
+
+	## The Boss itself, alive: its wheel idle strip, never a trophy mount.
 	var face_host := Control.new()
 	face_host.name = "FaceHost"
-	face_host.custom_minimum_size = face_sz
-	face_host.size = face_sz
+	face_host.custom_minimum_size = Vector2(face_w, inner_h)
 	face_host.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	face_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Carved wooden-shield mount — distinct from item icons / winged boots.
-	var shield := Panel.new()
-	shield.name = "Shield"
-	shield.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ssb := StyleBoxFlat.new()
-	ssb.bg_color = Color("2a1a10")
-	ssb.border_color = Color("c9a45c")
-	ssb.set_border_width_all(3)
-	ssb.set_corner_radius_all(10)
-	shield.add_theme_stylebox_override("panel", ssb)
-	face_host.add_child(shield)
+	var frames: Array = _idle_frames(id)
+	if frames.is_empty() and tex is Texture2D:
+		frames = [tex]
 	var face := TextureRect.new()
 	face.name = "Face"
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var inset: float = 8.0 if big else 5.0
-	face.position = Vector2(inset, inset)
-	face.size = face_sz - Vector2(inset * 2.0, inset * 2.0)
-	var face_tex: Texture2D = _mount_tex(id)
-	if face_tex == null:
-		face_tex = _wheel_idle_tex(id)
-	if face_tex == null and tex is Texture2D:
-		face_tex = tex
-	face.texture = face_tex
+	## Whole pixels when there is room: a 64 px Boss is drawn 64 px, never a blurry in-between.
+	var side: float = inner_h
+	if not frames.is_empty():
+		var native: float = float((frames[0] as Texture2D).get_height())
+		if native > 0.0 and inner_h >= native:
+			side = native * floorf(inner_h / native)
+	face.size = Vector2(side, side)
+	face.position = Vector2((face_w - side) * 0.5, inner_h - side - (inner_h - side) * 0.5)
+	face.texture = frames[0] if not frames.is_empty() else null
 	face_host.add_child(face)
-	wrap.add_child(face_host)
+	box.add_child(face_host)
+	_idles.append({"face": face, "frames": frames, "i": 0, "id": id})
 
 	var words := VBoxContainer.new()
 	words.name = "Words"
@@ -227,11 +269,13 @@ func _boss_row(id: String, nm: String, line: String, tex: Variant, row_h: float 
 	name_l.name = "BossName"
 	name_l.text = nm
 	## Locked font rule: boss names use Crimson Pro Bold (card titles), not Nunito.
-	FONTS.dress_card_title(name_l, 20 if big else 18)
+	FONTS.dress_card_title(name_l, 20 if big else 17)
 	name_l.add_theme_color_override("font_color", TITLE_CREAM)
 	name_l.add_theme_color_override("font_outline_color", INK)
 	name_l.add_theme_constant_override("outline_size", 4)
 	name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_l.clip_text = true
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_box := Control.new()
 	name_box.name = "NameBox"
@@ -252,34 +296,118 @@ func _boss_row(id: String, nm: String, line: String, tex: Variant, row_h: float 
 	abl.font_color = CREAM
 	abl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	abl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	abl.custom_minimum_size = Vector2(text_w, maxf(16.0, row_h - name_h))
+	abl.custom_minimum_size = Vector2(text_w, maxf(16.0, inner_h - name_h))
 	abl.size = abl.custom_minimum_size
+	abl.clip_contents = true
 	abl.set_outline(INK, 4)
 	abl.set_plain(line)
 	abl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(abl)
-	wrap.add_child(words)
+	box.add_child(words)
 
-	_wire_hover(wrap, nm, line)
+	var row: Dictionary = src.duplicate() if not src.is_empty() else {"id": id, "name": nm, "line": line, "tex": tex}
+	_wire_hover(wrap, nm, line, row)
 	return wrap
 
 
-func _wire_hover(wrap: Control, nm: String, line: String) -> void:
+## Dark blood-red with a red rim and a faint red glow: a threat, not a trophy.
+func _threat_style(hot: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = THREAT_FILL_HOT if hot else THREAT_FILL
+	sb.border_color = THREAT_EDGE.lightened(0.25) if hot else THREAT_EDGE
+	sb.set_border_width_all(2)
+	sb.border_width_left = 5
+	sb.set_corner_radius_all(6)
+	sb.shadow_color = THREAT_GLOW
+	sb.shadow_size = 5 if hot else 3
+	sb.set_content_margin_all(PAD)
+	sb.content_margin_left = PAD + 3.0
+	sb.content_margin_right = PAD - 3.0
+	return sb
+
+
+## A panel's inside, for tests: the rectangle the picture and words must stay within.
+func threat_rect(id: String) -> Rect2:
+	var row: Control = find_child("BossRow_%s" % id, true, false) as Control
+	return row.get_global_rect() if row != null else Rect2()
+
+
+## Hover or keyboard focus: the room's monster pop-up when somebody listens, else our own.
+func _wire_hover(wrap: Control, nm: String, line: String, row: Dictionary) -> void:
 	var tip_text := nm if line == "" else "%s\n%s" % [nm, line]
-	wrap.mouse_entered.connect(func() -> void:
-		_show_tip(tip_text, wrap)
-	)
+	var on := func() -> void:
+		wrap.add_theme_stylebox_override("panel", _threat_style(true))
+		if monster_hovered.get_connections().is_empty():
+			_show_tip(tip_text, wrap)
+		else:
+			monster_hovered.emit(row, wrap)
+	var off := func() -> void:
+		wrap.add_theme_stylebox_override("panel", _threat_style(false))
+		_hide_tip()
+		monster_unhovered.emit()
+	wrap.mouse_entered.connect(on)
 	wrap.mouse_exited.connect(func() -> void:
 		if not wrap.has_focus():
-			_hide_tip()
+			off.call()
 	)
-	wrap.focus_entered.connect(func() -> void:
-		_show_tip(tip_text, wrap)
-	)
+	wrap.focus_entered.connect(on)
 	wrap.focus_exited.connect(func() -> void:
 		if not wrap.get_global_rect().has_point(wrap.get_global_mouse_position()):
-			_hide_tip()
+			off.call()
 	)
+
+
+## The wheel's own idle strip for this Boss (usually 4 frames), by file so this board
+## needs nothing from the game. Falls back to the two-frame breathe.
+func _idle_frames(id: String) -> Array:
+	var out: Array = []
+	if id == "":
+		return out
+	for i in 8:
+		var path := WHEEL_IDLE % [id, i]
+		if not ResourceLoader.exists(path):
+			break
+		out.append(load(path))
+	if out.is_empty():
+		for i in 2:
+			var path := WHEEL_BREATHE % [id, i]
+			if ResourceLoader.exists(path):
+				out.append(load(path))
+	return out
+
+
+## The same beat as a monster on the wheel (DUNGEON_ART.IDLE_FRAME_SEC), each Boss a
+## little out of step with the next, so the wall is never a row of frozen pictures.
+func _process(delta: float) -> void:
+	if _idles.is_empty() or not is_visible_in_tree():
+		return
+	_clock += delta
+	for k in _idles.size():
+		var row: Dictionary = _idles[k]
+		var frames: Array = row["frames"]
+		var face: TextureRect = row["face"]
+		if frames.size() < 2 or face == null or not is_instance_valid(face):
+			continue
+		var i: int = int(_clock / DUNGEON_ART.IDLE_FRAME_SEC + float(k) * 0.37) % frames.size()
+		if i != int(row["i"]):
+			row["i"] = i
+			face.texture = frames[i]
+			idle_steps += 1
+
+
+## Which idle frame a Boss is on right now, and how many it has (tests).
+func idle_frame_of(id: String) -> int:
+	for row in _idles:
+		if str(row["id"]) == id:
+			return int(row["i"])
+	return -1
+
+
+func idle_frame_count(id: String) -> int:
+	for row in _idles:
+		if str(row["id"]) == id:
+			return (row["frames"] as Array).size()
+	return 0
 
 
 func _show_tip(plain: String, host: Control) -> void:
@@ -304,24 +432,6 @@ func _show_tip(plain: String, host: Control) -> void:
 func _hide_tip() -> void:
 	if _tip:
 		_tip.visible = false
-
-
-func _mount_tex(id: String) -> Texture2D:
-	if id == "":
-		return null
-	var path := MOUNT_DIR + "boss_trophy_mount_%s.png" % id
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	return null
-
-
-func _wheel_idle_tex(id: String) -> Texture2D:
-	if id == "":
-		return null
-	var path := WHEEL_IDLE % id
-	if ResourceLoader.exists(path):
-		return load(path) as Texture2D
-	return null
 
 
 func _label(text: String, px: int, color: Color) -> Label:

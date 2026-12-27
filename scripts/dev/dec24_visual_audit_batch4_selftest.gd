@@ -205,7 +205,8 @@ func _check_rest_area() -> void:
 	for _j in 3:
 		await process_frame
 	_check("defeated boss mounts container visible", trophies.visible and trophies.mount_count() == 2)
-	_check("carved shield present on mount", trophies.find_child("Shield", true, false) != null)
+	## Wave 3 Batch 4 (#29): the carved shield placard is the mount (no brown box behind it).
+	_check("carved shield present on mount", trophies.find_child("ShieldPlacard", true, false) != null)
 	## Upcoming boss preview also uses shield chrome.
 	var preview = BOSS_PREV.new()
 	host.add_child(preview)
@@ -214,7 +215,9 @@ func _check_rest_area() -> void:
 	], 0)
 	for _k in 3:
 		await process_frame
-	_check("boss preview shield mount visible", preview.visible and preview.find_child("Shield", true, false) != null)
+	## Wave 3 Batch 4 (#33): a Boss not beaten yet is a threat panel, never a shield mount.
+	_check("boss preview threat panel visible", preview.visible and preview.find_child("BossRow_dragon", true, false) != null
+		and preview.find_child("Shield", true, false) == null)
 	var gate_src := _src("res://scripts/cabin/gate_portal.gd")
 	_check("storybook rim draw uses stronger opacity", gate_src.find("0.18 + 0.08") >= 0 or gate_src.find("0.92") >= 0)
 	portal.queue_free()

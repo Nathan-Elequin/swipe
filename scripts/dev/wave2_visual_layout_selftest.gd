@@ -55,9 +55,13 @@ func _check_will_strip_dock() -> void:
 	_check("will strip right margin ≥ 36", VIEW.x - (x + STRIP.SIZE.x) >= 36.0,
 		"margin=%s" % [VIEW.x - (x + STRIP.SIZE.x)])
 	var places: Dictionary = STRIP.docks()
-	for k in ["fight", "endless", "rest", "cabin"]:
+	for k in ["fight", "endless", "cabin"]:
 		var p: Vector2 = places[k]
 		_check("dock %s uses dock_x" % k, is_equal_approx(p.x, x), "got %s" % p.x)
+	## Wave 3 Batch 4: in the Rest Area the scroll hangs left of the Bosses waiting below,
+	## so its dock is its own, still whole inside the screen.
+	var rest_at: Vector2 = places["rest"]
+	_check("dock rest sits left of the Boss list, inside the screen", rest_at.x >= 0.0 and rest_at.x + STRIP.SIZE.x <= x, "got %s" % rest_at.x)
 	var strip = STRIP.new()
 	root.add_child(strip)
 	strip.setup()

@@ -107,7 +107,7 @@ func _run() -> void:
 
 	## --- F9 turns it on ---
 	var total: int = PLAYLIST.STOPS.size()
-	_check("the playlist has 21 stops", total == 21, "n=%d" % total)
+	_check("the playlist has 22 stops", total == 22, "n=%d" % total)
 	_editor_suspend_guard()
 	_check("off before F9", not reel.active and not reel.visible)
 	_key(KEY_F9)
@@ -154,6 +154,8 @@ func _run() -> void:
 			why = await _replay_stop(i, stop)
 		if why == "":
 			why = _replayed_check(id)
+		if why == "" and id == "rest_area_wall":
+			why = await _rest_wall_soup(i)
 		if why == "" and str(stop.get("scene", "")) == "fight":
 			why = _hotbar_clear_check()
 		var script_errs: Array = errs.script_errors(from)
@@ -567,7 +569,7 @@ func _staged_check(id: String) -> String:
 			for want in ["rubber_vest", "freeze_ray", "homunculus", "throwing_knife"]:
 				if _hand(want).is_empty():
 					return "%s is not in the hotbar" % want
-		"compass_rail", "rest_area":
+		"compass_rail", "rest_area", "rest_area_wall":
 			var rx = main.rope_exit
 			if rx == null or not rx.visible or str(main.phase) != "rest":
 				return "the rest room is not open"
@@ -578,6 +580,8 @@ func _staged_check(id: String) -> String:
 				return "the hanging area sign is not showing"
 			if sign.get_node_or_null("ChainLeft") == null or sign.get_node_or_null("ChainRight") == null:
 				return "the sign has no ceiling chains"
+			if id == "rest_area_wall":
+				return _rest_wall_check(rx)
 		"damsel_slash", "monster_slashes":
 			if main.ability_slash == null:
 				return "the cut-in layer is missing"
@@ -669,8 +673,73 @@ func _cabin_hover_check(spot: String) -> String:
 	return ""
 
 
+## Wave 3 batch 4: the Rest Area stop shows the beaten Spider Queen as a bare shield, the
+## waiting Bosses in red panels, a two-number score, and no tally marks.
+func _rest_wall_check(rx) -> String:
+	var mount: Node = rx.find_child("Trophy_spider_queen", true, false)
+	if mount == null or not (mount as CanvasItem).is_visible_in_tree():
+		return "the Spider Queen's trophy is not on the wall"
+	if mount.get_node_or_null("ShieldPlacard") == null or mount.get_child_count() != 1:
+		return "the trophy is not a bare shield"
+	for id in ["amalgam", "dragon"]:
+		var panel: Node = rx.find_child("BossRow_" + id, true, false)
+		if panel == null or not (panel as CanvasItem).is_visible_in_tree():
+			return "%s has no threat panel" % id
+	if rx.find_child("Trophy_dragon", true, false) != null:
+		return "a Boss still waiting hangs as a trophy"
+	if int(rx._delve_pylon.drum_count()) != 2 or int(rx.delve_score()) != 6:
+		return "the score is not two numbers showing 6"
+	return ""
+
+
+## The Rest Area stop's second R: the soup bursts, sparks fly, and the score rolls from 6 to
+## 18 only as they land. Its third R is the room at rest again, pop-up gone.
+func _rest_wall_soup(i: int) -> String:
+	var rx = main.rope_exit
+	var bursts: int = int(rx.soup.explosions)
+	var motes: int = int(rx.soup.score_motes)
+	_replays.erase(i)
+	_key(KEY_R)
+	for f in 4:
+		await process_frame
+	if int(rx.soup.explosions) != bursts + 1:
+		return "the soup did not burst"
+	if int(rx._delve_pylon.shown_number()) != 6:
+		return "the score moved before any spark landed"
+	if not await _wait_replay(i):
+		return "the soup R never finished"
+	if str(_replays.get(i, "")) != "":
+		return "R: " + str(_replays[i])
+	if int(rx.soup.score_motes) <= motes:
+		return "no sparks flew to the score"
+	if int(rx._delve_pylon.shown_number()) != 18 or int(rx.delve_score()) != 18:
+		return "the score did not roll up to 18 (shows %d)" % int(rx._delve_pylon.shown_number())
+	if main.fly_tip != null and main.fly_tip.visible:
+		return "the Dragon's pop-up stayed up after the mouse left"
+	main._sync_overlay()
+	for f in 6:
+		await process_frame
+	if int(rx.delve_score()) != 18 or rx.find_child("BossRow_dragon", true, false) == null:
+		return "the wall did not outlive the game redrawing the rest room"
+	_replays.erase(i)
+	_key(KEY_R)
+	if not await _wait_replay(i):
+		return "the third R never finished"
+	return str(_replays.get(i, ""))
+
+
 func _replayed_check(id: String) -> String:
 	match id:
+		"rest_area_wall":
+			## First R: the mouse rests on the Dragon and its pop-up stays up.
+			if main.fly_tip == null or not main.fly_tip.visible:
+				return "the Dragon's pop-up is not showing"
+			if main.rope_exit.find_child("BossRow_dragon", true, false) == null:
+				return "the Dragon's panel went away"
+			var look: Label = reel.get_node("Bar").find_child("Look", true, false) as Label
+			if look.text.find("Dragon") < 0 or look.get_line_count() > 1:
+				return "the caption did not follow the tour"
+			return ""
 		"unlock_reveal_summon":
 			return _unlock_reveal_check(0)
 		"unlock_reveal_item":
@@ -843,7 +912,7 @@ func _bar_checks() -> void:
 	var title: Label = bar.find_child("Title", true, false) as Label
 	var legend: Label = bar.find_child("Legend", true, false) as Label
 	var look: Label = bar.find_child("Look", true, false) as Label
-	_check("the bar reads Stop 1 / 21", title != null and title.text.begins_with("Stop 1 / 21 — "), title.text if title != null else "")
+	_check("the bar reads Stop 1 / 22", title != null and title.text.begins_with("Stop 1 / 22 — "), title.text if title != null else "")
 	_check("the bar has the key legend", legend != null and legend.text.find("Space / → Next") >= 0 and legend.text.find("← Prev") >= 0 \
 		and legend.text.find("Prev") >= 0 and legend.text.find("R Replay FX") >= 0 and legend.text.find("T Move Bar") >= 0 and legend.text.find("Esc Exit") >= 0)
 	_check("the bar says what to look at", look != null and look.text.length() > 20)

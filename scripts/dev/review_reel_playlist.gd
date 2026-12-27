@@ -15,7 +15,9 @@ extends RefCounted
 ##   hp, blk, monster_hp, delve (false = no dungeon behind the fight, so a kill deals no loot),
 ##   endless_floor, endless_best, goal_ring,
 ##   item_fields {item id: {field: value}}  (a value "@uid:<item id>" becomes that item's uid)
-## scene "rest": areas (names in order), here (index of the area just cleared), items
+## scene "rest": areas (names in order), here (index of the area just cleared), items,
+##   and optionally beaten (Bosses beaten this outing: their trophies), waiting (Bosses of
+##   the next dungeon: their threat panels), score (the Dungeon Delve Score on the wall)
 ## scene "cabin": room = "main" (Front Room) | "hall" | "study" | "workshop" | "loft" |
 ##   "designed_with" (the Workshop, then the walk in through its Designed with Friends door)
 ##
@@ -34,6 +36,10 @@ extends RefCounted
 ##   pick2 {items:[a, b]}     open a real Pick-2 over the fight with these two items
 ##   rail_hop                 Sprout hops one area along the compass rail (rest scene)
 ##   sign_cycle               the hanging sign shows the next area (rest scene)
+##   rest_tour                the Rest Area's next state (rest scene): the mouse on the waiting
+##                            Boss named by the stop's `hover`, then the soup bursting and adding
+##                            `score_add` to the score, then the room at rest. `tour_looks` holds
+##                            the caption of each state (at rest, hover, soup)
 ##   will_burst {id, pts}     Grandpa's Will bar: +pts launch, rising ticks, impact
 ##   reveal_click {n}         click the Unlock Reveal screen n times, each after the last has played
 ##   hover_credit {id}        show that card in the credits hall as if hovered
@@ -210,6 +216,29 @@ const STOPS := [
 		"items": ["shield", "sledgehammer", "net"],
 		"replay": [
 			{"do": "sign_cycle"},
+		],
+		"restage": false,
+	},
+	{
+		"id": "rest_area_wall",
+		"title": "Rest Area: Bosses, Trophy, Score",
+		"look": "Red panels: Bosses still waiting, alive and moving. Top-left: the beaten Spider Queen is a bare shield. Hearts and Moves sit clear of the ladder. R: hover the Dragon.",
+		"tour_looks": [
+			"Red panels: Bosses still waiting, alive and moving. Top-left: the beaten Spider Queen is a bare shield. Hearts and Moves sit clear of the ladder. R: hover the Dragon.",
+			"The mouse rests on the Dragon: its pop-up opens beside the panel, stays up and reads cleanly, clear of Grandpa's Will. R: the soup bursts.",
+			"The soup bursts and gold sparks fly into the Dungeon Delve Score; its two numbers roll up only as they land. R: back to the room at rest.",
+		],
+		"scene": "rest",
+		"areas": AREAS,
+		"here": 1,
+		"items": ["shield", "sledgehammer", "net", "throwing_knife"],
+		"beaten": ["spider_queen"],
+		"waiting": ["amalgam", "dragon"],
+		"score": 6,
+		"hover": "dragon",
+		"score_add": 12,
+		"replay": [
+			{"do": "rest_tour"},
 		],
 		"restage": false,
 	},

@@ -73,9 +73,9 @@ func _run() -> void:
 		pylon._build()
 	pylon.set_score(12, false)
 	_check("pylon score 12", int(pylon.score()) == 12)
-	## Batch 5 Option A: brass odometer drums (zero-padded).
-	_check("pylon has digit drums", pylon.has_method("drum_count") and int(pylon.drum_count()) >= 4)
-	_check("pylon digits 0012", pylon.has_method("digits") and pylon.digits() == [0, 0, 1, 2])
+	## Wave 3 Batch 4 (#28): two jackpot reels (the score never passes two digits).
+	_check("pylon has two reels", pylon.has_method("drum_count") and int(pylon.drum_count()) == 2)
+	_check("pylon digits 12", pylon.has_method("digits") and pylon.digits() == [1, 2])
 
 	var trophies_n = load("res://scripts/ui/defeated_boss_trophies.gd").new()
 	root.add_child(trophies_n)

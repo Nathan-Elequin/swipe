@@ -47,7 +47,8 @@ func _src(path: String) -> String:
 func _check_src_contracts() -> void:
 	var pylon := _src("res://scripts/ui/delve_score_pylon.gd")
 	_check("pylon loads", pylon != "")
-	_check("odometer housing", pylon.find("OdometerHousing") >= 0)
+	## Wave 3 Batch 4 (#28): the brass odometer became a two-reel magical jackpot.
+	_check("jackpot housing", pylon.find("JackpotHousing") >= 0)
 	_check("digit drums", pylon.find("_make_drum") >= 0 and pylon.find("DIGIT_COUNT") >= 0)
 	_check("flip animation", pylon.find("_flip_drum") >= 0)
 	_check("Nunito on drum numerals", pylon.find("body_extra()") >= 0)
@@ -57,7 +58,8 @@ func _check_src_contracts() -> void:
 	var trophies := _src("res://scripts/ui/defeated_boss_trophies.gd")
 	_check("trophies loads", trophies != "")
 	_check("carved mount path", trophies.find("boss_trophy_mount_%s.png") >= 0)
-	_check("Crimson Pro nameplates", trophies.find("dress_card_title") >= 0)
+	## Wave 3 Batch 4 (#29): a mount is the shield placard only (no box, no nameplate).
+	_check("shield placard only", trophies.find("ShieldPlacard") >= 0 and trophies.find("Nameplate") < 0)
 	_check("left-to-right stack", trophies.find("SLOT.x + GAP") >= 0)
 	_check("hover signal", trophies.find("monster_hovered") >= 0)
 	_check("no Tier in trophies", trophies.find("\"Tier\"") < 0)
@@ -85,29 +87,35 @@ func _check_odometer() -> void:
 
 	_check("pylon node named DelveScorePylon", pylon.name == "DelveScorePylon")
 	_check("housing visible", pylon.housing_visible())
-	_check("four digit drums", pylon.drum_count() == 4, "count=%s" % pylon.drum_count())
+	_check("two reels", pylon.drum_count() == 2, "count=%s" % pylon.drum_count())
 
 	pylon.set_score(0, false)
 	await process_frame
 	_check("score starts 0", pylon.score() == 0)
 	var zeros: Array = pylon.digits()
-	_check("zero-padded drums", zeros.size() == 4 and int(zeros[3]) == 0)
+	_check("zero-padded reels", zeros.size() == 2 and int(zeros[1]) == 0)
 
 	pylon.set_score(12, true)
 	await process_frame
 	await process_frame
-	## Let flip tweens run a frame or two.
-	await create_timer(0.2).timeout
+	## The jackpot rolls one point at a time: wait for the reels to stop.
+	for _w in 600:
+		if not pylon.is_rolling():
+			break
+		await process_frame
 	_check("score reads 12", pylon.score() == 12)
 	var digs: Array = pylon.digits()
-	_check("drums show 0012", digs == [0, 0, 1, 2], "digits=%s" % str(digs))
+	_check("reels show 12", digs == [1, 2], "digits=%s" % str(digs))
 
 	## Animate tick-up again (should flip ones + tens).
 	pylon.set_score(23, true)
 	await process_frame
-	await create_timer(0.2).timeout
+	for _w in 600:
+		if not pylon.is_rolling():
+			break
+		await process_frame
 	_check("score ticks to 23", pylon.score() == 23)
-	_check("drums show 0023", pylon.digits() == [0, 0, 2, 3], "digits=%s" % str(pylon.digits()))
+	_check("reels show 23", pylon.digits() == [2, 3], "digits=%s" % str(pylon.digits()))
 
 	## Title uses Nunito (body), not Crimson.
 	var title: Label = pylon.find_child("Title", true, false) as Label
@@ -153,13 +161,11 @@ func _check_trophies_and_callout() -> void:
 	var first: Control = trophies.get_node_or_null("Trophy_dragon") as Control
 	_check("dragon mount exists", first != null)
 	if first != null:
-		var face: TextureRect = first.get_node_or_null("Face") as TextureRect
-		_check("dragon face Nearest", face != null and face.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
-		var name_lab: Label = first.find_child("Name", true, false) as Label
-		_check("Crimson Pro nameplate", name_lab != null)
-		if name_lab != null:
-			_check("name uses card_title font", name_lab.get_theme_font("font") == FONTS.card_title())
-			_check("nameplate reads Dragon", name_lab.text == "Dragon")
+		## Wave 3 Batch 4 (#29): the carved shield placard is the whole mount.
+		var face: TextureRect = first.get_node_or_null("ShieldPlacard") as TextureRect
+		_check("dragon placard Nearest", face != null and face.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+		_check("no nameplate or box on the mount", first.find_child("Name", true, false) == null
+			and first.find_child("Nameplate", true, false) == null and first.find_child("Shield", true, false) == null)
 		## Leftmost mount sits at x≈0 local (left-to-right accumulate).
 		_check("first mount at left", first.position.x < 8.0, "x=%s" % first.position.x)
 		var second: Control = trophies.get_node_or_null("Trophy_spider_queen") as Control
