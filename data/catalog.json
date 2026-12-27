@@ -7276,7 +7276,7 @@
 			"count": 1,
 			"defined": "Printed 3 Attack each fight until you gain Block that fight. Whenever a Block gain resolves (including 0 Block), every living unsilenced Living Armor on the wheel overwrites its Attack to that Block amount (Twins: once for the doubled total). Later Attack drops/buffs modify that number until the next Block gain. Quiet Bell / Bola / Wand of Nope Silence freezes the most recent Attack and skips further Harmaments updates. Does not read leftover last_blk_gain from an earlier fight.",
 			"exceptions": "Pool 1 Verdant Hollow Minion. Design traits − Attack, + Block are matrix marks only. Pixel art + idle + slash + SFX wired.",
-			"explainer": "Attack = last Block gained this fight",
+			"explainer": "Attack = last Block gained this dungeon",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -7320,7 +7320,7 @@
 			"pool": 1,
 			"priority": 3,
 			"rarity": "starter",
-			"reminder": "Attack = last Block this fight",
+			"reminder": "Attack = last Block this dungeon",
 			"review": "finished",
 			"review_note": "",
 			"status": "live",
