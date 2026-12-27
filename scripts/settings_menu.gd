@@ -829,6 +829,8 @@ func close_menu() -> void:
 
 ## True only when the player launched with `--dev-menu` (never plain editor F5 playtest).
 static func _dev_menu_enabled() -> bool:
+	if not ReleaseConfig.developer_commands():
+		return false
 	for arg in OS.get_cmdline_user_args():
 		if str(arg) == _DEV_MENU_FLAG:
 			return true

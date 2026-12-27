@@ -56,6 +56,8 @@ static func table() -> Array:
 
 ## The row a typed code opens, or {} when it opens nothing. Only CODE_DIGITS digits count.
 static func find_row(code: String) -> Dictionary:
+	if not ReleaseConfig.developer_commands():
+		return {}
 	var c := code.strip_edges()
 	if c.length() != CODE_DIGITS or not c.is_valid_int():
 		return {}
@@ -85,6 +87,8 @@ static func apply(code: String, ctx: Dictionary) -> Dictionary:
 
 ## Apply one effect by its id, as if its code had been typed.
 static func apply_id(id: String, ctx: Dictionary) -> Dictionary:
+	if not ReleaseConfig.developer_commands():
+		return {"ok": false, "id": "", "toast_key": "cabin.dev.code.wrong", "toast_vars": {}, "action": "", "detail": ""}
 	if row_for_id(id).is_empty():
 		return {"ok": false, "id": "", "toast_key": "cabin.dev.code.wrong", "toast_vars": {}, "action": "", "detail": ""}
 	var rules: Dictionary = ctx.get("rules", {})

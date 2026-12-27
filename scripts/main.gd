@@ -1278,7 +1278,7 @@ func _attach_dev_branch_tag() -> void:
 
 func _ready() -> void:
 	BUILD_STAMP.attach(self)
-	if PLAYTEST_FLAG.chrome():
+	if PLAYTEST_FLAG.chrome() and ReleaseConfig.developer_commands():
 		FRAME_METRICS.attach(self)
 	_attach_dev_branch_tag()
 	if not SHOT_CLI.enabled(OS.get_cmdline_user_args()):
@@ -1472,7 +1472,7 @@ func _tex(path: String) -> Texture2D:
 
 
 func _authoring() -> bool:
-	return DevFlag.on() or _staged_run()
+	return ReleaseConfig.developer_commands() and (DevFlag.on() or _staged_run())
 
 
 ## Started from the command line to pose cards or take pictures: nobody is playing.
@@ -4714,7 +4714,7 @@ func _set_wheel_nest_offset(v: float) -> void:
 
 
 func _on_campaign_cheat(action: String) -> void:
-	if _campaign == null or not DevFlag.on():
+	if _campaign == null or not DevFlag.on() or not ReleaseConfig.developer_commands():
 		return
 	if action == "fresh":
 		_campaign.state = CAMPAIGN_SHELL.fresh_state()
@@ -14577,7 +14577,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var chord_d: bool = key.keycode == KEY_D and key.ctrl_pressed and key.shift_pressed \
 			and not key.alt_pressed
 		var f11: bool = key.keycode == KEY_F11
-		if chord_d or f11:
+		if (chord_d or f11) and ReleaseConfig.developer_commands():
 			var on: bool = DevChrome.toggle()
 			print("dev_chrome ", "on" if on else "off")
 			get_viewport().set_input_as_handled()

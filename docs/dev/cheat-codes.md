@@ -1,6 +1,6 @@
 # Cabin cheat codes (SPI-8)
 
-Tester combination box on the cabin **Mountain Model** (hover: Grandfather's lockbox). Public itch build; new players can open it but will not know the codes (five digits, not written down in the repo).
+Tester combination box on the cabin **Mountain Model** (hover: Grandfather's lockbox). Tester codes work in local F5 runs only. Public web builds disable them (Nathan, 2026-12-27); the lockbox remains available there for player reward codes.
 
 Table: `scripts/cabin/cheat_codes.gd` (must stay outside `scripts/dev/*` — that folder is export-excluded)  
 UI: `scripts/cabin/cheat_code_modal.gd`  
