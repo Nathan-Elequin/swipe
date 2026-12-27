@@ -97,7 +97,7 @@ var _label: Label
 
 
 static func attach(parent: Node) -> void:
-	if parent == null:
+	if parent == null or not ReleaseConfig.developer_commands():
 		return
 	if parent.get_node_or_null("FrameMetrics") != null:
 		return
@@ -279,6 +279,8 @@ func _typing() -> bool:
 
 
 func _toggle() -> void:
+	if not ReleaseConfig.developer_commands():
+		return
 	_open = not _open
 	_panel.visible = _open
 	if _open:
@@ -292,6 +294,8 @@ func _toggle() -> void:
 
 
 func _arm(scenario: String) -> void:
+	if not ReleaseConfig.developer_commands():
+		return
 	if _capturing and _scenario == scenario:
 		_stop()
 		return
