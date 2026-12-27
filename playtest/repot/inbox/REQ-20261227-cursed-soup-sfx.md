@@ -4,7 +4,7 @@ status: open
 priority: normal
 branch: cursor/cursed-soup-sfx-a906
 pr: 1032
-tip_sha: f6258cf46
+tip_sha: 481f8f101
 created: 2026-12-27T22:10:00Z
 created_by: cloud-agent
 viewport: 1680x1040
