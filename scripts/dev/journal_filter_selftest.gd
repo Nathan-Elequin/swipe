@@ -182,6 +182,16 @@ func _cabinet_layout() -> void:
 		overlay._filter_rank_row != null and overlay._filter_rank_row.get_child_count() >= 4)
 	_check("filter bar has keyword capsules",
 		overlay._filter_kw_row != null and overlay._filter_kw_row.get_child_count() >= 1)
+	## Clicking a rank chip rebuilds the bar while that Button is still emitting.
+	## remove_child + queue_free (not free) so Godot does not error on a locked object.
+	var elite: Button = overlay._filter_rank_row.get_node_or_null("RankChip_2") as Button
+	if elite != null:
+		elite.emit_signal("pressed")
+	await process_frame
+	_check("rank chip click sets Elite filter", overlay.rank_filter == 2)
+	_check("rank chip rebuild does not double chips",
+		overlay._filter_rank_row.get_child_count() == 4,
+		"count=%d" % overlay._filter_rank_row.get_child_count())
 	## Switch to Items — theme must swap.
 	overlay.tab = "items"
 	overlay.focus_id = ""

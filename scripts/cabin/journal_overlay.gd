@@ -846,8 +846,10 @@ func _refresh_cabinet() -> void:
 
 
 func _build_filter_bar(kind: String) -> void:
-	## Free immediately (not queue_free) so a rebuild never doubles chip width for a frame
+	## Unparent immediately so a rebuild never doubles chip width for a frame
 	## and resets the scroll so chips after Keep look clipped (Dec 25 audit 08/09).
+	## queue_free (not free): clicking a chip rebuilds this bar while that Button
+	## is still emitting pressed — Godot locks it and free() errors.
 	_clear_filter_children(_filter_rank_row)
 	_clear_filter_children(_filter_kw_row)
 	var th: Dictionary = FILTER.theme_for(kind)
@@ -868,7 +870,7 @@ func _clear_filter_children(host: Node) -> void:
 	var kids: Array = host.get_children()
 	for c in kids:
 		host.remove_child(c)
-		c.free()
+		c.queue_free()
 
 
 func _make_rank_chip(kind: String, rank: int, label: String, th: Dictionary) -> Button:
