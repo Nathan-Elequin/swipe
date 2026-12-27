@@ -74,6 +74,7 @@ var _count: Control
 var _count_home: Label
 var _count_total: Label
 var _count_slash: Label
+var _count_plate: PanelContainer
 ## Compat for will_cabinets_selftest — mirrors "home / total".
 var _count_text: String = ""
 ## Option C Collector's Crest + Option A rarity rails / boss mounts.
@@ -86,6 +87,29 @@ var _boss_nodes: Dictionary = {}  # id -> Control
 
 func get_count_text() -> String:
 	return _count_text
+
+
+## Cabin slice 2: where the collection counter sits, under the hanging rank sign.
+const COUNT_Y := 66.0
+const COUNT_H := 60.0
+
+
+## The dark plate hugs the number and stays centred under the sign.
+func _fit_count_plate() -> void:
+	if _count_plate == null or not is_instance_valid(_count_plate):
+		return
+	var want: Vector2 = _count_plate.get_combined_minimum_size()
+	var w: float = maxf(220.0, want.x)
+	_count_plate.size = Vector2(w, COUNT_H)
+	_count_plate.position = Vector2(roundf((size.x - w) * 0.5), 0)
+
+
+## The backing plate behind the collection counter, in this face's own space (empty
+## rect on a face that has no counter).
+func count_plate_rect() -> Rect2:
+	if _count == null or _count_plate == null:
+		return Rect2()
+	return Rect2(_count.position + _count_plate.position, _count_plate.size)
 
 
 func set_items_by_id(items: Dictionary) -> void:
@@ -229,6 +253,7 @@ func _build_chrome() -> void:
 	_padlock.mouse_entered.connect(func() -> void: padlock_hovered.emit())
 	add_child(_padlock)
 	_count = null
+	_count_plate = null
 	_count_home = null
 	_count_total = null
 	_count_slash = null
@@ -238,51 +263,68 @@ func _build_chrome() -> void:
 			light.visible = false
 		## Wave 2: big "10 / 33" — home digits swappable, total etched in stone.
 		## Pixel can drop digit sprites onto CountHome / CountTotal later.
+		## Cabin slice 2: the three parts sit side by side on a dark backing plate, so
+		## "0 / 35" reads as one clean number against the slate.
 		_count = Control.new()
 		_count.name = "Count"
-		_count.position = Vector2(0, 64)
-		_count.size = Vector2(size.x, 56)
+		_count.position = Vector2(0, COUNT_Y)
+		_count.size = Vector2(size.x, COUNT_H)
 		_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_count.set_meta("digit_hook", true)
 		add_child(_count)
+		_count_plate = PanelContainer.new()
+		_count_plate.name = "CountPlate"
+		_count_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var plate_sb := StyleBoxFlat.new()
+		plate_sb.bg_color = Color(0.09, 0.06, 0.04, 0.88)
+		plate_sb.border_color = Color("b08a4a")
+		plate_sb.set_border_width_all(3)
+		plate_sb.set_corner_radius_all(6)
+		plate_sb.content_margin_left = 28
+		plate_sb.content_margin_right = 28
+		plate_sb.content_margin_top = 0
+		plate_sb.content_margin_bottom = 2
+		_count_plate.add_theme_stylebox_override("panel", plate_sb)
+		_count.add_child(_count_plate)
+		var count_row := HBoxContainer.new()
+		count_row.name = "CountRow"
+		count_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		count_row.add_theme_constant_override("separation", 14)
+		count_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_count_plate.add_child(count_row)
 		_count_home = Label.new()
 		_count_home.name = "CountHome"
 		_count_home.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_count_home.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_count_home.size = Vector2(size.x * 0.42, 56)
-		_count_home.position = Vector2(size.x * 0.08, 0)
-		GAME_FONTS.dress_title(_count_home, 44)
+		GAME_FONTS.dress_title(_count_home, 46)
 		_count_home.add_theme_color_override("font_color", Color("fff3d6"))
 		_count_home.add_theme_color_override("font_outline_color", Color("1a100a"))
-		_count_home.add_theme_constant_override("outline_size", 10)
+		_count_home.add_theme_constant_override("outline_size", 8)
 		_count_home.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_count.add_child(_count_home)
+		count_row.add_child(_count_home)
 		_count_slash = Label.new()
 		_count_slash.name = "CountSlash"
 		_count_slash.text = "/"
 		_count_slash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_count_slash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_count_slash.size = Vector2(size.x * 0.08, 56)
-		_count_slash.position = Vector2(size.x * 0.46, 0)
-		GAME_FONTS.dress_body(_count_slash, 40, true)
-		_count_slash.add_theme_color_override("font_color", Color("8a7a68"))
+		GAME_FONTS.dress_body(_count_slash, 38, true)
+		_count_slash.add_theme_color_override("font_color", Color("c9a86a"))
 		_count_slash.add_theme_color_override("font_outline_color", Color("1a100a"))
 		_count_slash.add_theme_constant_override("outline_size", 6)
 		_count_slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_count.add_child(_count_slash)
+		count_row.add_child(_count_slash)
 		_count_total = Label.new()
 		_count_total.name = "CountTotal"
 		_count_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_count_total.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_count_total.size = Vector2(size.x * 0.42, 56)
-		_count_total.position = Vector2(size.x * 0.54, 0)
-		GAME_FONTS.dress_title(_count_total, 44)
-		_count_total.add_theme_color_override("font_color", Color("9a8a78"))
-		_count_total.add_theme_color_override("font_outline_color", Color("2a2218"))
+		GAME_FONTS.dress_title(_count_total, 46)
+		_count_total.add_theme_color_override("font_color", Color("e6d2a4"))
+		_count_total.add_theme_color_override("font_outline_color", Color("1a100a"))
 		_count_total.add_theme_constant_override("outline_size", 8)
 		_count_total.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_count_total.set_meta("etched_stone", true)
-		_count.add_child(_count_total)
+		count_row.add_child(_count_total)
+		_fit_count_plate()
 
 
 func _build_curtain() -> void:
@@ -496,6 +538,7 @@ func apply_states(
 		if _count_total != null:
 			_count_total.text = str(_slots.size())
 		_count_text = "%s / %s" % [str(home), str(_slots.size())]
+		_fit_count_plate()
 		## Keep `.text` readable for older selftests that peeked at Label._count.
 		_count.set_meta("text", _count_text)
 		_set_lever(&"locked", true)
@@ -864,6 +907,10 @@ func _rebuild_rarity_rails(lay: Dictionary) -> void:
 		var h: float = float(row.get("h", 32))
 		## Thin metal underline under a centred rarity caption above the row (not a left
 		## sidebar — wide Commons rows leave almost no left margin at 1680).
+		## Cabin slice 2: a collection face is one rank and its hanging sign already names
+		## it, so the small caption (it sat on top of the counter) is left out there.
+		if bool(face.get("by_rank", false)):
+			continue
 		var lab := Label.new()
 		lab.name = "Label_%d" % int(row.get("rank", 1))
 		lab.text = str(row.get("label", ""))

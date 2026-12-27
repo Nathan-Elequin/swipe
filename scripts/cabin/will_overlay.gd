@@ -606,6 +606,37 @@ func _progress_at(shown_i: int) -> Dictionary:
 	return {"n": n, "total": plan.size(), "left": left, "area": area_name, "gold_now": left == 0}
 
 
+## The Will at a glance, for the standing ledger in the Front Room. {} while the Will is
+## off. `shown` unlocks are open out of `total`; `waiting` are earned but not turned over
+## yet; `fresh` are opened cards not tried yet; `left` unlocks until the next area seal
+## breaks (-1 once every area is open); `share` is the way to the next unlock, 0 to 1.
+func ledger_facts() -> Dictionary:
+	var rules: Dictionary = _rules()
+	if not WILL.is_on(rules):
+		return {}
+	var will: Dictionary = _will_state()
+	var plan: Array = _plan()
+	var shown: int = clampi(int(will.get("shown", 0)), 0, plan.size())
+	var left := -1
+	var area := ""
+	for j in range(shown, plan.size()):
+		if str(plan[j].get("opens", "")) != "":
+			left = j - shown + 1
+			area = SHELL.biome_name(rules, str(plan[j]["opens"]))
+			break
+	return {
+		"points": int(will.get("points", 0)),
+		"shown": shown,
+		"total": plan.size(),
+		"waiting": maxi(0, mini(int(will.get("notches", 0)), plan.size()) - shown),
+		"fresh": (will.get("fresh", []) as Array).size(),
+		"left": left,
+		"area": area,
+		"share": WILL.progress(will, plan),
+		"done": plan.size() > 0 and shown >= plan.size(),
+	}
+
+
 func _fill_summary() -> void:
 	var will: Dictionary = _will_state()
 	var plan: Array = _plan()

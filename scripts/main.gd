@@ -13308,15 +13308,23 @@ func _will_cabin_sync(idle: bool) -> void:
 	## Only block *showing* while a tick/reveal is mid-flight — never skip the hide path above.
 	if _will_busy:
 		return
-	var strip = _will_scroll()
-	if strip.dock() != "cabin":
-		strip.show_state(_will_face(_will_seen))
-		strip.go("cabin")
 	var will: Dictionary = _will_now()
 	## Do not auto-catch shelf holds — homecoming bursts release those one item at a time.
 	var due: bool = _will_display_points() > _will_seen or int(will.get("shown", 0)) < int(will.get("notches", 0))
 	var reading: bool = _postcard_auto_armed or (postcard_card != null and postcard_card.visible) or (whats_new_card != null and whats_new_card.is_open())
-	if due and not reading and not _will_hall_ceremony:
+	var count_up: bool = due and not reading and not _will_hall_ceremony
+	## Cabin slice 2: in the Front Room the standing ledger is Grandpa's Will. The corner
+	## scroll no longer hangs there; it only comes out to count up what an outing earned,
+	## then tucks away again.
+	if not count_up and home_cabin.has_method("will_ledger_showing") and home_cabin.will_ledger_showing():
+		if will_strip != null and (will_strip.dock() != "off" or will_strip.visible):
+			will_strip.go("off")
+		return
+	var strip = _will_scroll()
+	if strip.dock() != "cabin":
+		strip.show_state(_will_face(_will_seen))
+		strip.go("cabin")
+	if count_up:
 		_will_busy = true
 		_will_cabin_show.call_deferred()
 
