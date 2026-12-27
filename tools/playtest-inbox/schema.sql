@@ -55,3 +55,5 @@ CREATE TABLE IF NOT EXISTS feedback_submissions (
 	github_error TEXT,
 	telemetry_id INTEGER
 );
+
+CREATE TABLE IF NOT EXISTS telemetry_event_ids (event_id TEXT PRIMARY KEY);
