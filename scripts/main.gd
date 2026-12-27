@@ -16881,6 +16881,7 @@ func _on_spin() -> void:
 	last_mob_atk = maxi(int(m.get("atk", 0)), 0)
 	phase = "fighting"
 	_walker_busy = true
+	var landed_uid: int = _seat_uid_at(facing_index)
 	## Whole On Spin stack (Hydra, Leech, Oligarch). Nested item unlock must
 	## not hand control back, and deaths wait to fill until this Spin ends.
 	_spin_inflight = true
@@ -17105,7 +17106,20 @@ func _on_spin() -> void:
 		await _zombie_decay_on_spin()
 	if phase == "fighting":
 		await _fairy_after_spin()
-	if phase == "fighting" and _facing_can_act():
+	## A monster defeated earlier in this Spin cannot offer a choice.
+	## Death effects have already run or will run through the normal Defeat.
+	var landed_at: int = _index_of_seat(landed_uid)
+	if phase == "fighting" and landed_at >= 0 and _seat_is_dead_monster(landed_at):
+		_cancel_facing_monster_choice()
+		await _bleed_end()
+		_store_last_faced_hp()
+		_spin_inflight = false
+		facing_index = landed_at
+		await _force_clear_dead_facing()
+		_undo_arm()
+		await _unlock_if_fighting()
+		return
+	if phase == "fighting" and _facing_can_act() and (landed_uid < 0 or _seat_uid_at(facing_index) == landed_uid or bool(wheel[facing_index].get("polymorphed_this_fight", false))):
 		var face_id: String = str(wheel[facing_index].get("card_id", ""))
 		if face_id == "merchant":
 			_merchant_ask()
@@ -17423,6 +17437,8 @@ func _on_done() -> void:
 
 func _begin_slay(banner: String = "slay") -> void:
 	_undo_freeze_sequence()
+	if _seat_is_dead_monster(facing_index):
+		_cancel_facing_monster_choice()
 	if facing_index >= 0 and facing_index < wheel.size():
 		await _shroud_reveal_before_defeat(facing_index)
 	if _defer_slay > 0:
@@ -17559,6 +17575,7 @@ func _exit_leave(clockwork_split: bool = true) -> void:
 func _play_ended_visuals(banner: String = "slay") -> void:
 	phase = "slaying"
 	pending_choice.clear()
+	_cancel_facing_monster_choice()
 	pending_feed = {}
 	if intent_plate:
 		intent_plate.clear()
@@ -24003,6 +24020,8 @@ func _seat_is_dead_monster(index: int) -> bool:
 ## Poison (and any other HP loss) can play Noble Death and still leave Martyr
 ## in the fight. Close that seat, then Spin the next monster.
 func _force_clear_dead_facing() -> void:
+	if _seat_is_dead_monster(facing_index):
+		_cancel_facing_monster_choice()
 	if not _seat_is_dead_monster(facing_index):
 		if phase == "ready" and facing_index < 0 and _monsters_left() > 0:
 			_walker_busy = false
@@ -24053,6 +24072,45 @@ func _force_clear_dead_facing() -> void:
 		if wheel_view != null:
 			wheel_view.busy = false
 		await _maybe_auto_spin()
+
+
+## Choices offered by a living monster the player is facing.
+## Death rewards, Death Bell and forced-gain choices are separate.
+func _cancel_facing_monster_choice() -> void:
+	var kind: String = str(pending_feed.get("kind", ""))
+	if kind in ["barkeep_toast", "hired_bribe", "upgrade", "worm_hunger"]:
+		pending_feed = {}
+		_cube_line = ""
+		if speech_box:
+			speech_box.hide_speech()
+		_hotbar_sig = ""
+	for it in hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("barkeep_drink", "")) != "":
+			_barkeep_clear_drinks()
+			_hotbar_sig = ""
+			break
+
+
+func _facing_choice_is_stale() -> bool:
+	var kind: String = str(pending_feed.get("kind", ""))
+	var owners := {
+		"barkeep_toast": "barkeep",
+		"hired_bribe": "hired_hand",
+		"upgrade": "merchant",
+		"worm_hunger": "almighty_worm",
+	}
+	if not owners.has(kind):
+		return false
+	if not _facing_can_act():
+		return true
+	if str(wheel[facing_index].get("card_id", "")) != str(owners[kind]):
+		return true
+	var owner: int = int(pending_feed.get("owner_uid", -1))
+	return owner >= 0 and _seat_uid_at(facing_index) != owner
+
+
+func _facing_choice_owner(card: String) -> bool:
+	return _facing_can_act() and str(wheel[facing_index].get("card_id", "")) == card
 
 
 func _facing_can_act() -> bool:
@@ -24114,6 +24172,7 @@ func _tick_hex_countdowns() -> void:
 
 func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 	var i: int = facing_index
+	var poison_uid: int = _seat_uid_at(i)
 	if i < 0 or i >= wheel.size():
 		return false
 	if str(wheel[i].get("kind", "")) != "monster":
@@ -24136,11 +24195,25 @@ func _tick_facing_monster_poison(resolve_death: bool = true) -> bool:
 	var killed: bool = await _chip_hp(i, dose)
 	_chip_icon = null
 	_cheer_poison_tick = false
+	if poison_uid >= 0:
+		var poison_at: int = _index_of_seat(poison_uid)
+		if poison_at < 0:
+			## The reaction already removed this monster. Do not clear or damage
+			## whichever monster now occupies its old index.
+			await _fungal_inherit_poison(dose)
+			return true
+		i = poison_at
 	if i < 0 or i >= wheel.size():
 		return false
-	if killed or int(wheel[i].get("hp", 0)) <= 0:
+	var poison_lethal: bool = killed or int(wheel[i].get("hp", 0)) <= 0
+	if poison_lethal:
 		await _fungal_inherit_poison(dose)
+	if poison_uid >= 0:
+		i = _index_of_seat(poison_uid)
+		if i < 0:
+			return true
 	_clear_monster_poison(i)
+	killed = killed or poison_lethal
 	var m: Dictionary = wheel[i]
 	_log("on_spin", "poison  →  %s HP" % m.get("hp", 0))
 	_refresh()
@@ -24289,13 +24362,13 @@ func _hired_living_neighbors(index: int) -> Array[int]:
 
 
 func _hired_ask_bribe() -> void:
-	if facing_index < 0 or facing_index >= wheel.size() or str(wheel[facing_index].get("card_id", "")) != "hired_hand" or _is_silenced(wheel[facing_index]):
+	if not _facing_choice_owner("hired_hand") or _is_silenced(wheel[facing_index]):
 		return
 	var nbs: Array[int] = _hired_living_neighbors(facing_index)
 	var uids: Array = []
 	if not nbs.is_empty():
 		uids = _hand_discard_uids()
-	pending_feed = {"uids": uids, "kind": "hired_bribe"}
+	pending_feed = {"uids": uids, "kind": "hired_bribe", "owner_uid": _seat_uid_at(facing_index)}
 	if nbs.is_empty():
 		_cube_line = "Nobody next to me. Decline — we fight."
 	elif uids.is_empty():
@@ -26435,7 +26508,7 @@ func _worm_ask_hunger() -> void:
 	if int(wheel[facing_index].get("hp", 0)) <= 0:
 		return
 	var uids: Array = _hand_discard_uids()
-	pending_feed = {"uids": uids, "kind": "worm_hunger"}
+	pending_feed = {"uids": uids, "kind": "worm_hunger", "owner_uid": _seat_uid_at(facing_index)}
 	_cube_line = "When you Spin me, you may Discard Items. Each sacrifice reduces my Attack and HP by 3."
 	_log("on_spin", "almighty worm hunger")
 	_sfx_ability("almighty_worm")
@@ -36763,7 +36836,7 @@ func _apply_lurker_on_spin() -> void:
 
 
 func _merchant_ask() -> void:
-	if facing_index < 0 or facing_index >= wheel.size():
+	if not _facing_choice_owner("merchant"):
 		return
 	if _is_silenced(wheel[facing_index]):
 		return
@@ -36774,8 +36847,14 @@ func _merchant_ask() -> void:
 	if ids.is_empty():
 		_log("on_spin", "merchant no upgrade")
 		return
+	var merchant_uid: int = _seat_uid_at(facing_index)
+	var merchant_spin: int = _spin_gen
 	await _announce_slice(facing_index, Vector2.INF, false, true)
-	pending_feed = {"uids": ids, "kind": "upgrade"}
+	if merchant_spin != _spin_gen or not _facing_choice_owner("merchant") or _seat_uid_at(facing_index) != merchant_uid:
+		return
+	if _is_silenced(wheel[facing_index]) or not pending_feed.is_empty():
+		return
+	pending_feed = {"uids": ids, "kind": "upgrade", "owner_uid": merchant_uid}
 	_cube_line = "Pick an item. I will swap it for one from a higher rarity."
 	_log("on_spin", "merchant offers an upgrade")
 	_sfx_ability("merchant")
@@ -36876,9 +36955,7 @@ func _barkeep_play_splash(drink: String, seat: int) -> void:
 
 
 func _barkeep_ask() -> void:
-	if facing_index < 0 or facing_index >= wheel.size():
-		return
-	if str(wheel[facing_index].get("card_id", "")) != "barkeep":
+	if not _facing_choice_owner("barkeep"):
 		return
 	if _is_silenced(wheel[facing_index]):
 		return
@@ -36890,6 +36967,7 @@ func _barkeep_ask() -> void:
 	pending_feed = {
 		"uids": [int(heal_it.get("uid", -1)), int(poison_it.get("uid", -1))],
 		"kind": "barkeep_toast",
+		"owner_uid": _seat_uid_at(facing_index),
 	}
 	_cube_line = "Pick a drink. Heal 3, or Gain 3 Poison — my Neighbors get the same."
 	_log("on_spin", "barkeep toast")
@@ -36903,6 +36981,14 @@ func _barkeep_ask() -> void:
 
 func _barkeep_pick(uid: int) -> void:
 	if pending_feed.is_empty() or str(pending_feed.get("kind", "")) != "barkeep_toast":
+		return
+	if _facing_choice_is_stale():
+		_cancel_facing_monster_choice()
+		_refresh()
+		if _seat_is_dead_monster(facing_index):
+			await _force_clear_dead_facing()
+		elif phase == "ready":
+			await _maybe_auto_spin()
 		return
 	var allowed: Array = pending_feed.get("uids", [])
 	if not _uid_in(allowed, uid):
@@ -37111,6 +37197,14 @@ func _oligarch_upgrade_pick(uid: int) -> void:
 
 func _feed_cube(uid: int) -> void:
 	if pending_feed.is_empty():
+		return
+	if _facing_choice_is_stale():
+		_cancel_facing_monster_choice()
+		_refresh()
+		if _seat_is_dead_monster(facing_index):
+			await _force_clear_dead_facing()
+		elif phase == "ready":
+			await _maybe_auto_spin()
 		return
 	if str(pending_feed.get("kind", "")) == "upgrade":
 		await _upgrade_item(uid)
