@@ -205,6 +205,12 @@ var _decay_warn: bool = false
 var _decay_solo: bool = false
 ## -1 = chain on left edge toward partner, +1 = right edge. 0 = hide chain.
 var _decay_chain_side: int = 0
+## Full rot behind the item (option A). Same on every Decay item at rest.
+var _decay_spread_t: float = 0.0
+const DECAY_ROT_REST := preload("res://assets/ui/aura/decay_rot_rest_172x148.png")
+const DECAY_ROT_SPREAD := preload("res://assets/ui/aura/decay_rot_spread_sheet_8x172x148.png")
+const DECAY_SPREAD_FRAMES := 8
+const DECAY_SPREAD_SEC := 0.55
 var _gaze_entry: bool = false
 var _petrify_source: String = "" # "" | "gargoyle" | "basilisk" | "ice_queen" | "crystal_warden"
 var _crystal_shard_hint: bool = false
@@ -753,9 +759,11 @@ func set_decay_solo(on: bool) -> void:
 func set_decay_warn(on: bool) -> void:
 	_decay_warn = on
 	if on:
+		_decay_spread_t = 0.0
 		set_aura_role(AURA_WARN)
 		_set_warn_chip("Will be discarded.")
 	else:
+		_decay_spread_t = 0.0
 		_clear_warn_chip_if("Will be discarded.")
 	_sync_decay_markers()
 	queue_redraw()
@@ -936,15 +944,42 @@ func _ensure_decay_chain() -> void:
 	_decay_overlay.add_child(_decay_chain)
 
 
+func _decay_marked_look() -> bool:
+	return (_decay_link or _decay_solo) and not spent
+
+
+func _decay_spread_frame() -> int:
+	if not _decay_warn:
+		return 0
+	var t: float = clampf(_decay_spread_t / DECAY_SPREAD_SEC, 0.0, 1.0)
+	return clampi(int(round(t * float(DECAY_SPREAD_FRAMES - 1))), 0, DECAY_SPREAD_FRAMES - 1)
+
+
+func _draw_decay_rot() -> void:
+	## Drawn in _draw so the rot sits over the plate fill and under the name, art and stats.
+	var on: bool = _decay_marked_look() or (_decay_warn and not spent)
+	if not on:
+		return
+	var tex: Texture2D = DECAY_ROT_REST
+	var src := Rect2(0, 0, 172, 148)
+	if _decay_warn and _decay_spread_frame() > 0:
+		var fi: int = _decay_spread_frame()
+		tex = DECAY_ROT_SPREAD
+		src = Rect2(float(fi * 172), 0.0, 172.0, 148.0)
+	draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), src)
+
+
+func _sync_decay_rot() -> void:
+	queue_redraw()
+
+
 func _sync_decay_markers() -> void:
-	var show_pip: bool = (_decay_link or _decay_solo or _decay_warn) and not spent
+	## Pip and chain are retired. Resting Decay is the same full rot on every marked item.
 	if _decay_pip != null:
-		_decay_pip.visible = show_pip
-	var show_chain: bool = (_decay_link or _decay_warn) and not _decay_solo and not spent and _decay_chain_side != 0
+		_decay_pip.visible = false
 	if _decay_chain != null:
-		_decay_chain.visible = show_chain
-		if show_chain:
-			_place_decay_chain()
+		_decay_chain.visible = false
+	_sync_decay_rot()
 
 
 func _place_decay_chain() -> void:
@@ -3447,6 +3482,9 @@ func _place_cancel_mark() -> void:
 
 
 func _process(delta: float) -> void:
+	if _decay_warn and _decay_spread_t < DECAY_SPREAD_SEC:
+		_decay_spread_t = minf(DECAY_SPREAD_SEC, _decay_spread_t + delta)
+		_sync_decay_rot()
 	if _junkie_flash > 0.0:
 		_junkie_flash = maxf(0.0, _junkie_flash - delta * 1.6)
 		queue_redraw()
@@ -4164,8 +4202,7 @@ func _apply_style(hot: bool) -> void:
 		if _ban != null and _ban.visible:
 			_ban.modulate = Color("e8c36a").lerp(Color.WHITE, pulse * 0.55)
 	elif (_decay_link or _decay_solo) and not spent and _aura_role != AURA_WARN:
-		# Subtle plate border tint only — icon art must stay readable (Doop LINK).
-		metal = metal.lerp(COL_LINK, 0.28)
+		# Keep the rarity border. Decay is the rot behind the item, not a violet tint.
 		modulate = Color.WHITE
 	elif _junkie_kept_on and not _junkie_on and not spent and _aura_role != AURA_WARN:
 		## Sage border tint only — never a sage wash over the card interior.
@@ -4254,6 +4291,7 @@ func _apply_style(hot: bool) -> void:
 
 
 func _draw() -> void:
+	_draw_decay_rot()
 	if _cube_boss_plate():
 		## Inner dark-gold sheen + outer orange Boss danger rim (wheel pack_tier-3 language).
 		_draw_dashed_ring(Color("c9a04a"), 2.0, 0.42)
@@ -4317,7 +4355,7 @@ func _draw() -> void:
 		var pulse_r: float = 0.45 + 0.55 * absf(sin(_glow_t * TAU / 1.6))
 		_draw_solid_ring(COL_READY, 3.0, pulse_r)
 	elif show_aura and (_decay_link or _decay_solo):
-		_draw_link_ring(COL_LINK)
+		pass
 	elif show_aura and _junkie_kept_on and not _junkie_on:
 		## Kept Common — 2px sage outer rim (Decay LINK geometry, Junkie palette).
 		_draw_link_ring(COL_JUNKIE_SAGE)
