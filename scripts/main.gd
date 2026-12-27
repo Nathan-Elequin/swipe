@@ -36330,7 +36330,8 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 		hotbar.append(it)
 		_note_incoming_gain(it)
 		_sort_hotbar()
-		await _dump_incoming_over_cap()
+		## Entering the hotbar is gaining an item: a full hand asks the player what to discard.
+		await _enforce_hand_cap()
 		_hotbar_sig = ""
 		_refresh()
 		await _await_hotbar_layout()
@@ -36349,7 +36350,8 @@ func _maybe_cube_enter_become_item(index: int) -> void:
 		hotbar.append(it)
 		_note_incoming_gain(it)
 		_sort_hotbar()
-		await _dump_incoming_over_cap()
+		## Entering the hotbar is gaining an item: a full hand asks the player what to discard.
+		await _enforce_hand_cap()
 		_hotbar_sig = ""
 		_refresh()
 		_cube_enter_cleanup_fx()
