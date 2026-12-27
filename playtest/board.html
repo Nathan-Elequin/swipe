@@ -82,13 +82,15 @@ async function load() {
     const res = await fetch(WORKER.replace(/\/$/, "") + "/?view=board");
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
-    const players = Array.isArray(data.players) ? data.players : [];
+    if (!data || !Array.isArray(data.players)) throw new Error("Unexpected response from the server");
+    const players = data.players.filter((p) => !p.is_test);
     board.replaceChildren(...players.map(card));
     status.textContent = players.length
       ? players.length + (players.length === 1 ? " playtester" : " playtesters")
       : "Nobody here yet. Pick a nickname in the game and you will be the first.";
   } catch (e) {
-    status.textContent = "The board could not load right now. Try again in a bit.";
+    board.replaceChildren();
+    status.textContent = "The live player board could not load right now. Try again in a bit.";
   }
 }
 load();

@@ -11,7 +11,7 @@ for (const f of files) {
   let s = fs.readFileSync(path.join(root, "playtest", f), "utf8").replace(/\r\n/g, "\n");
   if (f.endsWith(".html")) {
     const nav = '<nav style="padding:10px 20px;font:14px Georgia,serif"><a style="color:#e8c36a" href="/feedback">Feedback and surveys</a> · <a style="color:#e8c36a" href="/dashboard/telemetry.html">Player stats</a> · <a style="color:#e8c36a" href="/dashboard/tier-lists.html">Rankings</a> · <a style="color:#e8c36a" href="/dashboard/board.html">Player board</a></nav>';
-    const script = '<script>(function(){try{var k=sessionStorage.getItem("sp_feedback_key");var t=document.getElementById("token");if(k&&t){t.value=k;var u=document.getElementById("url");if(u)u.value=location.origin;var b=document.getElementById("load");if(b)b.click();}}catch(e){}})();<\/script>';
+    const script = '<script>(function(){try{var k=sessionStorage.getItem("sp_feedback_key");var t=document.getElementById("token");if(k&&t&&t.value!==k){t.value=k;var u=document.getElementById("url");if(u)u.value=location.origin;var b=document.getElementById("load");if(b)b.click();}}catch(e){}})();<\/script>';
     s = s.replace(/<body([^>]*)>/i, "<body$1>" + nav);
     // Keep the private viewer key out of persistent browser storage.
     s = s.replace(/localStorage\.setItem\(("(?:swipe_pt_token|tier_token)"),\s*([^;]+)\);/g,

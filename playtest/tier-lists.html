@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Playtest tier lists</title>
 <style>
   :root { --bg:#1a1612; --ink:#f3e6c8; --muted:#b9a88a; --card:#241e18; --line:#3a322b; }
@@ -23,6 +24,9 @@
   .admin { background: var(--card); padding: 12px; border-radius: 8px; }
   .flag { color: #f0b4a8; }
   .ok { color: #8dcb8d; }
+  #data-banner { position: sticky; top: 0; z-index: 1000; padding: 14px 20px; text-align: center; font: bold 18px/1.3 Arial, sans-serif; background: #ffdf00; color: #111; border-bottom: 4px solid #111; }
+  #data-banner[hidden] { display: none; }
+  #status.data-notice { padding: 16px; border: 1px solid #c4a574; background: #2c251e; color: #f3e6c8; font-size: 17px; }
 </style>
 </head>
 <body>
@@ -33,10 +37,12 @@
     <input id="url" placeholder="https://swipe-playtest-inbox.vaelequin.workers.dev">
     <input id="token" placeholder="shared Send token" type="password">
     <button id="load">Load live</button>
-    <button id="snap">Load snapshot.json</button>
+    <label><input id="test" type="checkbox" autocomplete="off" style="min-width:0"> Include test rankings</label>
+    <button id="snap">Load saved snapshot</button>
   </div>
-  <p class="status" id="status"></p>
+  <p class="status" id="status" role="status">Loading live rankings…</p>
 </header>
+<div id="data-banner" role="alert" hidden></div>
 <div class="pad" id="board"></div>
 <script>
 const LETTERS = ["S","A","B","C","D","F"];
@@ -52,9 +58,14 @@ let data = { lists: [], cards: [] };
 function $(id) { return document.getElementById(id); }
 function nameOf(id) { return names[id] || id; }
 
+function saved(storage, key) {
+  try { return window[storage].getItem(key) || ""; } catch (e) { return ""; }
+}
 function saveCfg() {
-  localStorage.setItem("tier_url", $("url").value.trim());
-  localStorage.setItem("tier_token", $("token").value);
+  try {
+    localStorage.setItem("tier_url", $("url").value.trim());
+    localStorage.setItem("tier_token", $("token").value);
+  } catch (e) {}
 }
 
 function headers() {
@@ -88,7 +99,7 @@ function render() {
   let html = "";
   const keys = Object.keys(groups).sort();
   if (!keys.length) {
-    html += "<p>No counted ranks yet (or only test/discarded Sends).</p>";
+    html += "<p>No real player rankings have been counted yet.</p>";
   }
   for (const k of keys) {
     const [kind, tier] = k.split("|");
@@ -100,7 +111,7 @@ function render() {
     html += "</tbody></table>";
   }
   html += "<div class='admin'><h2>Sends (discard test or accidents)</h2>";
-  if (!lists.length) html += "<p>None loaded.</p>";
+  if (!lists.length) html += "<p>No real player rankings submitted yet.</p>";
   else {
     html += "<table><thead><tr><th>id</th><th>when</th><th>board</th><th>source</th><th>flags</th><th></th></tr></thead><tbody>";
     for (const L of lists) {
@@ -132,37 +143,91 @@ async function discard(id, on) {
   if (r.ok) await loadLive();
 }
 
-async function loadLive() {
-  saveCfg();
-  const base = $("url").value.trim().replace(/\/$/, "");
-  $("status").textContent = "Loading…";
-  const r = await fetch(base + "/?view=tier", { headers: headers() });
-  if (!r.ok) {
-    $("status").textContent = "Live load failed (" + r.status + "). Try snapshot.json.";
+let loadSeq = 0;
+
+function clearData(message, notice = true) {
+  data = { lists: [], cards: [] };
+  $("board").innerHTML = "";
+  $("data-banner").hidden = true;
+  $("data-banner").textContent = "";
+  $("status").textContent = message;
+  $("status").classList.toggle("data-notice", notice);
+}
+
+function showData(next, snapshot) {
+  if (!next || !Array.isArray(next.lists) || !Array.isArray(next.cards)) {
+    throw new Error("Unexpected response from the server");
+  }
+  const includeTests = $("test").checked;
+  const lists = next.lists.filter((L) => includeTests || !L.is_test);
+  data = { ...next, lists };
+  const banners = [];
+  if (snapshot) banners.push("SAVED SNAPSHOT — NOT LIVE DATA");
+  if (includeTests) banners.push("INCLUDES TEST RANKINGS — test submissions are listed below but excluded from averages");
+  $("data-banner").textContent = banners.join(" · ");
+  $("data-banner").hidden = !banners.length;
+  if (!lists.length && !next.cards.length) {
+    clearData(snapshot ? "The saved snapshot contains no real player rankings." : "No real player rankings have been submitted yet.");
+    if (snapshot) {
+      $("data-banner").textContent = "SAVED SNAPSHOT — NOT LIVE DATA";
+      $("data-banner").hidden = false;
+    }
     return;
   }
-  data = await r.json();
-  $("status").textContent = "Live. Counted rows: " + (data.cards || []).length + ".";
+  $("status").classList.remove("data-notice");
+  $("status").textContent = (snapshot ? "Saved snapshot. " : "Live rankings. ") + "Counted rows: " + next.cards.length + ".";
   render();
 }
 
-async function loadSnap() {
+async function loadLive() {
+  const seq = ++loadSeq;
+  clearData("Loading live rankings…", false);
+  if (!$("token").value.trim()) {
+    clearData("Locked. Enter your dashboard key to load live player rankings.");
+    return;
+  }
+  saveCfg();
+  const base = $("url").value.trim().replace(/\/$/, "");
   try {
-    const r = await fetch("tier-lists/snapshot.json");
-    if (!r.ok) throw new Error(r.status);
-    data = await r.json();
-    $("status").textContent = "Snapshot. Counted rows: " + (data.cards || []).length + ".";
-    render();
+    const r = await fetch(base + "/?view=tier", { headers: headers(), cache: "no-store" });
+    if (seq !== loadSeq) return;
+    if (r.status === 401 || r.status === 403) {
+      clearData("Locked. That dashboard key was not accepted. Enter the correct key to load live player rankings.");
+      return;
+    }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const next = await r.json();
+    if (seq !== loadSeq) return;
+    showData(next, false);
   } catch (e) {
-    $("status").textContent = "No snapshot.json yet. Use Load live.";
+    if (seq !== loadSeq) return;
+    clearData("Could not load live player rankings: " + e.message + ". Press Load live to try again.");
   }
 }
 
-$("url").value = localStorage.getItem("tier_url") || "https://swipe-playtest-inbox.vaelequin.workers.dev";
-$("token").value = localStorage.getItem("tier_token") || "";
+async function loadSnap() {
+  const seq = ++loadSeq;
+  clearData("Loading saved snapshot…", false);
+  try {
+    const r = await fetch("tier-lists/snapshot.json", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const next = await r.json();
+    if (seq !== loadSeq) return;
+    showData(next, true);
+  } catch (e) {
+    if (seq !== loadSeq) return;
+    clearData("Could not load the saved snapshot: " + e.message + ". Press Load live for current rankings.");
+  }
+}
+
+const privateKey = saved("sessionStorage", "sp_feedback_key");
+$("url").value = privateKey ? location.origin : (saved("localStorage", "tier_url") || "https://swipe-playtest-inbox.vaelequin.workers.dev");
+$("token").value = privateKey || saved("localStorage", "tier_token") || saved("localStorage", "swipe_pt_token");
+$("test").checked = false;
+$("test").onchange = loadLive;
 $("load").onclick = loadLive;
 $("snap").onclick = loadSnap;
-loadNames().then(loadSnap);
+loadNames().then(loadLive);
 </script>
 </body>
 </html>
