@@ -294,7 +294,7 @@
 			"note": "Wave 2 Batch C"
 		},
 		"monster:needleback": 1794704446,
-		"monster:oddjob": 1798210000,
+		"monster:oddjob": 1798432877,
 		"monster:ogre": 1792207050,
 		"monster:ohhhhhgr": 1798200000,
 		"monster:oligarch": 1793319300,
@@ -541,5 +541,5 @@
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
-	"updated": "2026-12-27T16:38:24"
+	"updated": "2026-12-28T04:41:17"
 }

@@ -12622,9 +12622,9 @@
 		{
 			"ability": "I can only take odd Attack damage. On Spin, reset my HP to 4.",
 			"atk": {
-				"base": 5
+				"base": 3
 			},
-			"atk_base": 5,
+			"atk_base": 3,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Oddity",
@@ -12645,7 +12645,7 @@
 			"hp_base": 4,
 			"hp_formula": "",
 			"id": "oddjob",
-			"locked_at": "2026-12-25",
+			"locked_at": "2026-12-27",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -12672,6 +12672,12 @@
 			"name": "Oddjob",
 			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Oddity = odd Attack damage only + On Spin HP reset to 4.",
 			"ops": {},
+			"pending_fields": {
+				"atk_base": {
+					"from": 5,
+					"to": 3
+				}
+			},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,
