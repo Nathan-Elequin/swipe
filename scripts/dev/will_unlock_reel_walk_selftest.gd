@@ -346,7 +346,14 @@ func _on_settled(i: int, ok: bool, error: String) -> void:
 
 
 func _wait_settled(reel: Node, want: int, max_frames: int) -> bool:
-	for _i in max_frames:
+	## Frame counts race the chain stops when frames are short. Wait on elapsed
+	## time instead, long enough for every chain stop, and still fail if a stop
+	## never settles. max_frames stays a floor so the wait cannot be shorter
+	## than the old frame budget.
+	var deadline := Time.get_ticks_msec() + 60000
+	var frames := 0
+	while Time.get_ticks_msec() < deadline or frames < max_frames:
+		frames += 1
 		await process_frame
 		if _settled_i == want:
 			return true
