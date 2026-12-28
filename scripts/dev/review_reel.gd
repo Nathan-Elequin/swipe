@@ -7,6 +7,8 @@ extends CanvasLayer
 ## Ctrl+F9 loads the Grandpa's Will unlock explainer playlist
 ## (review_reel_will_unlock_playlist.gd): cabin Will parchment, locked rest arch, map with
 ## a locked area, and the Will Hall return.
+## Ctrl+Shift+F9 loads the Slice 4 tutorial guided playlist
+## (review_reel_tutorial_playlist.gd): remaining teaching beats + pop-in sample.
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -41,6 +43,7 @@ const WILL_RULES := preload("res://scripts/will_rules.gd")
 const SELF_PATH := "res://scripts/dev/review_reel.gd"
 const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
+const TUTORIAL_PLAYLIST_PATH := "res://scripts/dev/review_reel_tutorial_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -263,16 +266,21 @@ func _input(event: InputEvent) -> void:
 			_rescue_until_ms = Time.get_ticks_msec() + 3000
 			_draws_since_tick = 0
 	if not active:
-		## Shift+F9 stays with the text audit. Ctrl+F9 is the Will unlock reel.
-		if code == KEY_F9 and not k.shift_pressed:
+		## Shift+F9 stays with the text audit. Ctrl+F9 is Will unlock.
+		## Ctrl+Shift+F9 is the Slice 4 tutorial guided reel.
+		if code == KEY_F9:
+			if k.shift_pressed and not k.ctrl_pressed:
+				return
 			get_viewport().set_input_as_handled()
 			if k.pressed and not k.echo and not _leaving:
-				if k.ctrl_pressed:
+				if k.ctrl_pressed and k.shift_pressed:
+					enter_tutorial()
+				elif k.ctrl_pressed:
 					enter_will_unlock()
-				else:
+				elif not k.shift_pressed:
 					enter()
 		return
-	if code == KEY_F9 and k.shift_pressed:
+	if code == KEY_F9 and k.shift_pressed and not k.ctrl_pressed:
 		return
 	if code not in [KEY_SPACE, KEY_RIGHT, KEY_LEFT, KEY_R, KEY_T, KEY_ESCAPE, KEY_F9]:
 		return
@@ -332,6 +340,12 @@ func toggle() -> void:
 ## Ctrl+F9: Grandpa's Will unlock explainers only (cabin, locked map, return home).
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
+	enter()
+
+
+## Ctrl+Shift+F9: Slice 4 shortened tutorial beats + pop-in sample.
+func enter_tutorial() -> void:
+	playlist_path = TUTORIAL_PLAYLIST_PATH
 	enter()
 
 
@@ -521,6 +535,8 @@ func _stage(stop: Dictionary, gen: int = -1) -> String:
 			err = await _scene_unlock_reveal(stop)
 		"biome_splash":
 			err = await _scene_biome_splash(stop)
+		"tutorial":
+			err = await _scene_tutorial(stop)
 		_:
 			err = "unknown scene '%s'" % str(stop.get("scene", ""))
 	if err != "":
@@ -662,6 +678,58 @@ func _arg(v: Variant) -> Variant:
 
 
 ## --- scenes ---
+
+## Live tutorial guide at a named beat. mode: guided (default) | popin | short.
+func _scene_tutorial(stop: Dictionary) -> String:
+	if not _main_ok():
+		return "the game is not loaded"
+	var mode: String = str(stop.get("mode", "guided")).strip_edges().to_lower()
+	var beat: String = str(stop.get("beat", "B01")).strip_edges()
+	if beat == "":
+		return "no tutorial beat listed"
+	## Leave any leftover fight/cabin chrome so the ambush board is clean.
+	if main.has_method("_hide_cabin_for_run"):
+		main._hide_cabin_for_run()
+	if bool(main.in_tutorial) and main.tut != null and is_instance_valid(main.tut):
+		if main.tut.has_method("close"):
+			main.tut.close()
+		main.in_tutorial = false
+		await _frames(2)
+	match mode:
+		"popin":
+			if not main.has_method("_start_tutorial_popin"):
+				return "the game has no pop-in tutorial start"
+			main._start_tutorial_popin()
+		"short":
+			if not main.has_method("_start_tutorial_short"):
+				return "the game has no short tutorial start"
+			main._start_tutorial_short()
+		_:
+			if not main.has_method("_start_tutorial"):
+				return "the game has no tutorial start"
+			main._tut_short_next = false
+			main._tut_popin_next = false
+			main._start_tutorial()
+	## Wait for Nib's guide to open on the ambush board.
+	var tut = null
+	for _i in 90:
+		await _frames(1)
+		if not _main_ok():
+			return "the game went away"
+		tut = main.tut
+		if tut != null and is_instance_valid(tut) and bool(main.in_tutorial) and bool(tut.visible):
+			break
+	if tut == null or not is_instance_valid(tut) or not bool(main.in_tutorial):
+		return "the tutorial did not open"
+	if beat != "" and tut.has_method("jump_to_beat"):
+		tut.jump_to_beat(beat)
+		await _frames(6)
+	if str(tut.beat_id) != beat and not str(tut.beat_id).begins_with(beat):
+		## Branch beats (B27a) or B01-a may land on a sibling; still usable for review.
+		if not str(tut.beat_id).begins_with(beat.substr(0, mini(3, beat.length()))):
+			return "tutorial landed on %s, wanted %s" % [str(tut.beat_id), beat]
+	return ""
+
 
 func _scene_fight(stop: Dictionary) -> String:
 	var monsters: Array = stop.get("monsters", [])

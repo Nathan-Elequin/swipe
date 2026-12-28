@@ -14,7 +14,8 @@ var failed := false
 func _init() -> void:
 	COPY.reload()
 	var all: Array = COPY.tutorial_lines()
-	_check("the full tutorial has its lines", all.size() >= 100)
+	## Slice 4 trimmed the guided script to ~60–70 loaded lines; short mode still cuts earlier.
+	_check("the full tutorial has its lines", all.size() >= 40)
 	var wrap: Array = ["one", "two"]
 	var short: Array = GUIDE.short_beats(all, wrap)
 	_check("the short one is shorter", short.size() < all.size())

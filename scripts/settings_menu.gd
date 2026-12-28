@@ -20,6 +20,8 @@ signal nickname_pressed
 signal rules_pressed
 signal tutorial_pressed
 signal tutorial_short_pressed
+## Dev-menu only: Slice 4 pop-in tutorial comparison (not offered to new players).
+signal tutorial_popin_pressed
 signal sparkles_toggled(on: bool)
 signal invert_scroll_toggled(on: bool)
 signal reduce_motion_toggled(on: bool)
@@ -47,6 +49,7 @@ var _btn_rules: Button
 var _btn_settings: Button
 var _btn_tutorial: Button
 var _btn_tutorial_short: Button
+var _btn_tutorial_popin: Button
 var _btn_give_up: Button
 var _btn_go_deeper: Button
 var _btn_victory_code: Button
@@ -378,6 +381,14 @@ func setup(audio) -> void:
 		_board.add_child(_btn_dev_back)
 		_dress_pause_button(_btn_dev_back)
 		_hook_hover(_btn_dev_back)
+		## Slice 4 pop-in comparison — developer page only, never on the main pause list.
+		_btn_tutorial_popin = KIT.choice_tag("pause.resume", Vector2(160, 16))
+		_btn_tutorial_popin.text = "Pop-in tutorial"
+		_btn_tutorial_popin.pressed.connect(_on_tutorial_popin)
+		_btn_tutorial_popin.visible = false
+		_board.add_child(_btn_tutorial_popin)
+		_dress_pause_button(_btn_tutorial_popin)
+		_hook_hover(_btn_tutorial_popin)
 
 	## Matching carved-crest Give Up confirmation: destructive Yes vs safe No.
 	_confirm = PanelContainer.new()
@@ -468,6 +479,8 @@ func apply_copy() -> void:
 		_btn_tutorial.text = COPY.text("pause.replay_tutorial", "Replay tutorial")
 	if _btn_tutorial_short:
 		_btn_tutorial_short.text = COPY.text("pause.short_tutorial", "Short tutorial")
+	if _btn_tutorial_popin:
+		_btn_tutorial_popin.text = "Pop-in tutorial"
 	if _btn_quit:
 		_btn_quit.text = COPY.text("pause.quit", "Quit")
 	if _btn_peek:
@@ -498,6 +511,7 @@ func apply_copy() -> void:
 		_btn_dev_back.text = "Back"
 	## Re-assert Nunito / danger chrome after text refresh (FitButton can strip faces).
 	for b in [_btn_resume, _btn_settings, _btn_rules, _btn_tutorial, _btn_tutorial_short,
+			_btn_tutorial_popin,
 			_btn_peek, _btn_give_up, _btn_go_deeper, _btn_victory_code, _btn_nickname,
 			_btn_quit, _btn_dev, _btn_fresh, _btn_complete, _btn_path_quick, _btn_path_deeper,
 			_btn_path_big, _btn_buckets, _btn_dev_back]:
@@ -607,6 +621,8 @@ func _layout_buttons() -> void:
 		_btn_path_big.visible = on_dev
 	if _btn_buckets:
 		_btn_buckets.visible = false
+	if _btn_tutorial_popin:
+		_btn_tutorial_popin.visible = on_dev
 	if _btn_dev_back:
 		_btn_dev_back.visible = on_dev
 	if _lever_label:
@@ -618,7 +634,7 @@ func _layout_buttons() -> void:
 	var shown_top: Array = []
 	var shown_bottom: Array = []
 	if on_dev:
-		shown_top = _collect_visible([_btn_fresh, _btn_path_quick, _btn_path_deeper, _btn_path_big, _btn_complete, _btn_dev_back])
+		shown_top = _collect_visible([_btn_fresh, _btn_path_quick, _btn_path_deeper, _btn_path_big, _btn_complete, _btn_tutorial_popin, _btn_dev_back])
 	elif on_main:
 		## Wave 2 in-run order: Resume, How to play, Settings, Give up, Quit.
 		## Cabin (not mid-run): Replay + Short tutorial also collect (visibility gated above).
@@ -957,6 +973,12 @@ func _on_tutorial_short() -> void:
 	if _audio and _audio.has_method("play_event"):
 		_audio.play_event(&"ui.menu_open")
 	tutorial_short_pressed.emit()
+
+
+func _on_tutorial_popin() -> void:
+	if _audio and _audio.has_method("play_event"):
+		_audio.play_event(&"ui.menu_open")
+	tutorial_popin_pressed.emit()
 
 
 func _on_tutorial() -> void:

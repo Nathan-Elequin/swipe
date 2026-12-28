@@ -842,6 +842,9 @@ var next_spin_hold_headless: bool = false
 ## Which tutorial is running, and which one the next start should be.
 var _tut_short: bool = false
 var _tut_short_next: bool = false
+## Dev / review only: non-blocking pop-in first-fight tutorial (Slice 4 Option B).
+var _tut_popin: bool = false
+var _tut_popin_next: bool = false
 var _lesson_extract_queued: bool = false
 var _run_lesson_dialog = null
 var _run_lesson_pointer = null
@@ -2417,6 +2420,8 @@ func _build_ui() -> void:
 	home_cabin.tutorial_wanted.connect(_start_tutorial)
 	if home_cabin.has_signal("tutorial_short_wanted"):
 		home_cabin.tutorial_short_wanted.connect(_start_tutorial_short)
+	if home_cabin.has_signal("tutorial_popin_wanted"):
+		home_cabin.tutorial_popin_wanted.connect(_start_tutorial_popin)
 	home_cabin.road_skip_wanted.connect(_road_skip_to_cabin)
 	home_cabin.quit_wanted.connect(_quit_game)
 	home_cabin.comment_wanted.connect(func(id: String) -> void: _open_playtest_comment("item", id))
@@ -17643,7 +17648,7 @@ func _begin_slay(banner: String = "slay") -> void:
 
 func _exit_ended(clockwork_split: bool = false, banner: String = "slay") -> void:
 	if _tut_should_hold_golem_exit():
-		## Golem #1 stays on the wheel until B20.6. The hit already landed.
+		## Golem #1 stays on the wheel until the B20 Keep/Defeat recap (B20.4; was B20.6).
 		_tut_golem_exit_released = false
 		phase = "ready"
 		_walker_busy = false
@@ -48666,7 +48671,7 @@ func _refresh_face() -> void:
 		face_box.hide_plate()
 		var keep_anim: bool = combat_stage != null and combat_stage.busy and not _choice_covering()
 		if pin_golem:
-			## Fight already ended, but B20.6 has not started the leave yet.
+			## Fight already ended, but the B20 Keep/Defeat recap has not started the leave yet.
 			## hide_stage() here was the pop. Keep him up for the real exit.
 			if wheel_view:
 				wheel_view.portrait_away = -1
@@ -52302,20 +52307,24 @@ func _tut_apply_desk_beat(beat: String) -> void:
 		## Hover already happened. Keep Breastplate's card above the dim.
 		_tut_pin_item = "breastplate"
 		_tut_show_pinned_item_quiet("breastplate")
-	elif beat == "B20.3":
+	elif beat == "B20.1" or beat == "B20.3":
+		## Slice 4: flail hover is B20.1 (was B20.3). Keep old id for safety.
 		_tut_pin_item = "spiked_flail"
 		## Callout-only teach: no keyword autoshow stack beside the plate (B20 clutter).
 		if fly_tip != null:
 			fly_tip.keyword_tips_enabled = false
 		_tut_show_pinned_item_quiet("spiked_flail")
-	elif beat == "B29.2":
+	elif beat == "B29.1" or beat == "B29.2":
+		## Slice 4: Fangs hover/teach is one line (B29.1).
 		_tut_pin_item = "fangs"
 		if fly_tip != null:
 			fly_tip.keyword_tips_enabled = false
 		_tut_show_pinned_item_quiet("fangs")
-	elif beat == "B20.6":
+	elif beat == "B20.4" or beat == "B20.6":
+		## Slice 4: golem leave fires on the Keep/Defeat recap (B20.4; was B20.6).
 		await _tut_release_golem_exit()
-	elif beat == "B32.4":
+	elif beat == "B32.1" or beat == "B32.4":
+		## Slice 4: shark-seat collapse after the one-line Shark recap (was B32.4).
 		await _tut_wait_named_hole("shark")
 		await _tut_collapse_one(_tut_shark_hole)
 	elif beat == "B38.3":
@@ -52944,15 +52953,27 @@ func _tut_seat_monster(id: String, slot_i: int, tag: String = "") -> void:
 ## The short tutorial is the same scripted ambush, ended after the Goblin fight.
 func _start_tutorial_short() -> void:
 	_tut_short_next = true
+	_tut_popin_next = false
+	_start_tutorial()
+
+
+## Dev / review only: same rigged fight with non-blocking one-line Nib callouts.
+func _start_tutorial_popin() -> void:
+	_tut_popin_next = true
+	_tut_short_next = false
 	_start_tutorial()
 
 
 func _start_tutorial() -> void:
 	_tut_short = _tut_short_next
 	_tut_short_next = false
+	_tut_popin = _tut_popin_next
+	_tut_popin_next = false
 	if tut != null and "short_mode" in tut:
 		tut.short_mode = _tut_short
-	_telem("tutorial_start", {"short": _tut_short})
+	if tut != null and "popin_mode" in tut:
+		tut.popin_mode = _tut_popin
+	_telem("tutorial_start", {"short": _tut_short, "popin": _tut_popin})
 	_hide_cabin_for_run()
 	if playtest_hub != null and playtest_hub.visible:
 		playtest_hub.close_hub()
@@ -53681,7 +53702,8 @@ func _tut_line_highlights_plate() -> bool:
 	if str(tut.focus_tag) == "goblin_read":
 		return true
 	var key: String = _tut_line_key()
-	return key == "B20.3" or key == "B29.1" or key == "B29.2"
+	## Slice 4: flail hover is B20.1; Fangs teach is B29.1.
+	return key == "B20.1" or key == "B20.3" or key == "B29.1" or key == "B29.2"
 
 
 func _tut_add_hover_plate_spot(spots: Array, arrows: Array = []) -> void:

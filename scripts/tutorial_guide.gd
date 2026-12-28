@@ -63,12 +63,49 @@ var _beats: Array = []
 ## The short tutorial: the same lines up to the end of the Goblin fight, a two-line
 ## handover, then the usual closing advice. Set by main before open().
 var short_mode: bool = false
+## Pop-in alternative (dev / review only): same rigged fight, non-blocking one-line
+## floating callouts that dismiss when the player clicks the highlighted control.
+## Default Brand New / Replay still uses the guided vignette tutorial.
+var popin_mode: bool = false
 const SHORT_CUT_BEAT := "B28"
 const SHORT_RESUME_BEAT := "B50"
 const SHORT_WRAP := [
 	["tutorial.short.wrap.1", "That's the heart of it. Spin, use your items, then take the hit. Or don't."],
 	["tutorial.short.wrap.2", "The rest can wait. Moves, Bosses, the nastier tricks. I'll point them out down in the mountain, when they matter."],
 ]
+## Continue beats kept in pop-in (comedy spine + open/close). Everything else in
+## pop-in is an action wait (Spin / item / draft / choice / Move / Take / hover).
+const POPIN_KEEP_CONTINUE := {
+	"B01-a": true,
+	"B01": true,
+	## B11.2 seats Golem #1 from the deck before the Shield draft / forced spin.
+	"B11": true,
+	"B14": true,
+	## B20.4 releases the held Golem exit (Slice 4 remapped from B20.6).
+	"B20": true,
+	## B21.1 seats Shark (fangs_t2) before the Fangs draft / B28 forced spin.
+	"B21": true,
+	"B22": true,
+	"B24": true,
+	"B25": true,
+	## B32.1 collapses the Shark empty seat (Slice 4 remapped from B32.4).
+	"B32": true,
+	## B32c.1 runs wheel_collapse before the forced Harpy A spin.
+	"B32c": true,
+	"B34": true,
+	"B38": true,
+	"B38a": true,
+	"B38aa": true,
+	"B38aaa": true,
+	"B40": true,
+	"B41": true,
+	"B44": true,
+	"B47": true,
+	"B50": true,
+	"B27a": true,
+	"B27b": true,
+	"B27c": true,
+}
 var _tiny: bool = false
 var world_open: bool = false
 var _spots: Array = []
@@ -423,6 +460,8 @@ func open() -> void:
 		for pair in SHORT_WRAP:
 			wrap.append(COPY.text(str(pair[0]), str(pair[1])))
 		_beats = short_beats(_beats, wrap)
+	elif popin_mode:
+		_beats = popin_beats(_beats)
 	visible = true
 	_show_chrome_skip(true)
 	_set_talk_on(true)
@@ -517,7 +556,10 @@ func _set_talk_on(on: bool) -> void:
 
 func _dim_target_a() -> float:
 	var dim_a: float = PlaytestUx.spotlight_dim_alpha()
-	if world_open:
+	if popin_mode:
+		## Soft wash only — the board stays fully clickable.
+		dim_a = 0.10
+	elif world_open:
 		dim_a = 0.14
 	elif lift_dim:
 		dim_a = PlaytestUx.spotlight_lift_alpha()
@@ -754,7 +796,7 @@ func _apply_beat(b: Dictionary) -> void:
 	allow = allow_raw if typeof(allow_raw) == TYPE_ARRAY else []
 	trigger = str(b.get("trigger", ""))
 	nib_close = float(b.get("nib", 0.0))
-	_tiny = bool(b.get("tiny", false))
+	_tiny = bool(b.get("tiny", false)) or popin_mode
 	early_item = _early_item_for_step()
 	var spoken: String = COPY.apply_names(str(b.get("text", "")))
 	_type_full = spoken
@@ -1672,7 +1714,8 @@ func _place_dims(hole: Rect2, vp: Vector2) -> void:
 	## Click shield under Nib. Talk/Skip sit later in the tree so they keep their clicks.
 	## Continue/typing: full-board block (no loot behind the dialog).
 	## Armed waits: carve one hole around spotlight spots so the required control works.
-	if world_open:
+	## Pop-in never blocks the board — rings + toast only.
+	if world_open or popin_mode:
 		for i in range(4):
 			_dim[i].visible = false
 			_dim[i].mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1716,6 +1759,41 @@ func _place_dims(hole: Rect2, vp: Vector2) -> void:
 		var on: bool = _dim[i].size.x >= 1.0 and _dim[i].size.y >= 1.0
 		_dim[i].visible = on
 		_dim[i].mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+
+
+## Pop-in script: keep every action wait, plus a short comedy/story spine of continue
+## lines. Pure recap continues are dropped so the board stays the teacher.
+static func popin_beats(all: Array) -> Array:
+	var out: Array = []
+	for raw in all:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = raw
+		var w: String = str(row.get("wait", "continue"))
+		var beat: String = str(row.get("beat", ""))
+		if w != "continue" and w != "":
+			out.append(row)
+			continue
+		if POPIN_KEEP_CONTINUE.get(beat, false):
+			## One-line toast: keep the first continue of a keep-beat, plus side-effect lines.
+			var line_n: int = int(row.get("line", 0))
+			var key: String = str(row.get("key", ""))
+			if key.ends_with(".3") and beat == "B38":
+				out.append(row)
+				continue
+			## Hardcoded seating / exit hooks that live on line 2+ (audit before cutting).
+			if beat == "B11" and line_n >= 2:
+				out.append(row)
+				continue
+			if beat == "B20" and (line_n == 4 or line_n == 6):
+				out.append(row)
+				continue
+			if beat == "B32" and (line_n == 1 or line_n == 4):
+				out.append(row)
+				continue
+			if line_n <= 1 or beat == "B50":
+				out.append(row)
+	return out
 
 
 ## The short tutorial's lines, cut from the full list. Everything before the Shark fight
