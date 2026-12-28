@@ -108,7 +108,7 @@ func _initialize() -> void:
 	var ability: String = str(main.items_by_id["big_boulder"].get("ability", ""))
 	if ability.find("ATK") >= 0 or ability.find("atk") >= 0:
 		_fail("ability must not show ATK/atk: %s" % ability)
-	if ability.strip_edges() != "On Spin, Attack 8 to the highest HP Enemy and Discard this.":
+	if ability.strip_edges() != "On Spin, Attack 8 to the highest HP Monster and Discard this.":
 		_fail("ability text mismatch: %s" % ability)
 
 	## Source lock: Wave 2 Boulder fires after Poison/Hex, before Boomerang and Oligarch.
