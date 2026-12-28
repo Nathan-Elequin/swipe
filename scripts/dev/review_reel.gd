@@ -1604,23 +1604,27 @@ func _do_open_map_abyss_lantern() -> String:
 		held = main.campaign_map.get("_held")
 	if held == null:
 		return "the held map is missing"
-	## Show the real on-map tip (not only caption text).
+	## Sticky on-map tip — do not fake mouse_entered (Godot then fires mouse_exited and clears it).
 	var tip := ""
 	if held.has_method("show_blocked_tip_for"):
 		tip = str(held.show_blocked_tip_for("b5"))
 	elif held.has_method("_blocked_start_tip") and held.has_method("_show_tip_at") and held.has_method("_spot_for_pool"):
 		tip = str(held._blocked_start_tip("b5"))
 		held._show_tip_at(held._spot_for_pool("b5") + Vector2(0, -48), tip)
-	## Also poke the WhyNot hit so hover wiring stays warm if tip helper was skipped.
+	## Point at the Abyss WhyNot so a real hover also stays warm without clearing sticky.
 	var why = null
-	if held.get("_pins") != null:
+	var hits = held.get("_hits")
+	if hits != null:
+		why = hits.get_node_or_null("WhyNot_b5")
+	if why == null and held.get("_pins") != null:
 		why = held._pins.get_node_or_null("WhyNot_b5")
 	if why is Control:
 		_point_mouse((why as Control).get_global_rect().get_center())
-		if why.has_signal("mouse_entered"):
-			why.mouse_entered.emit()
-		await _frames(2)
 	await _frames(4)
+	## Caption bar layout can race; re-pin sticky tip after a beat.
+	if held.has_method("show_blocked_tip_for"):
+		tip = str(held.show_blocked_tip_for("b5"))
+	await _frames(2)
 	if tip.strip_edges() == "" and held.has_method("tip_plain"):
 		tip = str(held.tip_plain())
 	if tip.strip_edges() == "":
@@ -1635,8 +1639,19 @@ func _do_open_map_abyss_lantern() -> String:
 		return "Abyss tip is missing Lantern / Bellyvault wording"
 	if held.has_method("tip_is_visible") and not bool(held.tip_is_visible()):
 		return "Shadow Abyss Lantern tip did not show on the map"
-	stop_notes.append("Abyss tip: %s" % tip.replace("\n", " / "))
+	## Short note only — full tip lives on the parchment, not in the caption.
+	stop_notes.append("Abyss tip on map.")
+	call_deferred("_keep_abyss_lantern_tip")
 	return ""
+
+
+## Re-pin the sticky Abyss tip after the caption bar finishes laying out.
+func _keep_abyss_lantern_tip() -> void:
+	if not active or not _main_ok() or main.campaign_map == null or not main.campaign_map.visible:
+		return
+	var held = main.campaign_map.held_map() if main.campaign_map.has_method("held_map") else main.campaign_map.get("_held")
+	if held != null and held.has_method("show_blocked_tip_for"):
+		held.show_blocked_tip_for("b5")
 
 
 ## Rest: paint Will +N tags on floor finds, hover rope then portal with Will haul lines.
@@ -2066,12 +2081,18 @@ func _quiesce() -> void:
 		main.playtest_hub.close_hub()
 	## Held map / Will parchment from a prior stop must not cover the next scene.
 	## hide_map only — do not call main._close_campaign_map (that resets the run).
-	if main.campaign_map != null and main.campaign_map.visible:
-		if main.campaign_map.has_method("hide_map"):
-			main.campaign_map.hide_map()
-		else:
-			main.campaign_map.visible = false
-		_set_cabin_map_backdrop_frozen_safe(false)
+	if main.campaign_map != null:
+		var held_clear = null
+		if main.campaign_map.has_method("held_map"):
+			held_clear = main.campaign_map.held_map()
+		if held_clear != null and held_clear.has_method("clear_sticky_tip"):
+			held_clear.clear_sticky_tip()
+		if main.campaign_map.visible:
+			if main.campaign_map.has_method("hide_map"):
+				main.campaign_map.hide_map()
+			else:
+				main.campaign_map.visible = false
+			_set_cabin_map_backdrop_frozen_safe(false)
 	## Pause menu, Will card and bar.
 	if main.settings_ui != null and main.settings_ui.visible and main.settings_ui.has_method("close_menu"):
 		main.settings_ui.close_menu()
@@ -2297,20 +2318,21 @@ func _build_bar() -> void:
 	add_child(_bar)
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 0)
-	margin.add_theme_constant_override("margin_bottom", 0)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	_bar.add_child(margin)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", -6)
+	col.add_theme_constant_override("separation", 4)
 	margin.add_child(col)
+	## Line 1: stop title (left) + controls (right). Caption stays out of this crush.
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
-	_title = _bar_label(14, BRASS_BRIGHT)
+	_title = _bar_label(18, BRASS_BRIGHT)
 	_title.name = "Title"
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -2322,6 +2344,7 @@ func _build_bar() -> void:
 	btn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn_row.add_theme_constant_override("separation", 6)
 	btn_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	row.add_child(btn_row)
 	for spec in [["prev", "Prev", prev], ["next", "Next", next], ["replay", "Replay FX", replay],
 			["move", "Move Bar", move_bar], ["exit", "Exit", leave]]:
@@ -2330,7 +2353,7 @@ func _build_bar() -> void:
 		b.pressed.connect(spec[2])
 		btn_row.add_child(b)
 		_buttons[str(spec[0])] = b
-	_legend = _bar_label(12, BRASS)
+	_legend = _bar_label(13, BRASS)
 	_legend.name = "Legend"
 	_legend.text = LEGEND
 	## The game's own font draws arrows as 12 px pixel art in dark ink: unreadable on oak.
@@ -2340,10 +2363,14 @@ func _build_bar() -> void:
 	_legend.add_theme_font_override("font", arrows)
 	_legend.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_legend)
-	_look = _bar_label(13, CREAM)
+	## Line 2: what to look at — one or two short, readable lines full-width under controls.
+	_look = _bar_label(17, CREAM)
 	_look.name = "Look"
 	_look.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_look.custom_minimum_size = Vector2(200, 0)
+	_look.max_lines_visible = 2
+	_look.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_look.custom_minimum_size = Vector2(400, 0)
+	_look.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(_look)
 	_place_bar()
 
@@ -2355,7 +2382,7 @@ func _bar_label(px: int, color: Color) -> Label:
 	lab.add_theme_color_override("font_color", color)
 	lab.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	lab.add_theme_constant_override("outline_size", 3)
-	lab.add_theme_constant_override("line_spacing", -2)
+	lab.add_theme_constant_override("line_spacing", 0)
 	return lab
 
 
@@ -2431,14 +2458,22 @@ func _paint_bar(stop: Dictionary, problem: String) -> void:
 	if _title == null:
 		return
 	_title.text = _title_text(index)
-	var text := str(stop.get("look", ""))
-	for note in stop_notes:
-		text += "  (" + str(note) + ")"
+	## Keep the caption to one or two short lines — never dump the full tip / notes.
+	var text := str(stop.get("look", "")).strip_edges()
 	if problem != "":
-		text = "Could not stage this stop: %s.  %s" % [problem, text]
+		text = "Could not stage: %s" % problem
+	elif not stop_notes.is_empty():
+		var note := str(stop_notes[stop_notes.size() - 1]).strip_edges()
+		if note != "" and text.find(note) < 0 and note.length() <= 48:
+			text = "%s · %s" % [text, note] if text != "" else note
+	if text.length() > 140:
+		text = text.substr(0, 137) + "…"
 	_look.text = text
 	_look.add_theme_color_override("font_color", WARN if problem != "" else CREAM)
 	_fit_bar()
+	## After layout, re-pin sticky map tip if this is the Abyss Lantern stop.
+	if stop_ok and str(stop.get("id", "")) == "will_map_abyss_lantern":
+		call_deferred("_keep_abyss_lantern_tip")
 
 
 func _title_text(i: int) -> String:

@@ -111,8 +111,12 @@ var _folio: IlluminatedFolio
 var _lantern_stops: LanternStops
 var _monsters: Control
 var _pins: Control
+## Stamp WhyNot / Launch hits sit above living monsters so hover tips still work.
+var _hits: Control
 var _hands: Hands
 var _tip: Label
+## Review reel (and similar): keep the tip up until present()/clear_sticky_tip.
+var _tip_sticky: bool = false
 var _cheat_box: VBoxContainer
 var _rules: Dictionary = {}
 var _state: Dictionary = {}
@@ -250,13 +254,13 @@ func setup() -> void:
 	_lantern_route_icon.size = Vector2(48, 48)
 	_sheet.add_child(_lantern_route_icon)
 	## Dare / daily note slips retired from the map (logic still runs in cabin/main).
-	## Living Deadlies sit above route ink. Higher z than pins so monster hover
-	## wins when a lane overlaps a stamp hit rect; tip stays above both.
+	## Living Deadlies above route ink / badges. Stamp hits sit higher still so
+	## WhyNot / Launch tips win when a walker overlaps the seal (Abyss Lantern tip).
 	_monsters = Control.new()
 	_monsters.name = "Monsters"
 	_monsters.size = SHEET
 	_monsters.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_monsters.z_index = 7
+	_monsters.z_index = 6
 	_sheet.add_child(_monsters)
 	_pins = Control.new()
 	_pins.name = "Pins"
@@ -264,6 +268,12 @@ func setup() -> void:
 	_pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pins.z_index = 5
 	_sheet.add_child(_pins)
+	_hits = Control.new()
+	_hits.name = "Hits"
+	_hits.size = SHEET
+	_hits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hits.z_index = 10
+	_sheet.add_child(_hits)
 	_tip = Label.new()
 	_tip.name = "StampTip"
 	_tip.visible = false
@@ -274,6 +284,7 @@ func setup() -> void:
 	CHROME.dress_route_label(_tip, LEG_TIP.FLOOR_MAP_TIP + 4, false)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	## Illuminated parchment tip plate (replaces the dark plank look).
 	_tip.add_theme_stylebox_override("normal", CHROME.tip_style())
 	_sheet.add_child(_tip)
@@ -456,12 +467,15 @@ func _pin_with_meta(pool: String, flag: String) -> Control:
 
 
 func _launch_hit(pool: String) -> Button:
-	if _pins == null or pool == "":
+	if pool == "":
 		return null
 	var want := "LaunchHit_%s" % pool
-	for child in _pins.get_children():
-		if child is Button and child.name == want:
-			return child as Button
+	for host in [_hits, _pins]:
+		if host == null:
+			continue
+		for child in host.get_children():
+			if child is Button and child.name == want:
+				return child as Button
 	return null
 
 
@@ -478,6 +492,7 @@ func present(rules: Dictionary, state: Dictionary, monsters_by_id: Dictionary = 
 	_web_idle = OS.has_feature("web") or bool(opts.get("web_idle_budget", false))
 	MapMonster.web_idle_budget = _web_idle
 	_going = false
+	_tip_sticky = false
 	_hide_tip()
 	_rebuild()
 	visible = true
@@ -503,6 +518,10 @@ func _rebuild() -> void:
 				(loop_tw as Tween).kill()
 		_pins.remove_child(c)
 		c.queue_free()
+	if _hits != null:
+		for c in _hits.get_children():
+			_hits.remove_child(c)
+			c.queue_free()
 	_clear_monsters()
 	_clear_path_lines()
 	var solid := 1
@@ -662,7 +681,7 @@ func _add_start(spot: Vector2, biome_name: String, open: bool) -> void:
 	hit.pressed.connect(func() -> void:
 		_start_from_pin(0, false, false)
 	)
-	_pins.add_child(hit)
+	_hits.add_child(hit)
 
 
 func _pulse_focus_stamp(pool: String) -> void:
@@ -785,7 +804,7 @@ func _add_stamp(
 			why.pressed.connect(func() -> void:
 				_show_tip_at(spot + Vector2(0, -48), warn)
 			)
-			_pins.add_child(why)
+			_hits.add_child(why)
 		return
 	var hit_rect := Rect2(spot + Vector2(-100, -40), Vector2(220, 130)) if endless else Rect2(spot + Vector2(-40, -40), Vector2(280, 110))
 	var hit := _hit_button(hit_rect)
@@ -807,7 +826,7 @@ func _add_stamp(
 	hit.pressed.connect(func() -> void:
 		await _start_from_stamp(seal, index, endless)
 	)
-	_pins.add_child(hit)
+	_hits.add_child(hit)
 
 
 func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
@@ -861,7 +880,7 @@ func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 		hit.mouse_exited.connect(func() -> void:
 			_hide_tip()
 		)
-		_pins.add_child(hit)
+		_hits.add_child(hit)
 
 
 ## Unknown biome: fog bank, no hit, no hover.
@@ -1357,28 +1376,47 @@ func _show_tip_at(at: Vector2, text: String) -> void:
 	if _tip == null or text.strip_edges() == "":
 		return
 	_tip.text = text
+	## Long Abyss / Lantern lines must wrap — a single huge row falls off the paper
+	## (clamp max < min) and reads as "no tip".
+	const TIP_MAX_W := 520.0
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip.custom_minimum_size = Vector2(TIP_MAX_W, 0.0)
+	_tip.size = Vector2(TIP_MAX_W, 0.0)
 	_tip.reset_size()
+	var tip_w: float = minf(TIP_MAX_W, maxf(160.0, _tip.size.x))
+	var tip_h: float = maxf(36.0, _tip.size.y)
+	_tip.size = Vector2(tip_w, tip_h)
 	## Clear above the seal, and always on the paper.
-	var over := at - Vector2(_tip.size.x * 0.5, _tip.size.y + 38.0)
-	over.x = clampf(over.x, 226.0, SHEET.x - 226.0 - _tip.size.x)
-	over.y = clampf(over.y, 70.0, SHEET.y - 90.0 - _tip.size.y)
+	var over := at - Vector2(tip_w * 0.5, tip_h + 38.0)
+	var max_x: float = maxf(226.0, SHEET.x - 226.0 - tip_w)
+	over.x = clampf(over.x, 226.0, max_x)
+	over.y = clampf(over.y, 70.0, SHEET.y - 90.0 - tip_h)
 	_tip.position = over.round()
 	_tip.visible = true
+	_tip.modulate.a = 1.0
+	_tip.move_to_front()
 	_tip.queue_redraw()
 
 
 ## Review / QA: show the WhyNot tip for a pool stamp without needing a real mouse hover.
+## Sticky so a later mouse_exited (fake hover / walker overlap) cannot clear it mid-stop.
 func show_blocked_tip_for(pool: String) -> String:
 	var tip := _blocked_start_tip(pool)
 	if tip.strip_edges() == "":
 		return ""
+	_tip_sticky = true
 	var spot := _spot_for_pool(pool)
 	_show_tip_at(spot + Vector2(0, -48), tip)
 	return tip
 
 
+func clear_sticky_tip() -> void:
+	_tip_sticky = false
+	_hide_tip()
+
+
 func tip_is_visible() -> bool:
-	return _tip != null and _tip.visible and str(_tip.text).strip_edges() != ""
+	return _tip != null and _tip.visible and str(_tip.text).strip_edges() != "" and _tip.size.x > 8.0 and _tip.size.y > 8.0
 
 
 func tip_plain() -> String:
@@ -1391,6 +1429,8 @@ func _tip_plank() -> StyleBox:
 
 
 func _hide_tip() -> void:
+	if _tip_sticky:
+		return
 	if _tip:
 		_tip.visible = false
 

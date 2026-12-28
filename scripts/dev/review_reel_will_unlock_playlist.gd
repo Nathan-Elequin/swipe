@@ -36,7 +36,7 @@ const STOPS := [
 	{
 		"id": "will_map_abyss_lantern",
 		"title": "Map: Shadow Abyss Lantern",
-		"look": "Held map with the Shadow Abyss stamp. Hover it: the tip must say break for 3 Defeats now, or carry the Lantern unlit from Verdant Hollow to open Grandpa's Bellyvault — never a lever.",
+		"look": "Tip on Shadow Abyss: break for 3 Defeats, or carry Lantern unlit from Verdant to open Bellyvault.",
 		"scene": "cabin",
 		"room": "main",
 		"after": [

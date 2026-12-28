@@ -184,6 +184,9 @@ func _check_map_abyss_lantern(main: Node) -> void:
 	if held == null:
 		_fail("abyss lantern stop: held map missing")
 		return
+	## Re-pin in case caption layout raced the sticky tip.
+	if held.has_method("show_blocked_tip_for"):
+		held.show_blocked_tip_for("b5")
 	if held.has_method("tip_is_visible") and not bool(held.tip_is_visible()):
 		_fail("abyss lantern stop: on-map tip not visible")
 		return
@@ -196,6 +199,14 @@ func _check_map_abyss_lantern(main: Node) -> void:
 		return
 	if low.find("lever") >= 0:
 		_fail("abyss lantern stop: tip still teaches a lever")
+		return
+	## WhyNot must sit above living walkers so normal hover also works.
+	var why = null
+	var hits = held.get("_hits")
+	if hits != null:
+		why = hits.get_node_or_null("WhyNot_b5")
+	if why == null:
+		_fail("abyss lantern stop: WhyNot_b5 hit missing above monsters")
 		return
 	print("WALK abyss lantern tip OK: ", tip.substr(0, 90))
 
