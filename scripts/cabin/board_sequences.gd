@@ -620,8 +620,12 @@ func _build_portal_reveal_ctx(
 		fill_vars["biome"] = SHELL.biome_name(rules, "b4")
 		fill_vars["next"] = next_name
 		reminder_key = "nib.portal.shadow.reveal.cabinet"
-	var reminder := COPY.fill(
-		reminder_key if COPY.has_key(reminder_key) else "nib.portal.reveal.cabinet",
+	## Grandpa's Will on: remind with gold-seal wording, never "fill the cabinet / pull the lever".
+	var will_on: bool = preload("res://scripts/will_rules.gd").is_on(rules)
+	var base_reminder: String = reminder_key if COPY.has_key(reminder_key) else "nib.portal.reveal.cabinet"
+	var reminder := COPY.unlock_fill(
+		base_reminder,
+		will_on,
 		fill_vars,
 		"Find {quota} unique things for {cabinet}. That opens the way to {next}."
 	)

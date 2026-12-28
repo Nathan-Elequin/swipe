@@ -194,6 +194,7 @@ func _tag_for(node_name: String) -> String:
 		"BackDoor": "cabin.hot.back",
 		"ShelfPrev": "cabin.hot.cabinet",
 		"ShelfNext": "cabin.hot.cabinet",
+		## Will-on shelves use cabin.hot.cabinet.will via unlock_key at hover time.
 		"Gauge": "cabin.hot.gauge",
 		"PortraitBig": "cabin.hot.portrait_big",
 		"Journal": "cabin.hot.journal",
