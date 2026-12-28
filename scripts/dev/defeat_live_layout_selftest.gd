@@ -86,6 +86,7 @@ func _initialize() -> void:
 	## Force a few design sizes so layout stays honest under Reduce Motion + resize.
 	for sz in [Vector2(1680, 1040), Vector2(1280, 800), Vector2(1920, 1080)]:
 		await _check_buttons_separated(spot, sz)
+		_check("gains parchment plate @ %dx%d" % [int(sz.x), int(sz.y)], spot.gains_has_readable_plate())
 
 	## Reduce Motion path: re-run play_sequence with comfort flag if present.
 	if main.settings_ui != null and "reduce_motion" in main.settings_ui:

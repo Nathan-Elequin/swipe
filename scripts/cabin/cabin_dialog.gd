@@ -732,19 +732,25 @@ func _measure_small_box_height(view: Vector2, with_choices: bool) -> float:
 func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool = false) -> void:
 	## Match tutorial_guide's small talk block: bottom-left, ~420 wide, no full-width cover.
 	## side_right: the tutorial's own spot in fights, right edge, a little above middle.
+	## Always clamp the wood plate (plus nameplate / Space hint hang) fully on screen.
 	var pad: float = 16.0
 	var bust_sz := Vector2(TUTORIAL_BUST, TUTORIAL_BUST)
 	var prompt_h: float = 28.0 if with_choices else 0.0
 	var gap: float = 12.0
-	var box_w: float = minf(TUTORIAL_BOX_W, maxf(320.0, view.x * 0.40))
+	var plate_hang: float = 8.0 * PX ## nameplate sits above the wood frame
+	var hint_hang: float = 32.0
+	var max_w: float = maxf(240.0, view.x - pad * 2.0)
+	var box_w: float = minf(TUTORIAL_BOX_W, minf(max_w, maxf(280.0, view.x * 0.40)))
 	_small_box_h = _measure_small_box_height(view, with_choices)
-	var box_h: float = _small_box_h
-	var bar := Rect2(pad, maxf(pad, view.y - pad - box_h - 48.0), box_w, box_h)
+	var box_h: float = minf(_small_box_h, maxf(96.0, view.y - pad * 2.0 - plate_hang - hint_hang))
+	_small_box_h = box_h
+	var bar := Rect2(pad, maxf(pad + plate_hang, view.y - pad - box_h - 48.0), box_w, box_h)
 	if side_right:
 		bar.position = Vector2(
 			view.x - pad - box_w,
-			clampf((view.y - box_h) * 0.28, pad, maxf(pad, view.y - box_h - pad))
+			clampf((view.y - box_h) * 0.28, pad + plate_hang, maxf(pad + plate_hang, view.y - box_h - pad - hint_hang))
 		)
+	bar = _clamp_talk_bar(bar, view, pad, plate_hang, hint_hang)
 	var inner := Rect2(Vector2(12.0, 12.0), bar.size - Vector2(24.0, 24.0))
 	_box.position = bar.position
 	_box.size = bar.size
@@ -796,12 +802,14 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 	if _body_overflows() and _small_box_h < TUTORIAL_BOX_H_MAX + prompt_h - 0.5:
 		_small_box_h = minf(TUTORIAL_BOX_H_MAX + prompt_h, _small_box_h + 36.0)
 		## Avoid infinite recursion: only one bump via direct re-measure path.
-		box_h = _small_box_h
+		box_h = minf(_small_box_h, maxf(96.0, view.y - pad * 2.0 - plate_hang - hint_hang))
+		_small_box_h = box_h
 		bar.size.y = box_h
 		if not side_right:
-			bar.position.y = maxf(pad, view.y - pad - box_h - 48.0)
+			bar.position.y = maxf(pad + plate_hang, view.y - pad - box_h - 48.0)
 		else:
-			bar.position.y = clampf((view.y - box_h) * 0.28, pad, maxf(pad, view.y - box_h - pad))
+			bar.position.y = clampf((view.y - box_h) * 0.28, pad + plate_hang, maxf(pad + plate_hang, view.y - box_h - pad - hint_hang))
+		bar = _clamp_talk_bar(bar, view, pad, plate_hang, hint_hang)
 		_box.position = bar.position
 		_box.size = bar.size
 		inner = Rect2(Vector2(12.0, 12.0), bar.size - Vector2(24.0, 24.0))
@@ -821,6 +829,23 @@ func _layout_tutorial_talk(view: Vector2, with_choices: bool, side_right: bool =
 		_next.position = Vector2(inner.end.x - 14.0 * PX, inner.end.y - 12.0 * PX)
 		_choices.position = Vector2(text_x, inner.end.y - prompt_h)
 		_choices.size = Vector2(text_w, prompt_h)
+		if _space_hint != null:
+			_space_hint.position = Vector2(bar.position.x, minf(view.y - 40.0, bar.end.y + 4.0))
+			_space_hint.size = Vector2(maxf(120.0, bar.size.x), 28.0)
+	## Final safety: wood + hanging chrome stay inside the viewport.
+	bar = _clamp_talk_bar(Rect2(_box.position, _box.size), view, pad, plate_hang, hint_hang)
+	_box.position = bar.position
+	_box.size = bar.size
+
+
+## Keep the side/tutorial talk plate fully on screen, including nameplate / Space hint hang.
+func _clamp_talk_bar(bar: Rect2, view: Vector2, pad: float, plate_hang: float, hint_hang: float) -> Rect2:
+	var out := bar
+	out.size.x = minf(out.size.x, maxf(240.0, view.x - pad * 2.0))
+	out.size.y = minf(out.size.y, maxf(96.0, view.y - pad * 2.0 - plate_hang - hint_hang))
+	out.position.x = clampf(out.position.x, pad, maxf(pad, view.x - pad - out.size.x))
+	out.position.y = clampf(out.position.y, pad + plate_hang, maxf(pad + plate_hang, view.y - pad - hint_hang - out.size.y))
+	return out
 
 
 ## Inline pictures in Nib's lines: a token in the copy ("[reroll]") becomes a small
@@ -1001,6 +1026,7 @@ func dismiss() -> void:
 		_undim_shade()
 		_sync_talk_layer_visible()
 		return
+	var was_open: bool = _open
 	_open = false
 	_closing = false
 	_typing = false
@@ -1015,6 +1041,10 @@ func dismiss() -> void:
 	clear_pointer_avoid()
 	clear_lift_above()
 	closed.emit()
+	## Unblock awaiters of `finished` (run lessons, coaches) when defeat / other
+	## screens force-dismiss mid-line.
+	if was_open:
+		finished.emit(-1)
 	_undim_shade()
 	if cabin and cabin.has_method("nib_talk"):
 		cabin.nib_talk(false)

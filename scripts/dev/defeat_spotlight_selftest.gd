@@ -122,6 +122,9 @@ func _run() -> void:
 				scorecard.position.x > 200.0 and scorecard.position.x < 500.0
 			) or failed
 		failed = _check(failed, "gains strip present", gains != null) or failed
+		failed = _check(failed, "gains strip is parchment panel", gains is PanelContainer) or failed
+		if ui.has_method("gains_has_readable_plate"):
+			failed = _check(failed, "gains plate opaque", ui.gains_has_readable_plate()) or failed
 		if ui.has_method("configure_gains"):
 			ui.configure_gains({"will_points": 12, "unlocks": ["Crystal Cavern", "Hex"]})
 			for _g in 2:
@@ -130,6 +133,9 @@ func _run() -> void:
 			var unlock_lab: Label = root_n.find_child("GainsUnlock", true, false) as Label if root_n != null else null
 			failed = _check(failed, "gains will line", will_lab != null and will_lab.text.find("12") >= 0) or failed
 			failed = _check(failed, "gains unlock line", unlock_lab != null and unlock_lab.text.find("Hex") >= 0) or failed
+			if will_lab != null:
+				var wc: Color = will_lab.get_theme_color("font_color")
+				failed = _check(failed, "gains will ink not cream-void", not (wc.r > 0.85 and wc.g > 0.75 and wc.b > 0.55)) or failed
 		if btn_quick != null:
 			failed = _check(failed, "Delve Again label", btn_quick.text.find("Delve") >= 0 or btn_quick.text.find("Again") >= 0) or failed
 		if btn_home != null:
