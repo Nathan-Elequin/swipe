@@ -3,6 +3,7 @@ id: REQ-20261228-laws-of-the-wheel
 status: open
 priority: normal
 branch: cursor/laws-of-the-wheel-5694
+tip_sha: 51927add47c6d46b0735b291680ceb10be35c85e
 created: 2026-12-28T12:55:00Z
 created_by: cloud-agent
 viewport: 1680x1040
