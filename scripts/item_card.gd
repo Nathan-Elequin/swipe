@@ -216,6 +216,8 @@ var _decay_chain_side: int = 0
 ## Full rot behind the item (option A). Same on every Decay item at rest.
 var _decay_spread_t: float = 0.0
 const DECAY_ROT_REST := preload("res://assets/ui/aura/decay_rot_rest_172x148.png")
+## Option D: C's frost frame pulled in toward the edges, drawn behind the item.
+const FROZEN_READABLE_FRAME := preload("res://assets/dungeon/ui/frozen_card_frame_d_172x148.png")
 const DECAY_ROT_SPREAD := preload("res://assets/ui/aura/decay_rot_spread_sheet_8x172x148.png")
 const DECAY_SPREAD_FRAMES := 8
 const DECAY_SPREAD_SEC := 0.55
@@ -572,7 +574,6 @@ func _sync_hatch() -> void:
 	## inspect or click later stays full color — no idle grey wash.
 	var unplayable_hatch: bool = (not _showcase) and (
 		spent
-		or (_petrified and not _petrify_dummy)
 		or _condition_unplayable
 	)
 	var on: bool = egg or unplayable_hatch
@@ -963,6 +964,16 @@ func _decay_spread_frame() -> int:
 	return clampi(int(round(t * float(DECAY_SPREAD_FRAMES - 1))), 0, DECAY_SPREAD_FRAMES - 1)
 
 
+func _draw_readable_frost() -> void:
+	## Plate fill is already painted. Children (name, art, stats) draw after this.
+	if not _petrified or _petrify_dummy:
+		return
+	var a: float = clampf(_petrify_creep, 0.0, 1.0)
+	if a <= 0.001:
+		return
+	draw_texture_rect(FROZEN_READABLE_FRAME, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, a))
+
+
 func _draw_decay_rot() -> void:
 	## Drawn in _draw so the rot sits over the plate fill and under the name, art and stats.
 	var on: bool = _decay_marked_look() or (_decay_warn and not spent)
@@ -1161,21 +1172,19 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 		_apply_style(_hot)
 		queue_redraw()
 		return
-	# Real Freeze: icy grain over the plate, frosted litho on the art, frost frame. Holds until thaw.
+	# Real Freeze, option D: smaller frost behind the item. Name, art, stats, and rarity stay readable.
 	material = null
 	var src: String = source
 	if src == "":
 		src = _petrify_source if _petrify_source != "" else "gargoyle"
 	set_source_stamp(src)
-	## Global Freeze look — cool icy-blue for every source (not grey stone; not Glass Cannon).
-	_apply_stone_tint(Vector3(0.70, 1.00, 1.45))
 	set_aura_role(AURA_OFF)
-	if _icon != null and _petrify_mat != null:
-		_icon.material = _petrify_mat
+	if _icon != null:
+		_icon.material = null
 		_icon.modulate = Color.WHITE
 	modulate = Color.WHITE
-	_show_stone_overlay(true)
-	_show_frost_frame(true)
+	_show_stone_overlay(false)
+	_show_frost_frame(false)
 	if animate and _petrify_creep < 0.99:
 		# Crack stamp-in 0.2s + 2px shake, cool to ice, frost shimmer.
 		_petrify_creep = 0.0
@@ -1199,8 +1208,8 @@ func set_petrified(on: bool, dummy: bool = false, spins_left: int = 0, animate: 
 			frost.tween_property(self, "modulate", Color(0.85, 0.92, 1.0, 1.0), 0.08)
 			frost.tween_property(self, "modulate", Color.WHITE, 0.14)
 	_petrify_creep = 1.0
-	_show_stone_overlay(true)
-	_show_frost_frame(true)
+	_show_stone_overlay(false)
+	_show_frost_frame(false)
 	_sync_petrify_content()
 	_sync_lock_shade()
 	_apply_style(_hot)
@@ -1450,12 +1459,8 @@ func _show_frost_frame(on: bool) -> void:
 
 
 func _sync_petrify_content() -> void:
-	## Dual-glyph seats (Throwing Knife) keep colorful face art unless the
-	## whole plate contents tint with the ice. Hatch covers Chrome; this
-	## cools the VBox (title, sprite already litho, face pips, 3/1 chip).
-	var on: bool = _petrified and not _petrify_dummy
-	## Global Freeze icy tint for ALL Frozen items (not grey; distinct from Glass Cannon).
-	var tint := Color(0.55, 0.78, 0.92, 1.0) if on else Color.WHITE
+	## Frozen items keep their normal colors so the name, art, and stats stay readable.
+	var tint := Color.WHITE
 	if _face != null:
 		_face.modulate = tint
 	if _title != null:
@@ -4356,9 +4361,7 @@ func _apply_style(hot: bool) -> void:
 		sb.content_margin_top = IDLE_CONTENT_MARGIN_TOP
 		sb.content_margin_bottom = 3
 	if _petrified and not _petrify_dummy:
-		sb.bg_color = sb.bg_color.lerp(Color("4a4640"), 0.78)
-		metal = metal.lerp(Color("8f877c"), 0.82)
-		sb.border_color = metal
+		# Option D keeps the card's normal fill and rarity border.
 		modulate = Color.WHITE
 	if _offer_dim and not spent:
 		modulate = Color(0.62, 0.62, 0.62, 1.0)
@@ -4372,6 +4375,7 @@ func _apply_style(hot: bool) -> void:
 
 
 func _draw() -> void:
+	_draw_readable_frost()
 	_draw_decay_rot()
 	_draw_will_save_glint()
 	if _cube_boss_plate():
@@ -4448,7 +4452,7 @@ func _draw() -> void:
 		# Dotted scale rim while Basilisk stone holds.
 		_draw_dashed_ring(COL_BASILISK, 2.5, 1.0)
 	elif _petrified and not _petrify_dummy:
-		_draw_solid_ring(COL_GARGOYLE, 2.5, 0.0)
+		pass
 	# Legacy Basilisk spin countdown pips (petrify_n) — kept for hydra/legacy callers.
 	if _petrified and not _petrify_dummy and _petrify_spins > 0:
 		var base := Vector2(size.x - 14.0, 10.0)

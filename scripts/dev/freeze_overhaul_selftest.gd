@@ -154,6 +154,7 @@ func _check_assets_and_shaders() -> bool:
 	var paths := [
 		"res://assets/dungeon/ui/freeze_ice_overlay.png",
 		"res://assets/dungeon/ui/frozen_card_frame_172x148.png",
+		"res://assets/dungeon/ui/frozen_card_frame_d_172x148.png",
 		"res://assets/ui/anim/freeze_thaw_f0.png",
 		"res://assets/ui/anim/freeze_thaw_f1.png",
 		"res://assets/ui/anim/freeze_thaw_f2.png",
@@ -179,8 +180,8 @@ func _check_assets_and_shaders() -> bool:
 		mat.set_shader_parameter("stone_tint", Vector3(0.70, 1.00, 1.45))
 		bad = _check("shader_freeze_params", mat.shader == sh1) or bad
 	var ic_src := FileAccess.get_file_as_string("res://scripts/item_card.gd")
-	bad = _check("item_card_frost_frame", ic_src.find("frozen_card_frame_172x148.png") >= 0) or bad
-	bad = _check("item_card_global_icy_tint", ic_src.find("Color(0.55, 0.78, 0.92") >= 0) or bad
+	bad = _check("item_card_frost_frame_d", ic_src.find("frozen_card_frame_d_172x148.png") >= 0) or bad
+	bad = _check("item_card_frozen_content_untinted", ic_src.find("Frozen items keep their normal colors") >= 0) or bad
 	bad = _check("item_card_no_grey_only_default", ic_src.find("Ice Queen Blizzard only") < 0) or bad
 	bad = _check("item_card_thaw_sfx", ic_src.find("status.thaw") >= 0) or bad
 	bad = _check("item_card_freeze_shader", ic_src.find("freeze.gdshader") >= 0) or bad
