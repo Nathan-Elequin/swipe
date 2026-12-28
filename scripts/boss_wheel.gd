@@ -1578,6 +1578,35 @@ func pulse_arrive(index: int) -> void:
 	)
 
 
+## Domino-beat: brief anticipation flash + lift on the source seat before its arc.
+## Shorter and quieter than pulse_arrive / land burst — reads as "about to fire".
+func pulse_seat(index: int, dur_s: float = 0.11) -> void:
+	if index < 0 or index >= slices.size():
+		return
+	var life: float = maxf(0.03, dur_s)
+	_flash[index] = 0.85
+	_lift[index] = maxf(float(_lift.get(index, 0.0)), 0.55)
+	queue_redraw()
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_method(
+		func(v: float) -> void:
+			_flash[index] = v
+			queue_redraw(),
+		0.85,
+		0.0,
+		life
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_method(
+		func(v: float) -> void:
+			_lift[index] = v
+			queue_redraw(),
+		0.55,
+		0.0,
+		life
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
 ## Gold ring at a seat. `quiet` ≈60% scale, lower alpha, no glints — for seating only.
 func _play_land_burst(index: int, quiet: bool = false) -> void:
 	if index < 0 or index >= slices.size():

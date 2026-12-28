@@ -117,6 +117,7 @@ func _initialize() -> void:
 		_check(_steps_have(repeat_stop.get("after", []), "causal_mark_chain_seen"), "repeat stop marks chain seen")
 
 	print("FAILS=", fails)
+	print("COMBAT_PACE_CHAIN_TIMING_OK" if fails == 0 else "COMBAT_PACE_CHAIN_TIMING_FAIL")
 	quit(0 if fails == 0 else 1)
 
 

@@ -36,9 +36,16 @@ static func reduce_motion_on(from: Node) -> bool:
 		guard += 1
 		if "reduce_motion" in n and _truthy(n.get("reduce_motion")):
 			return true
+		if "_reduce_motion" in n and _truthy(n.get("_reduce_motion")):
+			return true
 		var settings: Variant = n.get("settings_ui") if "settings_ui" in n else null
 		if settings != null and typeof(settings) == TYPE_OBJECT and "reduce_motion" in settings:
 			if _truthy(settings.get("reduce_motion")):
+				return true
+		## Review reel / cabin: home_cabin.reduce_motion is not always an ancestor.
+		var cabin: Variant = n.get("home_cabin") if "home_cabin" in n else null
+		if cabin != null and typeof(cabin) == TYPE_OBJECT and "reduce_motion" in cabin:
+			if _truthy(cabin.get("reduce_motion")):
 				return true
 		n = n.get_parent()
 	## Godot 4.7.2 logs ERROR if get_tree() is called while detached — gate first.
@@ -54,6 +61,9 @@ static func reduce_motion_on(from: Node) -> bool:
 		var su: Variant = scene.get("settings_ui") if "settings_ui" in scene else null
 		if su != null and typeof(su) == TYPE_OBJECT and "reduce_motion" in su:
 			return _truthy(su.get("reduce_motion"))
+		var cab: Variant = scene.get("home_cabin") if "home_cabin" in scene else null
+		if cab != null and typeof(cab) == TYPE_OBJECT and "reduce_motion" in cab:
+			return _truthy(cab.get("reduce_motion"))
 	return false
 
 

@@ -10,7 +10,10 @@ extends CanvasLayer
 ## Lantern map tip, locked rest arch, Rest Will tags, homecoming tally, area unlock reveal,
 ## continue-mission) — then appends Slice 2 Causal Clarity stops from
 ## review_reel_causal_clarity_playlist.gd (card text, first/repeat On-Spin chains, impact
-## freeze), then Slice 7 feel stops (eye-flow, hover pop, Full-Block, Will glint).
+## freeze), then Slice 7 feel stops (eye-flow, hover pop, Full-Block, Will glint), then
+## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion).
+## Ctrl+Shift+F9 loads the Slice 4 tutorial guided playlist
+## (review_reel_tutorial_playlist.gd): remaining teaching beats + pop-in sample.
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -45,10 +48,13 @@ const WILL_RULES := preload("res://scripts/will_rules.gd")
 const SELF_PATH := "res://scripts/dev/review_reel.gd"
 const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
+const TUTORIAL_PLAYLIST_PATH := "res://scripts/dev/review_reel_tutorial_playlist.gd"
 ## Slice 2 Causal Clarity stops — appended after Will unlock on Ctrl+F9.
 const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
 ## Slice 7 feel stops — eye-flow, hover pop, Full-Block, Will glint.
 const SLICE7_PLAYLIST_PATH := "res://scripts/dev/review_reel_slice7_playlist.gd"
+## Domino-beat 3-step chain stops — appended after Slice 7.
+const DOMINO_BEAT_PLAYLIST_PATH := "res://scripts/dev/review_reel_domino_beat_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -271,16 +277,21 @@ func _input(event: InputEvent) -> void:
 			_rescue_until_ms = Time.get_ticks_msec() + 3000
 			_draws_since_tick = 0
 	if not active:
-		## Shift+F9 stays with the text audit. Ctrl+F9 is the Will unlock reel.
-		if code == KEY_F9 and not k.shift_pressed:
+		## Shift+F9 stays with the text audit. Ctrl+F9 is Will unlock.
+		## Ctrl+Shift+F9 is the Slice 4 tutorial guided reel.
+		if code == KEY_F9:
+			if k.shift_pressed and not k.ctrl_pressed:
+				return
 			get_viewport().set_input_as_handled()
 			if k.pressed and not k.echo and not _leaving:
-				if k.ctrl_pressed:
+				if k.ctrl_pressed and k.shift_pressed:
+					enter_tutorial()
+				elif k.ctrl_pressed:
 					enter_will_unlock()
-				else:
+				elif not k.shift_pressed:
 					enter()
 		return
-	if code == KEY_F9 and k.shift_pressed:
+	if code == KEY_F9 and k.shift_pressed and not k.ctrl_pressed:
 		return
 	if code not in [KEY_SPACE, KEY_RIGHT, KEY_LEFT, KEY_R, KEY_T, KEY_ESCAPE, KEY_F9]:
 		return
@@ -337,9 +348,15 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Slice 3 danger / Delve Again, Will unlock, Causal Clarity, then Slice 7 feel.
+## Ctrl+F9: Slice 5 stuck helper, Slice 3 / Will unlock, Causal Clarity, Slice 7, Domino-beat.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
+	enter()
+
+
+## Ctrl+Shift+F9: Slice 4 shortened tutorial beats + pop-in sample.
+func enter_tutorial() -> void:
+	playlist_path = TUTORIAL_PLAYLIST_PATH
 	enter()
 
 
@@ -454,8 +471,11 @@ func _go(i: int) -> void:
 		_settle_first = true
 		if _nav_ms == 0:
 			_nav_ms = Time.get_ticks_msec()
-		if _title != null and i >= 0 and i < stops.size():
-			_title.text = _title_text(i)
+		## Update the whole caption now (title + look) so a mid-stage cut never
+		## leaves the previous stop's "look" line on the bar.
+		if i >= 0 and i < stops.size():
+			index = i
+			_paint_bar(stops[i], "")
 		return
 	_start_run()
 
@@ -538,6 +558,8 @@ func _stage(stop: Dictionary, gen: int = -1) -> String:
 			err = await _scene_unlock_reveal(stop)
 		"biome_splash":
 			err = await _scene_biome_splash(stop)
+		"tutorial":
+			err = await _scene_tutorial(stop)
 		_:
 			err = "unknown scene '%s'" % str(stop.get("scene", ""))
 	if err != "":
@@ -674,6 +696,10 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_causal_reset_pace()
 		"causal_mark_chain_seen":
 			return _do_causal_mark_chain_seen()
+		"domino_mark_chain_seen":
+			return _do_domino_mark_chain_seen()
+		"domino_reduce_motion":
+			return _do_domino_reduce_motion(bool(step.get("on", true)))
 		"spin_onto":
 			return await _do_spin_onto(str(step.get("id", "")))
 		_:
@@ -717,6 +743,48 @@ func _do_causal_mark_chain_seen() -> String:
 	if main.combat_pace.has_method("finish_chain"):
 		main.combat_pace.finish_chain()
 	stop_notes.append("Chain marked seen: On-Spin arcs/pauses should use the snappy repeat path.")
+	return ""
+
+
+## Seed Hydra→Fairweather→Poison Frog as already seen (domino 3-step signature).
+func _do_domino_mark_chain_seen() -> String:
+	if not _main_ok():
+		return "no main"
+	if main.combat_pace == null:
+		return "combat_pace missing"
+	if main.combat_pace.has_method("reset"):
+		main.combat_pace.reset()
+	if main.ability_slash != null and main.ability_slash.has_method("reset_slash_seen"):
+		main.ability_slash.reset_slash_seen()
+	if main.ability_slash != null and main.ability_slash.has_method("mark_slash_seen"):
+		main.ability_slash.mark_slash_seen("hydra")
+		main.ability_slash.mark_slash_seen("fairweather")
+		main.ability_slash.mark_slash_seen("poison_frog")
+	if main.combat_pace.has_method("begin_chain"):
+		main.combat_pace.begin_chain()
+	if main.combat_pace.has_method("chain_step"):
+		main.combat_pace.chain_step("hydra")
+		main.combat_pace.chain_step("fairweather")
+		main.combat_pace.chain_step("poison_frog")
+	if main.combat_pace.has_method("finish_chain"):
+		main.combat_pace.finish_chain()
+	stop_notes.append("3-step chain marked seen: pulses/arcs should use the snappy repeat path.")
+	return ""
+
+
+func _do_domino_reduce_motion(on: bool) -> String:
+	if not _main_ok():
+		return "no main"
+	## JuiceCombat.reduce_motion_on reads settings_ui + home_cabin (and any
+	## reduce_motion property on main). Set both so the whole On-Spin chain
+	## skips anticipation + AbilityLink travel arcs in review and real play.
+	if main.settings_ui != null and "reduce_motion" in main.settings_ui:
+		main.settings_ui.reduce_motion = on
+	if main.home_cabin != null and "reduce_motion" in main.home_cabin:
+		main.home_cabin.reduce_motion = on
+	if "reduce_motion" in main:
+		main.reduce_motion = on
+	stop_notes.append("Reduce Motion %s for this stop." % ("on" if on else "off"))
 	return ""
 
 
@@ -787,6 +855,120 @@ func _arg(v: Variant) -> Variant:
 
 
 ## --- scenes ---
+
+## Live tutorial guide at a named beat. mode: guided (default) | popin | short.
+func _scene_tutorial(stop: Dictionary) -> String:
+	if not _main_ok():
+		return "the game is not loaded"
+	var mode: String = str(stop.get("mode", "guided")).strip_edges().to_lower()
+	var beat: String = str(stop.get("beat", "B01")).strip_edges()
+	if beat == "":
+		return "no tutorial beat listed"
+	## Leave any leftover fight/cabin chrome so the ambush board is clean.
+	if main.has_method("_hide_cabin_for_run"):
+		main._hide_cabin_for_run()
+	## Must fully finalize the previous guide before restarting. close() alone starts a
+	## 0.14s juice await that would hide the newly opened guide a few frames later.
+	if main.tut != null and is_instance_valid(main.tut):
+		if main.tut.has_method("close_now"):
+			main.tut.close_now()
+		elif main.tut.has_method("_close_finalize"):
+			main.tut._close_finalize()
+		elif main.tut.has_method("close"):
+			main.tut.close()
+			## Wait out the juice if we only have the animated close.
+			for _wait_close in 30:
+				await _frames(1)
+				if not bool(main.tut.visible) and not bool(main.tut.get("_close_busy")):
+					break
+	main.in_tutorial = false
+	## Extra frames so a cancelled close-juice coroutine cannot race the next open.
+	await _frames(8)
+	if not _main_ok():
+		return "the game went away"
+	match mode:
+		"popin":
+			if not main.has_method("_start_tutorial_popin"):
+				return "the game has no pop-in tutorial start"
+			main._start_tutorial_popin()
+		"short":
+			if not main.has_method("_start_tutorial_short"):
+				return "the game has no short tutorial start"
+			main._start_tutorial_short()
+		_:
+			if not main.has_method("_start_tutorial"):
+				return "the game has no tutorial start"
+			main._tut_short_next = false
+			main._tut_popin_next = false
+			main._start_tutorial()
+	## Wait for Nib's guide to open on the ambush board and stay visible.
+	var tut = null
+	for _i in 120:
+		await _frames(1)
+		if not _main_ok():
+			return "the game went away"
+		tut = main.tut
+		if tut != null and is_instance_valid(tut) and bool(main.in_tutorial) and bool(tut.visible):
+			## Confirm a late close juice did not immediately re-hide.
+			await _frames(12)
+			if not _main_ok():
+				return "the game went away"
+			tut = main.tut
+			if tut != null and is_instance_valid(tut) and bool(tut.visible):
+				break
+			## Hidden again — restart once more with an instant close.
+			if tut != null and tut.has_method("close_now"):
+				tut.close_now()
+			main.in_tutorial = false
+			await _frames(4)
+			match mode:
+				"popin":
+					main._start_tutorial_popin()
+				"short":
+					main._start_tutorial_short()
+				_:
+					main._tut_short_next = false
+					main._tut_popin_next = false
+					main._start_tutorial()
+	if tut == null or not is_instance_valid(tut) or not bool(main.in_tutorial) or not bool(tut.visible):
+		return "the tutorial did not open"
+	if beat != "" and tut.has_method("jump_to_beat"):
+		tut.jump_to_beat(beat)
+		await _frames(8)
+	## Finish typing so the bar shows the full line (not a truncated "Perfec").
+	if tut.has_method("finish_typing"):
+		tut.finish_typing()
+	elif tut.has_method("_finish_type"):
+		tut._finish_type()
+	## Wait long enough that a delayed close (0.14s ≈ 9 frames at 60fps) would have fired.
+	await _frames(24)
+	if not _main_ok():
+		return "the game went away"
+	tut = main.tut
+	if tut == null or not is_instance_valid(tut) or not bool(tut.visible):
+		return "tutorial guide hid after restage (close race)"
+	var landed: String = str(tut.beat_id)
+	if landed != beat and not landed.begins_with(beat):
+		## Branch beats (B27a) or B01-a may land on a sibling; still usable for review.
+		if not landed.begins_with(beat.substr(0, mini(3, beat.length()))):
+			return "tutorial landed on %s, wanted %s" % [landed, beat]
+	## Pop-in toast should still be on for the sample stop.
+	if mode == "popin" and not bool(tut.popin_mode):
+		return "pop-in mode did not stick after restage"
+	## Live check: non-blocking one-line toast, not the full Nib dialogue + Next.
+	if mode == "popin":
+		if tut.has_method("is_blocking_dialogue_panel") and bool(tut.is_blocking_dialogue_panel()):
+			return "pop-in still showing blocking dialogue panel"
+		if tut.has_method("is_popin_toast_visible") and not bool(tut.is_popin_toast_visible()):
+			return "pop-in toast not visible (face/Next still up?)"
+		var go = tut.get("_go")
+		if go != null and bool(go.visible):
+			return "pop-in Next button still visible"
+		var face = tut.get("_face")
+		if face != null and bool(face.visible):
+			return "pop-in still showing full Nib face panel"
+	return ""
+
 
 ## Slice 3: settled defeat scorecard with Delve Again + What You Gained (no live death).
 func _scene_defeat(stop: Dictionary) -> String:
@@ -2532,8 +2714,8 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel: append Causal Clarity, then Slice 7 feel.
-	## Separate playlist files so Will / Causal / Slice 7 edits merge cleanly.
+	## Ctrl+F9 Will reel base has Slice 5 stuck helper + Slice 3 / Will; then append
+	## Causal Clarity → Slice 7 feel → Domino-beat (separate files merge cleanly).
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
 		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
 			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
@@ -2547,6 +2729,12 @@ func _load_stops() -> Array:
 				for s3 in s7.STOPS:
 					if typeof(s3) == TYPE_DICTIONARY:
 						out.append(s3)
+		if ResourceLoader.exists(DOMINO_BEAT_PLAYLIST_PATH):
+			var domino: Script = load(DOMINO_BEAT_PLAYLIST_PATH) as Script
+			if domino != null:
+				for s4 in domino.STOPS:
+					if typeof(s4) == TYPE_DICTIONARY:
+						out.append(s4)
 	return out
 
 

@@ -40,6 +40,7 @@ func _initialize() -> void:
 	await _boot_case()
 	await _boot_during_stack()
 	print("FAILS=", fails)
+	print("HEX_HELD_DEFEAT_OK" if fails == 0 else "HEX_HELD_DEFEAT_FAIL")
 	quit(0 if fails == 0 else 1)
 
 func _prime_hex() -> void:

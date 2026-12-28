@@ -72,7 +72,8 @@ var _rr_index: Dictionary = {}
 ## How many times this cue fired recently — widens pitch on repeats.
 var _cue_repeat: Dictionary = {}
 var _last_fired_ms: Dictionary = {}
-## On-Spin chain pitch ladder: rising semitone per combat/UI trigger while open.
+## On-Spin chain pitch ladder: rising semitone per combat/UI cue while open.
+## Slice 7 / PR #1046 feel jitter + domino-beat rising pitch share this API.
 var _spin_chain_step: int = -1
 var _pool: Array[AudioStreamPlayer] = []
 var _voice_meta: Array[Dictionary] = []
@@ -671,7 +672,7 @@ func _play_cue_voice(id: String, cue: Dictionary, ctx: Dictionary, files: Array)
 	var repeats: int = int(_cue_repeat.get(id, 0))
 	var pitch: float = _cue_pitch(cue, repeats if feel else 0) * float(ctx.get("pitch_mul", 1.0))
 	if feel and _spin_chain_step >= 0 and not bool(ctx.get("skip_chain_pitch", false)):
-		## Rising semitone on chained On-Spin triggers (2^(n/12)).
+		## Rising semitone on chained On-Spin triggers (2^(n/12)). Domino-beat / Slice 7.
 		pitch *= pow(2.0, float(mini(_spin_chain_step, 12)) / 12.0)
 		_spin_chain_step += 1
 	pitch = clampf(pitch, 0.5, 2.0)
