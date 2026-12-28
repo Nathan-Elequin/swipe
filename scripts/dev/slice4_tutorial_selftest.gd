@@ -117,9 +117,11 @@ func _boot() -> void:
 			await process_frame
 		_check("branch %s lands" % str(pair[0]), str(tut.beat_id) == str(pair[1]))
 	## Close the guide in-place (avoid headless bucket-reveal hang on Skip→cabin).
-	## Finalize immediately — close() juice is async and can race a second open().
+	## Instant close — animated close() juice can race a second open().
 	if tut != null:
-		if tut.has_method("_close_finalize"):
+		if tut.has_method("close_now"):
+			tut.close_now()
+		elif tut.has_method("_close_finalize"):
 			tut._close_finalize()
 		elif tut.has_method("close"):
 			tut.close()

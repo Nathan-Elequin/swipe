@@ -53951,7 +53951,8 @@ func _tut_pointer_avoid_rects(extra_target: Rect2 = Rect2()) -> Array:
 				continue
 			if target_center.x < 100000.0 and cr.has_point(target_center):
 				continue
-			out.append(cr)
+			## Pad sideways only — a full grow() ate the empty second-row seat below.
+			out.append(Rect2(cr.position.x - 16.0, cr.position.y, cr.size.x + 32.0, cr.size.y))
 	if take_arc != null and take_arc.visible and take_arc.has_method("arc_global_rect"):
 		var arc_r: Rect2 = take_arc.arc_global_rect()
 		if arc_r.size.x > 8.0:

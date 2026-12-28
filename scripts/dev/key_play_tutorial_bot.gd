@@ -157,57 +157,69 @@ func _layout_warn(tag: String) -> void:
 		var meta = pair[2]
 		if typeof(meta) != TYPE_DICTIONARY:
 			continue
+		var style: String = str(meta.get("style", "hand"))
+		var from_talk: bool = bool(meta.get("from_talk", false))
+		## Talk→target arrowheads have no glove; a fake AABB at the shaft start
+		## was false-flagging card/monster overlaps.
+		var is_hand: bool = style == "hand" and not from_talk
 		var ptr = meta.get("pointer_rect", null)
 		if not (ptr is Rect2):
-			## Rebuild a rough glove AABB from the shaft start.
-			var a: Vector2 = pair[0]
-			ptr = Rect2(a - Vector2(40, 40), Vector2(80, 80))
+			if not is_hand:
+				## Long shaft check still runs below; skip glove chrome tests.
+				ptr = Rect2()
+			else:
+				## Rebuild a rough glove AABB from the shaft start.
+				var a: Vector2 = pair[0]
+				ptr = Rect2(a - Vector2(40, 40), Vector2(80, 80))
 		var pr: Rect2 = ptr as Rect2
 		## Shrink the glove AABB so mere proximity to a neighbor card does not warn;
 		## require real coverage of chrome (center or ≥35% of a small element).
-		var core: Rect2 = pr.grow(-10.0)
+		var core := Rect2()
+		if pr.size.x >= 8.0:
+			core = pr.grow(-10.0)
 		if core.size.x < 8.0 or core.size.y < 8.0:
 			core = pr
-		if tr.size.x > 8.0 and _finger_covers_chrome(core, tr):
-			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps Nib talk")
-		var tip_r: Rect2 = Rect2()
-		if main.fly_tip != null and main.fly_tip.visible and main.has_method("_fly_tip_rect"):
-			tip_r = main._fly_tip_rect()
-		if tip_r.size.x > 8.0 and _finger_covers_chrome(core, tip_r):
-			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/plate")
-		## Top-right Tab/Read + goal strip.
-		var chip := Rect2(view.end.x - 300.0, view.position.y + 8.0, 292.0, 88.0)
-		if _finger_covers_chrome(core, chip):
-			print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/chip")
-		## Individual hand cards — not the whole hotbar AABB (neighbor proximity).
-		if main.hotbar_box != null and main.hotbar_box.visible:
-			for child in main.hotbar_box.get_children():
-				if not (child is Control):
-					continue
-				var card: Control = child as Control
-				if not card.visible:
-					continue
-				var cr: Rect2 = card.get_global_rect()
-				if cr.size.x < 8.0:
-					continue
-				## Skip the teach target the finger is allowed to aim at.
-				var teach: Rect2 = Rect2()
-				if typeof(meta.get("target", null)) == TYPE_RECT2:
-					teach = meta.get("target")
-				if teach.size.x > 4.0 and cr.grow(8.0).has_point(teach.get_center()):
-					continue
-				if _finger_covers_chrome(core, cr):
-					print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps card")
-					break
-		## Wheel monsters + labels (B10 Goblin / B30 Shark).
-		if main.wheel_view != null and main.wheel_view.visible and main.wheel_view.has_method("slice_teach_rect"):
-			for i in main.wheel.size():
-				var mon: Rect2 = main.wheel_view.slice_teach_rect(i)
-				if mon.size.x >= 8.0 and _finger_covers_chrome(core, mon):
-					print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps monster")
-					break
-		## Long shaft across the play area.
-		if pair.size() >= 2:
+		if is_hand and core.size.x >= 8.0:
+			if tr.size.x > 8.0 and _finger_covers_chrome(core, tr):
+				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps Nib talk")
+			var tip_r: Rect2 = Rect2()
+			if main.fly_tip != null and main.fly_tip.visible and main.has_method("_fly_tip_rect"):
+				tip_r = main._fly_tip_rect()
+			if tip_r.size.x > 8.0 and _finger_covers_chrome(core, tip_r):
+				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/plate")
+			## Top-right Tab/Read + goal strip.
+			var chip := Rect2(view.end.x - 300.0, view.position.y + 8.0, 292.0, 88.0)
+			if _finger_covers_chrome(core, chip):
+				print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps label/chip")
+			## Individual hand cards — not the whole hotbar AABB (neighbor proximity).
+			if main.hotbar_box != null and main.hotbar_box.visible:
+				for child in main.hotbar_box.get_children():
+					if not (child is Control):
+						continue
+					var card: Control = child as Control
+					if not card.visible:
+						continue
+					var cr: Rect2 = card.get_global_rect()
+					if cr.size.x < 8.0:
+						continue
+					## Skip the teach target the finger is allowed to aim at.
+					var teach: Rect2 = Rect2()
+					if typeof(meta.get("target", null)) == TYPE_RECT2:
+						teach = meta.get("target")
+					if teach.size.x > 4.0 and cr.grow(8.0).has_point(teach.get_center()):
+						continue
+					if _finger_covers_chrome(core, cr):
+						print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps card")
+						break
+			## Wheel monsters + labels (B10 Goblin / B30 Shark).
+			if main.wheel_view != null and main.wheel_view.visible and main.wheel_view.has_method("slice_teach_rect"):
+				for i in main.wheel.size():
+					var mon: Rect2 = main.wheel_view.slice_teach_rect(i)
+					if mon.size.x >= 8.0 and _finger_covers_chrome(core, mon):
+						print("KEY_TUTORIAL_LAYOUT_WARN ", tag, " finger overlaps monster")
+						break
+		## Long shaft across the play area (hand or arrow).
+		if pair.size() >= 2 and not from_talk:
 			var a2: Vector2 = pair[0]
 			var b2: Vector2 = pair[1]
 			if a2.distance_to(b2) > float(PointerPlacement.LEADER_MAX_LEN) + 1.0:
@@ -306,7 +318,14 @@ func _do(w: String, tries: int) -> void:
 				print("KEY_TUTORIAL_CHOICE boot")
 				await item(t.key)
 				return
-		print("KEY_TUTORIAL_LAYOUT_WARN missing Boot for Goblin choice")
+		## After Boot is spent the rail advances into B27a while wait can still read
+		## "choice" for a frame — do not warn as if Boot was missing on the board.
+		var beat_now: String = str(main.tut.beat_id) if main.tut != null else ""
+		if beat_now.begins_with("B27a") or beat_now.begins_with("B27"):
+			pass
+		elif _boot_still_in_hand():
+			print("KEY_TUTORIAL_LAYOUT_WARN missing Boot for Goblin choice")
+		## else: Boot already spent / branch taken — fall through to Space.
 	await _wait_typing_done()
 	var early_id: String = str(main.tut.get("early_item"))
 	if early_items and w == "continue" and early_id != "":
@@ -319,6 +338,19 @@ func _do(w: String, tries: int) -> void:
 				return
 		print("KEY_TUTORIAL_LAYOUT_WARN early item has no card ", early_id)
 	await key(KEY_SPACE)
+
+
+## True when an unspent Boot card is still on the hotbar (label may lag one frame).
+func _boot_still_in_hand() -> bool:
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != "da_boot":
+			continue
+		if bool(it.get("spent", false)):
+			continue
+		return true
+	return false
 
 
 ## True when the finger core covers a chrome rect (center inside, or ≥35% of a

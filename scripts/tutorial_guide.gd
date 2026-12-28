@@ -152,6 +152,8 @@ var _dim_a_tw: Tween = null
 var _talk_slide_y: float = 0.0
 var _talk_juice_tw: Tween = null
 var _close_busy: bool = false
+## Bumps on open() / close_now() so a pending close-juice await cannot hide a restarted guide.
+var _close_gen: int = 0
 var _go_show_prev: bool = false
 var _go_juice_tw: Tween = null
 var _go_breath_tw: Tween = null
@@ -433,6 +435,8 @@ func _style_btn(b: Button, fill: Color, rim: Color) -> void:
 
 
 func open() -> void:
+	## Cancel any in-flight close juice before revealing again (review reel restages).
+	_close_gen += 1
 	step = -1
 	choice = ""
 	land = ""
@@ -473,6 +477,20 @@ func close() -> void:
 	_run_close_juice()
 
 
+## Instant hide for review-reel restages / headless walks. Cancels pending close juice.
+func close_now() -> void:
+	_close_gen += 1
+	_close_busy = false
+	_kill_talk_juice()
+	_close_finalize()
+
+
+## Snap the spoken line fully onto the plate (review reel captions need the complete text).
+func finish_typing() -> void:
+	if _typing or (_type_total > 0 and _type_shown < _type_total):
+		_finish_type()
+
+
 func _run_close_juice() -> void:
 	if _close_busy:
 		return
@@ -483,16 +501,21 @@ func _run_close_juice() -> void:
 		_close_finalize()
 		return
 	_close_busy = true
+	_close_gen += 1
+	var gen: int = _close_gen
 	_kill_talk_juice()
 	_tween_shader_dim(0.0, DIM_FADE_CLOSE_S)
 	_talk_juice_tw = JuiceUi.process_tween(self)
 	_talk_juice_tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_talk_juice_tw.tween_property(self, "_talk_slide_y", TALK_SLIDE_PX, DIM_FADE_CLOSE_S)
-	_close_after_juice()
+	_close_after_juice(gen)
 
 
-func _close_after_juice() -> void:
+func _close_after_juice(gen: int) -> void:
 	await JuiceUi.await_tween(self, _talk_juice_tw, 90)
+	## open() / close_now() bumped the gen — do not hide a restarted guide.
+	if gen != _close_gen:
+		return
 	_close_finalize()
 	_close_busy = false
 

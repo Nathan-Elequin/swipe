@@ -461,8 +461,11 @@ func _go(i: int) -> void:
 		_settle_first = true
 		if _nav_ms == 0:
 			_nav_ms = Time.get_ticks_msec()
-		if _title != null and i >= 0 and i < stops.size():
-			_title.text = _title_text(i)
+		## Update the whole caption now (title + look) so a mid-stage cut never
+		## leaves the previous stop's "look" line on the bar.
+		if i >= 0 and i < stops.size():
+			index = i
+			_paint_bar(stops[i], "")
 		return
 	_start_run()
 
@@ -798,11 +801,25 @@ func _scene_tutorial(stop: Dictionary) -> String:
 	## Leave any leftover fight/cabin chrome so the ambush board is clean.
 	if main.has_method("_hide_cabin_for_run"):
 		main._hide_cabin_for_run()
-	if bool(main.in_tutorial) and main.tut != null and is_instance_valid(main.tut):
-		if main.tut.has_method("close"):
+	## Must fully finalize the previous guide before restarting. close() alone starts a
+	## 0.14s juice await that would hide the newly opened guide a few frames later.
+	if main.tut != null and is_instance_valid(main.tut):
+		if main.tut.has_method("close_now"):
+			main.tut.close_now()
+		elif main.tut.has_method("_close_finalize"):
+			main.tut._close_finalize()
+		elif main.tut.has_method("close"):
 			main.tut.close()
-		main.in_tutorial = false
-		await _frames(2)
+			## Wait out the juice if we only have the animated close.
+			for _wait_close in 30:
+				await _frames(1)
+				if not bool(main.tut.visible) and not bool(main.tut.get("_close_busy")):
+					break
+	main.in_tutorial = false
+	## Extra frames so a cancelled close-juice coroutine cannot race the next open.
+	await _frames(8)
+	if not _main_ok():
+		return "the game went away"
 	match mode:
 		"popin":
 			if not main.has_method("_start_tutorial_popin"):
@@ -818,24 +835,60 @@ func _scene_tutorial(stop: Dictionary) -> String:
 			main._tut_short_next = false
 			main._tut_popin_next = false
 			main._start_tutorial()
-	## Wait for Nib's guide to open on the ambush board.
+	## Wait for Nib's guide to open on the ambush board and stay visible.
 	var tut = null
-	for _i in 90:
+	for _i in 120:
 		await _frames(1)
 		if not _main_ok():
 			return "the game went away"
 		tut = main.tut
 		if tut != null and is_instance_valid(tut) and bool(main.in_tutorial) and bool(tut.visible):
-			break
-	if tut == null or not is_instance_valid(tut) or not bool(main.in_tutorial):
+			## Confirm a late close juice did not immediately re-hide.
+			await _frames(12)
+			if not _main_ok():
+				return "the game went away"
+			tut = main.tut
+			if tut != null and is_instance_valid(tut) and bool(tut.visible):
+				break
+			## Hidden again — restart once more with an instant close.
+			if tut != null and tut.has_method("close_now"):
+				tut.close_now()
+			main.in_tutorial = false
+			await _frames(4)
+			match mode:
+				"popin":
+					main._start_tutorial_popin()
+				"short":
+					main._start_tutorial_short()
+				_:
+					main._tut_short_next = false
+					main._tut_popin_next = false
+					main._start_tutorial()
+	if tut == null or not is_instance_valid(tut) or not bool(main.in_tutorial) or not bool(tut.visible):
 		return "the tutorial did not open"
 	if beat != "" and tut.has_method("jump_to_beat"):
 		tut.jump_to_beat(beat)
-		await _frames(6)
-	if str(tut.beat_id) != beat and not str(tut.beat_id).begins_with(beat):
+		await _frames(8)
+	## Finish typing so the bar shows the full line (not a truncated "Perfec").
+	if tut.has_method("finish_typing"):
+		tut.finish_typing()
+	elif tut.has_method("_finish_type"):
+		tut._finish_type()
+	## Wait long enough that a delayed close (0.14s ≈ 9 frames at 60fps) would have fired.
+	await _frames(24)
+	if not _main_ok():
+		return "the game went away"
+	tut = main.tut
+	if tut == null or not is_instance_valid(tut) or not bool(tut.visible):
+		return "tutorial guide hid after restage (close race)"
+	var landed: String = str(tut.beat_id)
+	if landed != beat and not landed.begins_with(beat):
 		## Branch beats (B27a) or B01-a may land on a sibling; still usable for review.
-		if not str(tut.beat_id).begins_with(beat.substr(0, mini(3, beat.length()))):
-			return "tutorial landed on %s, wanted %s" % [str(tut.beat_id), beat]
+		if not landed.begins_with(beat.substr(0, mini(3, beat.length()))):
+			return "tutorial landed on %s, wanted %s" % [landed, beat]
+	## Pop-in toast should still be on for the sample stop.
+	if mode == "popin" and not bool(tut.popin_mode):
+		return "pop-in mode did not stick after restage"
 	return ""
 
 
