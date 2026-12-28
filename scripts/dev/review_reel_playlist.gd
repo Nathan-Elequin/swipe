@@ -51,6 +51,7 @@ extends RefCounted
 ##   hover_credit {id}        show that card in the credits hall as if hovered
 ##   hover_spot {id}          hover a thing in the cabin room on screen (scene "cabin"):
 ##                            a hotspot name such as "Hatch", or "ReturnDoor" inside the hall
+##   open_rules                 open the ? rules drawer on The basics (3 Laws card)
 ##   wait {sec}, refresh
 
 const AREAS := ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"]
