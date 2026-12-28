@@ -1239,6 +1239,11 @@ func _map_hotspot() -> Control:
 	return hit as Control if hit is Control else null
 
 
+## Slice 5 stuck helper / review reel: the wall map hotspot in the Front Room.
+func map_hotspot() -> Control:
+	return _map_hotspot()
+
+
 func _copy_key_exists(key: String) -> bool:
 	if key == "":
 		return false
