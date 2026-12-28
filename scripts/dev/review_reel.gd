@@ -11,7 +11,8 @@ extends CanvasLayer
 ## continue-mission) — then appends Slice 2 Causal Clarity stops from
 ## review_reel_causal_clarity_playlist.gd (card text, first/repeat On-Spin chains, impact
 ## freeze), then Slice 7 feel stops (eye-flow, hover pop, Full-Block, Will glint), then
-## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion).
+## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion),
+## then the 3 Laws of the Wheel rules-card stop (review_reel_laws_playlist.gd).
 ## Ctrl+Shift+F9 loads the Slice 4 tutorial guided playlist
 ## (review_reel_tutorial_playlist.gd): remaining teaching beats + pop-in sample.
 ##
@@ -55,6 +56,8 @@ const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clar
 const SLICE7_PLAYLIST_PATH := "res://scripts/dev/review_reel_slice7_playlist.gd"
 ## Domino-beat 3-step chain stops — appended after Slice 7.
 const DOMINO_BEAT_PLAYLIST_PATH := "res://scripts/dev/review_reel_domino_beat_playlist.gd"
+## 3 Laws of the Wheel — one rules-drawer stop, appended last on Ctrl+F9.
+const LAWS_PLAYLIST_PATH := "res://scripts/dev/review_reel_laws_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -348,7 +351,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Slice 5 stuck helper, Slice 3 / Will unlock, Causal Clarity, Slice 7, Domino-beat.
+## Ctrl+F9: Slice 5 stuck helper, Slice 3 / Will unlock, Causal Clarity, Slice 7, Domino-beat, Laws.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -702,6 +705,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_domino_reduce_motion(bool(step.get("on", true)))
 		"spin_onto":
 			return await _do_spin_onto(str(step.get("id", "")))
+		"open_rules":
+			return await _do_open_rules()
 		_:
 			return "unknown step '%s'" % str(step.get("do", ""))
 	return ""
@@ -1811,6 +1816,44 @@ func _do_hover_credit(id: String) -> String:
 ## Open Grandpa's Will parchment in the cabin (cover text is the unlock explainer).
 ## Always force the cover page — a save that already read the Will would otherwise open
 ## on the ledger folio and hide paragraphs 3–4.
+## Open the ? rules drawer on The basics so the 3 Laws card is visible.
+func _do_open_rules() -> String:
+	if not _main_ok():
+		return "no main"
+	## Tutorial hides "?"; this stop is a fight review, not a tutorial beat.
+	if "in_tutorial" in main:
+		main.in_tutorial = false
+	## open_card toggles shut when already open — close first for a clean reopen.
+	if main.rules_card != null and main.rules_card.has_method("is_open") and main.rules_card.is_open():
+		if main.rules_card.has_method("close_card"):
+			main.rules_card.close_card()
+		await _frames(6)
+	if not main.has_method("_open_rules_card"):
+		return "rules card open is missing"
+	await main._open_rules_card("basics")
+	await _frames(12)
+	var card = main.rules_card
+	if card == null or not card.has_method("is_open") or not card.is_open():
+		return "rules card did not open"
+	if str(card.page()) != "basics":
+		return "rules card is not on The basics"
+	var plain: String = ""
+	if card.has_method("laws_text"):
+		plain = str(card.laws_text())
+	if plain == "" and card.has_method("body_text"):
+		plain = str(card.body_text())
+	if plain.find("On Spin") < 0 or plain.find("Full Block") < 0 or plain.find("Lose HP") < 0:
+		return "3 Laws card text missing"
+	var laws_panel = card.get_node_or_null("Drawer/VBox/KeywordScroll/ScrollContent/LawsCard")
+	if laws_panel == null:
+		## Fallback: find by name anywhere under the drawer.
+		laws_panel = card.find_child("LawsCard", true, false)
+	if laws_panel == null or not bool(laws_panel.visible):
+		return "Laws card panel is missing"
+	stop_notes.append("Rules drawer open — 3 Laws card at the top of The basics.")
+	return ""
+
+
 func _do_open_will() -> String:
 	var c = main.home_cabin
 	if c == null or not c.visible:
@@ -2498,9 +2541,12 @@ func _quiesce() -> void:
 			else:
 				main.campaign_map.visible = false
 			_set_cabin_map_backdrop_frozen_safe(false)
-	## Pause menu, Will card and bar.
+	## Pause menu, rules drawer, Will card and bar.
 	if main.settings_ui != null and main.settings_ui.visible and main.settings_ui.has_method("close_menu"):
 		main.settings_ui.close_menu()
+	if main.rules_card != null and main.rules_card.has_method("is_open") and main.rules_card.is_open():
+		if main.rules_card.has_method("close_card"):
+			main.rules_card.close_card()
 	var will_card = main.get("will_card")
 	if will_card != null:
 		## Always tear down between stops — a crashed / mid-play reveal must not
@@ -2715,7 +2761,7 @@ func _load_stops() -> Array:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
 	## Ctrl+F9 Will reel base has Slice 5 stuck helper + Slice 3 / Will; then append
-	## Causal Clarity → Slice 7 feel → Domino-beat (separate files merge cleanly).
+	## Causal Clarity → Slice 7 feel → Domino-beat → Laws (separate files merge cleanly).
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
 		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
 			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
@@ -2735,6 +2781,12 @@ func _load_stops() -> Array:
 				for s4 in domino.STOPS:
 					if typeof(s4) == TYPE_DICTIONARY:
 						out.append(s4)
+		if ResourceLoader.exists(LAWS_PLAYLIST_PATH):
+			var laws: Script = load(LAWS_PLAYLIST_PATH) as Script
+			if laws != null:
+				for s5 in laws.STOPS:
+					if typeof(s5) == TYPE_DICTIONARY:
+						out.append(s5)
 	return out
 
 

@@ -43,6 +43,15 @@ func _unit() -> void:
 		_check("short enough to read at a glance: " + ln.left(30), ln.length() <= 90)
 	## B1-46: cut roughly in half from the old ~900-char basics page.
 	_check("basics word-count is lean (%d chars)" % total_chars, total_chars <= 550)
+	## 3 Laws of the Wheel — separate capsule, not counted in the lean basics budget.
+	var laws: Array[String] = CARD.laws_lines()
+	_check("three Laws lines", laws.size() == 3)
+	_check("Laws title", CARD.laws_title().find("3 Laws") >= 0)
+	_check("Law 1 names On Spin before bonus Spin", laws[0].find("On Spin") >= 0 and laws[0].find("bonus Spin") >= 0)
+	_check("Law 2 is Full Block = Defeat", laws[1].find("Full Block") >= 0 and laws[1].find("Defeat") >= 0)
+	_check("Law 3 is Lose HP bypasses Block", laws[2].find("Lose HP") >= 0 and laws[2].find("Block") >= 0)
+	for ln in laws:
+		_check("Law line stays short: " + ln.left(40), ln.length() <= 72)
 	var rows: Array = CARD.keyword_rows()
 	_check("keyword list is not empty", rows.size() >= 10)
 	for id in KEYWORD_DEFS.all_ids():
@@ -62,6 +71,8 @@ func _unit() -> void:
 	var tier := RegEx.create_from_string("(?i)\\btier\\b")
 	for ln in lines:
 		_check("no Tier in the basics: " + ln.left(30), tier.search(ln) == null)
+	for ln in laws:
+		_check("no Tier in the Laws: " + ln.left(30), tier.search(ln) == null)
 	for row in rows:
 		_check("no Tier in keyword title " + str(row[2]), tier.search(str(row[0])) == null)
 	_check("the drawer is compact (%.0f)" % CARD.DRAWER_W, CARD.DRAWER_W >= 320.0 and CARD.DRAWER_W <= 480.0)
@@ -103,10 +114,17 @@ func _in_game() -> void:
 	_check("the wheel did not move", main.wheel_view.get_global_rect() == wheel_before and main.wheel_view.is_visible_in_tree())
 	var title_font: Font = card._title.get_theme_font("font")
 	_check("the header is Crimson Pro", title_font != null and title_font.resource_path.find("CrimsonPro") >= 0)
+	var laws_panel: Control = card.find_child("LawsCard", true, false) as Control
+	_check("Laws card is on The basics", laws_panel != null and laws_panel.visible)
+	_check("Laws text is in the page", card.laws_text().find("Full Block") >= 0 and card.body_text().find("Lose HP") >= 0)
+	if laws_panel != null:
+		var laws_r: Rect2 = laws_panel.get_global_rect()
+		_check("Laws card stays inside the drawer (%s)" % laws_r, laws_r.position.x >= pr.position.x - 1.0 and laws_r.end.x <= pr.end.x + 1.0)
 
 	card._tab_keywords.pressed.emit()
 	await process_frame
 	_check("the keyword tab lists keywords", card.page() == "keywords" and card.body_text().length() > 200)
+	_check("Laws card hides on Keywords", laws_panel == null or not laws_panel.visible)
 	var capsules: int = card._kw_box.find_children("Cat_*", "PanelContainer", false, false).size()
 	_check("keywords sit in category capsules (%d)" % capsules, capsules >= 3)
 	var chip: RichTextLabel = _find_rtl(card._kw_box, "kw_")

@@ -56,6 +56,20 @@ const TOKEN_CARDS := {
 	"bear_trap": {"kind": "monster", "id": "bear_trap"},
 }
 
+## Tiny resolution-order card at the top of The basics (Dec 28: 3 Laws of the Wheel).
+## Verified against combat: On Spin stack finishes before bonus Spin; a full Block
+## still Defeats on Take/Done; Lose HP goes through `_bleed` / `_apply_hp_damage`
+## and never through `_swing` Block math. Wording matches card-text-style (On Spin,
+## Lose HP, Defeat, Block) — "On-Spin" hyphen dropped on purpose.
+const LAWS_TITLE_KEY := "rules.laws_title"
+const LAWS_TITLE_FALLBACK := "3 Laws of the Wheel"
+const LAWS: Array = [
+	["rules.law_1", "All On Spin effects finish before any bonus Spin."],
+	["rules.law_2", "Full Block = Defeat."],
+	["rules.law_3", "Lose HP bypasses Block."],
+]
+const LAWS_ACCENT := Color("8a5a18")
+
 ## [copy key, fallback]. Cut ~half vs the old page; keyword words get icons at paint time.
 const BASICS: Array = [
 	["rules.spin", "Spin the wheel. Fight who it lands on."],
@@ -78,6 +92,8 @@ const BASICS: Array = [
 var _dim: ColorRect
 var _panel: PanelContainer
 var _title: Label
+var _laws_panel: PanelContainer
+var _laws_body: RichTextLabel
 var _body: RichTextLabel
 var _kw_box: VBoxContainer
 var _scroll: ScrollContainer
@@ -94,6 +110,8 @@ var _page: String = "basics"
 var _kw_mode: String = "cats"
 ## Plain text of the page on screen (the keyword page is many labels, not one).
 var _body_plain: String = ""
+## Plain text of the Laws card alone (basics page).
+var _laws_plain: String = ""
 ## The house rule of the area you are in ("" when there is none): shown first.
 var house_rule: String = ""
 var _was_paused: bool = false
@@ -116,6 +134,19 @@ static func basics_lines() -> Array[String]:
 		if line != "":
 			out.append(line)
 	return out
+
+
+static func laws_lines() -> Array[String]:
+	var out: Array[String] = []
+	for row in LAWS:
+		var line: String = COPY.text(str(row[0]), str(row[1])).strip_edges()
+		if line != "":
+			out.append(line)
+	return out
+
+
+static func laws_title() -> String:
+	return COPY.text(LAWS_TITLE_KEY, LAWS_TITLE_FALLBACK).strip_edges()
 
 
 ## [[title, body, id], ...] for every keyword players are shown, A to Z.
@@ -220,7 +251,11 @@ func setup() -> void:
 	content.name = "ScrollContent"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	content.add_theme_constant_override("separation", 12)
 	_scroll.add_child(content)
+
+	_laws_panel = _make_laws_panel()
+	content.add_child(_laws_panel)
 
 	_body = _make_rtl(19)
 	_body.name = "Basics"
@@ -323,6 +358,32 @@ func _make_rtl(px: int) -> RichTextLabel:
 	return rtl
 
 
+## Compact parchment capsule for the three Laws — stays readable when the drawer is short.
+func _make_laws_panel() -> PanelContainer:
+	var capsule := PanelContainer.new()
+	capsule.name = "LawsCard"
+	capsule.mouse_filter = Control.MOUSE_FILTER_PASS
+	capsule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1.0, 0.96, 0.88, 0.72)
+	style.border_color = LAWS_ACCENT
+	style.set_border_width_all(1)
+	style.border_width_left = 6
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 12
+	style.content_margin_right = 10
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	capsule.add_theme_stylebox_override("panel", style)
+	_laws_body = _make_rtl(LEG.FLOOR_CARD_RULES)
+	_laws_body.name = "LawsBody"
+	_laws_body.add_theme_constant_override("line_separation", 4)
+	_laws_body.meta_hover_started.connect(_on_meta_hover.bind(_laws_body))
+	_laws_body.meta_hover_ended.connect(_on_meta_unhover)
+	capsule.add_child(_laws_body)
+	return capsule
+
+
 func _build_token_preview() -> PanelContainer:
 	var p := PanelContainer.new()
 	p.name = "TokenCardPreview"
@@ -375,6 +436,11 @@ func page() -> String:
 
 func body_text() -> String:
 	return _body_plain
+
+
+## Plain Laws card text (title + three lines). Empty when the Keywords page is up.
+func laws_text() -> String:
+	return _laws_plain
 
 
 func kw_mode() -> String:
@@ -470,6 +536,8 @@ func show_page(which: String) -> void:
 	_tab_keywords.disabled = _page == "keywords"
 	_kw_filters.visible = _page == "keywords"
 	_body.visible = _page == "basics"
+	if _laws_panel != null:
+		_laws_panel.visible = _page == "basics"
 	_kw_box.visible = _page == "keywords"
 	var kw_pad: Control = _scroll.get_node_or_null("ScrollContent/KwCloseClearance") as Control
 	if kw_pad != null:
@@ -482,6 +550,7 @@ func show_page(which: String) -> void:
 	if _page == "basics":
 		_fill_basics()
 	else:
+		_laws_plain = ""
 		_fill_keywords()
 	_scroll.scroll_vertical = 0
 
@@ -494,6 +563,7 @@ func _sync_filter_buttons() -> void:
 
 
 func _fill_basics() -> void:
+	_fill_laws()
 	var soft: String = INK_SOFT.to_html(false)
 	var out: PackedStringArray = []
 	if house_rule.strip_edges() != "":
@@ -503,7 +573,31 @@ func _fill_basics() -> void:
 		out.append("[color=#%s]%d.[/color]  %s" % [soft, n, _paint_line(ln)])
 		n += 1
 	_body.text = "\n".join(out)
-	_body_plain = _body.get_parsed_text()
+	## body_text() includes the Laws so hover / search / selftests see one page.
+	var plain_parts: PackedStringArray = []
+	if _laws_plain != "":
+		plain_parts.append(_laws_plain)
+	plain_parts.append(_body.get_parsed_text())
+	_body_plain = "\n".join(plain_parts)
+
+
+func _fill_laws() -> void:
+	if _laws_body == null:
+		_laws_plain = ""
+		return
+	var soft: String = INK_SOFT.to_html(false)
+	var accent: String = LAWS_ACCENT.to_html(false)
+	var out: PackedStringArray = []
+	var title: String = laws_title()
+	out.append("[color=#%s][b]%s[/b][/color]" % [accent, title])
+	var n := 1
+	var plain: PackedStringArray = [title]
+	for ln in laws_lines():
+		out.append("[color=#%s]%d.[/color]  %s" % [soft, n, _paint_line(ln)])
+		plain.append("%d. %s" % [n, ln])
+		n += 1
+	_laws_body.text = "\n".join(out)
+	_laws_plain = "\n".join(plain)
 
 
 func _fill_keywords() -> void:
