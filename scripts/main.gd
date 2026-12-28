@@ -518,6 +518,13 @@ var _rubber_vest_due: bool = false
 var _saucer_fx_count: int = 0
 ## How many slash portraits each monster has been given (card id: count), for checks.
 var _announce_counts: Dictionary = {}
+## Frequent passive monsters (Bookworm Paper Cut, Ogre Empath): the full slash
+## cut-in portrait plays only the first trigger per monster type in a dungeon.
+## Later triggers in the same dungeon play a small seat pulse instead.
+const FREQUENT_PASSIVE_PORTRAIT_ONCE := ["bookworm", "ogre"]
+var _frequent_passive_portrait_shown: Dictionary = {}
+## Read by self-tests: last presentation per id ("slash" or "pulse").
+var frequent_passive_portrait_last: Dictionary = {}
 var last_item_copy: Dictionary = {}
 ## Last Common (pack_tier 1) tracked for Junkie preview / legacy undo snaps.
 var last_common_copy: Dictionary = {}
@@ -3781,6 +3788,7 @@ func _reset_run() -> void:
 		ability_slash.reset_slash_seen()
 	if combat_pace != null and combat_pace.has_method("reset"):
 		combat_pace.reset()
+	_reset_frequent_passive_portraits()
 	_rug_secret_in_run = false
 	_gate_line = ""
 	_cube_line = ""
@@ -13801,6 +13809,7 @@ func _outing_seed_dungeon() -> void:
 		ability_slash.reset_slash_seen()
 	if combat_pace != null and combat_pace.has_method("reset"):
 		combat_pace.reset()
+	_reset_frequent_passive_portraits()
 	if not _outing_open():
 		return
 	var ids: Array = []
@@ -30343,7 +30352,7 @@ func _hurt_ogres(lost: int) -> void:
 		if int(s["hp"]) <= 0 and i != facing_index:
 			s["pending_slay"] = true
 		wheel[i] = s
-		await _announce_slice(i, _slice_hp_pos(i))
+		await _announce_frequent_passive(i, "ogre", _slice_hp_pos(i))
 		await _play_stat_delta(i, true, int(s["hp"]) - before)
 	_end_simul()
 	_refresh()
@@ -30755,6 +30764,32 @@ func _slash_long_repeat_begin(expected: int) -> void:
 func _slash_long_repeat_end() -> void:
 	if ability_slash != null and ability_slash.has_method("end_long_repeat"):
 		ability_slash.end_long_repeat()
+
+
+## True the first time this frequent passive monster triggers in the dungeon.
+func _frequent_passive_portrait_first(id: String) -> bool:
+	if not FREQUENT_PASSIVE_PORTRAIT_ONCE.has(id):
+		return true
+	if bool(_frequent_passive_portrait_shown.get(id, false)):
+		frequent_passive_portrait_last[id] = "pulse"
+		return false
+	_frequent_passive_portrait_shown[id] = true
+	frequent_passive_portrait_last[id] = "slash"
+	return true
+
+
+func _reset_frequent_passive_portraits() -> void:
+	_frequent_passive_portrait_shown.clear()
+	frequent_passive_portrait_last.clear()
+
+
+## Slash portrait on the first trigger per dungeon; small seat pulse afterwards.
+func _announce_frequent_passive(index: int, id: String, to: Vector2 = Vector2.INF) -> void:
+	if _frequent_passive_portrait_first(id):
+		await _announce_slice(index, to)
+		return
+	if index >= 0 and index < wheel.size() and wheel_view != null and wheel_view.has_method("pulse_seat"):
+		wheel_view.pulse_seat(index, 0.16)
 
 
 func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, release_early: bool = true, dur_scale: float = 1.0) -> void:
@@ -36524,6 +36559,12 @@ func _apply_bookworm_on_discard(times: int = 1) -> void:
 			## down (Nathan 2026-12-26). Later cuts in the same burst play faster.
 			_paper_cut_fx_count += 1
 			cut_any = true
+			## First Paper Cut of the dungeon plays Bookworm's full slash portrait;
+			## later cuts keep the light tell and add a small seat pulse.
+			if _frequent_passive_portrait_first("bookworm"):
+				await _announce_slice(idx, Vector2.INF, false, true, ds)
+			elif wheel_view != null and wheel_view.has_method("pulse_seat"):
+				wheel_view.pulse_seat(idx, 0.16)
 			_pulse_monster_auto_trigger_seat(idx)
 			_log_begin_monster(idx)
 			_log("on_resolve", "Paper Cut  →  −1 HP")
