@@ -4,7 +4,7 @@ extends SceneTree
 ## Expect: BLOOD_BANK_OK
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
-const ABILITY := "Defeat an Enemy with less HP than the total HP you've lost."
+const ABILITY := "Defeat a Monster with less HP than the total HP you've lost."
 const OK_MARK := "BLOOD_BANK_OK"
 const FAIL_MARK := "BLOOD_BANK_FAIL"
 

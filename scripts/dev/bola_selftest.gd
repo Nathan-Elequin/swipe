@@ -76,7 +76,7 @@ func _source_contracts() -> bool:
 	bad = _check(bad, "catalog_bola", main.items_by_id.has("bola")) or bad
 	if main.items_by_id.has("bola"):
 		var card: Dictionary = main.items_by_id["bola"]
-		bad = _check(bad, "catalog_ability", str(card.get("ability", "")) == "Attack 3, then if the Enemy has less HP than you, Silence them.") or bad
+		bad = _check(bad, "catalog_ability", str(card.get("ability", "")) == "Attack 3, then if the Monster has less HP than you, Silence them.") or bad
 		bad = _check(bad, "catalog_ops_n3", int((card.get("ops", {}) as Dictionary).get("n", 0)) == 3) or bad
 		bad = _check(bad, "catalog_pool3_tier1", int(card.get("pool", -1)) == 3 and int(card.get("tier", -1)) == 1) or bad
 	return bad
