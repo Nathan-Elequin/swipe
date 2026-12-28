@@ -96,10 +96,24 @@
 		},
 		{
 			"cat": "Cabin",
+			"key": "board.lights.tip.will",
+			"text": "The shelves keep what you bring home. Grandpa's Will is what opens the way deeper.",
+			"where": "Hover board lights while Grandpa's Will is on",
+			"draft": true
+		},
+		{
+			"cat": "Cabin",
 			"draft": true,
 			"key": "board.locked.tip",
 			"text": "Five different finds from {prev} open this one.",
 			"where": "Hover, padlock on locked face"
+		},
+		{
+			"cat": "Cabin",
+			"key": "board.locked.tip.will",
+			"text": "Grandpa's Will opens this place with a gold seal.",
+			"where": "Hover locked board face while Grandpa's Will is on",
+			"draft": true
 		},
 		{
 			"cat": "Cabin",
@@ -2532,6 +2546,13 @@
 		},
 		{
 			"cat": "Campaign",
+			"key": "endless.complete.body.will",
+			"text": "You cleared the Shadow Abyss. Something below it clicks open.",
+			"where": "Campaign-complete panel body while Grandpa's Will is on",
+			"draft": true
+		},
+		{
+			"cat": "Campaign",
 			"key": "endless.complete.enter",
 			"text": "Enter Endless",
 			"where": "Campaign-complete CTA"
@@ -2547,6 +2568,13 @@
 			"key": "endless.complete.headline",
 			"text": "Every cabinet is full.",
 			"where": "Campaign-complete panel headline"
+		},
+		{
+			"cat": "Campaign",
+			"key": "endless.complete.headline.will",
+			"text": "The Abyss is behind you.",
+			"where": "Campaign-complete panel headline while Grandpa's Will is on",
+			"draft": true
 		},
 		{
 			"cat": "Campaign",
@@ -3669,6 +3697,13 @@
 		},
 		{
 			"cat": "Map",
+			"key": "map.stamp.full.will",
+			"text": "Will filled.",
+			"where": "Full-progress stamp hint while Grandpa's Will is on",
+			"draft": true
+		},
+		{
+			"cat": "Map",
 			"key": "map.stamp.pencil",
 			"where": "Full cabinet stamp hint line 2",
 			"text": "{nib|poss} pencil →",
@@ -4113,6 +4148,13 @@
 		},
 		{
 			"cat": "Nib",
+			"key": "nib.homecoming.will",
+			"text": "New finds for Grandpa's Will. Then we talk about going deeper.",
+			"where": "After Push-block dissolve while Grandpa's Will is on",
+			"draft": true
+		},
+		{
+			"cat": "Nib",
 			"draft": true,
 			"key": "nib.idle.1",
 			"text": "He used to sit in that chair and flip a coin for hours. Never lost a toss. Never explained it.",
@@ -4267,6 +4309,13 @@
 		},
 		{
 			"cat": "Nib",
+			"key": "nib.lesson.five_finds.will",
+			"text": "Beat monsters and bring new items home to fill Grandpa's Will. Fill it far enough, and a gold seal opens the way deeper.",
+			"where": "Fallback mission line while Grandpa's Will is on",
+			"draft": true
+		},
+		{
+			"cat": "Nib",
 			"draft": true,
 			"key": "nib.first.map_point",
 			"text": "Ready? Click the map to set off.",
@@ -4278,6 +4327,13 @@
 			"key": "nib.return.continue_mission",
 			"text": "Found the keys, and every room's open! Now keep going: bring home new items for the trophy cabinet. The map's waiting.",
 			"where": "First return after keys/room unlock; Nib gestures at the map (return flow v2)"
+		},
+		{
+			"cat": "Nib",
+			"key": "nib.return.continue_mission.will",
+			"text": "Found the keys, and every room's open! Now keep going: beat monsters and bring new items home to fill Grandpa's Will. The map's waiting.",
+			"where": "First return after keys/room unlock while Grandpa's Will is on; Nib gestures at the map",
+			"draft": true
 		},
 		{
 			"cat": "Nib",
@@ -8949,10 +9005,24 @@
 		},
 		{
 			"cat": "Will",
+			"key": "will.p3.will",
+			"text": "Beat the monsters who hold my things, and bring new finds home still unused. That fills this Will. Only what you hold when you leave counts. What the mountain keeps, it keeps.",
+			"where": "Will close-up, paragraph 3, while Grandpa's Will is on",
+			"draft": true
+		},
+		{
+			"cat": "Will",
 			"draft": true,
 			"key": "will.p4",
 			"text": "When the Cabinet is full, this cabin and the deed to {hill} are yours. {nib} will stamp it. {nib} loves stamping.",
 			"where": "Will close-up, paragraph 4"
+		},
+		{
+			"cat": "Will",
+			"key": "will.p4.will",
+			"text": "Fill the Will far enough and gold seals open new places in the mountain. When the mountain is done, this cabin and the deed to {hill} are yours. {nib} will stamp it. {nib} loves stamping.",
+			"where": "Will close-up, paragraph 4, while Grandpa's Will is on",
+			"draft": true
 		},
 		{
 			"cat": "Will",
@@ -9081,6 +9151,13 @@
 			"where": "First-ever board light — lever gesture"
 		},
 		{
+			"cat": "Nib",
+			"key": "nib.board.first_light.2.will",
+			"text": "That light is just for the shelf. Grandpa's Will is the scroll that opens new places — beat monsters and bring new finds home to fill it.",
+			"where": "First-ever board light while Grandpa's Will is on",
+			"draft": true
+		},
+		{
 			"cat": "Combat",
 			"key": "item_words.atk",
 			"text": "{n} Attack",
@@ -9192,7 +9269,7 @@
 			"cat": "Playtest",
 			"draft": true,
 			"key": "playtest.tier.deeper.line",
-			"text": "Fill Grandpa's Will in Verdant Hollow, pull the lever, then finish a run in Crystal Cavern. New monsters and items join every dungeon from then on.",
+			"text": "Bring home five different finds from Verdant Hollow, pull the lever, then finish a run in Crystal Cavern. New monsters and items join every dungeon from then on.",
 			"where": "Commitment picker card line"
 		},
 		{
@@ -11492,5 +11569,5 @@
 			"where": "Wave 2 Batch A"
 		}
 	],
-	"updated": "2026-11-17"
+	"updated": "2026-12-28"
 }

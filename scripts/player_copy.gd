@@ -106,6 +106,25 @@ static func fill(key: String, vars: Dictionary, fallback: String = "") -> String
 	return apply_names(t)
 
 
+## Prefer `key.will` when Grandpa's Will is on and that row exists. Shared path for
+## cabin / map / homecoming unlock explainers so lever-cabinet lines do not linger.
+static func unlock_key(base: String, will_on: bool) -> String:
+	var root := str(base)
+	if root == "":
+		return root
+	if will_on and has_key(root + ".will"):
+		return root + ".will"
+	return root
+
+
+static func unlock_text(base: String, will_on: bool, fallback: String = "") -> String:
+	return text(unlock_key(base, will_on), fallback)
+
+
+static func unlock_fill(base: String, will_on: bool, vars: Dictionary, fallback: String = "") -> String:
+	return fill(unlock_key(base, will_on), vars, fallback)
+
+
 static func possessive(display: String) -> String:
 	var d: String = display.strip_edges()
 	if d == "":
