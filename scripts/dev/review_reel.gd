@@ -985,6 +985,9 @@ func _scene_defeat(stop: Dictionary) -> String:
 	_close_title_layers()
 	if main.defeat_spotlight == null:
 		return "defeat spotlight is missing"
+	## Match a real death: clear mid-fight Nib tips / hover plates first.
+	if main.has_method("_dismiss_overlays_for_defeat"):
+		main._dismiss_overlays_for_defeat()
 	var ui = main.defeat_spotlight
 	if ui.has_method("configure_gains"):
 		ui.configure_gains({
@@ -1010,6 +1013,8 @@ func _scene_defeat(stop: Dictionary) -> String:
 		return "defeat spotlight did not show"
 	if ui.has_method("buttons_ready") and not ui.buttons_ready():
 		return "defeat buttons are not live"
+	if ui.has_method("gains_has_readable_plate") and not ui.gains_has_readable_plate():
+		return "What You Gained has no readable parchment plate"
 	return ""
 
 
