@@ -15,6 +15,9 @@ const CAUSAL_HOLD_FIRST_S := 0.16
 ## Repeat causal line travel / hold.
 const CAUSAL_TRAVEL_REPEAT_S := 0.10
 const CAUSAL_HOLD_REPEAT_S := 0.06
+## Domino-beat anticipation pulse on the source seat before each arc.
+const ANTICIPATE_FIRST_S := 0.11
+const ANTICIPATE_REPEAT_S := 0.045
 ## Subtle impact freeze (ms). Disabled under Reduce Motion by the caller.
 const IMPACT_FREEZE_MS := 40.0
 const IMPACT_FREEZE_MS_MIN := 30.0
@@ -164,6 +167,13 @@ func causal_hold_s() -> float:
 	if current_chain_familiar():
 		return CAUSAL_HOLD_REPEAT_S
 	return CAUSAL_HOLD_FIRST_S
+
+
+## Brief source-seat anticipation before the arc. 0 under Reduce Motion (caller).
+func anticipate_s() -> float:
+	if current_chain_familiar():
+		return ANTICIPATE_REPEAT_S
+	return ANTICIPATE_FIRST_S
 
 
 ## Impact freeze length in seconds. 0 when Reduce Motion is on or kind is empty.

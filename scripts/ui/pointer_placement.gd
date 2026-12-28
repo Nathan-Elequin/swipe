@@ -6,10 +6,10 @@ class_name PointerPlacement
 
 const DESIGN_VIEW := Vector2(1680.0, 1040.0)
 ## The fingertip rests just outside the target's edge: touching it, never over it.
-const EDGE_GAP := 2.0
-## Small teach targets (badges, chips) use the same touch. Their boxes are exact now,
-## so the old 10px stand-off only left the hand floating in space.
-const SMALL_TARGET_EDGE_GAP := 2.0
+## 6px gives the glove body room beside hotbar siblings without covering them.
+const EDGE_GAP := 6.0
+## Small teach targets (badges, chips) use a tighter touch so rings stay snug.
+const SMALL_TARGET_EDGE_GAP := 4.0
 const SMALL_TARGET_MAX_PX := 140.0
 const BOB_TRAVEL_PX := 6.0
 const GLOVE_TEX_PX := 32.0
@@ -106,11 +106,21 @@ static func place_hand(
 	var candidates: Array = []
 	if side_key != "":
 		candidates.append(side_key)
+	## Hotbar teach: try the empty second row before left/right (sibling cards).
+	var in_hand_band_early: bool = target.position.y > view.end.y - 220.0
+	if in_hand_band_early:
+		for s in ["below", "below_right", "below_left", "right", "left", "above_right", "above", "above_left"]:
+			if not candidates.has(s):
+				candidates.append(s)
 	for s in SIDE_ORDER:
 		if not candidates.has(s):
 			candidates.append(s)
 	var best: Dictionary = {}
 	var best_score := -INF
+	## Hard-rejected seats (score ≤ -70000) must not win just because they were first.
+	## Keep the least-bad reject as a last resort so we still nudge off chrome.
+	var least_bad: Dictionary = {}
+	var least_bad_score := -INF
 	var view_center: Vector2 = view.get_center()
 	var gap: float = _edge_gap_for(target)
 	for s in candidates:
@@ -124,17 +134,26 @@ static func place_hand(
 		var score := _score_hand(ptr_rect, tip, target, view, avoids, approach, view_center, s == side_key)
 		if score > -50000.0:
 			score -= _host_cover(ptr_rect, hosts) * HOST_COVER_PENALTY
+		var cand := {
+			"position": pos,
+			"rotation": rot,
+			"approach": approach,
+			"tip": tip,
+			"side": s,
+			"bob_amp": bob_amp,
+			"pointer_rect": ptr_rect,
+		}
+		if score > least_bad_score:
+			least_bad_score = score
+			least_bad = cand
+		## Accept only seats that clear hard rejects (off-screen / on-target / on-avoid).
+		if score <= -70000.0:
+			continue
 		if score > best_score:
 			best_score = score
-			best = {
-				"position": pos,
-				"rotation": rot,
-				"approach": approach,
-				"tip": tip,
-				"side": s,
-				"bob_amp": bob_amp,
-				"pointer_rect": ptr_rect,
-			}
+			best = cand
+	if best.is_empty():
+		best = least_bad
 	if best.is_empty():
 		var fallback_approach: Vector2 = (SIDE_DIRS["below_right"] as Vector2).normalized()
 		var tip2: Vector2 = edge_point(target, fallback_approach, gap)
@@ -458,21 +477,23 @@ static func _score_hand(
 			score += 28.0
 		else:
 			score -= 18.0
-	## Hand-card band (bottom of the view): seat beside or slightly below the
-	## card. "Above" climbs into the wheel monster / labels (B10 / B26 / B30).
+	## Hand-card band (bottom of the view): seat below the card on the empty
+	## second row. Left/right usually covers a sibling card; "above" climbs into
+	## the wheel monster / labels (B10 / B26 / B30).
 	var in_hand_band: bool = target.position.y > view.end.y - 220.0
 	if in_hand_band:
 		if approach.y > 0.35:
 			## Hand above the card → tip points down from the wheel zone.
-			score -= 80.0
+			score -= 120.0
 		elif absf(approach.x) > absf(approach.y):
-			score += 40.0
+			## Beside the card: only OK when siblings leave a gap (rare). Soft prefer.
+			score += 8.0
 		elif approach.y < -0.2:
-			## Hand below / below-right of the card — still beside the teach.
-			score += 28.0
+			## Hand below / below-right of the card — empty second row.
+			score += 55.0
 	elif target.end.y > view.end.y - 280.0 and approach.y < -0.35:
 		## Teach just above the hand (Take word): never drop onto cards.
-		score -= 55.0
+		score -= 80.0
 	## Free space: distance from pointer to viewport edges.
 	score += minf(ptr_rect.position.x - view.position.x, view.end.x - ptr_rect.end.x) * 0.15
 	score += minf(ptr_rect.position.y - view.position.y, view.end.y - ptr_rect.end.y) * 0.15

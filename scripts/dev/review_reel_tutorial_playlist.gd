@@ -1,0 +1,111 @@
+extends RefCounted
+## Ctrl+Shift+F9 Review Reel — Slice 4 shortened guided tutorial beats.
+## Dev only. Loaded by review_reel.gd; never packaged in the web build.
+##
+## Space / → next · ← prev · R replay · T move bar · Esc / F9 exit.
+## Each stop jumps the live tutorial to a teaching beat so Nathan can read the
+## caption and glance at the board without walking the whole script by hand.
+##
+## Ctrl+F9 stays Grandpa's Will unlock (review_reel_will_unlock_playlist.gd).
+
+const STOPS := [
+	{
+		"id": "tut_ambush",
+		"title": "Tutorial: Ambush + Wheel",
+		"look": "Shortened open: ambush joke, then one wheel line. No filler before Spin. Space jumps ahead.",
+		"scene": "tutorial",
+		"beat": "B01",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_wizard",
+		"title": "Tutorial: Wizard + Sai",
+		"look": "Four Wizard lines left (Attack / HP / items / click Sai). Numbers on the board do half the teaching.",
+		"scene": "tutorial",
+		"beat": "B06a",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_deck_loot",
+		"title": "Tutorial: Deck + Shield loot",
+		"look": "Deck replace + peek + take Shield. B11 still has two lines so the Golem draw seats correctly.",
+		"scene": "tutorial",
+		"beat": "B11",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_golem_block",
+		"title": "Tutorial: Golem Block / Keep",
+		"look": "Golem teach without the old 7-line post-mortem. After Take, only two punchy recap lines.",
+		"scene": "tutorial",
+		"beat": "B14",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_goblin_choice",
+		"title": "Tutorial: Goblin choice",
+		"look": "Hover ability → Boot vs Block/Take choice. Both Goblin branches (Boot / Take / Breastplate) still exist.",
+		"scene": "tutorial",
+		"beat": "B23",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_shark_fangs",
+		"title": "Tutorial: Shark + Fangs",
+		"look": "Fangs hover + Breastplate then Fangs. Math recap is one line now.",
+		"scene": "tutorial",
+		"beat": "B28a",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_harpy_womp",
+		"title": "Tutorial: Harpy womp",
+		"look": "Keep the comedy beat: 'Uh oh. I made a huge mistake.' Then Move arrows save you.",
+		"scene": "tutorial",
+		"beat": "B38",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_dragon_home",
+		"title": "Tutorial: Dragon → Will / Lantern",
+		"look": "Boss beat, then B50.3 points at Grandpa's Will and Grandpa's Lantern — not a vague cabin drop-off.",
+		"scene": "tutorial",
+		"beat": "B47",
+		"mode": "guided",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+	{
+		"id": "tut_popin_sample",
+		"title": "Pop-in alternative (dev)",
+		"look": "Same rigged fight, non-blocking one-line Nib toast. Board stays clickable; toast dismisses on the highlighted action. Not shown to new players.",
+		"scene": "tutorial",
+		"beat": "B01",
+		"mode": "popin",
+		"after": [],
+		"replay": [],
+		"restage": true,
+	},
+]

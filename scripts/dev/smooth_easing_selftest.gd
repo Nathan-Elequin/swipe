@@ -68,6 +68,8 @@ func _static_checks() -> void:
 	_check("reel does not preload smooth playlist", not reel_src.contains("preload(\"res://scripts/dev/review_reel_smooth_easing_playlist.gd\")"))
 	_check("reel mentions slice7 playlist path", reel_src.contains("review_reel_slice7_playlist.gd"))
 	_check("reel does not preload slice7 playlist", not reel_src.contains("preload(\"res://scripts/dev/review_reel_slice7_playlist.gd\")"))
+	_check("reel mentions domino playlist path", reel_src.contains("review_reel_domino_beat_playlist.gd"))
+	_check("reel does not preload domino playlist", not reel_src.contains("preload(\"res://scripts/dev/review_reel_domino_beat_playlist.gd\")"))
 	_check("will unlock playlist still loads", WILL_PLAYLIST.STOPS.size() >= 6)
 	var deck_src := FileAccess.get_file_as_string("res://scripts/dungeon_deck.gd")
 	_check("play_deal_to snaps under reduce motion", deck_src.contains("Snap to the seat"))
@@ -169,7 +171,7 @@ func _live_main_paths() -> void:
 	await _live_will_tally_burst_twice()
 
 
-## Live: review will_burst play + replay must each advance +16 and fill the strip.
+## Live: review will_burst play + replay must fill diamonds and move the Rares plate.
 func _live_will_tally_burst_twice() -> void:
 	if main == null or main._campaign == null:
 		return
@@ -189,18 +191,37 @@ func _live_will_tally_burst_twice() -> void:
 	if hall_err != "":
 		reel.queue_free()
 		return
+	var board = null
+	if main.home_cabin != null and "_trophy_board" in main.home_cabin:
+		board = main.home_cabin._trophy_board
+	var face_i: int = int(reel.call("_will_burst_face_index", board, "sledgehammer"))
 	var err1: String = await reel.call("_do_will_burst", "sledgehammer", 16)
 	_check("will_burst play ok (%s)" % err1, err1 == "")
-	var floats_after_play: int = _count_will_floats()
-	_check("no leftover +N after play (n=%d)" % floats_after_play, floats_after_play == 0)
-	var banked: Dictionary = main._campaign.state.get("banked", {})
-	_check("sledgehammer banked for Rares count", banked.has("sledgehammer"))
+	_check("no leftover +N after play", _count_will_floats() == 0)
+	_check("sledgehammer banked after play", (main._campaign.state.get("banked", {}) as Dictionary).has("sledgehammer"))
+	_check("will strip visible after play", main.will_strip != null and main.will_strip.visible)
+	var share1: float = float(main.will_strip.share_shown()) if main.will_strip != null else 0.0
+	_check("will diamonds filled after play (share=%.3f)" % share1, share1 >= 0.9)
+	var rares1: int = int(reel.call("_will_burst_face_home_count", board, face_i))
+	_check("Rares count >= 1 after play (n=%d)" % rares1, rares1 >= 1)
+	## Replay must re-fill diamonds and bump Rares again from a clean unbanked start.
 	var err2: String = await reel.call("_do_will_burst", "sledgehammer", 16)
 	_check("will_burst replay ok (%s)" % err2, err2 == "")
-	var floats_after_replay: int = _count_will_floats()
-	_check("no leftover +N after replay (n=%d)" % floats_after_replay, floats_after_replay == 0)
-	if main.will_strip != null and main.will_strip.has_method("share_shown"):
-		_check("will strip share advanced on replay", float(main.will_strip.share_shown()) > 0.05)
+	_check("no leftover +N after replay", _count_will_floats() == 0)
+	_check("will strip visible after replay", main.will_strip != null and main.will_strip.visible)
+	var share2: float = float(main.will_strip.share_shown()) if main.will_strip != null else 0.0
+	_check("will diamonds filled after replay (share=%.3f)" % share2, share2 >= 0.9)
+	var rares2: int = int(reel.call("_will_burst_face_home_count", board, face_i))
+	_check("Rares count still moved after replay (n=%d)" % rares2, rares2 >= 1)
+	## Chrome sync must not wipe the settled fill.
+	if main.has_method("_sync_playtest_chrome"):
+		main._will_hall_ceremony = true
+		main._sync_playtest_chrome()
+		await process_frame
+		await process_frame
+	var share3: float = float(main.will_strip.share_shown()) if main.will_strip != null else 0.0
+	_check("will diamonds still filled after chrome sync (share=%.3f)" % share3, share3 >= 0.9)
+	_check("will strip still visible after chrome sync", main.will_strip != null and main.will_strip.visible)
 	reel.queue_free()
 	await process_frame
 
