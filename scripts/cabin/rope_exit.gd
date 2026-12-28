@@ -140,6 +140,10 @@ var _lantern_post_tex_a: Texture2D = null
 var _lantern_post_tex_b: Texture2D = null
 var _lantern_flicker_on: bool = false
 var _lantern_flicker_busy: bool = false
+## Slice 8: warmth stage 1..5 = belly the carried (unbroken) Lantern is resting in.
+var _lantern_warmth: int = 1
+var _lantern_halo: Control = null
+const LANTERN_WARMTH := preload("res://scripts/cabin/lantern_warmth.gd")
 ## Floor-loot hover → Main standard item callout (not cabin journal).
 signal floor_item_hovered(card_id: String, uid: int, host: Control)
 signal floor_item_unhovered
@@ -484,6 +488,15 @@ func _build_lantern_post() -> void:
 		_lantern_post_tex_a = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
 	_lantern_swing.texture = _lantern_post_tex_a
 	_lantern_post.add_child(_lantern_swing)
+	_lantern_halo = Control.new()
+	_lantern_halo.name = "LanternWarmthHalo"
+	_lantern_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lantern_halo.position = Vector2.ZERO
+	_lantern_halo.size = LANTERN_POST.size
+	_lantern_halo.visible = false
+	_lantern_halo.draw.connect(_draw_lantern_halo)
+	_lantern_post.add_child(_lantern_halo)
+	_lantern_post.move_child(_lantern_halo, _lantern_swing.get_index())
 
 
 func _on_lantern_post_hover() -> void:
@@ -499,9 +512,37 @@ func _on_lantern_post_unhover() -> void:
 	_hide_exit_tip()
 
 
+## Belly reached with the Lantern still in hand: the rest after clearing belly N is N/5.
+func lantern_warmth_stage() -> int:
+	return _lantern_warmth
+
+
+func _apply_lantern_warmth() -> void:
+	_lantern_warmth = LANTERN_WARMTH.clamp_stage(_cleared)
+	if _lantern_post_tex_a != null:
+		_lantern_swing.texture = LANTERN_WARMTH.warm_texture(_lantern_post_tex_a, _lantern_warmth)
+	if _lantern_halo != null:
+		_lantern_halo.visible = _lantern_warmth >= 2
+		_lantern_halo.queue_redraw()
+
+
+func _draw_lantern_halo() -> void:
+	if _lantern_halo == null or not _lantern_halo.visible:
+		return
+	var col: Color = LANTERN_WARMTH.halo_color(_lantern_warmth)
+	## Flame sits in the glass of the hanging lantern, lower half of the post art.
+	var c := Vector2(LANTERN_POST.size.x * 0.56, LANTERN_POST.size.y * 0.56)
+	var strength: float = float(_lantern_warmth - 1) / 4.0
+	for i in 3:
+		var rr: float = 16.0 + 7.0 * float(i)
+		_lantern_halo.draw_circle(c, rr, Color(col.r, col.g, col.b, (0.18 - 0.05 * float(i)) * (0.5 + strength)))
+
+
 func _set_lantern_post_visible(on: bool) -> void:
 	if _lantern_post:
 		_lantern_post.visible = on
+	if on and _lantern_swing != null:
+		_apply_lantern_warmth()
 	_lantern_swing_t = 0.0
 	if on and _lantern_post_tex_a != null and _lantern_post_tex_b != null:
 		_start_lantern_post_flicker()
@@ -524,7 +565,7 @@ func _tick_lantern_post_flicker() -> void:
 		_lantern_flicker_busy = false
 		return
 	_lantern_flicker_on = not _lantern_flicker_on
-	_lantern_swing.texture = _lantern_post_tex_b if _lantern_flicker_on and _lantern_post_tex_b != null else _lantern_post_tex_a
+	_lantern_swing.texture = LANTERN_WARMTH.warm_texture(_lantern_post_tex_b if _lantern_flicker_on and _lantern_post_tex_b != null else _lantern_post_tex_a, _lantern_warmth)
 	if not is_inside_tree():
 		_lantern_flicker_busy = false
 		return
