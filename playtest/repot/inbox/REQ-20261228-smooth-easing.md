@@ -3,7 +3,7 @@ id: REQ-20261228-smooth-easing
 status: open
 priority: normal
 pr: 0
-tip_sha: pending
+tip_sha: 0f74af71a
 branch: cursor/smooth-easing-motion-bc84
 created: 2026-12-28T09:50:00Z
 created_by: cursor-cloud
