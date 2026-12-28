@@ -76,7 +76,7 @@ func _contracts() -> bool:
 	var ops: Dictionary = _catalog_ops(cat, "flare_gun")
 	var ability: String = str(_catalog_field(cat, "flare_gun", "ability"))
 	failed = _check(failed, "catalog_ops_chain_flee", str(ops.get("kind", "")) == "chain_flee") or failed
-	failed = _check(failed, "catalog_ability_any_monster", ability.find("any monster") >= 0) or failed
+	failed = _check(failed, "catalog_ability_any_monster", ability.find("any Monster") >= 0) or failed
 	failed = _check(failed, "catalog_ability_flee", ability.find("Flee") >= 0) or failed
 	failed = _check(failed, "catalog_ability_spin", ability.find("spin") >= 0) or failed
 	failed = _check(failed, "catalog_ability_no_neighbor", ability.find("Neighbor") < 0) or failed

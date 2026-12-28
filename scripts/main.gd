@@ -24,6 +24,7 @@ const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
 const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const COMFORT := preload("res://scripts/comfort.gd")
+const COMBAT_PACE := preload("res://scripts/combat_pace.gd")
 const JUICE_ITEMS := preload("res://scripts/fx/juice_items.gd")
 const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png")
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
@@ -719,6 +720,8 @@ var _watch_portrait: int = -1
 var speech_box
 var ability_fx
 var ability_slash
+## Per-dungeon first-time-clear / repeat-fast pacing (Slice 2).
+var combat_pace = null
 var intent_plate
 var bleed_pulse
 var cascade_ticker
@@ -2308,6 +2311,9 @@ func _build_ui() -> void:
 	ability_slash = ABILITY_SLASH.new()
 	slash_layer.add_child(ability_slash)
 	ability_slash.setup(art)
+	combat_pace = COMBAT_PACE.new()
+	if ability_slash != null:
+		ability_slash.combat_pace = combat_pace
 	if DECK_DRAW_FX.is_enabled():
 		deck_draw_fx = DECK_DRAW_FX.attach(slash_layer)
 		if deck_draw_fx != null:
@@ -3746,6 +3752,8 @@ func _reset_run() -> void:
 	_rest_hello = false
 	if ability_slash != null and ability_slash.has_method("reset_slash_seen"):
 		ability_slash.reset_slash_seen()
+	if combat_pace != null and combat_pace.has_method("reset"):
+		combat_pace.reset()
 	_rug_secret_in_run = false
 	_gate_line = ""
 	_cube_line = ""
@@ -3819,6 +3827,8 @@ func _reset_run() -> void:
 		cascade_ticker.end()
 	if chain_strip != null:
 		chain_strip.finish()
+	if combat_pace != null and combat_pace.has_method("finish_chain"):
+		combat_pace.finish_chain()
 	_restore_cascade_time_scale()
 	if speech_box:
 		speech_box.hide_speech()
@@ -13038,6 +13048,11 @@ func _outing_note_clear() -> void:
 ## The dungeon's play begins: note which Bosses were dealt into it. The postcard
 ## credits each of those once when it is beaten, whatever shape it is in by then.
 func _outing_seed_dungeon() -> void:
+	## Slice 2: first-time-clear / repeat-fast resets each dungeon (not the whole outing).
+	if ability_slash != null and ability_slash.has_method("reset_slash_seen"):
+		ability_slash.reset_slash_seen()
+	if combat_pace != null and combat_pace.has_method("reset"):
+		combat_pace.reset()
 	if not _outing_open():
 		return
 	var ids: Array = []
@@ -17300,6 +17315,8 @@ func _on_spin() -> void:
 		cascade_ticker.begin()
 	if chain_strip != null:
 		chain_strip.begin()
+	if combat_pace != null and combat_pace.has_method("begin_chain"):
+		combat_pace.begin_chain()
 	# Facing Poison first, then player Poison, then other On Spin. Neighbors
 	# never pay Poison until they are facing. A facing Poison Defeat skips
 	# player Poison and other On Spin (Hydra, Frog, Plague, …). Hex / Marble /
@@ -17780,6 +17797,8 @@ func _unlock_if_fighting(item_tail: bool = false) -> void:
 		cascade_ticker.end()
 	if chain_strip != null:
 		chain_strip.finish()
+	if combat_pace != null and combat_pace.has_method("finish_chain"):
+		combat_pace.finish_chain()
 	_restore_cascade_time_scale()
 	_clear_fight_input_lock(not item_tail)
 
@@ -18387,6 +18406,10 @@ func _owner_attack(m: Dictionary, hit_n: int = 1, _hit_total: int = 1, src: int 
 	if hit_n >= _hit_total and not _moment_swing_leak and MOMENT_RULES.boss_blocked(MOMENT_RULES.BOSS_RANK, last_attacker_atk, incoming, pierce, before_blk):
 		_will_blocked(m)
 	_cheer_after_swing(last_attacker_atk, incoming, pierce, before_blk)
+	## Slice 2: subtle impact freeze on full-block / heavy swings (Reduce Motion off).
+	var swing_freeze: String = COMBAT_PACE.swing_impact_kind(last_attacker_atk, incoming, pierce, before_blk)
+	if swing_freeze != "":
+		await _impact_freeze(swing_freeze)
 	if not pierce and incoming == 0 and before_blk > 0:
 		await _minotaur_on_full_block()
 	var before_hp: int = hp
@@ -18554,6 +18577,8 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 		cascade_ticker.end()
 	if chain_strip != null:
 		chain_strip.finish()
+	if combat_pace != null and combat_pace.has_method("finish_chain"):
+		combat_pace.finish_chain()
 	_restore_cascade_time_scale()
 	if wheel_view != null:
 		wheel_view.busy = false
@@ -21144,6 +21169,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			elif exact_kill:
 				it["keep_after"] = true
 				it["chain_atk"] = chain_n + 1
+				await _impact_freeze("exact_kill")
 				## Metallic latch clink + gold keep spark when Chain keeps itself.
 				if sfx != null and sfx.has_method("play_event"):
 					sfx.play_event(&"item.fx.iron_chain_latch")
@@ -29917,6 +29943,11 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 	var follow_ds: float = ds
 	if ability_slash != null and ability_slash.has_method("followup_dur_scale"):
 		follow_ds = ability_slash.followup_dur_scale(mid, ds)
+	## Record the chain step before slash/beam so a repeat Hydra→Fairweather stack
+	## already reads as familiar for travel/hold on this step's first beat.
+	if combat_pace != null and combat_pace.has_method("is_chain_open") and bool(combat_pace.is_chain_open()):
+		if combat_pace.has_method("chain_step"):
+			combat_pace.chain_step(mid, true)
 	_floater_source(art.monster_still(mid) if art != null else null)
 	if ability_slash:
 		var tex: Texture2D = null
@@ -29943,21 +29974,30 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 			"mute_family_sfx": _announce_mute_family,
 		})
 	## Causal beam: portrait → target. Skip Vector2.INF / ZERO / Reduce Motion.
+	## First On-Spin chain in a dungeon keeps the readable travel/hold; repeats
+	## use combat_pace's snappy path (same as `_radiate_causal`).
 	if to != Vector2.ZERO and to.is_finite() and not _qa_instant() and not JUICE.reduce_motion_on(self):
 		var from_pos: Vector2 = _slice_from(index)
 		var sid: String = _special_id_of(s)
 		if sid == "":
 			sid = mid
+		var hold_s: float = CAUSAL_LINE_HOLD_S
+		var travel_s: float = CAUSAL_LINE_TRAVEL_S
+		if combat_pace != null:
+			if combat_pace.has_method("causal_hold_s"):
+				hold_s = float(combat_pace.causal_hold_s())
+			if combat_pace.has_method("causal_travel_s"):
+				travel_s = float(combat_pace.causal_travel_s())
 		await _radiate_line(
 			from_pos,
 			to,
 			_link_color(sid),
-			CAUSAL_LINE_HOLD_S,
+			hold_s,
 			true,
 			false,
 			0,
 			"",
-			CAUSAL_LINE_TRAVEL_S,
+			travel_s,
 			follow_ds
 		)
 	_log_begin_monster(index)
@@ -29995,30 +30035,55 @@ func _mark_on_spin_causal() -> void:
 
 func _pause_between_on_spin_sources() -> void:
 	## Brief beat between distinct On-Spin monster triggers so stacks stay readable.
+	## First chain in a dungeon keeps the full pause; repeats use the snappy path.
 	if not _on_spin_causal_armed:
 		return
 	if _qa_instant() or JUICE.reduce_motion_on(self):
 		return
+	var pause_s: float = CAUSAL_INTER_SOURCE_S
+	if combat_pace != null and combat_pace.has_method("inter_source_pause_s"):
+		pause_s = float(combat_pace.inter_source_pause_s())
 	if get_tree():
-		await get_tree().create_timer(CAUSAL_INTER_SOURCE_S).timeout
+		await get_tree().create_timer(pause_s).timeout
 
 
 func _radiate_causal(from: Vector2, to: Vector2, sid: String, play_sound: bool = true, sound_id: String = "", dur_scale: float = 1.0) -> void:
 	## Shared readable travel/hold for Tier A cause→effect beams.
+	## First-time chains keep the crisp arc; repeats compress travel/hold.
 	if _qa_instant() or JUICE.reduce_motion_on(self):
 		return
+	var hold_s: float = CAUSAL_LINE_HOLD_S
+	var travel_s: float = CAUSAL_LINE_TRAVEL_S
+	var pace_ds: float = 1.0
+	if combat_pace != null:
+		if combat_pace.has_method("causal_hold_s"):
+			hold_s = float(combat_pace.causal_hold_s())
+		if combat_pace.has_method("causal_travel_s"):
+			travel_s = float(combat_pace.causal_travel_s())
+		if combat_pace.has_method("chain_dur_scale"):
+			pace_ds = float(combat_pace.chain_dur_scale(1.0))
 	await _radiate_line(
 		from,
 		to,
 		_link_color(sid),
-		CAUSAL_LINE_HOLD_S,
+		hold_s,
 		play_sound,
 		false,
 		0,
 		sound_id,
-		CAUSAL_LINE_TRAVEL_S,
-		dur_scale
+		travel_s,
+		dur_scale * pace_ds
 	)
+
+
+## Subtle 30–50 ms impact freeze. Disabled under Reduce Motion / QA instant.
+func _impact_freeze(kind: String) -> void:
+	if kind == "" or _qa_instant():
+		return
+	var freeze_s: float = COMBAT_PACE.impact_freeze_s(kind, JUICE.reduce_motion_on(self))
+	if freeze_s <= 0.0 or get_tree() == null:
+		return
+	await get_tree().create_timer(freeze_s).timeout
 
 
 func _play_causal_beat(
@@ -31585,6 +31650,8 @@ func _step_berserkers() -> void:
 					combat_stage.play_rage_up()
 				elif not hot and combat_stage.has_method("play_rage_down"):
 					combat_stage.play_rage_down()
+			## Arm causal pacing so inter-source pauses + beams use first/repeat.
+			_mark_on_spin_causal()
 			await _announce_slice(i, _slice_atk_pos(i))
 		if delta > 0:
 			_berserk_line = "I'm getting angry!"
@@ -32669,10 +32736,10 @@ func _shrapnel_morph(it: Dictionary, n: int, bow_id: String = "") -> void:
 	ops["n"] = n
 	it["ops"] = ops
 	if pick == "shrapnel_crossbow":
-		it["ability"] = "Deal %d Attack to a Neighboring enemy." % n
+		it["ability"] = "Attack %d to a Neighboring Monster." % n
 		it["explainer"] = "(Attack %d) Neighbor. Leaves when the dungeon ends." % n
 	else:
-		it["ability"] = "Deal %d Attack to the monster directly across from you." % n
+		it["ability"] = "Attack %d to the Monster directly across from you." % n
 		it["explainer"] = "(Attack %d) opposite. Leaves when the dungeon ends." % n
 
 
@@ -36279,6 +36346,7 @@ func _apply_hydra_on_spin() -> bool:
 		var dest_fled: bool = bool(wheel[dest].get("fled_once", false))
 		var dest_hp_before: int = int(wheel[dest].get("hp", 0))
 		var snap: int = int(wheel[h_i].get("atk", 0))
+		_mark_on_spin_causal()
 		await _announce_slice(h_i)
 		h_i = _index_of_seat(h_uid)
 		dest = _index_of_seat(dest_uid)
@@ -36290,7 +36358,8 @@ func _apply_hydra_on_spin() -> bool:
 		if wheel_view != null and wheel_view.has_method("slice_portrait_global"):
 			from = wheel_view.slice_portrait_global(h_i)
 			to = wheel_view.slice_portrait_global(dest)
-		await _radiate_line(from, to, _link_color("hungry_heads"), 0.12, true, false, 0, "hydra")
+		## Source→target Hungry Heads arc: first-time readable, repeat snappy.
+		await _radiate_causal(from, to, "hungry_heads", true, "hydra")
 		_log("on_spin", "Hungry Heads  →  %s" % wheel[dest].get("name", "?"))
 		_lethal_atk_seat_uid = -1
 		_watch_thorns_seat = h_i
@@ -38454,6 +38523,9 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		_cheer_hit = {"hp_before": before_hp, "dmg": hit_n}
 		_note_death(m)
 		_cheer_hit = {}
+		## Slice 2: exact-kill impact freeze (HP before == Attack landed).
+		if COMBAT_PACE.exact_kill_kind(before_hp, hit_n) != "":
+			await _impact_freeze("exact_kill")
 		## Wrecking Ball: any Defeat this swing (facing / Bodyguard / Prism Neighbor)
 		## stops the loop; overkill is landed Attack minus HP before the hit.
 		if _wrecking_track and not _wick_waiting(index):
@@ -44789,6 +44861,14 @@ func _log_begin_monster(index: int) -> void:
 		title = str(s.get("name", "?"))
 	if chain_strip != null:
 		chain_strip.step(title)
+	if combat_pace != null:
+		var step_id: String = str(s.get("card_id", "")).strip_edges()
+		if step_id == "":
+			step_id = title
+		if combat_pace.has_method("chain_step_from_log"):
+			combat_pace.chain_step_from_log(step_id)
+		elif combat_pace.has_method("chain_step"):
+			combat_pace.chain_step(step_id)
 	var hint: String = _log_hint_of(s)
 	if hint == "":
 		hint = _log_hint_of(monsters_by_id.get(str(s.get("card_id", "")), {}))

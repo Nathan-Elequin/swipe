@@ -11,6 +11,7 @@ const CIRCLE_TEX := preload("res://assets/dungeon/vfx/circle.png")
 const FX_BUDGET := preload("res://scripts/combat_fx_budget.gd")
 const FRAME_METRICS := preload("res://scripts/frame_metrics.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
+const COMBAT_PACE := preload("res://scripts/combat_pace.gd")
 ## One table for each ability family's colour, wheel icon, movement and sound (audit C05).
 const FAMILIES := preload("res://scripts/fx/ability_families.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
@@ -104,6 +105,8 @@ var art
 var cascade_ticker
 ## Optional AudioFx from Main — ability activate SFX at cut-in snap-in.
 var sfx
+## Optional per-dungeon familiarity tracker from Main (Slice 2 combat_pace.gd).
+var combat_pace = null
 signal ticket_finished(ticket: Dictionary)
 ## Fired when hold/slash-out is done and the queue is empty (after release_early).
 signal drain_finished
@@ -249,6 +252,7 @@ func warm_shader_compile() -> void:
 func reset_slash_seen() -> void:
 	_slash_seen.clear()
 	end_long_repeat()
+	## Main also calls combat_pace.reset() at run/dungeon start.
 
 
 func begin_long_repeat(expected: int) -> void:
@@ -279,21 +283,30 @@ func should_skip_monster_slash(id: String, is_item: bool = false) -> bool:
 
 func mark_slash_seen(id: String) -> void:
 	var key := str(id).strip_edges()
-	if key != "":
-		_slash_seen[key] = true
+	if key == "":
+		return
+	_slash_seen[key] = true
+	if combat_pace != null and combat_pace.has_method("note_ability"):
+		combat_pace.note_ability(key)
 
 
 ## True when this monster's slash portrait already played once in the current biome.
 func has_slash_seen(id: String) -> bool:
 	var key := str(id).strip_edges()
-	return key != "" and bool(_slash_seen.get(key, false))
+	if key == "":
+		return false
+	if combat_pace != null and combat_pace.has_method("is_ability_familiar"):
+		return bool(combat_pace.is_ability_familiar(key))
+	return bool(_slash_seen.get(key, false))
 
 
-## Duration scale for follow-up anims after a slash has been seen (2× → 0.5).
+## Duration scale for follow-up anims after a slash has been seen (first clear, then fast).
 func followup_dur_scale(id: String, base: float = 1.0) -> float:
 	var ds: float = 1.0 if base <= 0.0 else base
+	if combat_pace != null and combat_pace.has_method("ability_dur_scale"):
+		return float(combat_pace.ability_dur_scale(id, ds))
 	if has_slash_seen(id):
-		return ds * 0.5
+		return ds * COMBAT_PACE.REPEAT_DUR_SCALE
 	return ds
 
 
@@ -550,10 +563,13 @@ func _show(payload: Dictionary, ticket: Dictionary = {}) -> void:
 	var dur_scale: float = float(payload.get("dur_scale", 1.0))
 	if dur_scale <= 0.0:
 		dur_scale = 1.0
-	## Wave 2 Batch C-2: after a monster's slash is seen once in this biome, later
-	## slash portraits + follow-up anims for that id play at 2× (half duration).
-	if not _is_item and card_id != "" and bool(_slash_seen.get(card_id, false)):
-		dur_scale *= 0.5
+	## Slice 2 / Wave 2: after a monster's slash is seen once in this dungeon, later
+	## slash portraits + follow-up anims for that id play on the fast path.
+	if not _is_item and card_id != "":
+		if combat_pace != null and combat_pace.has_method("is_ability_familiar") and bool(combat_pace.is_ability_familiar(card_id)):
+			dur_scale *= COMBAT_PACE.REPEAT_DUR_SCALE
+		elif bool(_slash_seen.get(card_id, false)):
+			dur_scale *= COMBAT_PACE.REPEAT_DUR_SCALE
 	_mute_snap_sfx = bool(payload.get("mute_snap_sfx", false))
 	_mute_family_sfx = bool(payload.get("mute_family_sfx", false))
 	if _is_item:
@@ -640,9 +656,9 @@ func _show_cutin(fast: bool, release_early: bool = false, ticket: Dictionary = {
 	_prepare_flash()
 	_prepare_labels()
 	_prepare_portrait()
-	var first: bool = card_id != "" and not bool(_slash_seen.get(card_id, false))
+	var first: bool = card_id != "" and not has_slash_seen(card_id)
 	if card_id != "":
-		_slash_seen[card_id] = true
+		mark_slash_seen(card_id)
 	var axis: Vector2 = Vector2(1760.0, -370.0).normalized()
 	var start_off: Vector2 = -axis * 1900.0
 	_band_host.position = start_off

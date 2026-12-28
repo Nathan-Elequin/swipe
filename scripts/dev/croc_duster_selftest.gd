@@ -5,7 +5,7 @@ extends SceneTree
 ## Run: godot --headless --path . --script res://scripts/dev/croc_duster_selftest.gd
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
-const ABILITY := "Unplayable. When you Move, Poison 2 to the Enemy you left behind."
+const ABILITY := "Unplayable. When you Move, Poison 2 to the Monster you left behind."
 const EXPLAINER := "Each step away: Poison 2"
 const OK_MARK := "CROC_DUSTER_OK"
 const FAIL_MARK := "CROC_DUSTER_FAIL"
