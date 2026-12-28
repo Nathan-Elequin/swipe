@@ -67,6 +67,7 @@ const ITEM_RECORD := preload("res://scripts/item_record.gd")
 const COPY_HAND := preload("res://scripts/ui/copy_hand.gd")
 const DESIGNED_WITH := preload("res://scripts/designed_with.gd")
 const RUN_COACH := preload("res://scripts/run_coach.gd")
+const STUCK_HELPER := preload("res://scripts/stuck_helper.gd")
 const MONSTER_STATES := preload("res://scripts/monster_states.gd")
 const BEGGAR_HOLD := preload("res://scripts/fx/beggar_hold.gd")
 const BOSS_RULES := preload("res://scripts/boss_rules.gd")
@@ -850,6 +851,16 @@ var _coach_last_hint_spin: int = -100
 var _coach_line_kinds: Array = []
 ## Only for tests of the wait itself. See _coach_before_auto_spin.
 var coach_hold_headless: bool = false
+## Slice 5 stuck helper (scripts/stuck_helper.gd): idle pulse + opt-in Nib lamp.
+var _stuck_idle_s: float = 0.0
+var _stuck_pulse_shown: bool = false
+var _stuck_lamp_shown: bool = false
+var _stuck_lamp: Control = null
+var _stuck_lamp_btn: BaseButton = null
+var _stuck_hint_label: Label = null
+var _stuck_pulse_tw: Tween = null
+var _stuck_pulse_target: Control = null
+var _stuck_force_review: String = "" ## "pulse" | "lamp" | "" for Ctrl+F9 stops
 ## The "Next Spin" strip beside the wheel, and whether the warning under the wheel is up.
 var next_spin_strip = null
 var _next_spin_warned: bool = false
@@ -2415,6 +2426,7 @@ func _build_ui() -> void:
 	settings_ui.sparkles_toggled.connect(_on_sparkles_toggled)
 	settings_ui.invert_scroll_toggled.connect(_on_invert_scroll_toggled)
 	settings_ui.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
+	_stuck_build_lamp()
 	settings_ui.go_deeper_pressed.connect(_open_commitment_upgrade)
 	settings_ui.rules_pressed.connect(_open_rules_card)
 	settings_ui.victory_code_pressed.connect(_open_commitment_victory_code_card)
@@ -12535,6 +12547,7 @@ func _on_bribe_mode() -> void:
 
 func _process(delta: float) -> void:
 	_anim_t += delta
+	_stuck_tick(delta)
 	## Ouroboros Band: "Discard this once you have a full inventory" - checked after every way the hand can fill.
 	_ouroboros_watch_full_hand()
 	_sync_leave_warning()
@@ -12848,6 +12861,549 @@ func _coach_target(kind: String) -> Control:
 	if node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
 		return null
 	return node
+
+
+## --- Slice 5 stuck helper (scripts/stuck_helper.gd) ---
+
+func _stuck_note_activity(kind: String = "input") -> void:
+	_stuck_idle_s = 0.0
+	_stuck_pulse_shown = false
+	_stuck_clear_pulse()
+	## Motion alone must not dismiss the lamp — the player is reaching for it.
+	if kind == "motion":
+		return
+	if kind != "lamp":
+		## Clicks / keys dismiss the lamp and its hint line together.
+		_stuck_hide_lamp(true)
+
+
+func _stuck_help_level() -> String:
+	var saved := ""
+	if sfx != null and "help_level" in sfx:
+		saved = str(sfx.help_level)
+	var tut_done := true
+	if home_cabin != null and "tutorial_done" in home_cabin:
+		tut_done = bool(home_cabin.tutorial_done)
+	elif in_tutorial:
+		tut_done = false
+	return STUCK_HELPER.effective_level(saved, tut_done)
+
+
+func _stuck_scene() -> String:
+	if campaign_map != null and campaign_map.visible:
+		return "map"
+	if _cabin_up():
+		return "cabin"
+	if phase == "rest":
+		return "rest"
+	if in_delve and (phase == "ready" or phase == "fighting" or phase == "slaying"):
+		return "fight"
+	return ""
+
+
+func _stuck_animating() -> bool:
+	if overlay_anim_busy():
+		return true
+	if _spin_inflight or _walker_busy or _item_hold or _item_resolve_depth > 0:
+		return true
+	if _undo_busy or _will_busy or _splash_busy or _unlock_screen:
+		return true
+	if ability_slash != null and ability_slash.is_busy():
+		return true
+	if settings_ui != null and settings_ui.visible:
+		return true
+	return false
+
+
+func _stuck_snap() -> Dictionary:
+	var face := {}
+	var incoming := 0
+	if facing_index >= 0 and facing_index < wheel.size() and typeof(wheel[facing_index]) == TYPE_DICTIONARY:
+		var m: Dictionary = wheel[facing_index]
+		face = {
+			"id": str(m.get("card_id", "")),
+			"name": str(m.get("name", "Monster")),
+			"hp": int(m.get("hp", 0)),
+			"atk": int(m.get("atk", 0)),
+			"immune_attacks": _atk_immune(m),
+			"alive": int(m.get("hp", 0)) > 0 and not _monster_shrouded(m),
+		}
+		if phase == "fighting" or phase == "ready":
+			incoming = _incoming_hit()
+	var hand: Array = []
+	for raw in hotbar:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var it: Dictionary = raw
+		var ops: Dictionary = _ops_of(it)
+		var view: Dictionary = _item_view(it)
+		var id: String = str(it.get("card_id", ""))
+		var board: Dictionary = items_by_id.get(id, {}) if typeof(items_by_id.get(id, {})) == TYPE_DICTIONARY else {}
+		hand.append({
+			"id": id,
+			"name": str(it.get("name", id)),
+			"kind": str(ops.get("kind", "")),
+			"n": int(ops.get("n", 0)),
+			"playable": bool(view.get("can_use", false)),
+			"card_color": str(it.get("card_color", board.get("card_color", ""))),
+			"defeats_now": bool(view.get("defeats_now", false)),
+		})
+	var blocked := false
+	var moved := false
+	var undone := false
+	var hovered := false
+	if home_cabin != null and home_cabin.has_method("has_coach_seen"):
+		blocked = home_cabin.has_coach_seen("blocked")
+		moved = home_cabin.has_coach_seen("moved")
+		undone = home_cabin.has_coach_seen("undone")
+		hovered = home_cabin.has_coach_seen("hovered")
+	return {
+		"scene": _stuck_scene(),
+		"help_level": _stuck_help_level(),
+		"in_tutorial": in_tutorial,
+		"animating": _stuck_animating(),
+		"phase": phase,
+		"await_first_spin": _await_first_spin,
+		"hp": hp,
+		"hp_max": HP_MAX,
+		"blk": blk,
+		"moves_left": moves_left,
+		"blocked": blocked,
+		"moved": moved,
+		"undone": undone,
+		"hovered": hovered,
+		"facing": face,
+		"incoming": incoming,
+		"hand": hand,
+	}
+
+
+func _stuck_tick(delta: float) -> void:
+	if DisplayServer.get_name() == "headless" and _stuck_force_review == "":
+		return
+	if _stuck_force_review == "pulse":
+		if not _stuck_pulse_shown:
+			_stuck_show_pulse(true)
+		return
+	if _stuck_force_review == "lamp":
+		if not _stuck_lamp_shown:
+			_stuck_show_lamp(true)
+		return
+	var scene: String = _stuck_scene()
+	if scene == "" or in_tutorial or _stuck_animating():
+		_stuck_idle_s = 0.0
+		_stuck_clear_pulse()
+		_stuck_hide_lamp(false)
+		return
+	var level: String = _stuck_help_level()
+	if level == "off":
+		_stuck_idle_s = 0.0
+		_stuck_clear_pulse()
+		_stuck_hide_lamp(false)
+		return
+	_stuck_idle_s += delta
+	var stage: String = STUCK_HELPER.due_stage(_stuck_idle_s, level)
+	if stage == "lamp":
+		if not _stuck_lamp_shown:
+			_stuck_show_lamp(false)
+		return
+	if stage == "pulse":
+		if not _stuck_pulse_shown:
+			_stuck_show_pulse(false)
+		return
+	_stuck_clear_pulse()
+
+
+func _stuck_build_lamp() -> void:
+	if _stuck_lamp != null:
+		return
+	## Lamp stays bottom-right. Hint is a sibling under Main so it can sit clear of
+	## "Copy my hand" and the hotbar (not glued beside the lamp).
+	_stuck_lamp = Control.new()
+	_stuck_lamp.name = "StuckHelperLamp"
+	_stuck_lamp.visible = false
+	_stuck_lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stuck_lamp.z_index = 130
+	_stuck_lamp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_stuck_lamp.offset_left = -88.0
+	_stuck_lamp.offset_top = -88.0
+	_stuck_lamp.offset_right = -16.0
+	_stuck_lamp.offset_bottom = -16.0
+	add_child(_stuck_lamp)
+	_stuck_lamp_btn = TextureButton.new()
+	_stuck_lamp_btn.name = "NibLamp"
+	_stuck_lamp_btn.custom_minimum_size = Vector2(56, 56)
+	_stuck_lamp_btn.size = Vector2(56, 56)
+	_stuck_lamp_btn.position = Vector2(8, 8)
+	_stuck_lamp_btn.ignore_texture_size = true
+	_stuck_lamp_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_stuck_lamp_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_stuck_lamp_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	_stuck_lamp_btn.focus_mode = Control.FOCUS_NONE
+	_stuck_lamp_btn.tooltip_text = STUCK_HELPER.lamp_prompt()
+	## Keep reaching for the lamp from counting as "I'm stuck no more" motion.
+	_stuck_lamp_btn.mouse_entered.connect(func() -> void: _stuck_idle_s = 0.0)
+	var nib_path := "res://assets/dungeon/extra/nib.png"
+	if ResourceLoader.exists(nib_path):
+		var tex: Texture2D = load(nib_path) as Texture2D
+		_stuck_lamp_btn.texture_normal = tex
+		_stuck_lamp_btn.texture_hover = tex
+		_stuck_lamp_btn.texture_pressed = tex
+	_stuck_lamp_btn.pressed.connect(_stuck_on_lamp_pressed)
+	_stuck_lamp.add_child(_stuck_lamp_btn)
+	## TextureButton has no text fallback; a missing Nib PNG still leaves a clickable area.
+	_stuck_hint_label = Label.new()
+	_stuck_hint_label.name = "StuckHint"
+	_stuck_hint_label.visible = false
+	_stuck_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stuck_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_stuck_hint_label.custom_minimum_size = Vector2(360, 0)
+	_stuck_hint_label.size = Vector2(360, 96)
+	_stuck_hint_label.add_theme_font_size_override("font_size", 18)
+	_stuck_hint_label.add_theme_color_override("font_color", Color("f3dc9a"))
+	_stuck_hint_label.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_stuck_hint_label.add_theme_constant_override("outline_size", 3)
+	_stuck_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stuck_hint_label.z_index = 131
+	_stuck_hint_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	add_child(_stuck_hint_label)
+	_stuck_place_hint()
+
+
+func _stuck_show_pulse(force: bool = false) -> void:
+	var snap: Dictionary = _stuck_snap()
+	if not force and (bool(snap.get("in_tutorial", false)) or bool(snap.get("animating", false))):
+		return
+	var action: String = STUCK_HELPER.primary_action(snap)
+	if force and action == "":
+		action = "spin"
+	## Review / force: Spin must be on screen. A staged fight often leaves Take up and
+	## Spin hidden — bring Spin back so the pulse is visible (Cherry live fail).
+	if force and action == "spin":
+		_stuck_ensure_spin_visible()
+	var node: Control = _stuck_action_node(action)
+	if node == null or not is_instance_valid(node):
+		## Last resort for review: pulse Spin even if primary_action picked a hidden card.
+		if force:
+			_stuck_ensure_spin_visible()
+			node = btn_spin
+		if node == null or not is_instance_valid(node) or not node.visible:
+			return
+	## Clear any prior tween first — _stuck_clear_pulse nulls the target, so assign
+	## `_stuck_pulse_target` only after that (Cherry: pulse=false after clear).
+	_stuck_clear_pulse(true)
+	_stuck_pulse_shown = true
+	_stuck_pulse_target = node
+	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
+	if home_cabin != null and "reduce_motion" in home_cabin and bool(home_cabin.reduce_motion):
+		reduce = true
+	if reduce:
+		node.modulate = Color(1.15, 1.08, 0.85, 1.0)
+		return
+	_stuck_pulse_tw = JuiceUi.confirm_pulse(self, node, 1.08, 0.45)
+	if _stuck_pulse_tw != null:
+		_stuck_pulse_tw.set_loops(3)
+
+
+## Make the hub Spin button the visible pulse target (ready-to-Spin chrome).
+func _stuck_ensure_spin_visible() -> void:
+	phase = "ready"
+	_await_first_spin = true
+	if btn_spin == null:
+		return
+	## Hide Take chrome so Spin is the clear primary.
+	btn_done.visible = false
+	if has_method("_hide_take_burst"):
+		_hide_take_burst()
+	if has_method("_hide_take_arc"):
+		_hide_take_arc()
+	btn_spin.visible = true
+	btn_spin.disabled = false
+	btn_spin.modulate = Color.WHITE
+	btn_spin.scale = Vector2.ONE
+	_dress_hub_spin()
+	_place_hub_spin()
+
+
+## Seat the hint in free space: bottom-right chrome above the lamp, never across
+## the wheel / monster plate / hotbar cards / Copy my hand.
+func _stuck_place_hint() -> void:
+	if _stuck_hint_label == null:
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1680, 1040)
+	## Right gutter only. After a tall two-row hotbar, mid-screen lifts cover Dragon.
+	var cards: Control = null
+	if hotbar_box is Control and (hotbar_box as Control).is_visible_in_tree():
+		cards = hotbar_box as Control
+	elif hotbar_panel is Control and (hotbar_panel as Control).is_visible_in_tree():
+		cards = hotbar_panel as Control
+	var cards_r: Rect2 = cards.get_global_rect() if cards != null else Rect2(vp.x * 0.3, vp.y - 200.0, vp.x * 0.4, 160.0)
+	## Fit beside the card row when there is a right gutter; otherwise sit above it.
+	var gutter: float = maxf(0.0, vp.x - cards_r.end.x - 16.0)
+	var hint_w: float = clampf(gutter if gutter >= 180.0 else vp.x * 0.18, 180.0, 280.0)
+	var hint_h: float = 72.0
+	_stuck_hint_label.custom_minimum_size = Vector2(hint_w, 0)
+	_stuck_hint_label.size = Vector2(hint_w, hint_h)
+	_stuck_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var keeps: Array = _stuck_hint_keepouts()
+	## Prefer the lamp corner (right of the card row), then just above the cards.
+	var above_cards_bottom: float = maxf(100.0, vp.y - cards_r.position.y + 12.0)
+	var cands: Array = [
+		{"right": 16.0, "bottom": 100.0},
+		{"right": 16.0, "bottom": 128.0},
+		{"right": 16.0, "bottom": above_cards_bottom},
+		{"right": 16.0, "bottom": above_cards_bottom + 36.0},
+		{"right": 16.0, "bottom": above_cards_bottom + 72.0},
+	]
+	var picked: Dictionary = cands[0]
+	for raw in cands:
+		var c: Dictionary = raw
+		_stuck_apply_hint_offsets(hint_w, hint_h, float(c.right), float(c.bottom))
+		## Force a layout pass so get_global_rect matches the new offsets.
+		if is_inside_tree():
+			_stuck_hint_label.reset_size()
+			if _stuck_hint_label.size.y < 8.0:
+				_stuck_hint_label.size = Vector2(hint_w, hint_h)
+		var hr: Rect2 = _stuck_hint_label.get_global_rect() if is_inside_tree() else Rect2(
+			vp.x - float(c.right) - hint_w, vp.y - float(c.bottom) - hint_h, hint_w, hint_h
+		)
+		if not _stuck_rect_hits_any(hr, keeps):
+			picked = c
+			break
+		picked = c
+	_stuck_apply_hint_offsets(hint_w, hint_h, float(picked.right), float(picked.bottom))
+
+
+func _stuck_apply_hint_offsets(hint_w: float, hint_h: float, margin_right: float, margin_bottom: float) -> void:
+	if _stuck_hint_label == null:
+		return
+	_stuck_hint_label.offset_left = -margin_right - hint_w
+	_stuck_hint_label.offset_right = -margin_right
+	_stuck_hint_label.offset_top = -margin_bottom - hint_h
+	_stuck_hint_label.offset_bottom = -margin_bottom
+
+
+func _stuck_hint_keepouts() -> Array:
+	var out: Array = []
+	var vp: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1680, 1040)
+	var max_keep_area: float = vp.x * vp.y * 0.45
+	## Do not include the Nib lamp itself — the hint sits next to it on purpose.
+	## hotbar_wrap is often full-width; keep out the card row only so the right
+	## gutter next to the lamp stays usable.
+	for host in [
+		hotbar_box, hotbar_panel, btn_spin, btn_done,
+		btn_undo, btn_redo, cue_label,
+	]:
+		if host is Control and is_instance_valid(host) and (host as Control).is_visible_in_tree():
+			var gr: Rect2 = (host as Control).get_global_rect().grow(6.0)
+			if gr.get_area() <= max_keep_area:
+				out.append(gr)
+	## Move chevrons: only when they are real chrome, not a stretched shell.
+	for host in [btn_move_left, btn_move_right]:
+		if host is Control and is_instance_valid(host) and (host as Control).is_visible_in_tree():
+			var mr: Rect2 = (host as Control).get_global_rect().grow(4.0)
+			if mr.get_area() <= vp.x * vp.y * 0.08:
+				out.append(mr)
+	var copy_btn: Control = get_node_or_null("CopyHandTag") as Control
+	if copy_btn != null and copy_btn.is_visible_in_tree():
+		out.append(copy_btn.get_global_rect().grow(6.0))
+	## Center board where monster cards / callouts live (not the full wheel node).
+	## Leave the bottom strip free for the hint above a tall hotbar.
+	var board: Rect2 = Rect2(vp.x * 0.18, vp.y * 0.08, vp.x * 0.64, vp.y * 0.55)
+	out.append(board)
+	## Facing monster callout / inspect plate if the wheel exposes one.
+	if wheel_view != null and wheel_view.has_method("facing_plate_rect"):
+		var fr: Variant = wheel_view.facing_plate_rect()
+		if typeof(fr) == TYPE_RECT2:
+			out.append((fr as Rect2).grow(6.0))
+	return out
+
+
+func _stuck_rect_hits_any(r: Rect2, keeps: Array) -> bool:
+	for raw in keeps:
+		if typeof(raw) == TYPE_RECT2 and r.intersects(raw as Rect2):
+			return true
+	return false
+
+
+func _stuck_clear_pulse(reset_modulate: bool = true) -> void:
+	if _stuck_pulse_tw != null and is_instance_valid(_stuck_pulse_tw):
+		_stuck_pulse_tw.kill()
+	_stuck_pulse_tw = null
+	if reset_modulate and _stuck_pulse_target != null and is_instance_valid(_stuck_pulse_target):
+		_stuck_pulse_target.modulate = Color.WHITE
+		_stuck_pulse_target.scale = Vector2.ONE
+	_stuck_pulse_target = null
+
+
+func _stuck_show_lamp(force: bool = false) -> void:
+	_stuck_build_lamp()
+	if _stuck_lamp == null:
+		return
+	var snap: Dictionary = _stuck_snap()
+	if not force and STUCK_HELPER.hint(snap).is_empty() and STUCK_HELPER.primary_action(snap) == "":
+		## Nothing useful to say — stay quiet.
+		return
+	_stuck_lamp_shown = true
+	_stuck_lamp.visible = true
+	_stuck_lamp.modulate = Color(1, 1, 1, 0.92)
+	if _stuck_hint_label != null:
+		_stuck_hint_label.visible = false
+		_stuck_hint_label.text = ""
+	if _stuck_lamp_btn != null:
+		_stuck_lamp_btn.tooltip_text = STUCK_HELPER.lamp_prompt()
+		_stuck_lamp_btn.disabled = false
+
+
+func _stuck_hide_lamp(clear_hint: bool = true) -> void:
+	_stuck_lamp_shown = false
+	if _stuck_lamp != null:
+		_stuck_lamp.visible = false
+	if clear_hint and _stuck_hint_label != null:
+		_stuck_hint_label.visible = false
+		_stuck_hint_label.text = ""
+
+
+func _stuck_on_lamp_pressed() -> void:
+	_stuck_note_activity("lamp")
+	var snap: Dictionary = _stuck_snap()
+	## Review force: always use a lethal-Move board so the click shows a line even
+	## when the live snap drifted (cabin coach flags, animating, missing delve).
+	if _stuck_force_review == "lamp":
+		snap["scene"] = "fight"
+		snap["help_level"] = "full"
+		snap["in_tutorial"] = false
+		snap["animating"] = false
+		snap["hp"] = 1
+		snap["blk"] = 0
+		snap["incoming"] = 6
+		snap["moves_left"] = maxi(2, int(snap.get("moves_left", 0)))
+		snap["moved"] = false
+		snap["blocked"] = true ## Prefer lethal Move over a Block teaching line.
+		snap["facing"] = {
+			"id": "dragon", "name": "Dragon", "hp": 6, "atk": 6,
+			"immune_attacks": false, "alive": true,
+		}
+		snap["hand"] = []
+	var h: Dictionary = STUCK_HELPER.hint(snap)
+	if h.is_empty():
+		_stuck_hide_lamp(true)
+		return
+	if _stuck_hint_label != null:
+		_stuck_hint_label.text = str(h.get("text", ""))
+		_stuck_place_hint()
+		_stuck_hint_label.visible = true
+		## Layout pass so get_global_rect has a real size for review / live tests.
+		if is_inside_tree():
+			_stuck_hint_label.reset_size()
+			if _stuck_hint_label.size.y < 8.0:
+				_stuck_hint_label.size = Vector2(_stuck_hint_label.size.x, 96.0)
+	## Quiet — no modal, no pause. Soft click only.
+	if sfx != null and sfx.has_method("play_event"):
+		sfx.play_event(&"ui.click2")
+	elif sfx != null:
+		sfx.play("click2", -12.0)
+
+
+func _stuck_action_node(action: String) -> Control:
+	if action == "spin":
+		return btn_spin if btn_spin != null and btn_spin.visible else null
+	if action == "move":
+		if btn_move_left != null and btn_move_left.visible and not btn_move_left.disabled:
+			return btn_move_left
+		if btn_move_right != null and btn_move_right.visible and not btn_move_right.disabled:
+			return btn_move_right
+		return null
+	if action == "map":
+		if home_cabin != null and home_cabin.has_method("map_hotspot"):
+			var hot = home_cabin.map_hotspot()
+			if hot is Control:
+				return hot
+		if campaign_map != null and campaign_map.visible:
+			return campaign_map
+		return null
+	if action == "rope":
+		if rope_exit != null and rope_exit.visible:
+			return rope_exit
+		return null
+	if action == "hand":
+		return _coach_target("hotbar")
+	if action.begins_with("item:"):
+		var id: String = action.substr(5)
+		for c in _hotbar_all_cards():
+			if c is Control and is_instance_valid(c):
+				var card: Control = c
+				var it: Dictionary = _find_item(_control_uid(card))
+				if str(it.get("card_id", "")) == id:
+					return card
+		return _coach_target("hand")
+	return null
+
+
+## Ctrl+F9 review stops (scripts/dev/review_reel*.gd). Never preload those from here.
+func stuck_helper_review_pulse() -> void:
+	_stuck_force_review = "pulse"
+	_stuck_idle_s = STUCK_HELPER.IDLE_PULSE_S
+	## Force a ready-to-Spin board so primary_action → spin and Spin is visible.
+	_stuck_ensure_spin_visible()
+	_stuck_show_pulse(true)
+
+
+func stuck_helper_review_hint() -> void:
+	_stuck_force_review = "lamp"
+	_stuck_idle_s = STUCK_HELPER.IDLE_HINT_S
+	## Lamp only — match real play. Reviewer clicks for the line.
+	_stuck_show_lamp(true)
+
+
+func stuck_helper_review_settings() -> void:
+	## Leaving a hint stop must not leave the line over Settings.
+	stuck_helper_review_clear()
+	if settings_ui == null:
+		return
+	if settings_ui.has_method("open_menu"):
+		settings_ui.open_menu(true)
+	## open_video_page must leave the pause root and show Video Preferences.
+	if settings_ui.has_method("open_video_page"):
+		settings_ui.open_video_page()
+
+
+## Full clear for review stop changes / exit: pulse, lamp, and hint line.
+func stuck_helper_review_clear() -> void:
+	_stuck_force_review = ""
+	_stuck_idle_s = 0.0
+	_stuck_pulse_shown = false
+	_stuck_clear_pulse(true)
+	_stuck_hide_lamp(true)
+
+
+## True when the silent pulse is currently attached to a visible control (review/tests).
+func stuck_helper_pulse_active() -> bool:
+	return _stuck_pulse_shown and _stuck_pulse_target != null and is_instance_valid(_stuck_pulse_target) and _stuck_pulse_target.visible
+
+
+## True when the opt-in lamp is up and the hint line is still hidden (review/tests).
+func stuck_helper_lamp_waiting() -> bool:
+	return _stuck_lamp_shown and _stuck_lamp != null and _stuck_lamp.visible and (_stuck_hint_label == null or not _stuck_hint_label.visible)
+
+
+## Global rect of the visible stuck hint, or empty when hidden (review/tests).
+func stuck_helper_hint_rect() -> Rect2:
+	if _stuck_hint_label == null or not _stuck_hint_label.visible:
+		return Rect2()
+	return _stuck_hint_label.get_global_rect()
+
+
+## True when the hint line is showing and clear of Copy my hand + wheel + hotbar.
+func stuck_helper_hint_clear_of_hud() -> bool:
+	if _stuck_hint_label == null or not _stuck_hint_label.visible:
+		return false
+	return not _stuck_rect_hits_any(_stuck_hint_label.get_global_rect(), _stuck_hint_keepouts())
+
+
+## True when the hint line is showing and clear of the Copy-my-hand tag (review/tests).
+func stuck_helper_hint_clear_of_copy_hand() -> bool:
+	return stuck_helper_hint_clear_of_hud()
 
 
 func _manual_spin_on() -> bool:
@@ -14832,6 +15388,15 @@ func _hotbar_click_ok(ignore_item_busy: bool = false) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	## Slice 5: idle resets on motion and real input. Motion alone does not dismiss
+	## the opt-in lamp (so the player can still reach it).
+	if event is InputEventMouseMotion:
+		if (event as InputEventMouseMotion).relative.length_squared() > 0.25:
+			_stuck_note_activity("motion")
+	elif event is InputEventMouseButton or event is InputEventKey \
+			or event is InputEventScreenTouch or event is InputEventJoypadButton:
+		if event.is_pressed():
+			_stuck_note_activity("input")
 	## Hit-test the hand in canvas space on press. Release-matching fails when
 	## unplayable sink moves the card out from under the cursor.
 	if not (event is InputEventMouseButton) or KEY_PLAY.sending:
@@ -17071,6 +17636,7 @@ func _on_slice_hovered(index: int) -> void:
 		return
 	if in_delve and index >= 0 and index < wheel.size():
 		_coach_note("hovered")
+		_stuck_note_activity("hover")
 	if index < 0 or index >= wheel.size():
 		if _inspect_pointer_over_keywords():
 			return
@@ -52057,6 +52623,7 @@ func _on_item_hovered(it: Dictionary, card: Control = null) -> void:
 	if _fly_card != null and is_instance_valid(_fly_card) and _fly_card != card:
 		_drop_item_hover_leftovers(_fly_card)
 	_fly_card = card
+	_stuck_note_activity("hover")
 	if sfx:
 		sfx.hover()
 	_present_item_plate(it, card)
