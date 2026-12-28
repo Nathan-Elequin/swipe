@@ -37,6 +37,23 @@ func _initialize() -> void:
 	_check(pace.inter_source_pause_s() < PACE.CHAIN_INTER_FIRST_S, "repeat pause shorter")
 	_check(pace.finish_chain() == false, "second identical chain not first")
 
+	## announce_slice arms a step before the beam; log must not double-append.
+	pace.begin_chain()
+	pace.chain_step("hydra", true)
+	_check(pace.chain_signature() == "hydra", "armed step recorded")
+	pace.chain_step_from_log("hydra")
+	_check(pace.chain_signature() == "hydra", "log consumes arm without duplicate")
+	pace.chain_step("fairweather", true)
+	pace.chain_step_from_log("fairweather")
+	_check(pace.chain_signature() == "hydra|fairweather", "second armed step appends once")
+	## Prefix familiarity: after finishing once, opening with only hydra is already snappy.
+	pace.finish_chain()
+	pace.begin_chain()
+	pace.chain_step("hydra", true)
+	_check(pace.current_chain_familiar(), "prefix hydra familiar after full chain seen")
+	_check(pace.causal_travel_s() < PACE.CAUSAL_TRAVEL_FIRST_S, "repeat travel shorter on prefix")
+	pace.finish_chain()
+
 	pace.reset()
 	_check(not pace.is_ability_familiar("hydra"), "reset clears abilities")
 	_check(not pace.is_chain_familiar("hydra|fairweather"), "reset clears chains")

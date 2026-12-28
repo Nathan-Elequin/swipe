@@ -5370,6 +5370,10 @@ func _rope_deeper() -> void:
 
 func _rope_loot_rows() -> Array:
 	var rows: Array = []
+	var WILL_VALUE := preload("res://scripts/will_value.gd")
+	var will_on: bool = _will_on()
+	var will_now: Dictionary = _will_now() if will_on else {}
+	var used_uids: Dictionary = _outing.get("used", {}) if _outing != null else {}
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -5380,12 +5384,23 @@ func _rope_loot_rows() -> Array:
 		## rope_exit filters it out of the floor grid and never gives it a new-item star.
 		var dud: bool = _item_is_token_or_curse_dud(it)
 		var owned: bool = home_cabin != null and bool(home_cabin.swiped.get(id, false))
+		var rank: int = _will_item_rank(id) if will_on else _tier_of(it)
+		var used: bool = used_uids.has(str(int(it.get("uid", -1))))
+		var preview: Dictionary = WILL_VALUE.preview(_campaign.rules, will_now, id, rank, used) if will_on and _campaign != null else {}
+		var will_pts: int = int(preview.get("pts", 0))
+		var will_mode: String = str(preview.get("mode", "none"))
+		## Will on: star = still pays first-time Will if brought home. Off: cabinet uniqueness.
+		var is_new: bool = false if dud or id == "tithe_lantern" else (will_pts > 0 if will_on else not owned)
 		rows.append({
 			"id": id,
 			"name": str(it.get("name", id)),
 			"tier": _tier_of(it),
+			"rank": rank,
+			"used": used,
+			"will_pts": will_pts,
+			"will_mode": will_mode,
 			## Tokens / curses never show the uncollected gold star.
-			"is_new": false if dud or id == "tithe_lantern" else not owned,
+			"is_new": is_new,
 			"is_dud": dud,
 			"tex": tex_by_item.get(id, null),
 			"uid": int(it.get("uid", -1)),
@@ -5419,6 +5434,45 @@ func _on_rest_floor_item_hovered(card_id: String, uid: int, host: Control) -> vo
 	if it.is_empty() and card_id != "":
 		it = {"card_id": card_id, "name": card_id}
 	_on_item_hovered(it, host)
+	## Grandpa's Will first-time value: one plain line under the plate while Will is on.
+	_rest_will_tip_line(it)
+
+
+## Rest floor / soup hover: accurate Will home-vs-soup line for this find.
+func _rest_will_tip_line(it: Dictionary) -> void:
+	if not _will_on() or _campaign == null or fly_tip == null:
+		return
+	var id: String = str(it.get("card_id", ""))
+	if id == "" or id == "tithe_lantern":
+		return
+	var WILL_VALUE := preload("res://scripts/will_value.gd")
+	var used_uids: Dictionary = _outing.get("used", {}) if _outing != null else {}
+	var used: bool = used_uids.has(str(int(it.get("uid", -1))))
+	var preview: Dictionary = WILL_VALUE.preview(_campaign.rules, _will_now(), id, _will_item_rank(id), used)
+	var mode: String = str(preview.get("mode", "none"))
+	var pts: int = int(preview.get("pts", 0))
+	var line := ""
+	match mode:
+		"full":
+			line = PLAYER_COPY.fill(
+				"rest.will.hover",
+				{"n": pts},
+				"Grandpa's Will: +{n} if you climb home unused. Soup / go deeper: no Will points from this find."
+			)
+		"half":
+			line = PLAYER_COPY.fill(
+				"rest.will.hover_half",
+				{"n": pts},
+				"Grandpa's Will: +{n} once this dungeon is cleared (used find). Climb home to keep it on the shelves."
+			)
+		"already":
+			line = PLAYER_COPY.text("rest.will.hover_already", "Grandpa's Will already counted this find.")
+		_:
+			return
+	if line.strip_edges() == "":
+		return
+	if fly_tip.has_method("set_extra_line"):
+		fly_tip.set_extra_line(line)
 
 
 ## Wave 3 Batch 4: a Boss still waiting below (the threat panels over the portal) gets the
@@ -29597,6 +29651,11 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 	var follow_ds: float = ds
 	if ability_slash != null and ability_slash.has_method("followup_dur_scale"):
 		follow_ds = ability_slash.followup_dur_scale(mid, ds)
+	## Record the chain step before slash/beam so a repeat Hydra→Fairweather stack
+	## already reads as familiar for travel/hold on this step's first beat.
+	if combat_pace != null and combat_pace.has_method("is_chain_open") and bool(combat_pace.is_chain_open()):
+		if combat_pace.has_method("chain_step"):
+			combat_pace.chain_step(mid, true)
 	_floater_source(art.monster_still(mid) if art != null else null)
 	if ability_slash:
 		var tex: Texture2D = null
@@ -29623,21 +29682,30 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 			"mute_family_sfx": _announce_mute_family,
 		})
 	## Causal beam: portrait → target. Skip Vector2.INF / ZERO / Reduce Motion.
+	## First On-Spin chain in a dungeon keeps the readable travel/hold; repeats
+	## use combat_pace's snappy path (same as `_radiate_causal`).
 	if to != Vector2.ZERO and to.is_finite() and not _qa_instant() and not JUICE.reduce_motion_on(self):
 		var from_pos: Vector2 = _slice_from(index)
 		var sid: String = _special_id_of(s)
 		if sid == "":
 			sid = mid
+		var hold_s: float = CAUSAL_LINE_HOLD_S
+		var travel_s: float = CAUSAL_LINE_TRAVEL_S
+		if combat_pace != null:
+			if combat_pace.has_method("causal_hold_s"):
+				hold_s = float(combat_pace.causal_hold_s())
+			if combat_pace.has_method("causal_travel_s"):
+				travel_s = float(combat_pace.causal_travel_s())
 		await _radiate_line(
 			from_pos,
 			to,
 			_link_color(sid),
-			CAUSAL_LINE_HOLD_S,
+			hold_s,
 			true,
 			false,
 			0,
 			"",
-			CAUSAL_LINE_TRAVEL_S,
+			travel_s,
 			follow_ds
 		)
 	_log_begin_monster(index)
@@ -31290,6 +31358,8 @@ func _step_berserkers() -> void:
 					combat_stage.play_rage_up()
 				elif not hot and combat_stage.has_method("play_rage_down"):
 					combat_stage.play_rage_down()
+			## Arm causal pacing so inter-source pauses + beams use first/repeat.
+			_mark_on_spin_causal()
 			await _announce_slice(i, _slice_atk_pos(i))
 		if delta > 0:
 			_berserk_line = "I'm getting angry!"
@@ -35984,6 +36054,7 @@ func _apply_hydra_on_spin() -> bool:
 		var dest_fled: bool = bool(wheel[dest].get("fled_once", false))
 		var dest_hp_before: int = int(wheel[dest].get("hp", 0))
 		var snap: int = int(wheel[h_i].get("atk", 0))
+		_mark_on_spin_causal()
 		await _announce_slice(h_i)
 		h_i = _index_of_seat(h_uid)
 		dest = _index_of_seat(dest_uid)
@@ -35995,7 +36066,8 @@ func _apply_hydra_on_spin() -> bool:
 		if wheel_view != null and wheel_view.has_method("slice_portrait_global"):
 			from = wheel_view.slice_portrait_global(h_i)
 			to = wheel_view.slice_portrait_global(dest)
-		await _radiate_line(from, to, _link_color("hungry_heads"), 0.12, true, false, 0, "hydra")
+		## Source→target Hungry Heads arc: first-time readable, repeat snappy.
+		await _radiate_causal(from, to, "hungry_heads", true, "hydra")
 		_log("on_spin", "Hungry Heads  →  %s" % wheel[dest].get("name", "?"))
 		_lethal_atk_seat_uid = -1
 		_watch_thorns_seat = h_i
@@ -44510,11 +44582,14 @@ func _log_begin_monster(index: int) -> void:
 		title = str(s.get("name", "?"))
 	if chain_strip != null:
 		chain_strip.step(title)
-	if combat_pace != null and combat_pace.has_method("chain_step"):
+	if combat_pace != null:
 		var step_id: String = str(s.get("card_id", "")).strip_edges()
 		if step_id == "":
 			step_id = title
-		combat_pace.chain_step(step_id)
+		if combat_pace.has_method("chain_step_from_log"):
+			combat_pace.chain_step_from_log(step_id)
+		elif combat_pace.has_method("chain_step"):
+			combat_pace.chain_step(step_id)
 	var hint: String = _log_hint_of(s)
 	if hint == "":
 		hint = _log_hint_of(monsters_by_id.get(str(s.get("card_id", "")), {}))
@@ -50542,6 +50617,9 @@ func _sync_overlay() -> void:
 						chip["show_proj"] = false
 						chip["haul_line"] = ""
 						chip["next_area"] = _will_next_area()
+						chip["will_haul_pts"] = preload("res://scripts/will_value.gd").haul_home_total(
+							_campaign.rules, _will_now(), _rope_loot_rows()
+						)
 						if CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state):
 							chip["shut_key"] = "rope.shut.lantern"
 						chip["lights_lit"] = 5 if can_push else _will_lights()

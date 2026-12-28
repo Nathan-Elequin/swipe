@@ -55,6 +55,8 @@ func _run() -> void:
 	failed = _check(failed, "stops.node", held != null and held.get_node_or_null("Sheet/LanternStops") != null) or failed
 	failed = _check(failed, "stops.count", held != null and int(held.call("lantern_stop_count")) >= 2) or failed
 	failed = _check(failed, "tip.parchment", _tip_uses_gilt(held)) or failed
+	## First hover must size StampTip correctly (no ~520×4600 blank cream slab).
+	failed = _check(failed, "tip.first.hover.size", _first_tip_sizes_ok(held)) or failed
 
 	## Hover capsule: parchment + Crimson Pro name + keyword-chip ability.
 	failed = _check(failed, "hover.force", held != null and bool(held.call("force_living_hover", "goblin", true))) or failed
@@ -118,6 +120,38 @@ func _tip_uses_gilt(held: Control) -> bool:
 		return false
 	var sb: StyleBox = tip.get_theme_stylebox("normal")
 	return sb is StyleBoxFlat and (sb as StyleBoxFlat).border_color.r > 0.6
+
+
+## Single _show_tip_at per string (no second call) — matches normal first hover.
+func _first_tip_sizes_ok(held: Control) -> bool:
+	if held == null or not held.has_method("_show_tip_at"):
+		return false
+	var tip: Label = held.get_node_or_null("Sheet/StampTip") as Label
+	if tip == null:
+		return false
+	var samples: Array = [
+		"Click to set off",
+		"START HERE",
+		"This floor is not a start right now.",
+		"Shadow Abyss door. Carry Grandpa's Lantern unlit from Verdant Hollow to open Grandpa's Bellyvault — or break it earlier for 3 Defeats.",
+	]
+	for sample in samples:
+		if held.has_method("clear_sticky_tip"):
+			held.clear_sticky_tip()
+		tip.visible = false
+		held.call("_show_tip_at", Vector2(840, 420), str(sample))
+		if not tip.visible:
+			return false
+		if tip.size.x < 8.0 or tip.size.x > 520.5:
+			return false
+		if tip.size.y < 8.0 or tip.size.y > 280.0:
+			return false
+		if str(tip.text).strip_edges() == "":
+			return false
+	if held.has_method("clear_sticky_tip"):
+		held.clear_sticky_tip()
+	tip.visible = false
+	return true
 
 
 func _seed_telegraphs(state: Dictionary, by_pool: Dictionary) -> void:

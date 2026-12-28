@@ -148,6 +148,29 @@ func show_text(title: String, body: String, extra: String = "") -> void:
 	show_rule(title, extra, "", body)
 
 
+## Rest Area Will tip: swap/append the warn line on the plate already showing without
+## rebuilding title/body. No-op when nothing is open.
+func set_extra_line(line: String) -> void:
+	var tip: String = str(line).strip_edges()
+	if tip == "" or last_shown.is_empty() or not visible:
+		return
+	var warn: String = tip
+	var prior: String = str(last_shown.get("warn", "")).strip_edges()
+	if prior != "" and prior.find(tip) < 0:
+		warn = prior + "\n" + tip
+	show_rule(
+		str(last_shown.get("title", "")),
+		str(last_shown.get("value", "")),
+		str(last_shown.get("equation", "")),
+		str(last_shown.get("body", "")),
+		warn,
+		null,
+		str(last_shown.get("kind", "")),
+		str(last_shown.get("id", "")),
+		{"call_chip": str(last_shown.get("call_chip", ""))}
+	)
+
+
 func show_rule(
 	title: String,
 	value_line: String,

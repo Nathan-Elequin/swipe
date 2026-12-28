@@ -6879,10 +6879,14 @@ func _on_spot_hover(n: String, key: String, hit: Control) -> void:
 		p = p.get_parent()
 	if p != null:
 		avoid = (p as CabinRoom).signs_for(n)
+	## Will on: shelf hotspots say Will shelves, not "The Cabinet".
+	var tag_key: String = key
+	if key == "cabin.hot.cabinet" and _will_on():
+		tag_key = COPY.unlock_key("cabin.hot.cabinet", true)
 	if avoid.is_empty():
-		show_hover_tag(key, hit, {}, str(KEEPSAKE_NAMES.get(n, "")))
+		show_hover_tag(tag_key, hit, {}, str(KEEPSAKE_NAMES.get(n, "")))
 	else:
-		show_hover_tag_clear(key, hit, avoid, {}, str(KEEPSAKE_NAMES.get(n, "")))
+		show_hover_tag_clear(tag_key, hit, avoid, {}, str(KEEPSAKE_NAMES.get(n, "")))
 
 
 func _on_spot_unhover(_n: String) -> void:

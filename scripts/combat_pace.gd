@@ -26,6 +26,9 @@ var _ability_seen: Dictionary = {}
 var _chain_seen: Dictionary = {}
 var _chain_open: bool = false
 var _chain_steps: PackedStringArray = PackedStringArray()
+## When announce_slice records a step before its beam, `_log_begin_monster` skips
+## the duplicate so two Fairweathers still append two steps.
+var _chain_step_armed: bool = false
 
 
 func reset() -> void:
@@ -33,6 +36,7 @@ func reset() -> void:
 	_chain_seen.clear()
 	_chain_open = false
 	_chain_steps = PackedStringArray()
+	_chain_step_armed = false
 
 
 ## True when this ability id has already played once in the current dungeon.
@@ -62,6 +66,7 @@ func ability_dur_scale(id: String, base: float = 1.0) -> float:
 func begin_chain() -> void:
 	_chain_open = true
 	_chain_steps = PackedStringArray()
+	_chain_step_armed = false
 
 
 func is_chain_open() -> bool:
@@ -69,12 +74,29 @@ func is_chain_open() -> bool:
 
 
 ## Record one On-Spin / trigger step id for the open chain signature.
-func chain_step(step_id: String) -> void:
+## `arm_for_log`: announce_slice primes the step before the beam so first/repeat
+## timing is correct; `_log_begin_monster` then consumes the arm instead of appending again.
+func chain_step(step_id: String, arm_for_log: bool = false) -> void:
 	if not _chain_open:
 		return
 	var key := str(step_id).strip_edges()
 	if key == "":
 		return
+	_chain_steps.append(key)
+	_chain_step_armed = arm_for_log
+
+
+## Used by `_log_begin_monster`: skip when announce_slice already armed this step.
+func chain_step_from_log(step_id: String) -> void:
+	if not _chain_open:
+		return
+	var key := str(step_id).strip_edges()
+	if key == "":
+		return
+	if _chain_step_armed and not _chain_steps.is_empty() and _chain_steps[_chain_steps.size() - 1] == key:
+		_chain_step_armed = false
+		return
+	_chain_step_armed = false
 	_chain_steps.append(key)
 
 
@@ -89,6 +111,7 @@ func finish_chain() -> bool:
 	var sig: String = chain_signature()
 	_chain_open = false
 	_chain_steps = PackedStringArray()
+	_chain_step_armed = false
 	if sig == "":
 		return true
 	var first: bool = not bool(_chain_seen.get(sig, false))
