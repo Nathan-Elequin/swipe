@@ -4,9 +4,10 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
-## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
-## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission.
+## Ctrl+F9 loads review_reel_will_unlock_playlist.gd: Slice 5 stuck helper stops first
+## (silent pulse, opt-in hint, Help Level), then Slice 1 Will/Lantern (cabin ledger + Will
+## cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will tags, homecoming tally,
+## area unlock reveal, continue-mission).
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -635,6 +636,12 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_lock_next_arch()
 		"show_return_mission":
 			return await _do_show_return_mission()
+		"stuck_pulse":
+			return _do_stuck_pulse()
+		"stuck_hint":
+			return _do_stuck_hint()
+		"stuck_settings":
+			return _do_stuck_settings()
 		"reveal_click":
 			return await _do_reveal_click(int(step.get("n", 1)), fx)
 		"rest_tour":
@@ -1525,6 +1532,57 @@ func _do_open_will() -> String:
 		if cover.find("gold seals") < 0 and cover.to_lower().find("cabinet is full") >= 0:
 			return "cover still shows the old cabinet deed line"
 		stop_notes.append("Will cover is up (paragraphs 3–4 are the Will unlock lines).")
+	return ""
+
+
+## Slice 5: silent pulse on the primary action (Spin on a quiet board).
+func _do_stuck_pulse() -> String:
+	if main == null:
+		return "no game"
+	if main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
+	## Ready-to-Spin so the primary action is Spin.
+	if "phase" in main:
+		main.phase = "ready"
+	if "_await_first_spin" in main:
+		main._await_first_spin = true
+	if main.has_method("stuck_helper_review_pulse"):
+		main.stuck_helper_review_pulse()
+	else:
+		return "stuck helper review pulse is missing"
+	stop_notes.append("Silent pulse on Spin (no text).")
+	return ""
+
+
+## Slice 5: opt-in Nib lamp + one factual line on a lethal board.
+func _do_stuck_hint() -> String:
+	if main == null:
+		return "no game"
+	if "hp" in main:
+		main.hp = 1
+	if "blk" in main:
+		main.blk = 0
+	if "moves_left" in main:
+		main.moves_left = maxi(2, int(main.moves_left))
+	if "phase" in main:
+		main.phase = "fighting"
+	if main.has_method("stuck_helper_review_hint"):
+		main.stuck_helper_review_hint()
+	else:
+		return "stuck helper review hint is missing"
+	stop_notes.append("Nib lamp + tactical hint (opt-in; not a forced popup).")
+	return ""
+
+
+## Slice 5: open Video Settings on the Help Level row.
+func _do_stuck_settings() -> String:
+	if main == null:
+		return "no game"
+	if main.has_method("stuck_helper_review_settings"):
+		main.stuck_helper_review_settings()
+	else:
+		return "stuck helper review settings is missing"
+	stop_notes.append("Settings → Video → Help: Full / Minimal / Off.")
 	return ""
 
 

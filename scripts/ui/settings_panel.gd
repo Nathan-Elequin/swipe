@@ -21,6 +21,7 @@ const TELEMETRY := preload("res://scripts/playtest_telemetry.gd")
 const BINDS := preload("res://scripts/keys/key_binds.gd")
 const KEY_PLAY := preload("res://scripts/keys/key_play.gd")
 const COMFORT := preload("res://scripts/comfort.gd")
+const STUCK := preload("res://scripts/stuck_helper.gd")
 const PREVIEW := preload("res://scripts/ui/settings_preview.gd")
 const KEY_WHEEL := preload("res://scripts/ui/key_wheel.gd")
 const GameFonts := preload("res://scripts/ui/game_fonts.gd")
@@ -56,6 +57,7 @@ var _btn_invert: Button
 var _btn_reduce: Button
 var _btn_speed: Button
 var _btn_death_ask: Button
+var _btn_help_level: Button
 var _btn_hover_text: Button
 var _btn_key_labels: Button
 var _btn_item_words: Button
@@ -204,6 +206,15 @@ func _build() -> void:
 	_btn_death_ask.pressed.connect(_on_death_ask)
 	_rows.add_child(_btn_death_ask)
 	_hook_hover(_btn_death_ask)
+
+	## Slice 5: stuck helper density — Full / Minimal / Off (scripts/stuck_helper.gd).
+	_btn_help_level = KIT.choice_tag("pause.resume", Vector2(128, 16))
+	_btn_help_level.custom_minimum_size = Vector2(ROW_W, ROW_H)
+	_btn_help_level.size = Vector2(ROW_W, ROW_H)
+	_btn_help_level.text = _help_level_text()
+	_btn_help_level.pressed.connect(_on_help_level)
+	_rows.add_child(_btn_help_level)
+	_hook_hover(_btn_help_level)
 
 	## Comfort: a larger hover box for items and monsters.
 	_btn_hover_text = KIT.choice_tag("pause.resume", Vector2(128, 16))
@@ -366,15 +377,16 @@ func _build_video_page() -> void:
 	_heading(_video_page, Vector2(8, below), "settings.group.preferences", "Preferences")
 	below += HEAD_H
 	_btn_video_reset = _row_button(COPY.text("settings.video.reset", "Reset to Defaults"), _on_video_reset)
-	var prefs := [[_btn_reduce, "reduce_motion"], [_btn_speed, "speed"], [_btn_invert, "invert"], [_btn_death_ask, "death_ask"], [_btn_manual_spin, "manual_spin"]]
+	var prefs := [[_btn_reduce, "reduce_motion"], [_btn_speed, "speed"], [_btn_invert, "invert"], [_btn_death_ask, "death_ask"], [_btn_manual_spin, "manual_spin"], [_btn_help_level, "help_level"]]
 	for i in prefs.size():
 		_seat_switch(prefs[i], Rect2(right * float(i % 2), below + floorf(float(i) * 0.5) * GRID_STEP, GRID_COL, GRID_H))
-	_seat(_btn_video_reset, _video_page, Rect2(right, below + 2.0 * GRID_STEP, GRID_COL, GRID_H))
+	## Six prefs → three rows; Reset sits on the next row, left column.
+	_seat(_btn_video_reset, _video_page, Rect2(0, below + 3.0 * GRID_STEP, GRID_COL, GRID_H))
 	_dress_reset(_btn_video_reset)
 	_btn_video_reset.mouse_filter = Control.MOUSE_FILTER_STOP
 	_btn_video_reset.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_btn_video_reset.z_index = 2
-	_video_page.size = Vector2(WIDE_W, below + 3.0 * GRID_STEP)
+	_video_page.size = Vector2(WIDE_W, below + 4.0 * GRID_STEP)
 	_fit_host_to_wide_page()
 
 
@@ -423,6 +435,8 @@ func _preview_value(which: String) -> Variant:
 			return death_ask()
 		"manual_spin":
 			return manual_spin()
+		"help_level":
+			return help_level()
 	return null
 
 
@@ -449,7 +463,7 @@ func _on_video_reset() -> void:
 	if reduce_motion:
 		_on_reduce()
 	if _audio != null:
-		for pair in [["set_game_speed", 1.0], ["set_death_ask", true], ["set_hover_text_large", false], ["set_key_labels", true],
+		for pair in [["set_game_speed", 1.0], ["set_death_ask", true], ["set_help_level", ""], ["set_hover_text_large", false], ["set_key_labels", true],
 				["set_item_words", "auto"], ["set_manual_spin", false], ["set_text_size", 0], ["set_talk_speed", COMFORT.TALK_NORMAL],
 				["set_screen_shake", true]]:
 			if _audio.has_method(pair[0]):
@@ -681,6 +695,8 @@ func _apply_page() -> void:
 		_btn_speed.visible = on_video
 	if _btn_death_ask:
 		_btn_death_ask.visible = on_video
+	if _btn_help_level:
+		_btn_help_level.visible = on_video
 	if _btn_hover_text:
 		_btn_hover_text.visible = on_video
 	if _btn_key_labels:
@@ -867,6 +883,8 @@ func apply_toggle_labels() -> void:
 		_btn_speed.text = _speed_text()
 	if _btn_death_ask:
 		_btn_death_ask.text = _death_ask_text()
+	if _btn_help_level:
+		_btn_help_level.text = _help_level_text()
 	if _btn_hover_text:
 		_btn_hover_text.text = _hover_text_text()
 	if _btn_key_labels:
@@ -994,6 +1012,26 @@ func _death_ask_text() -> String:
 func _on_death_ask() -> void:
 	if _audio != null and _audio.has_method("set_death_ask"):
 		_audio.set_death_ask(not death_ask())
+	apply_toggle_labels()
+
+
+func help_level() -> String:
+	if _audio != null and "help_level" in _audio:
+		return STUCK.clean_level(_audio.help_level)
+	return ""
+
+
+func _help_level_text() -> String:
+	var saved: String = help_level()
+	if saved == "":
+		## Unset: show the post-tutorial default so the row never says Auto.
+		return STUCK.level_label("minimal")
+	return STUCK.level_label(saved)
+
+
+func _on_help_level() -> void:
+	if _audio != null and _audio.has_method("set_help_level"):
+		_audio.set_help_level(STUCK.next_level(help_level()))
 	apply_toggle_labels()
 
 

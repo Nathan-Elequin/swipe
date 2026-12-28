@@ -645,3 +645,16 @@ Settings,settings.back,Settings back / title settings close,Back
 Settings,settings.sound,Settings: opens the volume sliders page,Sound Settings
 Settings,settings.video,"Settings: opens sparkles, invert scroll, reduce motion",Video Settings
 Title,intro.preview.caption,Intro preview still caption,"Your progress, right on the title screen."
+Settings,settings.help_level.full,Video Settings: Help Level cycles Full / Minimal / Off,Help: Full
+Settings,settings.help_level.minimal,Video Settings: Help Level cycles Full / Minimal / Off,Help: Minimal
+Settings,settings.help_level.off,Video Settings: Help Level cycles Full / Minimal / Off,Help: Off
+Coach,stuck.lamp.prompt,Stuck helper opt-in Nib lamp tooltip / label,Need a hint?
+Coach,stuck.hint.full_block,Stuck helper tactical hint,Your {item} blocks all incoming damage — that Defeats {monster}!
+Coach,stuck.hint.lethal_move,Stuck helper tactical hint,"Taking this hit is lethal, and you have {n} Move left to rotate away."
+Coach,stuck.hint.lethal_move_one,Stuck helper tactical hint (singular),"Taking this hit is lethal, and you have 1 Move left to rotate away."
+Coach,stuck.hint.oneshot,Stuck helper tactical hint,{item} defeats {monster} right now before it can strike.
+Coach,stuck.hint.evasive,Stuck helper tactical hint,{monster} ignores Attacks — check items that Defeat or Block instead.
+Coach,stuck.hint.flee_heal,Stuck helper tactical hint,You're at {hp} HP — {item} keeps you alive here.
+Coach,stuck.hint.rest,Stuck helper tactical hint,"Climb the rope to keep your items for Grandpa's Will, or enter the portal to go deeper."
+Coach,stuck.hint.cabin_map,Stuck helper tactical hint,Click the map on the wall to start your next delve.
+Settings,settings.preview.help_level,Video Settings live preview for Help Level,How often the quiet stuck helper can nudge you. Full is chatty; Minimal waits longer; Off is silent.

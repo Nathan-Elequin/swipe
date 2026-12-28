@@ -1,10 +1,61 @@
 extends RefCounted
-## Ctrl+F9 Review Reel — overnight slices (Will / Lantern / opening-hand balance).
+## Ctrl+F9 Review Reel — Slice 5 stuck helper, then overnight Will / Lantern stops.
 ## Dev only. Loaded by review_reel.gd; never packaged in the web build.
 ##
 ## Space / → next · ← prev · R replay · T move bar · Esc / F9 exit.
 
 const STOPS := [
+	{
+		"id": "slice5_silent_pulse",
+		"title": "Slice 5: Silent pulse",
+		"look": "After idle, Spin (or the primary action) gets a gentle silent pulse — no text. Reduce Motion uses a static warm tint instead. Space advances.",
+		"scene": "fight",
+		"monsters": ["mouse", "goblin", "dragon"],
+		"face": "mouse",
+		"items": ["shield", "sai"],
+		"hp": 6,
+		"blk": 0,
+		"restage": true,
+		"after": [
+			{"do": "stuck_pulse"},
+		],
+		"replay": [
+			{"do": "stuck_pulse"},
+		],
+	},
+	{
+		"id": "slice5_optin_hint",
+		"title": "Slice 5: Opt-in tactical hint",
+		"look": "Lethal board (1 HP vs Dragon). Quiet Nib lamp in the corner — click shows one factual line (Move left / Block / oneshot). Never a forced popup. No 'tier' in the line.",
+		"scene": "fight",
+		"monsters": ["dragon", "goblin", "mouse"],
+		"face": "dragon",
+		"items": ["shield", "sai"],
+		"hp": 1,
+		"blk": 0,
+		"monster_hp": 6,
+		"restage": true,
+		"after": [
+			{"do": "stuck_hint"},
+		],
+		"replay": [
+			{"do": "stuck_hint"},
+		],
+	},
+	{
+		"id": "slice5_help_level",
+		"title": "Slice 5: Settings Help Level",
+		"look": "Video Settings → Preferences: Help Level cycles Full / Minimal / Off. Full in tutorial by default; Minimal after unless you chose. Off suppresses pulse and lamp.",
+		"scene": "cabin",
+		"room": "main",
+		"restage": true,
+		"after": [
+			{"do": "stuck_settings"},
+		],
+		"replay": [
+			{"do": "stuck_settings"},
+		],
+	},
 	{
 		"id": "will_ledger_cabin",
 		"title": "Cabin: Will Ledger",
