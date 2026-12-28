@@ -1457,9 +1457,7 @@ func _do_open_will() -> String:
 	## Intact wax seal matches a first-read cover, even when the save had already opened the Will.
 	var seal_n = will_n.get("_seal")
 	if seal_n != null and "texture" in seal_n:
-		var kit = preload("res://scripts/cabin/cabin_kit.gd")
-		if kit.has_method("load_tex"):
-			seal_n.texture = kit.load_tex("overlays/wax_seal.png")
+		seal_n.texture = preload("res://scripts/cabin/cabin_kit.gd").load_tex("overlays/wax_seal.png")
 	await _frames(3)
 	if will_n.has_method("cover_visible") and not bool(will_n.cover_visible()):
 		return "Grandpa's Will opened on the ledger, not the cover"
