@@ -541,5 +541,16 @@
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
-	"updated": "2026-12-27T16:38:24"
+	"updated": "2026-12-27T16:38:24",
+	"edits": [
+		{
+			"id": "warhorn",
+			"at": "2026-12-28T06:52:35Z",
+			"fields": [
+				"ability",
+				"explainer"
+			],
+			"note": "gold box Ability rewrite"
+		}
+	]
 }

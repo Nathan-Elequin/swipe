@@ -1055,8 +1055,10 @@ func _on_locked_face_click() -> void:
 	if _current < _faces_data.size():
 		var face: Dictionary = _faces_data[_current]
 		var prev := MODEL.prev_biome_name(_rules, face)
-		var tip := COPY.fill(
+		var will_on: bool = MODEL.by_rank(_rules)
+		var tip := COPY.unlock_fill(
 			"board.locked.tip",
+			will_on,
 			{"prev": prev},
 			"Five different finds from %s open this one." % prev
 		)
@@ -1069,8 +1071,10 @@ func _on_padlock_hover() -> void:
 		return
 	var face: Dictionary = _faces_data[_current]
 	var prev := MODEL.prev_biome_name(_rules, face)
-	var tip := COPY.fill(
+	var will_on: bool = MODEL.by_rank(_rules)
+	var tip := COPY.unlock_fill(
 		"board.locked.tip",
+		will_on,
 		{"prev": prev},
 		"Five different finds from %s open this one." % prev
 	)
@@ -1082,8 +1086,10 @@ func _on_lights_hover() -> void:
 	if _current >= _faces_data.size():
 		return
 	var face: Dictionary = _faces_data[_current]
-	var tip := COPY.fill(
+	var will_on: bool = MODEL.by_rank(_rules)
+	var tip := COPY.unlock_fill(
 		"board.lights.tip",
+		will_on,
 		{"biome": str(face.get("name", ""))},
 		"One light for each different find from %s. Five lights open the way deeper." % str(face.get("name", ""))
 	)

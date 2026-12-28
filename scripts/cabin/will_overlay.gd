@@ -391,11 +391,13 @@ func open_will() -> void:
 
 
 func _fill_cover_text() -> void:
+	## Grandpa's Will on: paragraphs 3–4 explain Will progress, not cabinet levers.
+	var on: bool = WILL.is_on(_rules())
 	_body.text = "\n\n".join([
 		KIT.copy_text("will.p1"),
 		KIT.copy_text("will.p2"),
-		KIT.copy_text("will.p3"),
-		KIT.copy_text("will.p4"),
+		COPY.unlock_text("will.p3", on, KIT.copy_text("will.p3")),
+		COPY.unlock_text("will.p4", on, KIT.copy_text("will.p4")),
 		KIT.copy_text("will.p5"),
 	])
 
@@ -657,7 +659,7 @@ func _fill_summary() -> void:
 	if not on:
 		## Will off: cabinets path — still show the document, no unlock math claims.
 		lines.append(COPY.text("will.strip.title", "Grandpa's Will"))
-		lines.append(KIT.copy_text("will.p3"))
+		lines.append(COPY.unlock_text("will.p3", false, KIT.copy_text("will.p3")))
 	else:
 		var total: int = int(prog.get("total", 0))
 		var unlock_n: int = mini(shown, total)
@@ -754,7 +756,7 @@ func _detail_unlocks() -> String:
 	var will: Dictionary = _will_state()
 	var rules: Dictionary = _rules()
 	if not WILL.is_on(rules):
-		return KIT.copy_text("will.p3")
+		return COPY.unlock_text("will.p3", false, KIT.copy_text("will.p3"))
 	var lines: PackedStringArray = []
 	## Progress line lives in the summary only — do not duplicate "Unlock N of M" here.
 	var revealed: Array = will.get("revealed", [])

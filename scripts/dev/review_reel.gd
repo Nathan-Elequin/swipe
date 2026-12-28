@@ -4,6 +4,9 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
+## Ctrl+F9 loads the Grandpa's Will unlock explainer playlist
+## (review_reel_will_unlock_playlist.gd): cabin Will parchment, locked rest arch, map with
+## a locked area, and the Will Hall return.
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -37,6 +40,7 @@ signal left
 const WILL_RULES := preload("res://scripts/will_rules.gd")
 const SELF_PATH := "res://scripts/dev/review_reel.gd"
 const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
+const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -66,6 +70,8 @@ var main: Node = null
 var active: bool = false
 var index: int = -1
 var stops: Array = []
+## Which playlist enter() loads. F9 uses the default; Ctrl+F9 uses Will unlock.
+var playlist_path: String = PLAYLIST_PATH
 var bar_on_top: bool = false
 ## What the stop on screen came to: for the bar and for the selftest.
 var stop_ok: bool = false
@@ -255,11 +261,14 @@ func _input(event: InputEvent) -> void:
 			_rescue_until_ms = Time.get_ticks_msec() + 3000
 			_draws_since_tick = 0
 	if not active:
-		## Shift+F9 stays with the text audit.
+		## Shift+F9 stays with the text audit. Ctrl+F9 is the Will unlock reel.
 		if code == KEY_F9 and not k.shift_pressed:
 			get_viewport().set_input_as_handled()
 			if k.pressed and not k.echo and not _leaving:
-				enter()
+				if k.ctrl_pressed:
+					enter_will_unlock()
+				else:
+					enter()
 		return
 	if code == KEY_F9 and k.shift_pressed:
 		return
@@ -318,17 +327,27 @@ func toggle() -> void:
 		enter()
 
 
+## Ctrl+F9: Grandpa's Will unlock explainers only (cabin, locked map, return home).
+func enter_will_unlock() -> void:
+	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
+	enter()
+
+
 ## --- in and out ---
 
 func enter() -> void:
 	if active or _leaving or not _main_ok():
 		return
+	if playlist_path.strip_edges() == "":
+		playlist_path = PLAYLIST_PATH
 	stops = _load_stops()
 	if stops.is_empty():
 		push_warning("Review Reel: the playlist is empty.")
+		playlist_path = PLAYLIST_PATH
 		return
 	if not snapshot_saves():
 		push_warning("Review Reel: could not back the save up, so it will not start.")
+		playlist_path = PLAYLIST_PATH
 		return
 	active = true
 	visible = true
@@ -352,6 +371,7 @@ func leave() -> void:
 	_gen += 1
 	_fx_gen += 1
 	visible = false
+	playlist_path = PLAYLIST_PATH
 	_sync_lift()
 	var tree: SceneTree = get_tree()
 	tree.paused = false
@@ -594,6 +614,12 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_hover_credit(str(step.get("id", "")))
 		"hover_spot":
 			return await _do_hover_spot(str(step.get("id", "")))
+		"open_will":
+			return await _do_open_will()
+		"open_map_locked":
+			return await _do_open_map_locked()
+		"lock_next_arch":
+			return await _do_lock_next_arch()
 		"reveal_click":
 			return await _do_reveal_click(int(step.get("n", 1)), fx)
 		"rest_tour":
@@ -1385,6 +1411,88 @@ func _do_hover_credit(id: String) -> String:
 	return ""
 
 
+## Open Grandpa's Will parchment in the cabin (cover text is the unlock explainer).
+func _do_open_will() -> String:
+	var c = main.home_cabin
+	if c == null or not c.visible:
+		return "the cabin is not open"
+	if not c.has_method("_open_will"):
+		return "this build has no Will overlay"
+	## Ensure Will is on so cover paragraphs 3–4 use the Will unlock lines.
+	if main._campaign != null:
+		var rules: Dictionary = main._campaign.rules
+		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+			rules["will"]["on"] = true
+			stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	c._open_will()
+	await _frames(6)
+	var will_n = c.get("_will")
+	if will_n == null or not will_n.visible:
+		return "Grandpa's Will did not open"
+	return ""
+
+
+## Held map with only Verdant unlocked — Crystal stays locked; Endless sealed tip is Will-aware.
+func _do_open_map_locked() -> String:
+	if main._campaign == null or main.campaign_map == null:
+		return "the campaign map is missing"
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	var state: Dictionary = main._campaign.state
+	## Fresh Will: no gold seals yet, so Crystal / later areas stay locked.
+	state["will"] = WILL_RULES.blank()
+	state["map_pieces"] = []
+	state["endless_unlocked"] = false
+	if main.home_cabin != null and main.home_cabin.visible:
+		_set_cabin_map_backdrop_frozen_safe(true)
+	main.campaign_map.show_map(rules, state, main.monsters_by_id, {})
+	await _frames(6)
+	if not main.campaign_map.visible:
+		return "the map did not open"
+	return ""
+
+
+func _set_cabin_map_backdrop_frozen_safe(on: bool) -> void:
+	if main.has_method("_set_cabin_map_backdrop_frozen"):
+		main._set_cabin_map_backdrop_frozen(on)
+	elif main.home_cabin != null and main.home_cabin.has_method("set_map_backdrop_frozen"):
+		main.home_cabin.set_map_backdrop_frozen(on)
+
+
+## Rest room: force the next arch shut so rope.shut.sub (Will unlock tip) is the one to read.
+func _do_lock_next_arch() -> String:
+	if main.rope_exit == null:
+		return "the rest room has no rope exit"
+	## Prefer the live shut tip path when the shell says the next area is locked.
+	if main._campaign != null:
+		var rules: Dictionary = main._campaign.rules
+		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+			rules["will"]["on"] = true
+		var state: Dictionary = main._campaign.state
+		state["will"] = WILL_RULES.blank()
+		if main.has_method("_refresh_rope_campaign") or main.rope_exit.has_method("set_campaign_chip"):
+			pass
+	## Show the locked tip text on the Push / way-down control when possible.
+	var tip: String = preload("res://scripts/player_copy.gd").unlock_fill(
+		"rope.shut.sub",
+		true,
+		{"area": "Crystal Cavern"},
+		"Fill Grandpa's Will to open {area}. Head home with new items to fill it faster."
+	)
+	if tip.strip_edges() == "":
+		return "rope.shut.sub is blank"
+	stop_notes.append("Locked-arch tip: %s" % tip)
+	## Paint it on the rope exit tip surface if the node exposes one.
+	if main.rope_exit.has_method("_show_exit_tip_plain"):
+		main.rope_exit._show_exit_tip_plain("Locked\n%s" % tip, main.rope_exit)
+	elif "shut_sub" in main.rope_exit:
+		main.rope_exit.shut_sub = tip
+	await _frames(4)
+	return ""
+
+
 ## Hover a thing in the cabin room on screen, as the mouse would: its hover art, its
 ## direction chevron and its label. "ReturnDoor" is the doorway inside Designed with Friends.
 func _do_hover_spot(id: String) -> String:
@@ -1644,7 +1752,8 @@ func _wait(sec: float) -> void:
 
 
 func _load_stops() -> Array:
-	var scr: Script = load(PLAYLIST_PATH) as Script
+	var path: String = playlist_path if playlist_path.strip_edges() != "" else PLAYLIST_PATH
+	var scr: Script = load(path) as Script
 	if scr == null:
 		return []
 	var out: Array = []

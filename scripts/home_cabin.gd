@@ -1197,16 +1197,17 @@ func _point_map_continue_mission() -> void:
 		if main_room.nib.sprite_frames and main_room.nib.sprite_frames.has_animation("point"):
 			main_room.nib.play("point")
 	## Prefer an existing mission line; placeholder key for a dedicated continue prompt.
-	## COPY OWNER: nib.return.continue_mission — "Keep collecting unique finds for the trophy cabinet. The map is waiting."
+	## COPY OWNER: nib.return.continue_mission (+ .will while Grandpa's Will is on).
 	var map_hit := _map_hotspot()
 	if _dialog != null:
 		## Prefer a dedicated key when Jam/Nathan adds it; fall back to five_finds.
-		## COPY OWNER: nib.return.continue_mission
-		var keys: Array = ["nib.lesson.five_finds"]
-		if _copy_key_exists("nib.return.continue_mission"):
-			keys = ["nib.return.continue_mission"]
+		## COPY OWNER: nib.return.continue_mission / nib.lesson.five_finds
+		var COPY := preload("res://scripts/player_copy.gd")
+		var will_on: bool = _will_on()
+		var keys: Array = [COPY.unlock_key("nib.lesson.five_finds", will_on)]
+		if _copy_key_exists("nib.return.continue_mission") or _copy_key_exists("nib.return.continue_mission.will"):
+			keys = [COPY.unlock_key("nib.return.continue_mission", will_on)]
 		## Open the line first so the talk bar has a real rect, then seat the hand on the map only.
-		## (Line may also mention the trophy cabinet — the step target is still the wall map.)
 		## (Showing the hand before say parked it on the dialog edge while the ring hit the map.)
 		_dialog.say(keys)
 		await get_tree().process_frame
