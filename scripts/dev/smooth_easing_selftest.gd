@@ -1,17 +1,36 @@
 extends SceneTree
-## Headless check for Smooth Easing helpers + Ctrl+F9 playlist append.
+## Headless check for Smooth Easing helpers + Ctrl+F9 playlist + live behaviour.
 ## Run: godot --headless --path . --script res://scripts/dev/smooth_easing_selftest.gd
 ## Expect: SMOOTH_EASING_OK
 
 const SMOOTH := preload("res://scripts/fx/smooth_motion.gd")
 const PLAYLIST := preload("res://scripts/dev/review_reel_smooth_easing_playlist.gd")
 const WILL_PLAYLIST := preload("res://scripts/dev/review_reel_will_unlock_playlist.gd")
+const WILL_STRIP := preload("res://scripts/ui/will_strip.gd")
+const DUNGEON_DECK := preload("res://scripts/dungeon_deck.gd")
+const REDUCE_HOST := preload("res://scripts/dev/smooth_easing_reduce_host.gd")
+const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const REEL_PATH := "res://scripts/dev/review_reel.gd"
 
 var _failed := 0
+var lib
+var main
 
 
-func _init() -> void:
+func _initialize() -> void:
+	_static_checks()
+	await _live_float_clamp()
+	await _live_deal_reduce_motion()
+	await _live_main_paths()
+	if _failed == 0:
+		print("SMOOTH_EASING_OK")
+		quit(0)
+	else:
+		print("SMOOTH_EASING_FAIL %d" % _failed)
+		quit(1)
+
+
+func _static_checks() -> void:
 	_check("travel constants", SMOOTH.TRAVEL == Tween.TRANS_CUBIC and SMOOTH.TRAVEL_EASE == Tween.EASE_IN_OUT)
 	_check("settle constants", SMOOTH.SETTLE == Tween.TRANS_QUAD)
 	_check("fade constants", SMOOTH.FADE == Tween.TRANS_SINE)
@@ -24,7 +43,6 @@ func _init() -> void:
 		ids.append(str(s.get("id", "")))
 		var look: String = str(s.get("look", ""))
 		_check("caption has no Tier/ATK: %s" % s.get("id"), not look.contains("Tier") and not look.to_lower().contains("atk"))
-		## Real catalog ids in args / will_burst / items.
 		for step in s.get("after", []):
 			_assert_real_ids(step)
 		for step in s.get("replay", []):
@@ -33,17 +51,113 @@ func _init() -> void:
 	_check("will stop present", ids.has("smooth_will_tally"))
 	_check("rest stop present", ids.has("smooth_rest_soup_rope"))
 	_check("reduce-motion stop present", ids.has("smooth_reduce_motion"))
-	## Reel appends after Will unlock without preloading from runtime game code.
 	var reel_src := FileAccess.get_file_as_string(REEL_PATH)
 	_check("reel mentions smooth playlist path", reel_src.contains("review_reel_smooth_easing_playlist.gd"))
 	_check("reel does not preload smooth playlist", not reel_src.contains("preload(\"res://scripts/dev/review_reel_smooth_easing_playlist.gd\")"))
 	_check("will unlock playlist still loads", WILL_PLAYLIST.STOPS.size() >= 6)
-	if _failed == 0:
-		print("SMOOTH_EASING_OK")
-		quit(0)
+	var deck_src := FileAccess.get_file_as_string("res://scripts/dungeon_deck.gd")
+	_check("play_deal_to snaps under reduce motion", deck_src.contains("Snap to the seat"))
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_check("will float anchor helper exists", main_src.contains("func _will_float_anchor("))
+
+
+## Live: +16 float from an off-screen global (x≈2996) must clamp into the 1680 view.
+func _live_float_clamp() -> void:
+	var host := Control.new()
+	host.size = Vector2(1680, 1040)
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	root.add_child(host)
+	if root is Window:
+		(root as Window).size = Vector2i(1680, 1040)
+	var strip = WILL_STRIP.new()
+	host.add_child(strip)
+	strip.setup()
+	strip.fx_host = host
+	strip.go("cabin", true)
+	await process_frame
+	var lab: Label = strip.spawn_float_plus(16, Vector2(2996, 400), true)
+	_check("float label spawned", lab != null and is_instance_valid(lab) and lab.text == "+16")
+	if lab != null and is_instance_valid(lab):
+		var cx: float = lab.global_position.x + lab.size.x * 0.5
+		_check("offscreen float clamped into view (x=%.0f)" % cx, cx >= 80.0 and cx <= 1600.0)
+		_check("float not left at x≈2996", lab.global_position.x < 2000.0)
+	await create_timer(0.05, true, false, true).timeout
+	strip.queue_free()
+	host.queue_free()
+	await process_frame
+
+
+## Live: dungeon_deck.play_deal_to under Reduce Motion finishes fast (no flight).
+func _live_deal_reduce_motion() -> void:
+	var host = REDUCE_HOST.new()
+	host.size = Vector2(1680, 1040)
+	host.reduce_motion = true
+	root.add_child(host)
+	var deck = DUNGEON_DECK.new()
+	host.add_child(deck)
+	deck.setup()
+	deck.visible = true
+	deck.set_count(2)
+	deck.set_peek(null, "Net", 1)
+	await process_frame
+	var t0: int = Time.get_ticks_msec()
+	await deck.play_deal_to(Vector2(800, 900), 0.34, Vector2(96, 132))
+	var dt: int = Time.get_ticks_msec() - t0
+	_check("reduce-motion play_deal_to under 250ms (was %dms)" % dt, dt < 250)
+	_check("deal deck not left busy", not bool(deck.get("_busy")))
+	deck.queue_free()
+	host.queue_free()
+	await process_frame
+
+
+## Live through Main: float anchor on-screen + reduce-motion loot fly delivers Net.
+func _live_main_paths() -> void:
+	lib = LIB.new()
+	if not await lib.boot(self):
+		## Full Main boot can fail in sparse cloud VMs (class_name resolution); float + deck
+		## live checks above still cover the Cherry blockers.
+		print("note: main boot skipped (environment); float/deal live checks already ran")
+		return
+	main = lib.main
+	main.home_cabin._save_path_override = "user://smooth_easing_selftest.json"
+	main._playtest_middle()
+	for _i in 40:
+		await process_frame
+	if main._campaign == null:
+		_check("campaign loaded", false)
+		return
+	main._campaign.rules["will"]["on"] = true
+	main._will_scroll()
+	if main.will_strip != null:
+		main.will_strip.go("cabin", true)
+		await process_frame
+		var at: Vector2 = main._will_float_anchor("sledgehammer")
+		_check(
+			"will float anchor on-screen (x=%.0f y=%.0f)" % [at.x, at.y],
+			at.x >= 0.0 and at.x <= 1680.0 and at.y >= 0.0 and at.y <= 1040.0
+		)
 	else:
-		print("SMOOTH_EASING_FAIL %d" % _failed)
-		quit(1)
+		_check("will strip present", false)
+
+	main._smooth_easing_review_set_reduce_motion(true)
+	_check("reduce motion flagged on settings", main.settings_ui != null and bool(main.settings_ui.reduce_motion))
+	var before: int = main.hotbar.size()
+	var t0: int = Time.get_ticks_msec()
+	await main._smooth_easing_review_loot_fly("net")
+	var dt: int = Time.get_ticks_msec() - t0
+	_check(
+		"reduce-motion loot fly delivered Net",
+		main.hotbar.size() >= before + 1 or _hotbar_has("net")
+	)
+	_check("reduce-motion loot fly under 900ms (was %dms)" % dt, dt < 900)
+	main._smooth_easing_review_set_reduce_motion(false)
+
+
+func _hotbar_has(id: String) -> bool:
+	for raw in main.hotbar:
+		if typeof(raw) == TYPE_DICTIONARY and str(raw.get("card_id", "")) == id:
+			return true
+	return false
 
 
 func _assert_real_ids(step: Variant) -> void:

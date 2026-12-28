@@ -343,6 +343,7 @@ func _fire_marks(before: float, after: float, mark: Callable) -> void:
 
 
 ## Bold floating +N over a global point (shelf ring-out). Returns the label node.
+## Clamps into the host / viewport so an off-carousel trophy slot never parks +N at x≈3000.
 func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Label:
 	var host: Node = fx_host if fx_host != null else get_parent()
 	var l := Label.new()
@@ -359,7 +360,16 @@ func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Labe
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if host != null:
 		host.add_child(l)
-	l.global_position = at_global - Vector2(80, 28)
+	var at: Vector2 = at_global
+	var view := Rect2(Vector2.ZERO, Vector2(1680, 1040))
+	if is_inside_tree() and get_viewport() != null:
+		view = get_viewport().get_visible_rect()
+	elif host is Control and (host as Control).size.x > 8.0:
+		view = Rect2((host as Control).global_position, (host as Control).size)
+	var half := Vector2(80, 28)
+	at.x = clampf(at.x, view.position.x + half.x, view.position.x + view.size.x - half.x)
+	at.y = clampf(at.y, view.position.y + half.y, view.position.y + view.size.y - half.y)
+	l.global_position = at - half
 	l.pivot_offset = l.size * 0.5
 	l.scale = Vector2.ONE * (1.35 if punchy else 1.1)
 	var tw: Tween = l.create_tween()

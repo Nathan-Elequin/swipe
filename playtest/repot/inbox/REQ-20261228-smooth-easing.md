@@ -28,9 +28,9 @@ Cloud ship of Nathan's approved Dec 28 feel change: remaining linear travel on l
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
 | 01 | fight | Ctrl+F9 → Space to "Loot flyer easing"; R replay | Shield flying on a curved arc into hotbar; soft land | 01-loot-flyer.png |
-| 02 | will_hall | Space to "Will tally easing"; R for +16 burst | +16 rising; gold sparks into Will strip | 02-will-tally.png |
+| 02 | will_hall | Space to "Will tally easing"; R for +16 burst | Visible +16 on-screen (not off the right edge); Will strip diamonds advance by 16 | 02-will-tally.png |
 | 03 | rest | Space to "Rest soup and rope easing"; R to soup burst | Soup toss / score sparks in flight; room readable | 03-rest-soup.png |
-| 04 | fight | Space to "Reduce Motion"; R replay | Card appears / short fade — no weighty arc | 04-reduce-motion.png |
+| 04 | fight | Space to "Reduce Motion"; R replay | Net snaps / short fade into hotbar — no flight across the board | 04-reduce-motion.png |
 
 ## Pass criteria
 

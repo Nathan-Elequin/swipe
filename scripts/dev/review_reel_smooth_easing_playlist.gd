@@ -31,7 +31,7 @@ const STOPS := [
 	{
 		"id": "smooth_will_tally",
 		"title": "Will tally easing",
-		"look": "Hall Will strip. R plays a +16 shelf burst: +N rises with cubic ease, gold sparks use smoothstep into the bar. Impact timing unchanged.",
+		"look": "Hall Will strip. R: Sledgehammer shelf burst — visible +16 over the board, Will diamonds fill by 16. Cubic rise; impact timing unchanged.",
 		"scene": "will_hall",
 		"after": [
 			{"do": "reduce_motion", "on": false},
@@ -75,7 +75,7 @@ const STOPS := [
 	{
 		"id": "smooth_reduce_motion",
 		"title": "Reduce Motion",
-		"look": "Reduce Motion is on. Loot deal and Will burst snap or fade — no weighty arcs. Leave the reel to restore saves.",
+		"look": "Reduce Motion is on. Loot deal snaps into the hotbar — no flight across the board. Leave the reel to restore saves.",
 		"scene": "fight",
 		"monsters": ["goblin", "bandit", "skeleton", "wizard", "golem", "ogre"],
 		"face": "goblin",

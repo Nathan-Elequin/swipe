@@ -441,6 +441,8 @@ func halt() -> void:
 
 ## Face-up toss into a hotbar seat. `dest_size` lets the flying card shrink to that plate.
 ## PR-A #31: stagger-friendly arc, land squash + card_land puff; pile compresses 2px.
+## Reduce Motion: snap (or a brief fade) — no flight across the board. Item still lands;
+## awaits still complete.
 func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 = Vector2.ZERO) -> void:
 	if count <= 0:
 		return
@@ -458,21 +460,37 @@ func play_deal_to(target_global: Vector2, dur: float = 0.34, dest_size: Vector2 
 	_face_up = false
 	_slide_t = 0.0
 	set_process(true)
+	var still: bool = JUICE.reduce_motion_on(self)
+	if still:
+		## Snap to the seat — no cubic flight. One frame so redraw + awaiters settle.
+		_slide_t = 1.0
+		queue_redraw()
+		if is_inside_tree():
+			await get_tree().process_frame
+		_out = {}
+		_slide_t = 0.0
+		_deal_full = false
+		_deal_dest_size = Vector2.ZERO
+		_busy = false
+		_awaiting_face = count > 0
+		if count <= 0:
+			_depth_hold = -1
+		queue_redraw()
+		draw_finished.emit()
+		return
 	# Deck pile compresses 2px on each deal.
-	if not JUICE.reduce_motion_on(self):
-		var pile := create_tween()
-		pile.tween_property(self, "scale", Vector2(1.0, 0.96), 0.05)
-		pile.tween_property(self, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var pile := create_tween()
+	pile.tween_property(self, "scale", Vector2(1.0, 0.96), 0.05)
+	pile.tween_property(self, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var tw := _begin_motion()
 	tw.tween_property(self, "_slide_t", 1.0, maxf(0.18, dur)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await AwaitUtil.bound_tween(self, tw)
 	# Landing squash + card_land puff at destination.
-	if not JUICE.reduce_motion_on(self):
-		var host: Node = get_tree().current_scene if get_tree() != null else self
-		var art = null
-		if host != null and "art" in host:
-			art = host.get("art")
-		JUICE.spawn_dust_puff(host, art, target_global, "card_land")
+	var host: Node = get_tree().current_scene if get_tree() != null else self
+	var art = null
+	if host != null and "art" in host:
+		art = host.get("art")
+	JUICE.spawn_dust_puff(host, art, target_global, "card_land")
 	_out = {}
 	_slide_t = 0.0
 	_deal_full = false

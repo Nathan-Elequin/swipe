@@ -8738,6 +8738,7 @@ func _free_loot_flyer(flyer: Control) -> void:
 
 ## Pick-two loot: the clicked draft card flies to its sorted seat. No deck shuffle.
 ## PR-A #25: bezier arc (peak 40px), rotation 8°→0, land squash + card_land + slot flash.
+## Reduce Motion: snap to the seat (brief fade) — no arc across the board.
 func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 	if flyer == null or not is_instance_valid(flyer) or it.is_empty():
 		_free_loot_flyer(flyer)
@@ -8762,6 +8763,16 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 	flyer.pivot_offset = start_sz * 0.5
 	flyer.z_index = 80
 	flyer.rotation = deg_to_rad(8.0)
+	if JUICE.reduce_motion_on(self):
+		flyer.rotation = 0.0
+		flyer.scale = end_sc
+		flyer.global_position = dest_c - flyer.pivot_offset * end_sc
+		var fade := create_tween()
+		flyer.modulate.a = 0.35
+		fade.tween_property(flyer, "modulate:a", 1.0, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		await _await_bound_tween(fade)
+		_free_loot_flyer(flyer)
+		return
 	if sfx:
 		sfx.play("whoosh", -12.0, 1.2)
 	if not full:
@@ -8783,7 +8794,7 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 		ITEM_DEAL_FLY_S
 	)
 	await _await_bound_tween(tw)
-	if flyer != null and is_instance_valid(flyer) and not JUICE.reduce_motion_on(self):
+	if flyer != null and is_instance_valid(flyer):
 		var land := create_tween()
 		land.tween_property(flyer, "scale", end_sc * Vector2(1.12, 0.9), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		land.tween_property(flyer, "scale", end_sc, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -8796,7 +8807,6 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 			flash.tween_property(pad, "modulate", Color.WHITE, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_free_loot_flyer(flyer)
 	await _await_hotbar_insert_slide()
-
 
 ## Ctrl+F9 smooth-easing reel: deal one real catalog card into the hotbar (loot flyer path).
 ## Does not change rewards timing — same `_fly_dealt_item` / commit order as play.
@@ -8845,6 +8855,7 @@ func _smooth_easing_review_rope_open_fade() -> void:
 
 ## Face-up toss from the item deck into the seat this card will occupy after the hand sorts.
 ## Occupied cards slide (and wrap to the next row) at the same time.
+## Reduce Motion: no flight / no seat shuffle tween — snap, still deliver the item.
 func _fly_dealt_item(it: Dictionary) -> void:
 	if item_deal_ui == null or it.is_empty():
 		return
@@ -8861,9 +8872,11 @@ func _fly_dealt_item(it: Dictionary) -> void:
 	var iid: String = str(it.get("card_id", ""))
 	_sync_item_deal_deck()
 	item_deal_ui.set_peek(_item_icon_tex(it, iid), str(it.get("name", "?")), _tier_of(it))
-	if not full:
-		_begin_hotbar_insert_slide(seat_i, ITEM_DEAL_FLY_S)
-	await item_deal_ui.play_deal_to(dest, ITEM_DEAL_FLY_S, dest_sz)
+	var still: bool = JUICE.reduce_motion_on(self)
+	var fly_s: float = 0.05 if still else ITEM_DEAL_FLY_S
+	if not full and not still:
+		_begin_hotbar_insert_slide(seat_i, fly_s)
+	await item_deal_ui.play_deal_to(dest, fly_s, dest_sz)
 	item_deal_ui.set_peek(null, "")
 	if dim_pad and pad != null and is_instance_valid(pad):
 		pad.modulate.a = 1.0
@@ -13957,6 +13970,35 @@ func _will_shelf_has_scoring() -> bool:
 	return false
 
 
+## Global point for the shelf +N float. Homecoming slides the trophy board to the
+## item's face first; review / skip paths may not. Off-carousel faces sit at
+## ±1232px and read as ~x3000 on a 1680 screen — clamp to the visible strip / view.
+func _will_float_anchor(card_id: String) -> Vector2:
+	var preferred: Vector2 = size * 0.5
+	var board = null
+	if home_cabin != null and "_trophy_board" in home_cabin:
+		board = home_cabin._trophy_board
+	if board != null and board.has_method("slot_global_center"):
+		preferred = board.slot_global_center(card_id)
+	var view := Rect2(Vector2.ZERO, size)
+	if is_inside_tree() and get_viewport() != null:
+		view = get_viewport().get_visible_rect()
+	## Slight inset so the label (+N is ~160 wide) stays fully readable.
+	var pad := Rect2(view.position + Vector2(90, 40), view.size - Vector2(180, 80))
+	if pad.size.x > 8.0 and pad.size.y > 8.0 and pad.has_point(preferred):
+		return preferred
+	if will_strip != null and is_instance_valid(will_strip) and will_strip.visible:
+		var strip_c: Vector2 = will_strip.global_position + will_strip.size * 0.5
+		if pad.size.x > 8.0 and pad.has_point(strip_c):
+			return strip_c
+		## Strip docked but its center may sit near the edge — pin above the bar.
+		return Vector2(
+			clampf(strip_c.x, pad.position.x, pad.position.x + pad.size.x),
+			clampf(strip_c.y + 28.0, pad.position.y, pad.position.y + pad.size.y)
+		)
+	return pad.get_center() if pad.size.x > 8.0 else view.get_center()
+
+
 ## Slide WillStrip into the Hall before the first scoring shelf item lands.
 func _will_shelf_prepare() -> void:
 	if not _will_on() or not _will_shelf_has_scoring():
@@ -13983,11 +14025,8 @@ func _will_shelf_burst(card_id: String) -> void:
 	if not _will_hall_ceremony:
 		await _will_shelf_prepare()
 	var strip = _will_scroll()
-	var from: Vector2 = size * 0.5
-	if home_cabin != null and "_trophy_board" in home_cabin and home_cabin._trophy_board != null \
-			and home_cabin._trophy_board.has_method("slot_global_center"):
-		from = home_cabin._trophy_board.slot_global_center(card_id)
-	## Ring out the literal point number over the shelf slot.
+	var from: Vector2 = _will_float_anchor(card_id)
+	## Ring out the literal point number over the shelf slot (or strip if off-screen).
 	if strip.has_method("spawn_float_plus"):
 		strip.spawn_float_plus(pts, from, true)
 	if sfx != null and sfx.has_method("play_event"):

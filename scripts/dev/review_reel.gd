@@ -1591,19 +1591,48 @@ func _do_will_burst(id: String, pts: int) -> String:
 	main._will_shelf_pts = {id: pts}
 	main._will_visual_hold = pts
 	main._will_seen = int(will["points"]) - pts
+	## Match real homecoming: show the item's trophy face before the +N float, and mark
+	## the slot claimed so the board count moves with the Will strip.
+	var board = null
+	var cabin = main.home_cabin
+	if cabin != null and "_trophy_board" in cabin:
+		board = cabin._trophy_board
+	if board != null and board.has_method("slide_to"):
+		var face_i: int = _will_burst_face_index(board, id)
+		if face_i >= 0 and board.has_method("current_face") and int(board.current_face()) != face_i:
+			await board.slide_to(face_i, true)
+			await _frames(2)
+		if board.has_method("place_claimed"):
+			board.place_claimed(id, false)
+			await _frames(1)
 	await main._will_shelf_prepare()
 	if not _main_ok():
 		return ""
 	if main.will_strip == null or not main.will_strip.visible:
 		return "the Will bar did not slide in"
+	var seen0: int = int(main._will_seen)
 	await main._will_shelf_burst(id)
 	if not _main_ok():
 		return ""
+	if int(main._will_seen) < seen0 + pts:
+		return "Will strip did not advance by +%d (was %d, now %d)" % [pts, seen0, int(main._will_seen)]
 	await _wait(0.6)
 	if not _main_ok():
 		return ""
 	await main._will_shelf_finish()
 	return ""
+
+
+## Face index that holds `card_id` on the trophy board (-1 if missing).
+func _will_burst_face_index(board, card_id: String) -> int:
+	if board == null or not board.has_method("slot_node"):
+		return -1
+	var faces: Array = board.get("_face_nodes") if "_face_nodes" in board else []
+	for i in faces.size():
+		var face_n = faces[i]
+		if face_n != null and face_n.has_method("slot_node") and face_n.slot_node(card_id) != null:
+			return i
+	return -1
 
 
 func _do_hover_credit(id: String) -> String:
