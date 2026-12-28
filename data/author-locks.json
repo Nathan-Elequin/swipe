@@ -5258,11 +5258,41 @@
 			"text": "B.S.",
 			"where": "Defeat spotlight monogram under the journal quote"
 		},
+		"defeat.home": {
+			"cat": "Defeat",
+			"locked_at": "2026-12-28",
+			"text": "Return to Cabin",
+			"where": "Defeat screen secondary: leave the outing and go home"
+		},
+		"defeat.gains.title": {
+			"cat": "Defeat",
+			"locked_at": "2026-12-28",
+			"text": "What You Gained",
+			"where": "Defeat screen strip title between Delve Again and Return to Cabin"
+		},
+		"defeat.gains.will": {
+			"cat": "Defeat",
+			"locked_at": "2026-12-28",
+			"text": "+{n} Will",
+			"where": "Defeat gains strip: Will points earned this outing. {n} = points"
+		},
+		"defeat.gains.unlock": {
+			"cat": "Defeat",
+			"locked_at": "2026-12-28",
+			"text": "Unlocked: {list}",
+			"where": "Defeat gains strip: new cards/biomes. {list} = comma names"
+		},
+		"defeat.gains.none": {
+			"cat": "Defeat",
+			"locked_at": "2026-12-28",
+			"text": "Nothing new this run",
+			"where": "Defeat gains strip when no Will points or unlocks"
+		},
 		"defeat.quick": {
 			"cat": "Defeat",
-			"locked_at": "2026-11-05",
-			"text": "Quick start",
-			"where": "Defeat spotlight button: new Verdant Hollow run, skip splash, deal hotbar"
+			"locked_at": "2026-12-28",
+			"text": "Delve Again",
+			"where": "Defeat spotlight primary: fresh run in the same starting biome"
 		},
 		"door.help": {
 			"cat": "Door",

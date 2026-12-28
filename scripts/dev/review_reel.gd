@@ -4,9 +4,9 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
-## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
-## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission —
+## Ctrl+F9 loads Slice 3 danger / Delve Again stops, then the Slice 1 Will/Lantern playlist
+## (review_reel_will_unlock_playlist.gd): wheel skull, lethal Take, defeat UI, then cabin
+## ledger + Will cover, Lantern map tip, locked rest arch, Rest Will tags, homecoming,
 ## then appends Slice 2 Causal Clarity stops from review_reel_causal_clarity_playlist.gd
 ## (card text, first/repeat On-Spin chains, impact freeze).
 ##
@@ -333,7 +333,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Grandpa's Will unlock explainers only (cabin, locked map, return home).
+## Ctrl+F9: Slice 3 danger / Delve Again, then Grandpa's Will unlock explainers.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -513,6 +513,8 @@ func _stage(stop: Dictionary, gen: int = -1) -> String:
 	match str(stop.get("scene", "")):
 		"fight":
 			err = await _scene_fight(stop)
+		"defeat":
+			err = await _scene_defeat(stop)
 		"rest":
 			err = await _scene_rest(stop)
 		"will_hall":
@@ -762,6 +764,34 @@ func _arg(v: Variant) -> Variant:
 
 
 ## --- scenes ---
+
+## Slice 3: settled defeat scorecard with Delve Again + What You Gained (no live death).
+func _scene_defeat(stop: Dictionary) -> String:
+	_close_title_layers()
+	if main.defeat_spotlight == null:
+		return "defeat spotlight is missing"
+	var ui = main.defeat_spotlight
+	if ui.has_method("configure_gains"):
+		ui.configure_gains({
+			"will_points": int(stop.get("will_points", 12)),
+			"unlocks": stop.get("unlocks", ["Crystal Cavern"]),
+		})
+	if ui.has_method("configure_death_drama"):
+		ui.configure_death_drama(0, "Dragon", "monster", [])
+	if ui.has_method("configure_report"):
+		ui.configure_report(["Verdant Hollow", "Fell to Dragon"])
+	if ui.has_method("debug_show_settled"):
+		ui.debug_show_settled(main.wheel_view, main.art)
+	else:
+		return "defeat spotlight has no debug_show_settled"
+	main.phase = "defeat"
+	await _frames(4)
+	if not ui.visible:
+		return "defeat spotlight did not show"
+	if ui.has_method("buttons_ready") and not ui.buttons_ready():
+		return "defeat buttons are not live"
+	return ""
+
 
 func _scene_fight(stop: Dictionary) -> String:
 	var monsters: Array = stop.get("monsters", [])
@@ -2305,6 +2335,9 @@ func _close_title_layers() -> void:
 		main._close_playtest_teaser()
 	if main.playtest_hub != null:
 		main.playtest_hub.close_hub()
+	if main.defeat_spotlight != null and main.defeat_spotlight.visible \
+			and main.defeat_spotlight.has_method("dismiss"):
+		main.defeat_spotlight.dismiss()
 	_put("_playtest_boot", false)
 
 
