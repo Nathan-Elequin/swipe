@@ -3,7 +3,7 @@ id: REQ-20261228-domino-beat-chain
 status: open
 priority: high
 branch: cursor/domino-beat-chain-362a
-tip_sha: f6b3da2a0
+tip_sha: 77e281240c6da4da3457b4c9b6fcfd6d0e964576
 pr: 1051
 created: 2026-12-28T10:00:00Z
 created_by: cursor-cloud
