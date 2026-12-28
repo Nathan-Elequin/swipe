@@ -247,7 +247,7 @@ func _init() -> void:
 		and _catalog_item_ops_kind("warhorn", "warhorn")
 		and _catalog_item_ability_contains("warhorn", "+3 Attack")
 		and _catalog_item_ability_contains("warhorn", "Block equal to the lowest Attack")
-		and _catalog_item_explainer_contains("warhorn", "+3 Attack for the rest of the dungeon")
+		and _catalog_item_explainer_contains("warhorn", "Block equal to the lowest Attack")
 		and not _source_contains("res://scripts/main.gd", 'preload("res://scripts/dev/warhorn_selftest.gd")')
 	) or failed
 	failed = _check(
@@ -287,7 +287,7 @@ func _init() -> void:
 		"venom_shift_on_spin",
 		_source_contains("res://scripts/main.gd", "_apply_venom_veins_on_spin")
 		and _catalog_item_explainer_contains("venom_veins", "On Spin")
-		and _catalog_item_explainer_contains("venom_veins", "random Enemy")
+		and _catalog_item_explainer_contains("venom_veins", "random Monster")
 	) or failed
 	failed = _check(
 		failed,
@@ -364,7 +364,7 @@ func _init() -> void:
 		failed,
 		"flare_gun_ability_flee_spin_draw",
 		_catalog_item_ability_contains("flare_gun", "Flee")
-		and _catalog_item_ability_contains("flare_gun", "monster")
+		and _catalog_item_ability_contains("flare_gun", "Monster")
 	) or failed
 	failed = _check(
 		failed,
