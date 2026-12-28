@@ -1,5 +1,5 @@
 extends RefCounted
-## Ctrl+F9 Review Reel — Slice 5 stuck helper, then overnight Will / Lantern stops.
+## Ctrl+F9 Review Reel — Slice 5 stuck helper, Slice 3 danger / Delve Again, then Will / Lantern.
 ## Dev only. Loaded by review_reel.gd; never packaged in the web build.
 ##
 ## Space / → next · ← prev · R replay · T move bar · Esc / F9 exit.
@@ -8,7 +8,7 @@ const STOPS := [
 	{
 		"id": "slice5_silent_pulse",
 		"title": "Slice 5: Silent pulse",
-		"look": "After idle, Spin (or the primary action) gets a gentle silent pulse — no text. Reduce Motion uses a static warm tint instead. Space advances.",
+		"look": "Ready-to-Spin board: Spin gets a gentle silent pulse — no text. Reduce Motion uses a static warm tint instead. Space advances.",
 		"scene": "fight",
 		"monsters": ["mouse", "goblin", "dragon"],
 		"face": "mouse",
@@ -26,7 +26,7 @@ const STOPS := [
 	{
 		"id": "slice5_optin_hint",
 		"title": "Slice 5: Opt-in tactical hint",
-		"look": "Lethal board (1 HP vs Dragon). Quiet Nib lamp in the corner — click shows one factual line (Move left / Block / oneshot). Never a forced popup. No 'tier' in the line.",
+		"look": "Lethal board (1 HP vs Dragon). Quiet Nib lamp bottom-right — click it for one factual line. Hint stays hidden until you click (same as real play). No 'tier' in the line.",
 		"scene": "fight",
 		"monsters": ["dragon", "goblin", "mouse"],
 		"face": "dragon",
@@ -55,6 +55,41 @@ const STOPS := [
 		"replay": [
 			{"do": "stuck_settings"},
 		],
+	},
+	{
+		"id": "slice3_wheel_danger",
+		"title": "Slice 3: Wheel danger before Spin",
+		"look": "Sprout at 1 HP, no Block. Dragon (6 Attack) shows a passive skull on the wheel before you Spin. Hover warnings still work. Look: crimson rim + blinking skull on the lethal Monster seat.",
+		"scene": "fight",
+		"monsters": ["dragon", "goblin", "mouse"],
+		"face": "dragon",
+		"items": ["shield", "sai"],
+		"hp": 1,
+		"blk": 0,
+		"monster_hp": 6,
+		"restage": true,
+	},
+	{
+		"id": "slice3_lethal_take",
+		"title": "Slice 3: Lethal Take badge, no confirm",
+		"look": "Facing Dragon at 1 HP: Take glows with a lethal skull. Click Take once — it runs immediately, no \"This will kill you\" modal. Undo still rewinds. Hover the Monster if you want the old warning text.",
+		"scene": "fight",
+		"monsters": ["dragon", "goblin", "mouse"],
+		"face": "dragon",
+		"items": ["shield", "sai"],
+		"hp": 1,
+		"blk": 0,
+		"monster_hp": 6,
+		"restage": true,
+	},
+	{
+		"id": "slice3_defeat_delve",
+		"title": "Slice 3: Defeat — Delve Again + Will gains",
+		"look": "Defeat screen: primary Delve Again on top, What You Gained strip (Will points + unlocks), Return to Cabin below. No Quick start / Limp home. Space advances when you are done looking.",
+		"scene": "defeat",
+		"will_points": 12,
+		"unlocks": ["Crystal Cavern", "Hex"],
+		"restage": true,
 	},
 	{
 		"id": "will_ledger_cabin",

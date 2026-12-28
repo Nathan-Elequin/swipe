@@ -5,9 +5,10 @@ extends CanvasLayer
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
 ## Ctrl+F9 loads review_reel_will_unlock_playlist.gd: Slice 5 stuck helper first (silent
-## pulse, opt-in hint, Help Level), then Slice 1 Will/Lantern (cabin ledger + Will cover,
-## Shadow Abyss Lantern map tip, locked rest arch, Rest Will tags, homecoming tally, area
-## unlock reveal, continue-mission) — then appends Slice 2 Causal Clarity stops from
+## pulse, opt-in hint, Help Level), then Slice 3 danger / Delve Again (wheel skull, lethal
+## Take, defeat UI), then Slice 1 Will/Lantern (cabin ledger + Will cover, Shadow Abyss
+## Lantern map tip, locked rest arch, Rest Will tags, homecoming tally, area unlock reveal,
+## continue-mission) — then appends Slice 2 Causal Clarity stops from
 ## review_reel_causal_clarity_playlist.gd (card text, first/repeat On-Spin chains, impact
 ## freeze).
 ##
@@ -334,7 +335,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Grandpa's Will unlock explainers only (cabin, locked map, return home).
+## Ctrl+F9: Slice 3 danger / Delve Again, then Grandpa's Will unlock explainers.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -514,6 +515,8 @@ func _stage(stop: Dictionary, gen: int = -1) -> String:
 	match str(stop.get("scene", "")):
 		"fight":
 			err = await _scene_fight(stop)
+		"defeat":
+			err = await _scene_defeat(stop)
 		"rest":
 			err = await _scene_rest(stop)
 		"will_hall":
@@ -641,11 +644,11 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 		"show_return_mission":
 			return await _do_show_return_mission()
 		"stuck_pulse":
-			return _do_stuck_pulse()
+			return await _do_stuck_pulse()
 		"stuck_hint":
-			return _do_stuck_hint()
+			return await _do_stuck_hint()
 		"stuck_settings":
-			return _do_stuck_settings()
+			return await _do_stuck_settings()
 		"reveal_click":
 			return await _do_reveal_click(int(step.get("n", 1)), fx)
 		"rest_tour":
@@ -769,6 +772,34 @@ func _arg(v: Variant) -> Variant:
 
 
 ## --- scenes ---
+
+## Slice 3: settled defeat scorecard with Delve Again + What You Gained (no live death).
+func _scene_defeat(stop: Dictionary) -> String:
+	_close_title_layers()
+	if main.defeat_spotlight == null:
+		return "defeat spotlight is missing"
+	var ui = main.defeat_spotlight
+	if ui.has_method("configure_gains"):
+		ui.configure_gains({
+			"will_points": int(stop.get("will_points", 12)),
+			"unlocks": stop.get("unlocks", ["Crystal Cavern"]),
+		})
+	if ui.has_method("configure_death_drama"):
+		ui.configure_death_drama(0, "Dragon", "monster", [])
+	if ui.has_method("configure_report"):
+		ui.configure_report(["Verdant Hollow", "Fell to Dragon"])
+	if ui.has_method("debug_show_settled"):
+		ui.debug_show_settled(main.wheel_view, main.art)
+	else:
+		return "defeat spotlight has no debug_show_settled"
+	main.phase = "defeat"
+	await _frames(4)
+	if not ui.visible:
+		return "defeat spotlight did not show"
+	if ui.has_method("buttons_ready") and not ui.buttons_ready():
+		return "defeat buttons are not live"
+	return ""
+
 
 func _scene_fight(stop: Dictionary) -> String:
 	var monsters: Array = stop.get("monsters", [])
@@ -1633,7 +1664,7 @@ func _do_stuck_pulse() -> String:
 		return "no game"
 	if main.has_method("stuck_helper_review_clear"):
 		main.stuck_helper_review_clear()
-	## Ready-to-Spin so the primary action is Spin.
+	## Ready-to-Spin so the primary action is Spin (and Spin is visible).
 	if "phase" in main:
 		main.phase = "ready"
 	if "_await_first_spin" in main:
@@ -1642,11 +1673,18 @@ func _do_stuck_pulse() -> String:
 		main.stuck_helper_review_pulse()
 	else:
 		return "stuck helper review pulse is missing"
-	stop_notes.append("Silent pulse on Spin (no text).")
+	await _frames(4)
+	var pulsed: bool = main.has_method("stuck_helper_pulse_active") and bool(main.stuck_helper_pulse_active())
+	if not pulsed:
+		return "silent pulse did not land on a visible target (pulse=false)"
+	var spin = main.get("btn_spin")
+	if spin == null or not bool(spin.visible):
+		return "Spin was not visible for the silent pulse stop"
+	stop_notes.append("Silent pulse on Spin (no text). pulse=true")
 	return ""
 
 
-## Slice 5: opt-in Nib lamp + one factual line on a lethal board.
+## Slice 5: opt-in Nib lamp on a lethal board — hint stays hidden until click.
 func _do_stuck_hint() -> String:
 	if main == null:
 		return "no game"
@@ -1662,7 +1700,10 @@ func _do_stuck_hint() -> String:
 		main.stuck_helper_review_hint()
 	else:
 		return "stuck helper review hint is missing"
-	stop_notes.append("Nib lamp + tactical hint (opt-in; not a forced popup).")
+	await _frames(4)
+	if main.has_method("stuck_helper_lamp_waiting") and not bool(main.stuck_helper_lamp_waiting()):
+		return "opt-in lamp should wait for a click (hint must stay hidden)"
+	stop_notes.append("Nib lamp up — click it for the tactical line (not a forced popup).")
 	return ""
 
 
@@ -1674,6 +1715,21 @@ func _do_stuck_settings() -> String:
 		main.stuck_helper_review_settings()
 	else:
 		return "stuck helper review settings is missing"
+	await _frames(6)
+	var menu = main.settings_ui
+	if menu == null or not bool(menu.visible):
+		return "settings menu did not open"
+	## Must leave the pause root (_page == settings) and show the Video page.
+	if str(menu.get("_page")) != "settings":
+		return "still on the pause page — Help Level is not visible"
+	var panel = menu.settings_panel_node() if menu.has_method("settings_panel_node") else null
+	if panel == null or not bool(panel.visible):
+		return "settings panel is hidden"
+	if panel.has_method("page") and str(panel.page()) != "video":
+		return "Video Settings page did not open (page=%s)" % str(panel.page())
+	var help_btn = panel.get("_btn_help_level")
+	if help_btn == null or not bool(help_btn.visible):
+		return "Help Level switch is not visible on Video Settings"
 	stop_notes.append("Settings → Video → Help: Full / Minimal / Off.")
 	return ""
 
@@ -2363,6 +2419,9 @@ func _close_title_layers() -> void:
 		main._close_playtest_teaser()
 	if main.playtest_hub != null:
 		main.playtest_hub.close_hub()
+	if main.defeat_spotlight != null and main.defeat_spotlight.visible \
+			and main.defeat_spotlight.has_method("dismiss"):
+		main.defeat_spotlight.dismiss()
 	_put("_playtest_boot", false)
 
 

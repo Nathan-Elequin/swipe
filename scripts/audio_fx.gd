@@ -29,8 +29,8 @@ var sfx_lin: float = 1.0
 var ui_lin: float = 0.9
 var music_state: StringName = &"boot"
 var cutscene_autoplay: bool = true
-## Ask "This will kill you. Do it anyway?" before a click that ends the run (scripts/death_ask.gd).
-var death_ask: bool = true
+## Slice 3: lethal confirm removed. Field kept so old Settings saves still load.
+var death_ask: bool = false
 ## Slice 5 stuck helper: "" = auto (Full in tutorial, Minimal after), or full/minimal/off.
 ## See scripts/stuck_helper.gd.
 var help_level: String = ""

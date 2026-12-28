@@ -56,7 +56,6 @@ var _btn_sparkles: Button
 var _btn_invert: Button
 var _btn_reduce: Button
 var _btn_speed: Button
-var _btn_death_ask: Button
 var _btn_help_level: Button
 var _btn_hover_text: Button
 var _btn_key_labels: Button
@@ -198,14 +197,7 @@ func _build() -> void:
 	_rows.add_child(_btn_speed)
 	_hook_hover(_btn_speed)
 
-	## Safety: ask before a click that ends the run (scripts/death_ask.gd). On by default.
-	_btn_death_ask = KIT.choice_tag("pause.resume", Vector2(128, 16))
-	_btn_death_ask.custom_minimum_size = Vector2(ROW_W, ROW_H)
-	_btn_death_ask.size = Vector2(ROW_W, ROW_H)
-	_btn_death_ask.text = _death_ask_text()
-	_btn_death_ask.pressed.connect(_on_death_ask)
-	_rows.add_child(_btn_death_ask)
-	_hook_hover(_btn_death_ask)
+	## Slice 3: lethal-confirm toggle removed. Clicks that would kill glow and run; Undo covers mistakes.
 
 	## Slice 5: stuck helper density — Full / Minimal / Off (scripts/stuck_helper.gd).
 	_btn_help_level = KIT.choice_tag("pause.resume", Vector2(128, 16))
@@ -377,11 +369,11 @@ func _build_video_page() -> void:
 	_heading(_video_page, Vector2(8, below), "settings.group.preferences", "Preferences")
 	below += HEAD_H
 	_btn_video_reset = _row_button(COPY.text("settings.video.reset", "Reset to Defaults"), _on_video_reset)
-	var prefs := [[_btn_reduce, "reduce_motion"], [_btn_speed, "speed"], [_btn_invert, "invert"], [_btn_death_ask, "death_ask"], [_btn_manual_spin, "manual_spin"], [_btn_help_level, "help_level"]]
+	var prefs := [[_btn_reduce, "reduce_motion"], [_btn_speed, "speed"], [_btn_invert, "invert"], [_btn_manual_spin, "manual_spin"], [_btn_help_level, "help_level"]]
 	for i in prefs.size():
 		_seat_switch(prefs[i], Rect2(right * float(i % 2), below + floorf(float(i) * 0.5) * GRID_STEP, GRID_COL, GRID_H))
-	## Six prefs → three rows; Reset sits on the next row, left column.
-	_seat(_btn_video_reset, _video_page, Rect2(0, below + 3.0 * GRID_STEP, GRID_COL, GRID_H))
+	## Five prefs → three rows; Reset sits on the next row, left column.
+	_seat(_btn_video_reset, _video_page, Rect2(0.0, below + 3.0 * GRID_STEP, GRID_COL, GRID_H))
 	_dress_reset(_btn_video_reset)
 	_btn_video_reset.mouse_filter = Control.MOUSE_FILTER_STOP
 	_btn_video_reset.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -431,8 +423,6 @@ func _preview_value(which: String) -> Variant:
 			return game_speed()
 		"invert":
 			return invert_scroll
-		"death_ask":
-			return death_ask()
 		"manual_spin":
 			return manual_spin()
 		"help_level":
@@ -463,7 +453,7 @@ func _on_video_reset() -> void:
 	if reduce_motion:
 		_on_reduce()
 	if _audio != null:
-		for pair in [["set_game_speed", 1.0], ["set_death_ask", true], ["set_help_level", ""], ["set_hover_text_large", false], ["set_key_labels", true],
+		for pair in [["set_game_speed", 1.0], ["set_help_level", ""], ["set_hover_text_large", false], ["set_key_labels", true],
 				["set_item_words", "auto"], ["set_manual_spin", false], ["set_text_size", 0], ["set_talk_speed", COMFORT.TALK_NORMAL],
 				["set_screen_shake", true]]:
 			if _audio.has_method(pair[0]):
@@ -693,8 +683,6 @@ func _apply_page() -> void:
 		_btn_reduce.visible = on_video
 	if _btn_speed:
 		_btn_speed.visible = on_video
-	if _btn_death_ask:
-		_btn_death_ask.visible = on_video
 	if _btn_help_level:
 		_btn_help_level.visible = on_video
 	if _btn_hover_text:
@@ -881,8 +869,6 @@ func apply_toggle_labels() -> void:
 		)
 	if _btn_speed:
 		_btn_speed.text = _speed_text()
-	if _btn_death_ask:
-		_btn_death_ask.text = _death_ask_text()
 	if _btn_help_level:
 		_btn_help_level.text = _help_level_text()
 	if _btn_hover_text:
@@ -1001,18 +987,9 @@ func _on_speed() -> void:
 	apply_toggle_labels()
 
 
+## Slice 3: lethal confirm removed. Prefer glow + Undo over a Settings toggle.
 func death_ask() -> bool:
-	return _audio == null or not ("death_ask" in _audio) or bool(_audio.death_ask)
-
-
-func _death_ask_text() -> String:
-	return COPY.text("settings.death_ask.on" if death_ask() else "settings.death_ask.off")
-
-
-func _on_death_ask() -> void:
-	if _audio != null and _audio.has_method("set_death_ask"):
-		_audio.set_death_ask(not death_ask())
-	apply_toggle_labels()
+	return false
 
 
 func help_level() -> String:

@@ -196,7 +196,8 @@ const PLAYTEST_BOARD := preload("res://scripts/playtest_board.gd")
 const NICKNAME_CARD := preload("res://scripts/ui/nickname_card.gd")
 const SESSION_LOG := preload("res://scripts/session_log.gd")
 const DEATH_ASK := preload("res://scripts/death_ask.gd")
-const DEATH_ASK_CARD := preload("res://scripts/ui/death_ask_card.gd")
+const PLAYER_DANGER := preload("res://scripts/player_danger.gd")
+## death_ask_card.gd kept on disk for old saves/tests; Slice 3 no longer opens the modal.
 const UNDO_WHY := preload("res://scripts/undo_why.gd")
 const PLAYTEST_INTRO := preload("res://scripts/playtest_intro.gd")
 const TITLE_TEASER := preload("res://scripts/title_teaser.gd")
@@ -596,11 +597,18 @@ var _oligarch_forcing: bool = false
 ## walker is still on the hotbar (`_walker_busy`, courier visible). Defer Riot until
 ## `_apply_oligarch_on_spin` restores the seat and clears `_oligarch_forcing`.
 var _pending_goblin_riot_after_oligarch: bool = false
-## "This will kill you. Do it anyway?" (scripts/death_ask.gd): the card, and the click the
-## player already said yes to (an item uid, or Take), so the repeated click goes through.
-var _death_ask_card = null
+## Slice 3: lethal confirm modal removed. Flags kept cleared so old undo snaps stay safe.
 var _death_ask_ok_uid: int = -1
 var _death_ask_ok_take: bool = false
+## Settle-tail click buffer (~150 ms) for Take / Move while short card FX drain.
+var _queued_take: bool = false
+var _queued_take_ms: int = 0
+var _queued_take_face: int = -1
+var _queued_take_hp: int = 0
+var _queued_move_dir: int = 0
+var _queued_move_ms: int = 0
+var _queued_move_face: int = -1
+const SETTLE_CLICK_BUFFER_MS := 150
 var _sandbag_streak: int = 0
 var _wick_collapsing: bool = false
 var _share_seq: int = 0
@@ -5334,22 +5342,96 @@ func _on_defeat_quick_start() -> void:
 		return
 	if defeat_spotlight != null and defeat_spotlight.has_method("dismiss"):
 		defeat_spotlight.dismiss()
-	# New Verdant Hollow run, skip biome splash, land on dealing the hotbar.
+	## Slice 3 Delve Again: fresh run in the same starting biome as this outing.
 	if _campaign == null:
 		return
 	var retry_endless: bool = _endless_try_again
 	_endless_try_again = false
+	var start_i: int = 0
+	if typeof(_campaign.state.get("run", {})) == TYPE_DICTIONARY:
+		var run: Dictionary = _campaign.state["run"]
+		start_i = int(run.get("start_biome_index", run.get("biome_index", 0)))
+	if retry_endless:
+		start_i = 0
+	start_i = maxi(0, start_i)
 	if _campaign_on:
 		_campaign_abort()
+	## Cabin limp-home still runs the watch ceremony. Delve Again skips cabin, so open
+	## earned notches here without the flip cards — no skip, no double-award.
+	_will_commit_pending_unlocks()
 	_splash_busy = true
-	var biome_id := "b1"
+	var biome_id := _campaign_biome_id_for_start(start_i, retry_endless)
 	if sfx and sfx.has_method("music_biome_dungeon"):
 		sfx.music_biome_dungeon(biome_id)
 	_sync_biome_ambient(biome_id)
 	if home_cabin != null:
 		home_cabin.note_outing_started()
-	await _begin_campaign_delve(0, false, retry_endless, null, false)
+	await _begin_campaign_delve(start_i, false, retry_endless, null, false)
 	_splash_busy = false
+
+
+## After abort: catch `shown` up to earned `notches` and open cards/areas without the
+## flip ceremony. Used only by Delve Again (Return to Cabin still uses `_will_turn_over`).
+func _will_commit_pending_unlocks() -> void:
+	if not _will_on() or _campaign == null:
+		return
+	var will: Variant = _campaign.state.get("will", {})
+	if typeof(will) != TYPE_DICTIONARY or (will as Dictionary).is_empty():
+		return
+	var w: Dictionary = will
+	var plan: Array = _will_plan()
+	var changed: bool = false
+	while int(w.get("shown", 0)) < mini(int(w.get("notches", 0)), plan.size()):
+		var notch: Dictionary = plan[int(w["shown"])]
+		w["shown"] = int(w["shown"]) + 1
+		WILL_RULES.open_notch(w, notch)
+		var opens: String = str(notch.get("opens", "")).strip_edges()
+		if opens != "" and typeof(_campaign.state.get("pencil_fresh", null)) == TYPE_ARRAY \
+				and not (_campaign.state["pencil_fresh"] as Array).has(opens):
+			(_campaign.state["pencil_fresh"] as Array).append(opens)
+		changed = true
+	if not changed:
+		return
+	_campaign.state["will"] = w
+	_campaign.write()
+	_will_stars()
+	_will_after_notches_shown()
+
+
+## What You Gained strip on the defeat screen: Will points + unlocks earned this outing.
+## Read-only — does not bump notches (reveal_due mutates; Delve Again / limp home still close cleanly).
+func _defeat_gains_snapshot() -> Dictionary:
+	var will_pts: int = 0
+	var unlocks: Array = []
+	if typeof(_outing.get("will_from", null)) == TYPE_DICTIONARY:
+		will_pts = WILL_TALLY.total({"will": _outing.get("will_from", {})})
+	if typeof(_outing.get("will_first", null)) == TYPE_ARRAY:
+		for id in _outing["will_first"]:
+			var cid: String = str(id).strip_edges()
+			if cid == "":
+				continue
+			var nm: String = _next_spin_name(cid)
+			if nm != "" and not unlocks.has(nm):
+				unlocks.append(nm)
+	## Peek notches that points already cover but the player has not watched yet.
+	if _will_live() and _campaign != null:
+		var will: Dictionary = _outing["will"]
+		var plan: Array = _will_plan()
+		var n: int = int(will.get("notches", 0))
+		var pts: int = int(will.get("points", 0))
+		while n < plan.size() and pts >= int(plan[n].get("at", 999999)):
+			var notch: Dictionary = plan[n]
+			n += 1
+			var opens: String = str(notch.get("opens", "")).strip_edges()
+			if opens != "":
+				var area: String = CAMPAIGN_SHELL.biome_name(_campaign.rules, opens)
+				if area != "" and not unlocks.has(area):
+					unlocks.append(area)
+			for id2 in (notch.get("items", []) as Array) + (notch.get("monsters", []) as Array):
+				var card_nm: String = _next_spin_name(str(id2))
+				if card_nm != "" and not unlocks.has(card_nm):
+					unlocks.append(card_nm)
+	return {"will_points": will_pts, "unlocks": unlocks}
 
 
 func _give_up() -> void:
@@ -12326,6 +12408,8 @@ func _process(delta: float) -> void:
 	_sync_magneton_telegraph()
 	if _queued_click_uid >= 0:
 		_poll_queued_click()
+	if _queued_take or _queued_move_dir != 0:
+		_poll_settle_click()
 	if hub_cue != null and hub_cue.visible:
 		_place_hub_cue()
 	if _unlock_screen:
@@ -12784,14 +12868,16 @@ func _stuck_tick(delta: float) -> void:
 func _stuck_build_lamp() -> void:
 	if _stuck_lamp != null:
 		return
+	## Lamp stays bottom-right. Hint is a sibling under Main so it can sit clear of
+	## "Copy my hand" and the hotbar (not glued beside the lamp).
 	_stuck_lamp = Control.new()
 	_stuck_lamp.name = "StuckHelperLamp"
 	_stuck_lamp.visible = false
 	_stuck_lamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stuck_lamp.z_index = 130
 	_stuck_lamp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_stuck_lamp.offset_left = -120.0
-	_stuck_lamp.offset_top = -120.0
+	_stuck_lamp.offset_left = -88.0
+	_stuck_lamp.offset_top = -88.0
 	_stuck_lamp.offset_right = -16.0
 	_stuck_lamp.offset_bottom = -16.0
 	add_child(_stuck_lamp)
@@ -12799,7 +12885,7 @@ func _stuck_build_lamp() -> void:
 	_stuck_lamp_btn.name = "NibLamp"
 	_stuck_lamp_btn.custom_minimum_size = Vector2(56, 56)
 	_stuck_lamp_btn.size = Vector2(56, 56)
-	_stuck_lamp_btn.position = Vector2(40, 40)
+	_stuck_lamp_btn.position = Vector2(8, 8)
 	_stuck_lamp_btn.ignore_texture_size = true
 	_stuck_lamp_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_stuck_lamp_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -12821,15 +12907,18 @@ func _stuck_build_lamp() -> void:
 	_stuck_hint_label.name = "StuckHint"
 	_stuck_hint_label.visible = false
 	_stuck_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stuck_hint_label.custom_minimum_size = Vector2(280, 0)
-	_stuck_hint_label.size = Vector2(280, 80)
-	_stuck_hint_label.position = Vector2(-220, -8)
+	_stuck_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_stuck_hint_label.custom_minimum_size = Vector2(360, 0)
+	_stuck_hint_label.size = Vector2(360, 96)
 	_stuck_hint_label.add_theme_font_size_override("font_size", 18)
 	_stuck_hint_label.add_theme_color_override("font_color", Color("f3dc9a"))
 	_stuck_hint_label.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_stuck_hint_label.add_theme_constant_override("outline_size", 3)
 	_stuck_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stuck_lamp.add_child(_stuck_hint_label)
+	_stuck_hint_label.z_index = 131
+	_stuck_hint_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	add_child(_stuck_hint_label)
+	_stuck_place_hint()
 
 
 func _stuck_show_pulse(force: bool = false) -> void:
@@ -12839,9 +12928,18 @@ func _stuck_show_pulse(force: bool = false) -> void:
 	var action: String = STUCK_HELPER.primary_action(snap)
 	if force and action == "":
 		action = "spin"
+	## Review / force: Spin must be on screen. A staged fight often leaves Take up and
+	## Spin hidden — bring Spin back so the pulse is visible (Cherry live fail).
+	if force and action == "spin":
+		_stuck_ensure_spin_visible()
 	var node: Control = _stuck_action_node(action)
 	if node == null or not is_instance_valid(node):
-		return
+		## Last resort for review: pulse Spin even if primary_action picked a hidden card.
+		if force:
+			_stuck_ensure_spin_visible()
+			node = btn_spin
+		if node == null or not is_instance_valid(node) or not node.visible:
+			return
 	_stuck_pulse_shown = true
 	_stuck_pulse_target = node
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
@@ -12854,6 +12952,55 @@ func _stuck_show_pulse(force: bool = false) -> void:
 	_stuck_pulse_tw = JuiceUi.confirm_pulse(self, node, 1.08, 0.45)
 	if _stuck_pulse_tw != null:
 		_stuck_pulse_tw.set_loops(3)
+
+
+## Make the hub Spin button the visible pulse target (ready-to-Spin chrome).
+func _stuck_ensure_spin_visible() -> void:
+	phase = "ready"
+	_await_first_spin = true
+	if btn_spin == null:
+		return
+	## Hide Take chrome so Spin is the clear primary.
+	btn_done.visible = false
+	if has_method("_hide_take_burst"):
+		_hide_take_burst()
+	if has_method("_hide_take_arc"):
+		_hide_take_arc()
+	btn_spin.visible = true
+	btn_spin.disabled = false
+	btn_spin.modulate = Color.WHITE
+	btn_spin.scale = Vector2.ONE
+	_dress_hub_spin()
+	_place_hub_spin()
+
+
+## Seat the hint above the hotbar / Copy-my-hand band, clear of the Nib lamp.
+func _stuck_place_hint() -> void:
+	if _stuck_hint_label == null:
+		return
+	var vp: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1680, 1040)
+	var hint_w: float = clampf(vp.x * 0.28, 280.0, 420.0)
+	_stuck_hint_label.custom_minimum_size = Vector2(hint_w, 0)
+	_stuck_hint_label.size = Vector2(hint_w, 110)
+	## Lift well above bottom-right chrome (Copy my hand + Feedback + lamp).
+	var lift: float = 168.0
+	if hotbar_box != null and is_instance_valid(hotbar_box) and hotbar_box.visible:
+		var hb: Rect2 = hotbar_box.get_global_rect()
+		## Keep the hint above the hotbar top with a small gap.
+		lift = maxf(lift, vp.y - hb.position.y + 24.0)
+	## Prefer sitting left of the lamp column so the line does not cover Copy my hand.
+	_stuck_hint_label.offset_left = -hint_w - 24.0
+	_stuck_hint_label.offset_right = -24.0
+	_stuck_hint_label.offset_top = -lift - 110.0
+	_stuck_hint_label.offset_bottom = -lift
+	## Also dodge the Copy-my-hand tag if it is up.
+	var copy_btn: Control = get_node_or_null("CopyHandTag") as Control
+	if copy_btn != null and copy_btn.visible:
+		var cr: Rect2 = copy_btn.get_global_rect()
+		var hr: Rect2 = _stuck_hint_label.get_global_rect()
+		if hr.intersects(cr):
+			_stuck_hint_label.offset_top = -lift - 160.0
+			_stuck_hint_label.offset_bottom = -lift - 50.0
 
 
 func _stuck_clear_pulse(reset_modulate: bool = true) -> void:
@@ -12913,6 +13060,7 @@ func _stuck_on_lamp_pressed() -> void:
 		return
 	if _stuck_hint_label != null:
 		_stuck_hint_label.text = str(h.get("text", ""))
+		_stuck_place_hint()
 		_stuck_hint_label.visible = true
 	## Quiet — no modal, no pause. Soft click only.
 	if sfx != null and sfx.has_method("play_event"):
@@ -12960,15 +13108,16 @@ func _stuck_action_node(action: String) -> Control:
 func stuck_helper_review_pulse() -> void:
 	_stuck_force_review = "pulse"
 	_stuck_idle_s = STUCK_HELPER.IDLE_PULSE_S
+	## Force a ready-to-Spin board so primary_action → spin and Spin is visible.
+	_stuck_ensure_spin_visible()
 	_stuck_show_pulse(true)
 
 
 func stuck_helper_review_hint() -> void:
 	_stuck_force_review = "lamp"
 	_stuck_idle_s = STUCK_HELPER.IDLE_HINT_S
+	## Lamp only — match real play. Reviewer clicks for the line.
 	_stuck_show_lamp(true)
-	## Auto-open the line so the stop is readable without an extra click.
-	_stuck_on_lamp_pressed()
 
 
 func stuck_helper_review_settings() -> void:
@@ -12977,6 +13126,7 @@ func stuck_helper_review_settings() -> void:
 		return
 	if settings_ui.has_method("open_menu"):
 		settings_ui.open_menu(true)
+	## open_video_page must leave the pause root and show Video Preferences.
 	if settings_ui.has_method("open_video_page"):
 		settings_ui.open_video_page()
 
@@ -12984,6 +13134,26 @@ func stuck_helper_review_settings() -> void:
 func stuck_helper_review_clear() -> void:
 	_stuck_force_review = ""
 	_stuck_note_activity("input")
+
+
+## True when the silent pulse is currently attached to a visible control (review/tests).
+func stuck_helper_pulse_active() -> bool:
+	return _stuck_pulse_shown and _stuck_pulse_target != null and is_instance_valid(_stuck_pulse_target) and _stuck_pulse_target.visible
+
+
+## True when the opt-in lamp is up and the hint line is still hidden (review/tests).
+func stuck_helper_lamp_waiting() -> bool:
+	return _stuck_lamp_shown and _stuck_lamp != null and _stuck_lamp.visible and (_stuck_hint_label == null or not _stuck_hint_label.visible)
+
+
+## True when the hint line is showing and clear of the Copy-my-hand tag (review/tests).
+func stuck_helper_hint_clear_of_copy_hand() -> bool:
+	if _stuck_hint_label == null or not _stuck_hint_label.visible:
+		return false
+	var copy_btn: Control = get_node_or_null("CopyHandTag") as Control
+	if copy_btn == null or not copy_btn.visible:
+		return true
+	return not _stuck_hint_label.get_global_rect().intersects(copy_btn.get_global_rect())
 
 
 func _manual_spin_on() -> bool:
@@ -15055,6 +15225,107 @@ func _poll_queued_click() -> void:
 	if _asking_the_player() or not _hotbar_click_ok():
 		return
 	_use_item(uid)
+
+
+## Short card-settle tail only: slash / overlay finishing. Never Spin, never deep item resolve.
+func _settle_tail_busy() -> bool:
+	if phase != "fighting" or in_tutorial or _undo_busy or _spin_inflight:
+		return false
+	if _item_hold or _item_resolve_depth > 0 or _oligarch_forcing:
+		return false
+	if _asking_the_player():
+		return false
+	if ability_slash != null and ability_slash.is_busy():
+		return true
+	if overlay_anim_busy():
+		return true
+	if _walker_busy or _move_busy or _courier_walk_busy:
+		return true
+	return false
+
+
+func _clear_settle_click() -> void:
+	_queued_take = false
+	_queued_take_ms = 0
+	_queued_take_face = -1
+	_queued_take_hp = 0
+	_queued_move_dir = 0
+	_queued_move_ms = 0
+	_queued_move_face = -1
+
+
+## Drop buffered Take/Move when Spin starts, facing changes, or HP/lethal state flips.
+func _drop_settle_if_lethal_changed() -> void:
+	if not _queued_take and _queued_move_dir == 0:
+		return
+	if _spin_inflight or phase != "fighting":
+		_clear_settle_click()
+		return
+	if _queued_take:
+		if _facing_uid() != _queued_take_face or hp != _queued_take_hp:
+			_clear_settle_click()
+			return
+	if _queued_move_dir != 0 and _facing_uid() != _queued_move_face:
+		_clear_settle_click()
+
+
+## Buffer Take for ~150 ms during a short settle tail. Never across Spin or a lethal HP flip.
+func _try_queue_settle_take() -> bool:
+	if not _settle_tail_busy():
+		return false
+	## Lethal Take still executes immediately once settle clears — but never buffer a
+	## click that would land after HP already changed under us.
+	_queued_move_dir = 0
+	_queued_take = true
+	_queued_take_ms = Time.get_ticks_msec()
+	_queued_take_face = _facing_uid()
+	_queued_take_hp = hp
+	return true
+
+
+func _try_queue_settle_move(dir: int) -> bool:
+	if dir == 0 or not _settle_tail_busy():
+		return false
+	if not _can_move(dir):
+		return false
+	_queued_take = false
+	_queued_move_dir = dir
+	_queued_move_ms = Time.get_ticks_msec()
+	_queued_move_face = _facing_uid()
+	return true
+
+
+func _poll_settle_click() -> void:
+	if phase != "fighting" or _undo_busy or in_tutorial or _spin_inflight:
+		_clear_settle_click()
+		return
+	var now: int = Time.get_ticks_msec()
+	if _queued_take:
+		if _facing_uid() != _queued_take_face or hp != _queued_take_hp \
+				or now - _queued_take_ms > SETTLE_CLICK_BUFFER_MS:
+			_clear_settle_click()
+			return
+		if _settle_tail_busy():
+			return
+		_queued_take = false
+		_queued_take_ms = 0
+		_queued_take_face = -1
+		_queued_take_hp = 0
+		## Fire once — never re-queue from this same call.
+		_on_done()
+		return
+	if _queued_move_dir != 0:
+		var dir: int = _queued_move_dir
+		if _facing_uid() != _queued_move_face or now - _queued_move_ms > SETTLE_CLICK_BUFFER_MS:
+			_clear_settle_click()
+			return
+		if _settle_tail_busy():
+			return
+		_queued_move_dir = 0
+		_queued_move_ms = 0
+		_queued_move_face = -1
+		if _can_move(dir):
+			_try_move(dir)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -17462,6 +17733,8 @@ func _on_spin() -> void:
 	## Whole On Spin stack (Hydra, Leech, Oligarch). Nested item unlock must
 	## not hand control back, and deaths wait to fill until this Spin ends.
 	_spin_inflight = true
+	## Slice 3: never carry a buffered Take/Move across a Spin result.
+	_clear_settle_click()
 	_on_spin_stack_open = true
 	_on_spin_held_slay = false
 	_on_spin_flee_pending = false
@@ -18021,6 +18294,9 @@ func _on_done() -> void:
 			return
 		if sfx:
 			sfx.play("error", -12.0, 1.2)
+		return
+	## Slice 3: short settle-tail buffer for Take (never across Spin / lethal flip).
+	if _try_queue_settle_take():
 		return
 	if _wheel_busy() or _walker_busy:
 		_spin_inflight = false
@@ -18816,6 +19092,8 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 	if defeat_spotlight != null and defeat_spotlight.has_method("configure_report"):
 		defeat_spotlight.configure_report(DEFEAT_REPORT.lines(_defeat_report_ctx()))
 		defeat_spotlight.configure_recap(_recap.lines(), _recap.ends_on_killer())
+	if defeat_spotlight != null and defeat_spotlight.has_method("configure_gains"):
+		defeat_spotlight.configure_gains(_defeat_gains_snapshot())
 	if defeat_spotlight != null and defeat_spotlight.has_method("configure_death_drama"):
 		## Compact stamp: prefer the last-hit stamp label from the recap (punchy name).
 		var killer: String = ""
@@ -38862,73 +39140,60 @@ func _scary_mask_lethal() -> bool:
 	return _incoming_hit() >= hp
 
 
-## Ask before an item whose HP cost takes your last HP. True = the question is open and
-## this click stops here; "Do it anyway" repeats the click.
-func _death_ask_item(it: Dictionary) -> bool:
-	var uid: int = int(it.get("uid", -1))
-	if uid >= 0 and _death_ask_ok_uid == uid:
-		_death_ask_ok_uid = -1
-		return false
+## Slice 3: no confirm modal. Lethal items glow via `_item_self_hp_lethal`; click runs now.
+func _death_ask_item(_it: Dictionary) -> bool:
 	_death_ask_ok_uid = -1
-	if not _death_ask_on():
+	return false
+
+
+## Slice 3: no confirm modal. Lethal Take glows on the arc; click runs now.
+func _death_ask_take() -> bool:
+	_death_ask_ok_take = false
+	return false
+
+
+func _death_ask_on() -> bool:
+	return false
+
+
+## HP cost that would end the run if this item is used right now.
+func _item_self_hp_lethal(it: Dictionary) -> bool:
+	if hp <= 0 or phase != "fighting" or in_tutorial or CHEAT_CODES.invincible:
 		return false
 	var ops: Dictionary = _ops_of(it)
 	var kind: String = str(ops.get("kind", ""))
 	var cost: int = DEATH_ASK.item_hp_cost(kind, _echo_played_id(it), ops, kind == "scary_mask" and _scary_mask_lethal())
-	if not DEATH_ASK.kills(cost, hp):
-		return false
-	var body: String = PLAYER_COPY.fill("death_ask.item", {"item": str(it.get("name", "?")), "n": cost, "hp": hp})
-	_death_ask_open(body, func() -> void:
-		_death_ask_ok_uid = uid
-		_use_item(uid))
-	return true
+	return DEATH_ASK.kills(cost, hp)
 
 
-## Ask before a Take that ends the run. True = the question is open; "Do it anyway" repeats Take.
-func _death_ask_take() -> bool:
-	if _death_ask_ok_take:
-		_death_ask_ok_take = false
-		return false
-	if not _death_ask_on() or skip_swing_this_fight:
-		return false
-	if facing_index < 0 or facing_index >= wheel.size():
-		return false
-	var m: Dictionary = wheel[facing_index]
-	## A hidden enemy stays hidden: the question would give its Attack away.
-	if int(m.get("hp", 0)) <= 0 or _monster_shrouded(m):
-		return false
-	var incoming: int = _incoming_hit()
-	if not DEATH_ASK.take_kills(incoming, hp):
-		return false
-	var body: String = PLAYER_COPY.fill("death_ask.take", {"n": incoming, "hp": hp})
-	_death_ask_open(body, func() -> void:
-		_death_ask_ok_take = true
-		_on_done())
-	return true
-
-
-func _death_ask_on() -> bool:
-	if in_tutorial or _oligarch_forcing or CHEAT_CODES.invincible or phase != "fighting":
-		return false
-	## A run with no screen (play-test bot, fuzzer, self-tests) has nobody to answer.
-	if DisplayServer.get_name() == "headless" or _qa_instant() or _qa_busy():
-		return false
-	return sfx == null or not ("death_ask" in sfx) or bool(sfx.death_ask)
-
-
-func _death_ask_open(body: String, on_go: Callable) -> void:
-	if _death_ask_card == null:
-		_death_ask_card = DEATH_ASK_CARD.new()
-		add_child(_death_ask_card)
-		_death_ask_card.setup()
-	if _death_ask_card.is_open():
-		return
-	_death_ask_card.ask(body)
-	if sfx:
-		sfx.play("question", -10.0)
-	var go: bool = await _death_ask_card.answered
-	if go and phase == "fighting":
-		on_go.call()
+## Slice 3: stamp player_danger on every living Monster seat (Attack or On-Spin kill).
+func _sync_player_danger_tells() -> void:
+	var live: bool = (phase == "fighting" or phase == "ready") and hp > 0 and not in_tutorial
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = wheel[i]
+		if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+			m["player_danger"] = false
+			wheel[i] = m
+			continue
+		if not live or _monster_shrouded(m) or _is_silenced(m):
+			m["player_danger"] = false
+			wheel[i] = m
+			continue
+		var attack_lethal: bool = PLAYER_DANGER.attack_kills(_incoming_total_at(i), hp)
+		var spin_lethal: bool = false
+		if str(m.get("card_id", "")) == "mouse":
+			var swing: Dictionary = _preview_swing(m, blk, true)
+			spin_lethal = PLAYER_DANGER.mouse_scurry_kills(hp, int(m.get("hp", 0)), int(swing.get("dmg", 0)), false)
+		m["player_danger"] = PLAYER_DANGER.seat_danger({
+			"shrouded": false,
+			"attack_lethal": attack_lethal,
+			"spin_lethal": spin_lethal,
+		})
+		wheel[i] = m
+	if wheel_view != null:
+		wheel_view.queue_redraw()
 
 
 func _sandbag_lose_atk() -> void:
@@ -49513,6 +49778,9 @@ func _refresh_light() -> void:
 	_refresh_blk(true)
 	_sync_buttons()
 	_sync_hotbar()
+	## Slice 3: keep wheel danger / lethal Take skulls live while slash drain holds full refresh.
+	_sync_player_danger_tells()
+	_drop_settle_if_lethal_changed()
 
 
 func _on_slash_drain_finished() -> void:
@@ -49942,6 +50210,7 @@ func _sync_buttons() -> void:
 			btn_spin.modulate = Color.WHITE
 	_place_hub_spin()
 	_sync_next_spin()
+	_sync_player_danger_tells()
 	if feed_kind == "worm_hunger" or feed_kind == "hired_bribe":
 		btn_done.visible = false
 		_hide_take_burst()
@@ -50839,6 +51108,9 @@ func _sync_move_hint() -> void:
 
 
 func _try_move(dir: int) -> void:
+	## Slice 3: buffer Move during short settle tails (~150 ms).
+	if _try_queue_settle_move(dir):
+		return
 	if not _can_move(dir):
 		if in_tutorial and tut != null and tut.visible:
 			tut.nudge(PLAYER_COPY.text("tutorial.nudge_wait", "Hey — finish this first."))
@@ -51465,13 +51737,17 @@ func _sync_hotbar() -> void:
 		if card.has_method("set_glyphs"):
 			card.set_glyphs([] if pn > 0 else _face_rows(it, view))
 		var toll_lethal: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
+		var self_hp_lethal: bool = (not spent_n) and _item_self_hp_lethal(it)
+		var item_lethal: bool = toll_lethal or self_hp_lethal
 		var hex_good: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) <= 1
 		## Recycler armed (next discard returns): mint/green glow like Hex@1 — not gold READY.
 		var rec_ready: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
 		var bola_sil: bool = str(it.get("card_id", "")) == "bola" and str(_ops_of(it).get("kind", "")) == "bola" and _bola_outcome() == "silence"
 		var bola_noop: bool = str(it.get("card_id", "")) == "bola" and str(_ops_of(it).get("kind", "")) == "bola" and _bola_outcome() == "noop"
 		if card.has_method("set_danger"):
-			card.set_danger(toll_lethal)
+			card.set_danger(item_lethal)
+		if card.has_method("set_lethal_skull"):
+			card.set_lethal_skull(self_hp_lethal)
 		if card.has_method("set_hex_good"):
 			card.set_hex_good(hex_good or rec_ready or bola_sil)
 		if card.has_method("set_num_color"):
@@ -51479,7 +51755,7 @@ func _sync_hotbar() -> void:
 				card.set_num_color(Color("9a9a9a"))
 			elif hex_good or rec_ready or bola_sil:
 				card.set_num_color(Color("5FD3A0") if not bola_sil else Color("B48CFF"))
-			elif toll_lethal:
+			elif item_lethal:
 				card.set_num_color(Color("C41E1E"))
 			elif bola_noop:
 				card.set_num_color(Color("9a9a9a"))
@@ -51917,6 +52193,8 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	_apply_bag_look(card, it)
 	_apply_item_stone_look(card, it)
 	var toll_lethal_spawn: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
+	var self_hp_lethal_spawn: bool = _item_self_hp_lethal(it)
+	var item_lethal_spawn: bool = toll_lethal_spawn or self_hp_lethal_spawn
 	var hex_good_spawn: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) <= 1
 	var rec_ready_spawn: bool = str(it.get("card_id", "")) == "recycler" and int(it.get("recycle_n", 5)) <= 1
 	var bola_sil_spawn: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "silence"
@@ -51951,7 +52229,9 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 	if card.has_method("set_words"):
 		card.set_words(_item_card_words(it))
 	if card.has_method("set_danger"):
-		card.set_danger(toll_lethal_spawn)
+		card.set_danger(item_lethal_spawn)
+	if card.has_method("set_lethal_skull"):
+		card.set_lethal_skull(self_hp_lethal_spawn)
 	if card.has_method("set_hex_good"):
 		card.set_hex_good(hex_good_spawn or rec_ready_spawn or bola_sil_spawn)
 	if bola_sil_spawn and card.has_method("set_num_color"):
@@ -51960,7 +52240,7 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 		card.set_num_color(Color("9a9a9a"))
 	elif (hex_good_spawn or rec_ready_spawn) and card.has_method("set_num_color"):
 		card.set_num_color(Color("5FD3A0"))
-	elif toll_lethal_spawn and card.has_method("set_num_color"):
+	elif item_lethal_spawn and card.has_method("set_num_color"):
 		card.set_num_color(Color("C41E1E"))
 	card.hovered.connect(func() -> void:
 		var live: Dictionary = _find_item(int(card.uid))
@@ -52296,16 +52576,20 @@ func _reapply_hotbar_aura_roles() -> void:
 		var selector_on: bool = _selector_is_active()
 		var is_legal: bool = _uid_in(legal_uids, uid_n)
 		var can_click_toss: bool = _toss_pick_mode() and is_legal and not cube_offer
+		var toll_lethal_re: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
+		var self_hp_lethal_re: bool = (not spent_n) and _item_self_hp_lethal(it)
+		var item_lethal_re: bool = toll_lethal_re or self_hp_lethal_re
 		if card.has_method("set_danger"):
-			var toll_lethal_re: bool = str(it.get("card_id", "")) == "toll" and int(it.get("toll_n", 0)) == 1
-			card.set_danger(toll_lethal_re)
+			card.set_danger(item_lethal_re)
+		if card.has_method("set_lethal_skull"):
+			card.set_lethal_skull(self_hp_lethal_re)
 		if card.has_method("set_hex_good"):
 			var hex_good_re: bool = str(it.get("card_id", "")) == "hex" and int(it.get("hex_n", 0)) <= 1
 			var bola_sil_re: bool = str(it.get("card_id", "")) == "bola" and _bola_outcome() == "silence"
 			card.set_hex_good(hex_good_re or rec_ready or bola_sil_re)
 		if card.has_method("set_num_color"):
 			var cid_re: String = str(it.get("card_id", ""))
-			if cid_re == "toll" and int(it.get("toll_n", 0)) == 1:
+			if item_lethal_re:
 				card.set_num_color(Color("C41E1E"))
 			elif cid_re == "bola" and _bola_outcome() == "silence":
 				card.set_num_color(Color("B48CFF"))

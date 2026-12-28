@@ -1,9 +1,10 @@
 extends CanvasLayer
 ## Defeat spotlight — Option C Clean Run Scorecard (Visual Picker, locked Dec 24 2026).
 ## Hard blackout → soft plate → Sprout defeat pose → parchment run scorecard with
-## journal quote, red wax seal + B.S., compact top-right "last hit" stamp → Limp home /
-## Quick start. No Undo. No sprawling diagnosis wall.
-## Copy keys: defeat.journal.01–50 + defeat.journal.attrib + defeat.home / defeat.quick.
+## journal quote, red wax seal + B.S., compact top-right "last hit" stamp →
+## Delve Again (primary) + What You Gained + Return to Cabin (Slice 3). No Undo.
+## Copy keys: defeat.journal.01–50 + defeat.journal.attrib + defeat.home / defeat.quick /
+## defeat.gains.title / defeat.gains.will / defeat.gains.unlock / defeat.gains.none.
 ## Fonts: Nunito body/UI; Crimson Pro Bold (GameFonts.card_title) only for key titles.
 
 signal home_pressed
@@ -61,9 +62,15 @@ var _seal: Control
 var _seal_intact: TextureRect
 var _seal_broken: TextureRect
 var _attrib: Label
-var _btn_row: HBoxContainer
+var _btn_row: VBoxContainer
 var _btn_home: Button
 var _btn_quick: Button
+## Slice 3: compact "What You Gained" strip between Delve Again and Return to Cabin.
+var _gains_box: VBoxContainer
+var _gains_title: Label
+var _gains_will: Label
+var _gains_unlock: Label
+var _gains_data: Dictionary = {}
 var _input_lock: Control
 var _built: bool = false
 var _buttons_live: bool = false
@@ -172,6 +179,55 @@ func configure_recap(lines: Array, ends_on_killer: bool = false) -> void:
 	_recap_killer = ends_on_killer
 	_fair_done = false
 	_apply_recap()
+
+
+## Slice 3: Will points + unlock names earned this outing. Call before play_sequence.
+## `opts`: { "will_points": int, "unlocks": PackedStringArray | Array of names }.
+func configure_gains(opts: Dictionary) -> void:
+	_gains_data = opts.duplicate(true)
+	_apply_gains()
+
+
+func gains_snapshot() -> Dictionary:
+	return _gains_data.duplicate(true)
+
+
+func _apply_gains() -> void:
+	if _gains_box == null:
+		return
+	var pts: int = int(_gains_data.get("will_points", 0))
+	var unlocks: Array = []
+	var raw: Variant = _gains_data.get("unlocks", [])
+	if typeof(raw) == TYPE_ARRAY:
+		for u in raw:
+			var nm: String = str(u).strip_edges()
+			if nm != "" and not unlocks.has(nm):
+				unlocks.append(nm)
+	var has_any: bool = pts > 0 or not unlocks.is_empty()
+	_gains_box.visible = true
+	if _gains_title:
+		_gains_title.text = PLAYER_COPY.text("defeat.gains.title", "What You Gained")
+	if _gains_will:
+		if pts > 0:
+			_gains_will.text = PLAYER_COPY.fill("defeat.gains.will", {"n": pts}, "+%s Will" % pts)
+			_gains_will.visible = true
+		else:
+			_gains_will.text = ""
+			_gains_will.visible = false
+	if _gains_unlock:
+		if not unlocks.is_empty():
+			_gains_unlock.text = PLAYER_COPY.fill(
+				"defeat.gains.unlock",
+				{"list": ", ".join(unlocks)},
+				"Unlocked: %s" % ", ".join(unlocks)
+			)
+			_gains_unlock.visible = true
+		elif not has_any:
+			_gains_unlock.text = PLAYER_COPY.text("defeat.gains.none", "Nothing new this run")
+			_gains_unlock.visible = true
+		else:
+			_gains_unlock.text = ""
+			_gains_unlock.visible = false
 
 
 func recap_texts() -> Array[String]:
@@ -372,6 +428,10 @@ func dismiss() -> void:
 	if _report:
 		_report.modulate.a = 0.0
 	_reset_seal(false)
+	_gains_data.clear()
+	if _gains_box:
+		_gains_box.modulate.a = 0.0
+		_apply_gains()
 	if _btn_row:
 		_btn_row.modulate.a = 0.0
 		_btn_row.visible = false
@@ -420,10 +480,13 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	if _stamp != null and _stamp.visible:
 		_stamp.modulate.a = 1.0
 		_stamp.scale = Vector2.ONE
+	_apply_gains()
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
 	_btn_home.modulate.a = 1.0
 	_btn_quick.modulate.a = 1.0
+	if _gains_box:
+		_gains_box.modulate.a = 1.0
 	_btn_home.disabled = false
 	_btn_quick.disabled = false
 	_buttons_live = true
@@ -473,8 +536,11 @@ func play_sequence(wheel: Node, art) -> void:
 		_stamp.scale = Vector2(1.2, 1.2)
 	_set_fair_live(false)
 	_reset_seal(false)
+	_apply_gains()
 	_btn_row.visible = false
 	_btn_row.modulate.a = 0.0
+	if _gains_box:
+		_gains_box.modulate.a = 0.0
 	_btn_home.disabled = true
 	_btn_quick.disabled = true
 	_input_lock.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -538,12 +604,17 @@ func play_sequence(wheel: Node, art) -> void:
 		rep_tw.tween_property(_report, "modulate:a", 1.0, BUTTON_FADE_S)
 	var recap_tw := JuiceUi.process_tween(self)
 	recap_tw.tween_property(_recap_box, "modulate:a", 1.0, BUTTON_FADE_S)
-	# Buttons rise in staggered.
+	# Delve Again → gains strip → Return to Cabin rise in staggered.
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
-	_btn_home.modulate.a = 0.0
 	_btn_quick.modulate.a = 0.0
-	var btn_nodes: Array = [_btn_home, _btn_quick]
+	if _gains_box:
+		_gains_box.modulate.a = 0.0
+	_btn_home.modulate.a = 0.0
+	var btn_nodes: Array = [_btn_quick]
+	if _gains_box:
+		btn_nodes.append(_gains_box)
+	btn_nodes.append(_btn_home)
 	var rise_tw := JuiceUi.stagger_rise(self, btn_nodes, 16.0, 0.18, 0.08, true)
 	if rise_tw != null:
 		await JuiceUi.await_tween(self, rise_tw)
@@ -927,29 +998,66 @@ func _build() -> void:
 	_lost_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_lost_icons)
 
-	_btn_row = HBoxContainer.new()
+	_btn_row = VBoxContainer.new()
 	_btn_row.name = "Buttons"
 	_btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_btn_row.add_theme_constant_override("separation", 28)
+	_btn_row.add_theme_constant_override("separation", 12)
 	_btn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_btn_row)
 
-	_btn_home = _make_btn(
-		PLAYER_COPY.text("defeat.home", "Limp home"),
-		false,
-		func() -> void:
-			if _buttons_live:
-				home_pressed.emit()
-	)
+	## Slice 3: Delve Again is the primary one-click retry; Return to Cabin sits under gains.
 	_btn_quick = _make_btn(
-		PLAYER_COPY.text("defeat.quick", "Quick start"),
+		PLAYER_COPY.text("defeat.quick", "Delve Again"),
 		true,
 		func() -> void:
 			if _buttons_live:
 				quick_pressed.emit()
 	)
-	_btn_row.add_child(_btn_home)
 	_btn_row.add_child(_btn_quick)
+
+	_gains_box = VBoxContainer.new()
+	_gains_box.name = "GainsStrip"
+	_gains_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_gains_box.add_theme_constant_override("separation", 2)
+	_gains_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gains_box.custom_minimum_size = Vector2(420, 64)
+	_btn_row.add_child(_gains_box)
+	_gains_title = Label.new()
+	_gains_title.name = "GainsTitle"
+	_gains_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gains_title.add_theme_font_override("font", GameFonts.body_bold())
+	_gains_title.add_theme_font_size_override("font_size", 18)
+	_gains_title.add_theme_color_override("font_color", Color("f3e3c3"))
+	_gains_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gains_box.add_child(_gains_title)
+	_gains_will = Label.new()
+	_gains_will.name = "GainsWill"
+	_gains_will.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gains_will.add_theme_font_override("font", GameFonts.body_semi())
+	_gains_will.add_theme_font_size_override("font_size", 16)
+	_gains_will.add_theme_color_override("font_color", Color("e7c27a"))
+	_gains_will.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gains_box.add_child(_gains_will)
+	_gains_unlock = Label.new()
+	_gains_unlock.name = "GainsUnlock"
+	_gains_unlock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gains_unlock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_gains_unlock.custom_minimum_size = Vector2(400, 0)
+	_gains_unlock.add_theme_font_override("font", GameFonts.body_semi())
+	_gains_unlock.add_theme_font_size_override("font_size", 15)
+	_gains_unlock.add_theme_color_override("font_color", Color("d4b89a"))
+	_gains_unlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gains_box.add_child(_gains_unlock)
+	_apply_gains()
+
+	_btn_home = _make_btn(
+		PLAYER_COPY.text("defeat.home", "Return to Cabin"),
+		false,
+		func() -> void:
+			if _buttons_live:
+				home_pressed.emit()
+	)
+	_btn_row.add_child(_btn_home)
 
 	_input_lock = Control.new()
 	_input_lock.name = "InputLock"
@@ -1097,12 +1205,13 @@ func _pick_quote() -> void:
 	_quote.append_text("[center][i]“%s”[/i][/center]" % body.replace("[", "").replace("]", ""))
 	_attrib.text = "— %s" % mono
 	if _btn_home:
-		_btn_home.text = PLAYER_COPY.text("defeat.home", "Limp home")
+		_btn_home.text = PLAYER_COPY.text("defeat.home", "Return to Cabin")
 	if _btn_quick:
 		if _endless:
 			_btn_quick.text = PLAYER_COPY.text("endless.death.try_again", "Try Again")
 		else:
-			_btn_quick.text = PLAYER_COPY.text("defeat.quick", "Quick start")
+			_btn_quick.text = PLAYER_COPY.text("defeat.quick", "Delve Again")
+	_apply_gains()
 
 
 func _apply_endless_chrome() -> void:
@@ -1393,9 +1502,12 @@ func _layout() -> void:
 		_stamp.position = Vector2(stamp_x, stamp_y)
 		_stamp.pivot_offset = STAMP_SIZE * 0.5
 		_stamp.z_index = 30
-	## Buttons under the folio.
-	_btn_row.size = Vector2(520, 64)
-	_btn_row.position = Vector2((sz.x - 520.0) * 0.5, minf(sz.y * 0.88, (_scorecard.position.y + card.y + 28.0) if _scorecard else sz.y * 0.88))
+	## Delve Again + gains + Return to Cabin under the folio (Slice 3 stack).
+	var btn_h: float = 200.0
+	_btn_row.size = Vector2(460, btn_h)
+	_btn_row.custom_minimum_size = Vector2(460, btn_h)
+	var btn_y: float = minf(sz.y * 0.78, (_scorecard.position.y + card.y + 18.0) if _scorecard else sz.y * 0.78)
+	_btn_row.position = Vector2((sz.x - 460.0) * 0.5, btn_y)
 	if _depth:
 		_depth.size = Vector2(900, 90)
 		_depth.pivot_offset = Vector2(450, 45)

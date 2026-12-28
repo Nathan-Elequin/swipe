@@ -165,8 +165,8 @@ func _settings() -> void:
 			for o in seats:
 				_check("%s overlaps nothing" % b.text, not (o as Rect2).intersects(r))
 			seats.append(r)
-	## Eight Words/Screen switches + six Preferences (incl. Help Level) + Reset = 15.
-	_check("fourteen switches and the reset", seats.size() == 15)
+	## Eight Words/Screen + five Preferences (Help Level; lethal-confirm gone) + Reset = 14.
+	_check("thirteen switches and the reset", seats.size() == 14)
 	_check("the Video page fits the screen", p._video_page.size.y < 800.0)
 	p._btn_sparkles.mouse_entered.emit()
 	_check("pointing at a switch shows its picture", p.preview_node().visible)
