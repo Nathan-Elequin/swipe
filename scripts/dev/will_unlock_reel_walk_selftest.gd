@@ -112,7 +112,7 @@ func _initialize() -> void:
 
 func _assert_no_stale_overlay(main: Node, sid: String) -> void:
 	## Map must not cover non-map stops (Abyss Lantern tip is a held-map stop).
-	if sid != "will_map_locked" and sid != "will_map_abyss_lantern":
+	if sid != "will_map_locked" and sid != "will_map_abyss_lantern" and not sid.begins_with("slice8_map_"):
 		if main.campaign_map != null and bool(main.campaign_map.visible):
 			_fail("%s: Grandpa's Map still open from a prior stop" % sid)
 	## Will parchment must not cover non-cover stops.
