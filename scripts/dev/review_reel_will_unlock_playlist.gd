@@ -85,7 +85,7 @@ const STOPS := [
 	{
 		"id": "slice3_defeat_delve",
 		"title": "Slice 3: Defeat — Delve Again + Will gains",
-		"look": "Live defeat entrance (same as a real death): Delve Again on top, What You Gained strip, Return to Cabin below — three separate clickable rows, not stacked on one button. Space advances when you are done looking.",
+		"look": "Live defeat entrance: Delve Again on top, What You Gained on its own parchment plate (readable ink, not cream text over Sprout), Return to Cabin below. No Nib tip covering the quote. Space advances when you are done looking.",
 		"scene": "defeat",
 		"will_points": 12,
 		"unlocks": ["Crystal Cavern", "Hex"],

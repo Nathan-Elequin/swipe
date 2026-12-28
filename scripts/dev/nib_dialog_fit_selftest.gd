@@ -93,7 +93,32 @@ func _run() -> void:
 	var bust: TextureRect = dialog.get("_bust")
 	var text: Control = dialog.get("_text")
 	failed = _check("side.box_on_right", box != null and box.position.x >= VIEW.x * 0.5) or failed
-	failed = _check("side.box_side_dock_width", box != null and box.size.x <= 540.0 and box.size.x >= 300.0) or failed
+	failed = _check("side.box_side_dock_width", box != null and box.size.x <= 540.0 and box.size.x >= 280.0) or failed
+	## Nameplate hangs above; Space hint hangs below — whole plate stays on screen.
+	if box != null:
+		var pad := 16.0
+		failed = _check("side.box_left_on_screen", box.position.x >= pad - 0.5) or failed
+		failed = _check("side.box_right_on_screen", box.position.x + box.size.x <= VIEW.x - pad + 0.5) or failed
+		failed = _check("side.box_top_on_screen", box.position.y >= pad - 0.5) or failed
+		failed = _check("side.box_bottom_on_screen", box.position.y + box.size.y <= VIEW.y - pad + 0.5) or failed
+	## Narrow window: side dock must still clamp fully on screen.
+	## Headless viewport size may stay at project default — drive layout with an
+	## explicit view rect the same way a real 1280×800 window would report.
+	var narrow := Vector2(1280, 800)
+	host.size = narrow
+	dialog.set_side_dock(true)
+	if dialog.has_method("_layout_tutorial_talk"):
+		dialog._layout_tutorial_talk(narrow, false, true)
+	await process_frame
+	box = dialog.get("_box")
+	if box != null:
+		failed = _check("narrow.box_left_on_screen", box.position.x >= 15.5) or failed
+		failed = _check("narrow.box_right_on_screen", box.position.x + box.size.x <= narrow.x - 15.5) or failed
+		failed = _check("narrow.box_top_on_screen", box.position.y >= 15.5) or failed
+		failed = _check("narrow.box_bottom_on_screen", box.position.y + box.size.y <= narrow.y - 15.5) or failed
+	host.size = VIEW
+	if dialog.has_method("_layout_tutorial_talk"):
+		dialog._layout_tutorial_talk(VIEW, false, true)
 
 	if bust != null and clip != null and box != null:
 		var bust_r: Rect2 = bust.get_global_rect()

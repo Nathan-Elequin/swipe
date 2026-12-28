@@ -5313,6 +5313,34 @@ func _go_home_loss() -> void:
 	await _go_home("loss", [], [], false)
 
 
+## Hide mid-fight coaching / hover chrome before the defeat scorecard settles.
+## Does not mark lessons as said — only clears what is currently covering the board.
+func _dismiss_overlays_for_defeat() -> void:
+	_lesson_new_mark_queued = false
+	_clear_run_lesson_pointer()
+	if _run_lesson_dialog != null and is_instance_valid(_run_lesson_dialog):
+		if _run_lesson_dialog.has_method("dismiss"):
+			_run_lesson_dialog.dismiss()
+		elif _run_lesson_dialog.has_method("is_open") and _run_lesson_dialog.is_open():
+			_run_lesson_dialog.visible = false
+	if tut != null and is_instance_valid(tut):
+		if tut.has_method("dismiss_action_prompt"):
+			tut.dismiss_action_prompt()
+		if tut.has_method("hide_tip"):
+			tut.hide_tip()
+		## Pointer gloves / talk plate must not sit over the defeat folio.
+		if "pointer_side" in tut:
+			tut.pointer_side = ""
+		if tut.has_method("clear_pointer"):
+			tut.clear_pointer()
+	if fly_tip != null and is_instance_valid(fly_tip) and fly_tip.has_method("hide_plate"):
+		fly_tip.hide_plate()
+	if face_box != null and is_instance_valid(face_box) and face_box.has_method("hide_plate"):
+		face_box.hide_plate()
+	_clear_hover_telegraph()
+	_clear_hover_preview()
+
+
 func _kick_defeat_spotlight(skip_pose: bool = false) -> void:
 	if defeat_spotlight == null:
 		return
@@ -19382,6 +19410,9 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 	_nitrous_drop_clear()
 	## Fight ended before a Spin — clear armed Boomerang Thrown.
 	_release_boomerang_throws()
+	## Defeat summary owns the screen: drop mid-fight Nib tips / pointers / hover plates
+	## so they cannot cover Delve Again, the quote, or What You Gained.
+	_dismiss_overlays_for_defeat()
 	if not in_tutorial:
 		await _close_fight_item_use()
 	hp = 0

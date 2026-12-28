@@ -2,7 +2,8 @@ extends CanvasLayer
 ## Defeat spotlight — Option C Clean Run Scorecard (Visual Picker, locked Dec 24 2026).
 ## Hard blackout → soft plate → Sprout defeat pose → parchment run scorecard with
 ## journal quote, red wax seal + B.S., compact top-right "last hit" stamp →
-## Delve Again (primary) + What You Gained + Return to Cabin (Slice 3). No Undo.
+## Delve Again (primary) + What You Gained (own parchment plate) + Return to Cabin.
+## Mid-fight Nib tips dismiss before this sequence (main._dismiss_overlays_for_defeat).
 ## Copy keys: defeat.journal.01–50 + defeat.journal.attrib + defeat.home / defeat.quick /
 ## defeat.gains.title / defeat.gains.will / defeat.gains.unlock / defeat.gains.none.
 ## Fonts: Nunito body/UI; Crimson Pro Bold (GameFonts.card_title) only for key titles.
@@ -65,7 +66,9 @@ var _attrib: Label
 var _btn_row: VBoxContainer
 var _btn_home: Button
 var _btn_quick: Button
-## Slice 3: compact "What You Gained" strip between Delve Again and Return to Cabin.
+## Slice 3: "What You Gained" between Delve Again and Return to Cabin.
+## Parchment panel (matches the scorecard) so Will / unlocks stay readable over Sprout.
+var _gains_panel: PanelContainer
 var _gains_box: VBoxContainer
 var _gains_title: Label
 var _gains_will: Label
@@ -193,7 +196,7 @@ func gains_snapshot() -> Dictionary:
 
 
 func _apply_gains() -> void:
-	if _gains_box == null:
+	if _gains_panel == null and _gains_box == null:
 		return
 	var pts: int = int(_gains_data.get("will_points", 0))
 	var unlocks: Array = []
@@ -204,7 +207,10 @@ func _apply_gains() -> void:
 			if nm != "" and not unlocks.has(nm):
 				unlocks.append(nm)
 	var has_any: bool = pts > 0 or not unlocks.is_empty()
-	_gains_box.visible = true
+	if _gains_panel:
+		_gains_panel.visible = true
+	if _gains_box:
+		_gains_box.visible = true
 	if _gains_title:
 		_gains_title.text = PLAYER_COPY.text("defeat.gains.title", "What You Gained")
 	if _gains_will:
@@ -228,6 +234,25 @@ func _apply_gains() -> void:
 		else:
 			_gains_unlock.text = ""
 			_gains_unlock.visible = false
+
+
+## Selftest / review: parchment plate around What You Gained (opaque over Sprout).
+func gains_panel_rect() -> Rect2:
+	var host: Control = _gains_panel if _gains_panel != null else _gains_box
+	if host == null or not host.visible:
+		return Rect2()
+	return host.get_global_rect()
+
+
+func gains_has_readable_plate() -> bool:
+	if _gains_panel == null:
+		return false
+	var sb: StyleBox = _gains_panel.get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		return (sb as StyleBoxFlat).bg_color.a >= 0.92
+	if sb is StyleBoxTexture:
+		return true
+	return false
 
 
 func recap_texts() -> Array[String]:
@@ -429,9 +454,11 @@ func dismiss() -> void:
 		_report.modulate.a = 0.0
 	_reset_seal(false)
 	_gains_data.clear()
-	if _gains_box:
+	if _gains_panel:
+		_gains_panel.modulate.a = 0.0
+	elif _gains_box:
 		_gains_box.modulate.a = 0.0
-		_apply_gains()
+	_apply_gains()
 	if _btn_row:
 		_btn_row.modulate.a = 0.0
 		_btn_row.visible = false
@@ -485,7 +512,9 @@ func debug_show_settled(wheel: Node = null, art = null) -> void:
 	_btn_row.modulate.a = 1.0
 	_btn_home.modulate.a = 1.0
 	_btn_quick.modulate.a = 1.0
-	if _gains_box:
+	if _gains_panel:
+		_gains_panel.modulate.a = 1.0
+	elif _gains_box:
 		_gains_box.modulate.a = 1.0
 	_btn_home.disabled = false
 	_btn_quick.disabled = false
@@ -539,7 +568,9 @@ func play_sequence(wheel: Node, art) -> void:
 	_apply_gains()
 	_btn_row.visible = false
 	_btn_row.modulate.a = 0.0
-	if _gains_box:
+	if _gains_panel:
+		_gains_panel.modulate.a = 0.0
+	elif _gains_box:
 		_gains_box.modulate.a = 0.0
 	_btn_home.disabled = true
 	_btn_quick.disabled = true
@@ -614,12 +645,13 @@ func play_sequence(wheel: Node, art) -> void:
 		return
 	_layout()
 	_btn_quick.modulate.a = 0.0
-	if _gains_box:
-		_gains_box.modulate.a = 0.0
+	var gains_host: CanvasItem = _gains_panel if _gains_panel != null else _gains_box
+	if gains_host:
+		gains_host.modulate.a = 0.0
 	_btn_home.modulate.a = 0.0
 	var btn_nodes: Array = [_btn_quick]
-	if _gains_box:
-		btn_nodes.append(_gains_box)
+	if gains_host:
+		btn_nodes.append(gains_host)
 	btn_nodes.append(_btn_home)
 	var rise_tw := JuiceUi.stagger_rise(self, btn_nodes, 16.0, 0.18, 0.08, true)
 	if rise_tw != null:
@@ -1022,19 +1054,27 @@ func _build() -> void:
 	)
 	_btn_row.add_child(_btn_quick)
 
+	## Opaque parchment plate (scorecard cousin) so Will / unlocks never float as cream
+	## text over Sprout's green pixels.
+	_gains_panel = PanelContainer.new()
+	_gains_panel.name = "GainsStrip"
+	_gains_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gains_panel.custom_minimum_size = Vector2(420, 72)
+	_gains_panel.add_theme_stylebox_override("panel", _gains_plate_style())
+	_gains_panel.modulate.a = 0.0
+	_btn_row.add_child(_gains_panel)
 	_gains_box = VBoxContainer.new()
-	_gains_box.name = "GainsStrip"
+	_gains_box.name = "GainsLines"
 	_gains_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_gains_box.add_theme_constant_override("separation", 2)
 	_gains_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gains_box.custom_minimum_size = Vector2(420, 64)
-	_btn_row.add_child(_gains_box)
+	_gains_panel.add_child(_gains_box)
 	_gains_title = Label.new()
 	_gains_title.name = "GainsTitle"
 	_gains_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gains_title.add_theme_font_override("font", GameFonts.body_bold())
 	_gains_title.add_theme_font_size_override("font_size", 18)
-	_gains_title.add_theme_color_override("font_color", Color("f3e3c3"))
+	_gains_title.add_theme_color_override("font_color", INK)
 	_gains_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gains_box.add_child(_gains_title)
 	_gains_will = Label.new()
@@ -1042,17 +1082,17 @@ func _build() -> void:
 	_gains_will.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gains_will.add_theme_font_override("font", GameFonts.body_semi())
 	_gains_will.add_theme_font_size_override("font_size", 16)
-	_gains_will.add_theme_color_override("font_color", Color("e7c27a"))
+	_gains_will.add_theme_color_override("font_color", CRIMSON)
 	_gains_will.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gains_box.add_child(_gains_will)
 	_gains_unlock = Label.new()
 	_gains_unlock.name = "GainsUnlock"
 	_gains_unlock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gains_unlock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_gains_unlock.custom_minimum_size = Vector2(400, 0)
+	_gains_unlock.custom_minimum_size = Vector2(380, 0)
 	_gains_unlock.add_theme_font_override("font", GameFonts.body_semi())
 	_gains_unlock.add_theme_font_size_override("font_size", 15)
-	_gains_unlock.add_theme_color_override("font_color", Color("d4b89a"))
+	_gains_unlock.add_theme_color_override("font_color", INK_SOFT)
 	_gains_unlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gains_box.add_child(_gains_unlock)
 	_apply_gains()
@@ -1170,6 +1210,24 @@ func _recap_label(text: String, font_size: int, color: Color) -> Label:
 	lab.add_theme_color_override("font_color", color)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return lab
+
+
+## Compact parchment for the gains strip — same inks as the scorecard, tight padding
+## so Delve Again stays close and clickable.
+func _gains_plate_style() -> StyleBoxFlat:
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = Color("e9dcc0")
+	flat.border_color = Color("5a3d22")
+	flat.set_border_width_all(3)
+	flat.set_corner_radius_all(10)
+	flat.content_margin_left = 18
+	flat.content_margin_right = 18
+	flat.content_margin_top = 10
+	flat.content_margin_bottom = 10
+	flat.shadow_color = Color(0, 0, 0, 0.35)
+	flat.shadow_size = 6
+	flat.shadow_offset = Vector2(0, 2)
+	return flat
 
 
 func _apply_shadow_tex() -> void:
@@ -1421,20 +1479,39 @@ func _layout() -> void:
 		sz = DESIGN
 	## Scorecard folio centered slightly above mid-screen.
 	## Leave a clean band under the Option B compass rail (top) so they never overlap.
+	## Short windows shrink the folio so Delve Again + gains stay on screen and usable.
+	var btn_h: float = 220.0
+	var btn_reserve: float = btn_h + 24.0
 	var card := SCORECARD_SIZE
-	var card_y: float = sz.y * 0.10
+	card.x = minf(card.x, maxf(560.0, sz.x - 80.0))
+	var card_y: float = sz.y * 0.08
 	if _run_rail != null:
 		card_y = maxf(card_y, RUN_RAIL.DEFEAT_BOX.position.y + RUN_RAIL.DEFEAT_BOX.size.y + 12.0)
+	var max_card_h: float = maxf(320.0, sz.y - card_y - btn_reserve - 8.0)
+	card.y = minf(card.y, max_card_h)
 	if _scorecard:
 		_scorecard.size = card
 		_scorecard.custom_minimum_size = card
 		_scorecard.position = Vector2((sz.x - card.x) * 0.5, card_y)
 		_scorecard.pivot_offset = card * 0.5
-	## Sprout peeks below the folio (warm pool), still ~2×.
+	## Delve Again + gains + Return under the folio. Gains plate is opaque parchment so
+	## Will / unlocks stay readable even when Sprout peeks behind the stack.
+	_btn_row.size = Vector2(460, btn_h)
+	_btn_row.custom_minimum_size = Vector2(460, btn_h)
+	var btn_y: float = (_scorecard.position.y + card.y + 12.0) if _scorecard else sz.y * 0.74
+	btn_y = clampf(btn_y, 8.0, maxf(8.0, sz.y - btn_h - 8.0))
+	_btn_row.position = Vector2((sz.x - 460.0) * 0.5, btn_y)
+	_btn_row.z_index = 28
+	## Sprout peeks in the warm pool beside / under the stack — not the gains text host.
 	var sprout_sz := SPROUT_DRAW
-	var sprout_pos := Vector2((sz.x - sprout_sz.x) * 0.5, sz.y * 0.62)
+	if sz.y < 900.0:
+		sprout_sz = SPROUT_DRAW * 0.85
+	var sprout_y: float = maxf(sz.y * 0.55, btn_y + 28.0)
+	sprout_y = minf(sprout_y, sz.y - sprout_sz.y * 0.55)
+	var sprout_pos := Vector2((sz.x - sprout_sz.x) * 0.5, sprout_y)
 	_sprout.position = sprout_pos
 	_sprout.size = sprout_sz
+	_sprout.z_index = 5
 	if _killer_sil != null:
 		_killer_sil.position = Vector2(sz.x * 0.5 - 160.0, sz.y * 0.18)
 		_killer_sil.size = Vector2(320, 280)
@@ -1509,12 +1586,7 @@ func _layout() -> void:
 		_stamp.position = Vector2(stamp_x, stamp_y)
 		_stamp.pivot_offset = STAMP_SIZE * 0.5
 		_stamp.z_index = 30
-	## Delve Again + gains + Return to Cabin under the folio (Slice 3 stack).
-	var btn_h: float = 200.0
-	_btn_row.size = Vector2(460, btn_h)
-	_btn_row.custom_minimum_size = Vector2(460, btn_h)
-	var btn_y: float = minf(sz.y * 0.78, (_scorecard.position.y + card.y + 18.0) if _scorecard else sz.y * 0.78)
-	_btn_row.position = Vector2((sz.x - 460.0) * 0.5, btn_y)
+	## Button stack position already set above (before Sprout) so gains stay readable.
 	if _depth:
 		_depth.size = Vector2(900, 90)
 		_depth.pivot_offset = Vector2(450, 45)
