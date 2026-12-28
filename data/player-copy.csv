@@ -261,8 +261,12 @@ Ending,ending.p4,Ending caption 4,"{grandpa|poss} luck, it turns out, runs in th
 Ending,ending.nib,"Ending, Nib's last line","He'd have liked you, {hero}. He'd never have said so. He'd have put it in a footnote."
 Ending,ending.deed,Deed headline,Deed to {hill}
 Ending,ending.continue,Ending button (play continues),Keep delving
-Defeat,defeat.home,Caught screen button (replaces 'Again'): starts the loss homecoming,Limp home
-Defeat,defeat.quick,"Defeat spotlight button: new Verdant Hollow run, skip splash, deal hotbar",Quick start
+Defeat,defeat.home,Defeat screen secondary: leave the outing and go home,Return to Cabin
+Defeat,defeat.gains.title,Defeat screen strip title between Delve Again and Return to Cabin,What You Gained
+Defeat,defeat.gains.will,Defeat gains strip: Will points earned this outing. {n} = points,+{n} Will
+Defeat,defeat.gains.unlock,Defeat gains strip: new cards/biomes. {list} = comma names,Unlocked: {list}
+Defeat,defeat.gains.none,Defeat gains strip when no Will points or unlocks,Nothing new this run
+Defeat,defeat.quick,Defeat spotlight primary: fresh run in the same starting biome,Delve Again
 Defeat,defeat.journal.50,Defeat spotlight journal quote (random from .01–.50),Close the journal. Open the door. The mountain owes you a rematch.
 Defeat,defeat.journal.49,Defeat spotlight journal quote (random from .01–.50),The cabin will wait. It always does. It has excellent manners.
 Defeat,defeat.journal.48,Defeat spotlight journal quote (random from .01–.50),I died famous for luck. You will live famous for trying. Better deal.
