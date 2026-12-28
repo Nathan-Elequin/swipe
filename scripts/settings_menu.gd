@@ -880,6 +880,8 @@ func settings_panel_node():
 
 
 func open_sound_page() -> void:
+	## Leave the pause root so the shared Settings panel is actually visible.
+	_page = "settings"
 	if _settings_panel and _settings_panel.has_method("show_page"):
 		_settings_panel.show_page("sound")
 		apply_copy()
@@ -887,6 +889,11 @@ func open_sound_page() -> void:
 
 
 func open_video_page() -> void:
+	## Leave the pause root so Video Preferences (Help Level, etc.) are on screen.
+	## Callers that only call open_video_page after open_menu used to stay on Pause.
+	_page = "settings"
+	visible = true
+	move_to_front()
 	if _settings_panel and _settings_panel.has_method("show_page"):
 		_settings_panel.show_page("video")
 		apply_copy()

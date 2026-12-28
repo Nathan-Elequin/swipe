@@ -4,9 +4,14 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads Slice 3 danger / Delve Again + Will/Lantern, then Causal Clarity,
-## Slice 7 feel (eye-flow, hover pop, Full-Block, Will glint), then Domino-beat
-## 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion).
+## Ctrl+F9 loads review_reel_will_unlock_playlist.gd: Slice 5 stuck helper first (silent
+## pulse, opt-in hint, Help Level), then Slice 3 danger / Delve Again (wheel skull, lethal
+## Take, defeat UI), then Slice 1 Will/Lantern (cabin ledger + Will cover, Shadow Abyss
+## Lantern map tip, locked rest arch, Rest Will tags, homecoming tally, area unlock reveal,
+## continue-mission) — then appends Slice 2 Causal Clarity stops from
+## review_reel_causal_clarity_playlist.gd (card text, first/repeat On-Spin chains, impact
+## freeze), then Slice 7 feel stops (eye-flow, hover pop, Full-Block, Will glint), then
+## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion).
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -335,7 +340,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Slice 3 danger / Delve Again, Will unlock, Causal Clarity, Slice 7, Domino-beat.
+## Ctrl+F9: Slice 5 stuck helper, Slice 3 / Will unlock, Causal Clarity, Slice 7, Domino-beat.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -381,6 +386,9 @@ func leave() -> void:
 	visible = false
 	playlist_path = PLAYLIST_PATH
 	_sync_lift()
+	## Drop stuck helper chrome so a hint/lamp/pulse cannot linger after Exit.
+	if _main_ok() and main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
 	var tree: SceneTree = get_tree()
 	tree.paused = false
 	if _main_ok() and main.ability_slash != null and main.ability_slash.has_method("abort_all"):
@@ -481,6 +489,10 @@ func _show_stop(i: int, gen: int) -> void:
 	replay_error = ""
 	_cycle_i = 0
 	replay_busy = false
+	## Clear leftover stuck pulse / lamp / hint from the previous stop (Cherry: hint
+	## from stop 2 sat on top of Settings stop 3).
+	if _main_ok() and main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
 	_paint_bar(stop, "")
 	_sync_lift()
 	var err: String = await _stage(stop, gen)
@@ -649,6 +661,12 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_lock_next_arch()
 		"show_return_mission":
 			return await _do_show_return_mission()
+		"stuck_pulse":
+			return await _do_stuck_pulse()
+		"stuck_hint":
+			return await _do_stuck_hint()
+		"stuck_settings":
+			return await _do_stuck_settings()
 		"reveal_click":
 			return await _do_reveal_click(int(step.get("n", 1)), fx)
 		"rest_tour":
@@ -1704,6 +1722,84 @@ func _do_open_will() -> String:
 	return ""
 
 
+## Slice 5: silent pulse on the primary action (Spin on a quiet board).
+func _do_stuck_pulse() -> String:
+	if main == null:
+		return "no game"
+	if main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
+	## Ready-to-Spin so the primary action is Spin (and Spin is visible).
+	if "phase" in main:
+		main.phase = "ready"
+	if "_await_first_spin" in main:
+		main._await_first_spin = true
+	if main.has_method("stuck_helper_review_pulse"):
+		main.stuck_helper_review_pulse()
+	else:
+		return "stuck helper review pulse is missing"
+	await _frames(4)
+	var pulsed: bool = main.has_method("stuck_helper_pulse_active") and bool(main.stuck_helper_pulse_active())
+	if not pulsed:
+		return "silent pulse did not land on a visible target (pulse=false)"
+	var spin = main.get("btn_spin")
+	if spin == null or not bool(spin.visible):
+		return "Spin was not visible for the silent pulse stop"
+	stop_notes.append("Silent pulse on Spin (no text). pulse=true")
+	return ""
+
+
+## Slice 5: opt-in Nib lamp on a lethal board — hint stays hidden until click.
+func _do_stuck_hint() -> String:
+	if main == null:
+		return "no game"
+	if main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
+	if "hp" in main:
+		main.hp = 1
+	if "blk" in main:
+		main.blk = 0
+	if "moves_left" in main:
+		main.moves_left = maxi(2, int(main.moves_left))
+	if "phase" in main:
+		main.phase = "fighting"
+	if main.has_method("stuck_helper_review_hint"):
+		main.stuck_helper_review_hint()
+	else:
+		return "stuck helper review hint is missing"
+	await _frames(4)
+	if main.has_method("stuck_helper_lamp_waiting") and not bool(main.stuck_helper_lamp_waiting()):
+		return "opt-in lamp should wait for a click (hint must stay hidden)"
+	stop_notes.append("Nib lamp up — click it for the tactical line (not a forced popup).")
+	return ""
+
+
+## Slice 5: open Video Settings on the Help Level row.
+func _do_stuck_settings() -> String:
+	if main == null:
+		return "no game"
+	if main.has_method("stuck_helper_review_settings"):
+		main.stuck_helper_review_settings()
+	else:
+		return "stuck helper review settings is missing"
+	await _frames(6)
+	var menu = main.settings_ui
+	if menu == null or not bool(menu.visible):
+		return "settings menu did not open"
+	## Must leave the pause root (_page == settings) and show the Video page.
+	if str(menu.get("_page")) != "settings":
+		return "still on the pause page — Help Level is not visible"
+	var panel = menu.settings_panel_node() if menu.has_method("settings_panel_node") else null
+	if panel == null or not bool(panel.visible):
+		return "settings panel is hidden"
+	if panel.has_method("page") and str(panel.page()) != "video":
+		return "Video Settings page did not open (page=%s)" % str(panel.page())
+	var help_btn = panel.get("_btn_help_level")
+	if help_btn == null or not bool(help_btn.visible):
+		return "Help Level switch is not visible on Video Settings"
+	stop_notes.append("Settings → Video → Help: Full / Minimal / Off.")
+	return ""
+
+
 ## Front Room: standing Will ledger with next-seal / next-reward rows visible.
 func _do_show_will_ledger() -> String:
 	var c = main.home_cabin
@@ -2485,8 +2581,8 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel: Causal Clarity → Slice 7 feel → Domino-beat.
-	## Separate playlist files so Will / Causal / Slice 7 / Domino edits merge cleanly.
+	## Ctrl+F9 Will reel base has Slice 5 stuck helper + Slice 3 / Will; then append
+	## Causal Clarity → Slice 7 feel → Domino-beat (separate files merge cleanly).
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
 		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
 			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script

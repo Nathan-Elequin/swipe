@@ -238,3 +238,24 @@ func _pic_manual_spin(c: Vector2) -> void:
 		_line(r.get_center(), COPY.text("settings.preview.spin", "Spin"), 20)
 	else:
 		_line(c + Vector2(66, 0), COPY.text("settings.preview.spin.auto", "by itself"), 18, SOFT)
+
+
+func _pic_help_level(c: Vector2) -> void:
+	## Quiet Nib lamp in the corner: brighter / dimmer / gone by Help Level.
+	var lv := str(value).to_lower()
+	if lv == "" or lv == "auto":
+		lv = "minimal"
+	var glow := 0.0
+	match lv:
+		"full":
+			glow = 0.55 + 0.35 * absf(sin(_clock * 3.0))
+		"minimal":
+			glow = 0.25 + 0.15 * absf(sin(_clock * 1.2))
+		_:
+			glow = 0.0
+	var lamp := c + Vector2(48, 18)
+	if glow > 0.01:
+		draw_circle(lamp, 28.0, Color(GOLD.r, GOLD.g, GOLD.b, 0.2 + glow * 0.35))
+		draw_circle(lamp, 14.0, Color(1.0, 0.92, 0.55, 0.35 + glow * 0.4))
+	_pic(_monster, c + Vector2(-40, 0), 58, Color(1, 1, 1, 1.0 if glow > 0.01 else 0.55))
+	_line(c + Vector2(48, -28), lv.capitalize(), 18, INK if glow > 0.01 else SOFT)
