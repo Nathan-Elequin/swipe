@@ -11760,6 +11760,97 @@
 			"key": "nib.portal.shadow.reveal.cabinet.will",
 			"text": "Fill Grandpa's Will far enough and a gold seal opens the Shadow Abyss. The true end still wants Grandpa's Lantern from Verdant Hollow.",
 			"where": "Shadow Abyss portal unlock reveal — Will reminder"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.help_level.full",
+			"text": "Help: Full",
+			"where": "Video Settings: Help Level cycles Full / Minimal / Off"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.help_level.minimal",
+			"text": "Help: Minimal",
+			"where": "Video Settings: Help Level cycles Full / Minimal / Off"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.help_level.off",
+			"text": "Help: Off",
+			"where": "Video Settings: Help Level cycles Full / Minimal / Off"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.lamp.prompt",
+			"text": "Need a hint?",
+			"where": "Stuck helper opt-in Nib lamp tooltip / label"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.full_block",
+			"text": "Your {item} blocks all incoming damage — that Defeats {monster}!",
+			"where": "Stuck helper tactical hint"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.lethal_move",
+			"text": "Taking this hit is lethal, and you have {n} Move left to rotate away.",
+			"where": "Stuck helper tactical hint"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.lethal_move_one",
+			"text": "Taking this hit is lethal, and you have 1 Move left to rotate away.",
+			"where": "Stuck helper tactical hint (singular)"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.oneshot",
+			"text": "{item} defeats {monster} right now before it can strike.",
+			"where": "Stuck helper tactical hint"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.evasive",
+			"text": "{monster} ignores Attacks — check items that Defeat or Block instead.",
+			"where": "Stuck helper tactical hint"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.flee_heal",
+			"text": "You're at {hp} HP — {item} keeps you alive here.",
+			"where": "Stuck helper tactical hint"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.rest",
+			"text": "Climb the rope to keep your items for Grandpa's Will, or enter the portal to go deeper.",
+			"where": "Stuck helper tactical hint"
+		},
+		{
+			"cat": "Coach",
+			"draft": true,
+			"key": "stuck.hint.cabin_map",
+			"text": "Click the map on the wall to start your next delve.",
+			"where": "Stuck helper tactical hint"
+		},
+		{
+			"cat": "Settings",
+			"draft": true,
+			"key": "settings.preview.help_level",
+			"text": "How often the quiet stuck helper can nudge you. Full is chatty; Minimal waits longer; Off is silent.",
+			"where": "Video Settings live preview for Help Level"
 		}
 	],
 	"updated": "2026-12-28T08:05:40Z"
