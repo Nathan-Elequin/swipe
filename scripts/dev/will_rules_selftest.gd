@@ -87,9 +87,10 @@ func _init() -> void:
 	_check("a new card starts shut", not W.card_open(rules, will, first_item, "b2"))
 	_check("the first set is open", W.card_open(rules, will, "shield", "b1"))
 	_check("nothing is due at 0", W.reveal_due(will, plan).is_empty())
+	_check("first_promise_due peeks without earning", W.first_promise_due(will, plan) == int(plan[0].cost) and int(will.points) == 0)
 	_check("the first promise tops up", W.keep_first_promise(will, plan) == int(plan[0].cost))
 	_check("and earns one notch", W.reveal_due(will, plan).size() == 1 and W.reveal_due(will, plan).is_empty())
-	_check("the promise is kept once", W.keep_first_promise(will, plan) == 0)
+	_check("the promise is kept once", W.keep_first_promise(will, plan) == 0 and W.first_promise_due(will, plan) == 0)
 	_check("earned but unshown cards stay shut", int(will.notches) == 1 and int(will.shown) == 0 and not W.card_open(rules, will, first_item, "b2") and (will.revealed as Array).is_empty())
 	W.open_notch(will, plan[0])
 	will.shown = 1

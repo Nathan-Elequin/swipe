@@ -73,6 +73,7 @@ func _run() -> void:
 		var gains: Node = null
 		var btn_quick: Button = null
 		var btn_home: Button = null
+		var buttons: Node = null
 		if root_n != null:
 			seal = root_n.find_child("Seal", true, false)
 			seal_intact = root_n.find_child("SealIntact", true, false) as TextureRect
@@ -81,8 +82,8 @@ func _run() -> void:
 			scorecard = root_n.find_child("Scorecard", true, false) as Control
 			stamp = root_n.find_child("DefeatStamp", true, false) as Control
 			gains = root_n.find_child("GainsStrip", true, false)
-			btn_quick = root_n.find_child("Buttons", true, false).get_child(0) as Button if root_n.find_child("Buttons", true, false) else null
-			var buttons: Node = root_n.find_child("Buttons", true, false)
+			buttons = root_n.find_child("Buttons", true, false)
+			btn_quick = buttons.get_child(0) as Button if buttons else null
 			if buttons != null:
 				for c in buttons.get_children():
 					if c is Button:
@@ -161,6 +162,35 @@ func _run() -> void:
 				) or failed
 		var track: Node = root_n.find_child("BiomeTrack", true, false) if root_n != null else null
 		failed = _check(failed, "biome track present", track != null) or failed
+
+		## Live play_sequence must keep the three stack slots separated (regression for
+		## JuiceUi.stagger_rise writing position.y on VBox children).
+		ui.dismiss()
+		for _d in 2:
+			await process_frame
+		ui.configure_gains({"will_points": 8, "unlocks": ["Helmet", "Skeleton"]})
+		ui.configure_death_drama(0, "Dire Wolf", "monster", [])
+		Engine.time_scale = 8.0
+		await ui.play_sequence(null, null)
+		failed = _check(failed, "live sequence buttons ready", ui.buttons_ready()) or failed
+		if root_n is Control:
+			(root_n as Control).size = Vector2(1680, 1040)
+		if ui.has_method("_layout"):
+			ui._layout()
+		for _l in 3:
+			await process_frame
+		buttons = root_n.find_child("Buttons", true, false) if root_n != null else null
+		if buttons != null and buttons.get_child_count() >= 3:
+			var r0: Rect2 = (buttons.get_child(0) as Control).get_global_rect()
+			var r1: Rect2 = (buttons.get_child(1) as Control).get_global_rect()
+			var r2: Rect2 = (buttons.get_child(2) as Control).get_global_rect()
+			failed = _check(failed, "live Delve/gains Y differ", absf(r0.position.y - r1.position.y) > 8.0) or failed
+			failed = _check(failed, "live gains/Return Y differ", absf(r1.position.y - r2.position.y) > 8.0) or failed
+			var pile := r0.intersection(r2)
+			failed = _check(failed, "live Delve/Return not piled", pile.size.x <= 2.0 or pile.size.y <= 2.0) or failed
+		else:
+			failed = _check(failed, "live buttons stack present", false) or failed
+
 		ui.dismiss()
 		failed = _check(failed, "dismiss hides", not ui.visible) or failed
 		ui.queue_free()

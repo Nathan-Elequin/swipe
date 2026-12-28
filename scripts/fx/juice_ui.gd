@@ -325,7 +325,19 @@ static func gold_flash(
 	return tw
 
 
+## True when a Control's parent owns its position (VBox/HBox/Grid/…). Writing
+## `position` on those children fights the next sort pass and can pile every
+## sibling on the same slot — that is what collapsed the defeat buttons.
+static func _parent_owns_layout(n: Node) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	var p: Node = n.get_parent()
+	return p is Container
+
+
 ## Stagger children fade+rise. delay_each between starts.
+## Container children only fade: their parent owns `position`, so a rise tween
+## would break the layout. Free Controls (title menu rows) still rise.
 static func stagger_rise(
 	host: Node,
 	nodes: Array,
@@ -354,7 +366,7 @@ static func stagger_rise(
 		var delay: float = delay_each * float(i)
 		var prop := tw.tween_property(ci, "modulate:a", 1.0, each_s).set_delay(delay)
 		prop.set_trans(Tween.TRANS_BACK if use_back else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		if n is Control:
+		if n is Control and not _parent_owns_layout(n):
 			var ctl := n as Control
 			var dest_y: float = ctl.position.y
 			ctl.position.y = dest_y + rise_px
