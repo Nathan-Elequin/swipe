@@ -437,6 +437,12 @@ check_gd undo_why_selftest.gd UNDO_WHY_OK strict                # the word under
 check_gd lever_progress_selftest.gd LEVER_PROGRESS_OK strict      # next lever: finds still needed, what climbing home adds
 check_gd playtest_board_selftest.gd PLAYTEST_BOARD_OK strict      # public board of playtesters: one player's line
 check_gd ability_families_selftest.gd ABILITY_FAMILIES_OK strict   # every monster has an ability family; no shared family icon
+check_gd combat_pace_chain_timing_selftest.gd COMBAT_PACE_CHAIN_TIMING_OK  # On-Spin first/repeat pacing (4.7 can abort after OK)
+check_gd clarity_pillar1_selftest.gd CLARITY_PILLAR1_OK              # causal travel/hold + announce wiring
+check_gd onspin_bonus_order_selftest.gd ONSPIN_BONUS_ORDER_OK        # On Spin finishes before bonus Spin
+check_gd hex_held_defeat_selftest.gd HEX_HELD_DEFEAT_OK              # Hex held defeat order
+check_gd domino_beat_selftest.gd DOMINO_BEAT_OK                      # domino-beat anticipation + pitch + cleanup
+check_gd domino_beat_reduce_motion_selftest.gd DOMINO_BEAT_REDUCE_MOTION_OK  # Reduce Motion skips AbilityLink arcs on whole chain
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

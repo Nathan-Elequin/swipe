@@ -141,7 +141,8 @@ func _poison_pop_api() -> void:
 	_check("poison_pop instantiates", pop != null)
 	if pop == null:
 		return
-	add_child(pop)
+	## SceneTree is not a Node — parent under the tree root.
+	root.add_child(pop)
 	## setup(null) still builds travel/mist pools — treat as post-layout API check.
 	if pop.has_method("setup"):
 		pop.setup(null)
