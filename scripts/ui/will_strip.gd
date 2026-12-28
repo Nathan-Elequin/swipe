@@ -365,8 +365,8 @@ func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Labe
 	var tw: Tween = l.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "global_position:y", l.global_position.y - (70.0 if punchy else 42.0), 0.7)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN).set_delay(0.18)
+	tw.parallel().tween_property(l, "global_position:y", l.global_position.y - (70.0 if punchy else 42.0), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN).set_delay(0.18)
 	tw.tween_callback(l.queue_free)
 	return l
 
@@ -447,7 +447,8 @@ func _draw() -> void:
 		var t: float = clampf((_clock - float(p.t0)) / float(p.dur), 0.0, 1.0)
 		if _clock < float(p.t0):
 			continue
-		var ease_t: float = t * t
+		## Smoothstep: weighty arc into the bar (was linear-squared).
+		var ease_t: float = t * t * (3.0 - 2.0 * t)
 		var at: Vector2 = (p.from as Vector2).lerp(p.to, ease_t) + (p.bend as Vector2) * sin(PI * ease_t)
 		var px: float = lerpf(10.0, 5.0, t)
 		draw_rect(Rect2(at - Vector2(px, px) * 0.5, Vector2(px, px)), GOLD)

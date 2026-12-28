@@ -8693,17 +8693,62 @@ func _fly_loot_pick_into_hotbar(it: Dictionary, flyer: Control) -> void:
 	await _await_bound_tween(tw)
 	if flyer != null and is_instance_valid(flyer) and not JUICE.reduce_motion_on(self):
 		var land := create_tween()
-		land.tween_property(flyer, "scale", end_sc * Vector2(1.12, 0.9), 0.06)
+		land.tween_property(flyer, "scale", end_sc * Vector2(1.12, 0.9), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		land.tween_property(flyer, "scale", end_sc, 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		await _await_bound_tween(land)
 		JUICE.spawn_dust_puff(self, art, dest_c, "card_land")
 		var pad: Control = null if full else _hotbar_deal_slot_control(seat_i)
 		if pad != null and is_instance_valid(pad):
 			var flash := create_tween()
-			flash.tween_property(pad, "modulate", Color(1.2, 1.1, 0.8, 1.0), 0.06)
-			flash.tween_property(pad, "modulate", Color.WHITE, 0.12)
+			flash.tween_property(pad, "modulate", Color(1.2, 1.1, 0.8, 1.0), 0.06).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			flash.tween_property(pad, "modulate", Color.WHITE, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_free_loot_flyer(flyer)
 	await _await_hotbar_insert_slide()
+
+
+## Ctrl+F9 smooth-easing reel: deal one real catalog card into the hotbar (loot flyer path).
+## Does not change rewards timing — same `_fly_dealt_item` / commit order as play.
+func _smooth_easing_review_loot_fly(id: String) -> void:
+	var iid: String = str(id).strip_edges()
+	if iid == "" or not items_by_id.has(iid):
+		return
+	if hotbar.size() >= HAND_LIMIT:
+		hotbar.pop_back()
+		_sort_hotbar()
+		_refresh()
+	var it: Dictionary = _make_item(iid)
+	_sync_item_deal_deck()
+	if item_deal_ui != null:
+		item_deal_ui.z_index = 52
+		item_deal_ui.visible = true
+		item_deal_ui.set_count(1)
+		item_deal_ui.set_peek(null, "")
+	await _fly_dealt_item(it)
+	_hide_item_deal_deck()
+	hotbar.append(it)
+	_sort_hotbar()
+	_refresh()
+
+
+## Ctrl+F9 smooth-easing reel: toggle Reduce Motion for the next stop (memory only; leave reloads).
+func _smooth_easing_review_set_reduce_motion(on: bool) -> void:
+	if settings_ui != null and "reduce_motion" in settings_ui:
+		settings_ui.reduce_motion = on
+	if home_cabin != null and "reduce_motion" in home_cabin:
+		home_cabin.reduce_motion = on
+
+
+## Ctrl+F9 smooth-easing reel: replay Rest rope open fade (instant under wipe stays unchanged).
+func _smooth_easing_review_rope_open_fade() -> void:
+	if rope_exit == null:
+		return
+	var loot: Array = []
+	if has_method("_rope_loot_rows"):
+		loot = _rope_loot_rows()
+	rope_exit.visible = false
+	rope_exit.modulate.a = 0.0
+	rope_exit.open_instant = false
+	rope_exit.open_exit(maxi(1, int(dungeons_cleared)), loot)
 
 
 ## Face-up toss from the item deck into the seat this card will occupy after the hand sorts.
@@ -11139,7 +11184,7 @@ func _fly_courier(
 			0.0,
 			1.0,
 			dur
-		)
+		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await _await_bound_tween(tw)
 	# 2-frame arrival squash before hide.
 	if not reduce and is_instance_valid(_courier) and _courier.visible:

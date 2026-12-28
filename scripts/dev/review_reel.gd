@@ -7,6 +7,8 @@ extends CanvasLayer
 ## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
 ## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
 ## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission.
+## Then appends Smooth Easing stops when review_reel_smooth_easing_playlist.gd is present:
+## loot flyer, Will tally, Rest soup/rope, Reduce Motion.
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -41,6 +43,8 @@ const WILL_RULES := preload("res://scripts/will_rules.gd")
 const SELF_PATH := "res://scripts/dev/review_reel.gd"
 const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
+## Optional Smooth Easing stops — appended when the file exists (never preloaded from runtime game code).
+const SMOOTH_EASING_PLAYLIST_PATH := "res://scripts/dev/review_reel_smooth_easing_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -615,6 +619,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_sign_cycle(stop)
 		"will_burst":
 			return await _do_will_burst(str(step.get("id", "sledgehammer")), int(step.get("pts", 16)))
+		"reduce_motion":
+			return _do_set_reduce_motion(bool(step.get("on", true)))
 		"hover_credit":
 			return _do_hover_credit(str(step.get("id", "")))
 		"hover_spot":
@@ -2306,7 +2312,35 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
+	## Ctrl+F9 Will reel: append Smooth Easing stops when that playlist file is present.
+	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
+		_append_playlist_if_present(out, SMOOTH_EASING_PLAYLIST_PATH)
 	return out
+
+
+func _append_playlist_if_present(out: Array, path: String) -> void:
+	if out == null or path.strip_edges() == "":
+		return
+	if not ResourceLoader.exists(path):
+		return
+	var extra: Script = load(path) as Script
+	if extra == null:
+		return
+	for s in extra.STOPS:
+		if typeof(s) == TYPE_DICTIONARY:
+			out.append(s)
+
+
+func _do_set_reduce_motion(on: bool) -> String:
+	if not _main_ok():
+		return "the game went away"
+	if main.has_method("_smooth_easing_review_set_reduce_motion"):
+		main._smooth_easing_review_set_reduce_motion(on)
+	elif main.settings_ui != null and "reduce_motion" in main.settings_ui:
+		main.settings_ui.reduce_motion = on
+	if on:
+		stop_notes.append("Reduce motion is on for this stop.")
+	return ""
 
 
 ## --- caption bar ---

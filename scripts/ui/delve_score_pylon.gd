@@ -371,7 +371,7 @@ func _land() -> void:
 	if _housing != null and not JUICE.reduce_motion_enabled(self):
 		_housing.pivot_offset = _housing.size * 0.5
 		var tw := create_tween()
-		tw.tween_property(_housing, "scale", Vector2(1.1, 1.1), 0.10)
+		tw.tween_property(_housing, "scale", Vector2(1.1, 1.1), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(_housing, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	landed.emit(_shown)
 
@@ -427,9 +427,9 @@ func _flip_drum(drum: Control, next_d: int) -> void:
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(outgoing, "position:y", -DRUM.y, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_property(outgoing, "modulate:a", 0.0, dur)
+	tw.tween_property(outgoing, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_property(lab, "position:y", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(lab, "modulate:a", 1.0, dur)
+	tw.tween_property(lab, "modulate:a", 1.0, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_callback(func() -> void:
 		if is_instance_valid(outgoing):
 			outgoing.queue_free()
