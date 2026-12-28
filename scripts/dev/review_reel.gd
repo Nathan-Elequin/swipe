@@ -8,7 +8,8 @@ extends CanvasLayer
 ## (review_reel_will_unlock_playlist.gd): wheel skull, lethal Take, defeat UI, then cabin
 ## ledger + Will cover, Lantern map tip, locked rest arch, Rest Will tags, homecoming,
 ## then appends Slice 2 Causal Clarity stops from review_reel_causal_clarity_playlist.gd
-## (card text, first/repeat On-Spin chains, impact freeze).
+## (card text, first/repeat On-Spin chains, impact freeze), then Slice 7 feel stops
+## (eye-flow, hover pop, Full-Block, Will glint).
 ## Ctrl+Shift+F9 loads the Slice 4 tutorial guided playlist
 ## (review_reel_tutorial_playlist.gd): remaining teaching beats + pop-in sample.
 ##
@@ -48,6 +49,8 @@ const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_pl
 const TUTORIAL_PLAYLIST_PATH := "res://scripts/dev/review_reel_tutorial_playlist.gd"
 ## Slice 2 Causal Clarity stops — appended after Will unlock on Ctrl+F9.
 const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
+## Slice 7 feel stops — eye-flow, hover pop, Full-Block, Will glint.
+const SLICE7_PLAYLIST_PATH := "res://scripts/dev/review_reel_slice7_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -341,7 +344,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Slice 3 danger / Delve Again, then Grandpa's Will unlock explainers.
+## Ctrl+F9: Slice 3 danger / Delve Again, Will unlock, Causal Clarity, then Slice 7 feel.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -2558,14 +2561,21 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel: append Slice 2 Causal Clarity stops from a separate playlist
-	## file so Will-unlock edits (PR #1041) and Causal Clarity edits merge cleanly.
+	## Ctrl+F9 Will reel: append Causal Clarity, then Slice 7 feel.
+	## Separate playlist files so Will / Causal / Slice 7 edits merge cleanly.
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
-		var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
-		if causal != null:
-			for s2 in causal.STOPS:
-				if typeof(s2) == TYPE_DICTIONARY:
-					out.append(s2)
+		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
+			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
+			if causal != null:
+				for s2 in causal.STOPS:
+					if typeof(s2) == TYPE_DICTIONARY:
+						out.append(s2)
+		if ResourceLoader.exists(SLICE7_PLAYLIST_PATH):
+			var s7: Script = load(SLICE7_PLAYLIST_PATH) as Script
+			if s7 != null:
+				for s3 in s7.STOPS:
+					if typeof(s3) == TYPE_DICTIONARY:
+						out.append(s3)
 	return out
 
 

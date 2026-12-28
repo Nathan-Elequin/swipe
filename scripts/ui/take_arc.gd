@@ -76,6 +76,8 @@ var lethal_warn: bool = false
 var safe_contrast: bool = false
 ## Wastebasket live preview: Block that will be gained if Take confirms (≥1 when picks ≥1).
 var block_preview_gain: int = 0
+## Slice 7: hover preview when Block would fully soak the facing hit (no state change).
+var full_block_preview: bool = false
 ## A used item still waiting to act (Rubber Vest): its picture rides the top-right
 ## corner of the Block shield until it resolves. Null = nothing waiting.
 var pending_tex: Texture2D
@@ -85,8 +87,10 @@ var _pop_tw: Tween
 ## Extra outer radius during the land pop. Layout/hit-test ignore this (inner rim stays put).
 var _pop_grow: float = 0.0
 var _crack_spr: AnimatedSprite2D
+var _full_block_spr: AnimatedSprite2D
 var _lethal_pulse: float = 0.0
 var _preview_pulse: float = 0.0
+var _full_block_pulse: float = 0.0
 
 
 func _ready() -> void:
@@ -227,21 +231,64 @@ func _draw_pending_badge(press: Vector2) -> void:
 func set_block_preview(gain: int) -> void:
 	var next: int = maxi(0, gain)
 	if next == block_preview_gain:
-		set_process(lethal_warn or block_preview_gain > 0)
+		set_process(lethal_warn or block_preview_gain > 0 or full_block_preview)
 		return
 	block_preview_gain = next
-	set_process(lethal_warn or block_preview_gain > 0)
+	set_process(lethal_warn or block_preview_gain > 0 or full_block_preview)
 	queue_redraw()
 
 
+## Slice 7 Full-Block hover: shield-shatter highlight on the Block pip. Preview only.
+func set_full_block_preview(on: bool) -> void:
+	if on == full_block_preview:
+		set_process(lethal_warn or block_preview_gain > 0 or full_block_preview)
+		return
+	full_block_preview = on
+	if not on:
+		_clear_full_block_spr()
+	elif _full_block_spr == null or not is_instance_valid(_full_block_spr):
+		_spawn_full_block_spr()
+	set_process(lethal_warn or block_preview_gain > 0 or full_block_preview)
+	queue_redraw()
+
+
+func _spawn_full_block_spr() -> void:
+	var juice := preload("res://scripts/fx/juice_combat.gd")
+	if juice.reduce_motion_on(self):
+		return
+	var frames: Array = juice.fx_frames(null, "shield_shatter")
+	if frames.is_empty():
+		frames = juice.fx_frames(null, "hub_shield_crack")
+	if frames.is_empty():
+		return
+	var host: Node = get_tree().current_scene if get_tree() != null else self
+	var at: Vector2 = block_pip_global()
+	_full_block_spr = FX_ONESHOT.play(host, frames, at + Vector2(-8.0, -8.0), 1.65, 10.0, true, 54)
+	if _full_block_spr != null:
+		_full_block_spr.centered = true
+		_full_block_spr.modulate = Color(0.75, 0.92, 1.0, 0.85)
+
+
+func _clear_full_block_spr() -> void:
+	if _full_block_spr != null and is_instance_valid(_full_block_spr):
+		_full_block_spr.queue_free()
+	_full_block_spr = null
+
+
 func _process(delta: float) -> void:
-	if not lethal_warn and block_preview_gain <= 0:
+	if not lethal_warn and block_preview_gain <= 0 and not full_block_preview:
 		set_process(false)
 		return
 	if lethal_warn:
 		_lethal_pulse = fmod(_lethal_pulse + delta * 3.2, TAU)
 	if block_preview_gain > 0:
 		_preview_pulse = fmod(_preview_pulse + delta * 2.6, TAU)
+	if full_block_preview:
+		_full_block_pulse = fmod(_full_block_pulse + delta * 3.0, TAU)
+		if _full_block_spr != null and is_instance_valid(_full_block_spr):
+			_full_block_spr.global_position = block_pip_global() + Vector2(-8.0, -8.0)
+			var a: float = 0.55 + 0.35 * absf(sin(_full_block_pulse))
+			_full_block_spr.modulate = Color(0.75, 0.92, 1.0, a)
 	queue_redraw()
 
 
@@ -719,6 +766,8 @@ func _draw_block_pip(press: Vector2) -> void:
 	if font == null:
 		return
 	_draw_pip_num(font, at, str(block_n))
+	if full_block_preview:
+		_draw_full_block_highlight(at, sz)
 	if block_preview_gain > 0:
 		_draw_block_preview(font, at, sz)
 
@@ -739,6 +788,16 @@ func _draw_block_preview(font: Font, shield_at: Vector2, shield_sz: Vector2) -> 
 				continue
 			draw_string(font, p + Vector2(ox, oy), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	draw_string(font, p, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fill)
+
+
+## Ice-blue shatter ring around the Block shield while Full-Block hover is live.
+func _draw_full_block_highlight(shield_at: Vector2, shield_sz: Vector2) -> void:
+	var pulse: float = 0.55 + 0.45 * absf(sin(_full_block_pulse))
+	var rad: float = maxf(shield_sz.x, shield_sz.y) * 0.62 + 4.0 + pulse * 3.0
+	var rim := Color(0.55, 0.85, 1.0, 0.35 + 0.35 * pulse)
+	var core := Color(0.85, 0.95, 1.0, 0.18 + 0.22 * pulse)
+	draw_circle(shield_at, rad, core)
+	draw_arc(shield_at, rad + 2.0, 0.0, TAU, 28, rim, 2.8 + pulse, true)
 
 
 ## Ice-blue crack when Block absorbs a hit and drops to 0.

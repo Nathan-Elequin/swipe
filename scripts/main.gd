@@ -48,6 +48,8 @@ const TOUCH := preload("res://scripts/ui/touch_assist.gd")
 const WHATS_NEW := preload("res://scripts/ui/whats_new_card.gd")
 const RUN_RECORD := preload("res://scripts/run_record.gd")
 const WILL_RULES := preload("res://scripts/will_rules.gd")
+const WILL_VALUE := preload("res://scripts/will_value.gd")
+const SLICE7_FEEL := preload("res://scripts/fx/slice7_feel.gd")
 const WILL_TALLY := preload("res://scripts/will_tally.gd")
 const WILL_STRIP := preload("res://scripts/ui/will_strip.gd")
 const WILL_CARD := preload("res://scripts/ui/will_reveal_card.gd")
@@ -497,6 +499,8 @@ var living_armor_blk_seen: bool = false
 var _rust_spawn_queue: int = 0
 var _rust_listen_lock: bool = false
 var _rust_block_hint: bool = false
+## Slice 7: Full-Block hover preview is live (chime once per enter).
+var _full_block_preview_on: bool = false
 ## Uids Wastebasket is throwing away this resolve. Those copies must not spawn
 ## more Rust from the Block this same use grants.
 var _rust_skip_uids: Array = []
@@ -8451,6 +8455,12 @@ func _run_delve_setup() -> void:
 		_delve_setup_inflight = false
 		_delve_on_mill_seq_bail("run_delve_setup_after_ensure")
 		return
+	## Slice 7: wheel + monsters settle first, then the opening hand fans in.
+	await _dungeon_start_focus_beat(seq)
+	if seq != _mill_seq:
+		_delve_setup_inflight = false
+		_delve_on_mill_seq_bail("run_delve_setup_focus")
+		return
 	if _campaign_on:
 		await _campaign_grant_starter_six()
 		## Start-of-dungeon forced discard (hand cap 10). After Carry-3, arrivals
@@ -8483,6 +8493,86 @@ func _run_delve_setup() -> void:
 		return
 	await _delve_run_opening_drafts()
 	_delve_setup_inflight = false
+
+
+## Slice 7 eye-flow: hold on the seated wheel ~0.3s (game speed / Reduce Motion aware).
+func _dungeon_start_focus_beat(seq: int) -> void:
+	if _qa_busy():
+		return
+	var focus_s: float = SLICE7_FEEL.dungeon_focus_s(self, float(sfx.game_speed) if sfx != null else 1.0)
+	if focus_s <= 0.001:
+		return
+	await get_tree().create_timer(focus_s).timeout
+	if seq != _mill_seq:
+		return
+
+
+## Review Reel helpers (Ctrl+F9 Slice 7). Real catalog ids only.
+func _slice7_review_hover_item(id: String) -> void:
+	var it: Dictionary = _find_item_by_card_id(id)
+	if it.is_empty():
+		return
+	var card: Control = _hotbar_card_for_uid(int(it.get("uid", -1)))
+	_on_item_hovered(it, card)
+
+
+func _slice7_review_unhover() -> void:
+	_on_item_unhovered()
+
+
+func _slice7_review_deal_six(ids: Array) -> void:
+	var queue: Array = []
+	for raw in ids:
+		var iid: String = str(raw)
+		if iid == "" or not items_by_id.has(iid):
+			continue
+		var seated: Dictionary = _make_item(iid)
+		_stamp_pack(seated, _pack_tier_for(iid, items_by_id, int(items_by_id[iid].get("tier", 1))), "draft")
+		queue.append(seated)
+	if queue.is_empty():
+		return
+	await _deal_opening_hand(queue)
+
+
+func _slice7_review_will_glint() -> void:
+	## Review-only: paint Will save glint on unpaid hand items without needing a live campaign.
+	for c in _hotbar_all_cards():
+		if not (c is Control):
+			continue
+		var card: Control = c
+		var it: Dictionary = _find_item(_control_uid(card))
+		if it.is_empty() or bool(it.get("spent", false)):
+			continue
+		var id: String = str(it.get("card_id", ""))
+		var rank: int = int(items_by_id.get(id, {}).get("tier", 0))
+		var on: bool = rank >= 1 and id != "tithe_lantern" and id != "grandpas_lantern"
+		if card.has_method("set_will_save_glint"):
+			card.set_will_save_glint(on)
+		if card.has_method("set_will_keep_shimmer"):
+			card.set_will_keep_shimmer(on)
+
+
+func _find_item_by_card_id(id: String) -> Dictionary:
+	for it in hotbar:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) == id:
+			return it
+	return {}
+
+
+func _hotbar_card_for_uid(uid: int) -> Control:
+	if uid < 0:
+		return null
+	for c in _hotbar_all_cards():
+		if c is Control and _control_uid(c) == uid:
+			return c as Control
+	return null
+
+
+
+func _end_on_spin_stack() -> void:
+	_on_spin_stack_open = false
+	if sfx != null and sfx.has_method("spin_chain_end"):
+		sfx.spin_chain_end()
 
 
 func _campaign_grant_starter_six() -> void:
@@ -13154,9 +13244,45 @@ func _outing_note_used(it: Dictionary) -> void:
 ## An item use went through (the same moment "items this fight" counts it).
 func _outing_note_use_done() -> void:
 	if _outing_open() and str(_outing.get("use_id", "")) != "":
-		ITEM_RECORD.bump(_outing, str(_outing.get("use_id", "")), "used")
-		_will_used(str(_outing.get("use_id", "")))
+		var used_id: String = str(_outing.get("use_id", ""))
+		ITEM_RECORD.bump(_outing, used_id, "used")
+		_will_used(used_id)
+		## Slice 7: spending a Rare plays a weighty sacrifice beat (existing cues only).
+		_play_rare_spend_feel(used_id)
 		_outing.erase("use_id")
+
+
+## Weightier Rare spend — reuses will.impact + heavy block, no new audio assets.
+func _play_rare_spend_feel(id: String) -> void:
+	if sfx == null or id == "":
+		return
+	var rank: int = _will_item_rank(id)
+	if not SLICE7_FEEL.is_rare_rank(rank):
+		## Fall back to catalog tier when Will is off / id not seedable.
+		rank = int(items_by_id.get(id, {}).get("tier", 0))
+	if not SLICE7_FEEL.is_rare_rank(rank):
+		return
+	sfx.play_event(&"will.impact", {"db_offset": -2.0, "pitch_mul": 0.88, "skip_chain_pitch": true})
+	sfx.play_event(&"blk.gain_big", {"db_offset": -4.0, "pitch_mul": 0.82, "delay_ms": 40.0, "skip_chain_pitch": true})
+
+
+## Hotbar Will save glint / keep shimmer from first-time haul eligibility.
+func _sync_will_save_glint(card: Control, it: Dictionary, spent_n: bool) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	var id: String = str(it.get("card_id", ""))
+	var eligible: bool = false
+	if not spent_n and _will_live() and id != "" and not bool(it.get("shrouded", false)):
+		var rank: int = _will_item_rank(id)
+		var used: bool = false
+		if _outing_open():
+			var used_map: Dictionary = _outing.get("used", {}) if typeof(_outing.get("used", null)) == TYPE_DICTIONARY else {}
+			used = used_map.has(str(int(it.get("uid", -1))))
+		eligible = SLICE7_FEEL.will_save_eligible(_campaign.rules, _will_now(), id, rank, used)
+	if card.has_method("set_will_save_glint"):
+		card.set_will_save_glint(eligible)
+	if card.has_method("set_will_keep_shimmer"):
+		card.set_will_keep_shimmer(eligible)
 
 
 ## What is in the hand right now, as the journal will remember it: names, which are new
@@ -17279,6 +17405,9 @@ func _on_spin() -> void:
 	_on_spin_stack_open = true
 	_on_spin_held_slay = false
 	_on_spin_flee_pending = false
+	## Slice 7: rising semitone on chained On-Spin combat/UI cues.
+	if sfx != null and sfx.has_method("spin_chain_begin"):
+		sfx.spin_chain_begin()
 	_sync_buttons()
 	_log_user_hid = false
 	_sync_log_panel()
@@ -17330,7 +17459,7 @@ func _on_spin() -> void:
 	if facing_poison_ended:
 		_undo_arm()
 		await _unlock_if_fighting()
-		_on_spin_stack_open = false
+		_end_on_spin_stack()
 		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
@@ -17339,7 +17468,7 @@ func _on_spin() -> void:
 			## Lethal Poison must clear Spin locks the same way facing-Poison does.
 			_undo_arm()
 			await _unlock_if_fighting()
-			_on_spin_stack_open = false
+			_end_on_spin_stack()
 			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
@@ -17353,7 +17482,7 @@ func _on_spin() -> void:
 		if hp <= 0 or phase != "fighting":
 			_undo_arm()
 			await _unlock_if_fighting()
-			_on_spin_stack_open = false
+			_end_on_spin_stack()
 			_on_spin_flee_pending = false
 			await _flush_held_on_spin_slay()
 			return
@@ -17365,7 +17494,7 @@ func _on_spin() -> void:
 			_undo_arm()
 			_spin_inflight = false
 			await _unlock_if_fighting()
-			_on_spin_stack_open = false
+			_end_on_spin_stack()
 			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
@@ -17376,7 +17505,7 @@ func _on_spin() -> void:
 			_undo_arm()
 			_spin_inflight = false
 			await _unlock_if_fighting()
-			_on_spin_stack_open = false
+			_end_on_spin_stack()
 			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
@@ -17387,7 +17516,7 @@ func _on_spin() -> void:
 			_undo_arm()
 			_spin_inflight = false
 			await _unlock_if_fighting()
-			_on_spin_stack_open = false
+			_end_on_spin_stack()
 			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
@@ -17398,7 +17527,7 @@ func _on_spin() -> void:
 			_undo_arm()
 			_spin_inflight = false
 			await _unlock_if_fighting()
-			_on_spin_stack_open = false
+			_end_on_spin_stack()
 			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
@@ -17412,21 +17541,21 @@ func _on_spin() -> void:
 		_undo_arm()
 		await _unlock_if_fighting()
 		if not _on_spin_stack_open or hp <= 0:
-			_on_spin_stack_open = false
+			_end_on_spin_stack()
 			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
 	if await _apply_hydra_on_spin():
 		_undo_arm()
 		await _unlock_if_fighting()
-		_on_spin_stack_open = false
+		_end_on_spin_stack()
 		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
 	if hp <= 0:
 		_undo_arm()
 		await _unlock_if_fighting()
-		_on_spin_stack_open = false
+		_end_on_spin_stack()
 		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
@@ -17450,7 +17579,7 @@ func _on_spin() -> void:
 			if hp <= 0 or phase != "fighting":
 				await _bleed_end()
 				await _unlock_if_fighting()
-				_on_spin_stack_open = false
+				_end_on_spin_stack()
 				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
@@ -17467,7 +17596,7 @@ func _on_spin() -> void:
 			if phase == "fighting" and _seat_is_dead_monster(facing_index):
 				await _force_clear_dead_facing()
 			if not _on_spin_stack_open or hp <= 0:
-				_on_spin_stack_open = false
+				_end_on_spin_stack()
 				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
@@ -17489,7 +17618,7 @@ func _on_spin() -> void:
 			if phase == "fighting" and _seat_is_dead_monster(facing_index):
 				await _force_clear_dead_facing()
 			if not _on_spin_stack_open or hp <= 0:
-				_on_spin_stack_open = false
+				_end_on_spin_stack()
 				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
@@ -17501,7 +17630,7 @@ func _on_spin() -> void:
 			_undo_arm()
 			await _unlock_if_fighting()
 			if not _on_spin_stack_open or hp <= 0:
-				_on_spin_stack_open = false
+				_end_on_spin_stack()
 				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
@@ -17539,7 +17668,7 @@ func _on_spin() -> void:
 			_undo_arm()
 			await _unlock_if_fighting()
 			if not _on_spin_stack_open or hp <= 0:
-				_on_spin_stack_open = false
+				_end_on_spin_stack()
 				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
@@ -17569,7 +17698,7 @@ func _on_spin() -> void:
 		await _force_clear_dead_facing()
 		_undo_arm()
 		await _unlock_if_fighting()
-		_on_spin_stack_open = false
+		_end_on_spin_stack()
 		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
@@ -17604,12 +17733,12 @@ func _on_spin() -> void:
 		_undo_arm()
 		_spin_inflight = false
 		await _unlock_if_fighting()
-		_on_spin_stack_open = false
+		_end_on_spin_stack()
 		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
 	## Every On Spin effect of this Spin has resolved. Bonus Spins may start now.
-	_on_spin_stack_open = false
+	_end_on_spin_stack()
 	await _flush_held_on_spin_slay()
 	if _on_spin_flee_pending:
 		_on_spin_flee_pending = false
@@ -39093,6 +39222,9 @@ func _clear_hover_telegraph() -> void:
 		_hover_tele.clear()
 	if wheel_view != null and wheel_view.has_method("clear_hover_telegraph_seats"):
 		wheel_view.clear_hover_telegraph_seats()
+	if wheel_view != null and wheel_view.has_method("clear_hover_focus_seats"):
+		wheel_view.clear_hover_focus_seats()
+	_set_full_block_preview(false)
 	_set_junkie_hover_chrome(-1, -1, false)
 
 
@@ -39338,8 +39470,10 @@ func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
 		_clear_hover_telegraph()
 		return
 	var view: Dictionary = _item_view(it)
+	var grants_blk: bool = _item_grants_block(it)
+	var deals_atk: bool = _item_deals_attack(it)
 	var gain: int = 0
-	if _item_grants_block(it) and bool(view.get("can_use", false)):
+	if grants_blk and bool(view.get("can_use", false)):
 		gain = maxi(0, int(view.get("n", 0)))
 		if _twins_double_blk(gain):
 			gain *= 2
@@ -39350,7 +39484,7 @@ func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
 	else:
 		card_pos = _hover_tele_hand_pos(int(it.get("uid", -1)))
 	var spec: Dictionary = HOVER_TELEGRAPH.item_links_spec(
-		wheel, hotbar, facing_index, it, blk, _item_grants_block(it), _item_deals_attack(it), gain, target
+		wheel, hotbar, facing_index, it, blk, grants_blk, deals_atk, gain, target
 	)
 	var uid_n: int = int(it.get("uid", -1))
 	var is_kept: bool = _junkie_aura_active() and _item_is_common(it) and not _junkie_marked(uid_n)
@@ -39359,6 +39493,18 @@ func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
 		spec = _merge_hover_specs(spec, _junkie_hover_spec())
 		_set_junkie_hover_chrome(uid_n if is_marked else -1, uid_n if is_kept else -1, is_marked)
 	_present_hover_tele_spec(spec, card_pos)
+	## Slice 7: pop targets / soften others while this item is hovered.
+	var focus: Array = SLICE7_FEEL.hover_focus_seats(spec.get("seats", []), facing_index, grants_blk, deals_atk)
+	if wheel_view != null and wheel_view.has_method("set_hover_focus_seats"):
+		wheel_view.set_hover_focus_seats(focus)
+	## Full-Block preview: Block hover that would soak the facing hit.
+	var face_atk: int = 0
+	var pierce: bool = false
+	if facing_index >= 0 and facing_index < wheel.size() and typeof(wheel[facing_index]) == TYPE_DICTIONARY:
+		face_atk = int(wheel[facing_index].get("atk", 0))
+		pierce = bool(wheel[facing_index].get("pierce", false)) or str(wheel[facing_index].get("card_id", "")) == "wraith"
+	var full_blk: bool = grants_blk and bool(view.get("can_use", false)) and SLICE7_FEEL.full_block_preview(blk, gain, face_atk, pierce)
+	_set_full_block_preview(full_blk)
 
 
 func _show_take_hover_telegraph() -> void:
@@ -51408,6 +51554,8 @@ func _sync_hotbar() -> void:
 		if card.has_method("set_passive_icons"):
 			card.set_passive_icons(null, null, false)
 		_sync_card_pass5(card, it, can_click, in_fight)
+		## Slice 7 spend-vs-save: warm wax-seal glint on first-time Will haul value.
+		_sync_will_save_glint(card, it, spent_n)
 		## Re-apply last so New!/glyphs/icon stamps cannot peek through the veil.
 		if card.has_method("set_shroud"):
 			card.set_shroud(bool(it.get("shrouded", false)))
@@ -51972,6 +52120,18 @@ func _set_rust_block_hint(on: bool) -> void:
 			card.set_aura_role("warn" if (_rust_block_hint and not spent_n) else "")
 		elif card.has_method("set_aura"):
 			card.set_aura(_rust_block_hint and not spent_n)
+
+
+## Slice 7 Full-Block hover preview: shield-shatter highlight + one chime. No state change.
+func _set_full_block_preview(on: bool) -> void:
+	if on == _full_block_preview_on:
+		return
+	_full_block_preview_on = on
+	if take_arc != null and take_arc.has_method("set_full_block_preview"):
+		take_arc.set_full_block_preview(on)
+	if on and sfx != null:
+		## Soft distinct chime — existing board cue, never a new asset.
+		sfx.play_event(&"board.light_chime_3", {"db_offset": -4.0, "skip_chain_pitch": true})
 
 
 func _inspect_pointer_over_keywords() -> bool:
