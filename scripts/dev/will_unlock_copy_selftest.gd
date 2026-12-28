@@ -71,7 +71,10 @@ func _init() -> void:
 
 	## Dev playlist for Ctrl+F9 exists and stays under scripts/dev.
 	var playlist: String = FileAccess.get_file_as_string("res://scripts/dev/review_reel_will_unlock_playlist.gd")
-	_check("will unlock playlist on disk", playlist.find("will_doc_cabin") >= 0 and playlist.find("will_map_locked") >= 0)
+	_check("will unlock playlist on disk", playlist.find("will_doc_cabin") >= 0 and playlist.find("will_ledger_cabin") >= 0)
+	_check("playlist covers Shadow Abyss Lantern map", playlist.find("will_map_abyss_lantern") >= 0)
+	_check("playlist covers Rest Will tags", playlist.find("will_rest_tags") >= 0 and playlist.find("rest_will_tags") >= 0)
+	_check("playlist covers area unlock reveal", playlist.find("will_area_reveal") >= 0)
 	_check("playlist shows return-home continue mission", playlist.find("will_return_mission") >= 0 and playlist.find("show_return_mission") >= 0)
 	_check("playlist marks locked rest arch", playlist.find("locked_next") >= 0)
 	var reel: String = FileAccess.get_file_as_string("res://scripts/dev/review_reel.gd")

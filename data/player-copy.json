@@ -293,10 +293,10 @@
 			"where": "New bucket reveal subtitle"
 		},
 		{
-			"cat": "Title",
+			"cat": "Will",
 			"key": "bucket.title",
-			"text": "The dungeon grows more dangerous.",
-			"where": "New bucket reveal headline"
+			"text": "Grandpa's Will fills — new heirlooms await",
+			"where": "Bucket / unlock reveal headline (Will path)"
 		},
 		{
 			"cat": "Cabin",
@@ -4255,8 +4255,8 @@
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.title",
-			"text": "The dungeon grows more dangerous",
-			"where": "Title of the card that turns over a new item and a new monster"
+			"text": "Grandpa's Will fills — new heirlooms await",
+			"where": "Unlock reveal title when cards come out of the heirloom chest"
 		},
 		{
 			"cat": "Will",
@@ -4269,22 +4269,22 @@
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.monster",
-			"text": "In your next dungeon: {names}.",
-			"where": "Foot of the card: new Minions and Elites"
+			"text": "New threats join the mountain: {names}.",
+			"where": "Unlock reveal foot for Minion/Elite monsters"
 		},
 		{
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.boss",
-			"text": "Now somewhere in the mountain: {names}.",
-			"where": "Foot of the card: a new Boss"
+			"text": "A new Boss waits somewhere in the mountain: {names}.",
+			"where": "Unlock reveal foot for Boss monsters"
 		},
 		{
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.item",
-			"text": "Next out of the soup: {names}.",
-			"where": "Foot of the card: new items"
+			"text": "New finds for your next soup: {names}.",
+			"where": "Unlock reveal foot for items"
 		},
 		{
 			"cat": "Will",
@@ -4420,25 +4420,25 @@
 			"where": "Hover the way down before Grandpa's Will has opened the next area"
 		},
 		{
-			"cat": "Nib",
+			"cat": "Will",
 			"draft": true,
 			"key": "nib.lantern_door",
-			"text": "Dark as a boot in there. That door wants Grandpa's Lantern, carried all the way down from the top. Try starting from Verdant Hollow!",
-			"where": "Click the dead portal above the Shadow Abyss without Grandpa's Lantern in hand"
+			"text": "Dark as a boot in there. That door wants Grandpa's Lantern, carried unlit from Verdant Hollow to open Grandpa's Bellyvault. Break it earlier for 3 Defeats if you need them!",
+			"where": "Click dead portal above Shadow Abyss without Lantern"
 		},
 		{
-			"cat": "Nib",
+			"cat": "Will",
 			"draft": true,
 			"key": "nib.push_block.lantern",
-			"text": "That's the {area}. Only Grandpa's Lantern opens that door, and it has to come all the way down from Verdant Hollow. Let me take you home?",
-			"where": "Hover the way down to the Shadow Abyss without Grandpa's Lantern in hand"
+			"text": "That's the {area}. Only Grandpa's Lantern opens that door — carried unlit from Verdant Hollow for Grandpa's Bellyvault. Break it earlier and you get 3 Defeats instead. Let me take you home?",
+			"where": "Hover Push deeper toward Shadow Abyss without the Lantern"
 		},
 		{
-			"cat": "Map",
+			"cat": "Will",
 			"draft": true,
 			"key": "map.abyss.from_top",
-			"text": "Start from Verdant Hollow. Grandpa's Lantern opens this door.",
-			"where": "Held map: hovering the Shadow Abyss once Grandpa's Will has opened it"
+			"text": "Shadow Abyss door. Carry Grandpa's Lantern unlit from Verdant Hollow to open Grandpa's Bellyvault — or break it earlier for 3 Defeats.",
+			"where": "Held map / start tip for the Shadow Abyss Lantern door"
 		},
 		{
 			"cat": "Map",
@@ -4837,18 +4837,18 @@
 			"where": "SPI-14 PR2 mantel unlock — spare line (mantel, Verdant start)"
 		},
 		{
-			"cat": "Cabin",
+			"cat": "Will",
 			"draft": true,
 			"key": "cabin.tithe.peg.lit",
-			"text": "Grandpa's Lantern: comes with you next time",
-			"where": "Slice 9 pegboard hover when lit"
+			"text": "Comes with you. Break for 3 Defeats, or carry unlit from Verdant Hollow to the Shadow Abyss for Grandpa's Bellyvault.",
+			"where": "Cabin peg hover while Lantern is set to come along"
 		},
 		{
-			"cat": "Cabin",
+			"cat": "Will",
 			"draft": true,
 			"key": "cabin.tithe.peg.dim",
-			"text": "Grandpa's Lantern: stays home",
-			"where": "Slice 9 pegboard hover when dim"
+			"text": "Stays home. Click to bring it: 3 Defeats in a fight, or the long road to Grandpa's Bellyvault.",
+			"where": "Cabin peg hover while Lantern stays home"
 		},
 		{
 			"cat": "Cabin",
@@ -11141,11 +11141,11 @@
 			"where": "Stands in for the area name when it is not known"
 		},
 		{
-			"cat": "Extract",
+			"cat": "Will",
 			"draft": true,
 			"key": "rope.shut.lantern",
-			"text": "Only Grandpa's Lantern opens this one. Carry it down from Verdant Hollow.",
-			"where": "Rest room: hover tag on the Shadow Abyss arch without the Lantern"
+			"text": "Only Grandpa's Lantern opens this one. Carry it unlit from Verdant Hollow to open Grandpa's Bellyvault — or break it earlier for 3 Defeats.",
+			"where": "Rest Area shut Shadow Abyss arch without the Lantern"
 		},
 		{
 			"cat": "Extract",
@@ -11411,21 +11411,24 @@
 		},
 		{
 			"key": "cabin.tithe.mantel.on",
-			"text": "Grandpa's Lantern is lit — your next map start is Verdant Hollow.",
+			"text": "Lit for the next trip. Break it in a fight for 3 Defeats — or carry it unlit from Verdant Hollow to the Shadow Abyss to open Grandpa's Bellyvault.",
 			"draft": true,
-			"where": "Wave 2 Batch D"
+			"where": "Cabin mantel hover while Grandpa's Lantern is lit",
+			"cat": "Will"
 		},
 		{
 			"key": "cabin.tithe.mantel.off",
-			"text": "Grandpa's Lantern is dim on the mantel. Click to light it for the Verdant start.",
+			"text": "Dim on the mantel. Click to take it: break for 3 Defeats in a fight, or carry it unlit from Verdant Hollow to the Shadow Abyss to open Grandpa's Bellyvault.",
 			"draft": true,
-			"where": "Wave 2 Batch D"
+			"where": "Cabin mantel hover while Grandpa's Lantern is dim",
+			"cat": "Will"
 		},
 		{
 			"key": "map.lantern.warn_biome",
-			"text": "The lit Lantern only starts in Verdant Hollow. (Carry it the long way to Shadow Abyss.)",
+			"text": "The lit Lantern only starts in Verdant Hollow. Carry it unlit to the Shadow Abyss to open Grandpa's Bellyvault.",
 			"draft": true,
-			"where": "Wave 2 Batch D"
+			"where": "Held map tip when lit Lantern forces Verdant",
+			"cat": "Will"
 		},
 		{
 			"key": "map.lantern_trail.lit",
@@ -11464,8 +11467,8 @@
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.stirring_hint",
-			"text": "Threats the Will may reveal next — anywhere in the mountain, not only this place.",
-			"where": "Portal Ignition biome unlock — honest global forecast note"
+			"text": "What the Will may reveal next — anywhere in the mountain, not only this place.",
+			"where": "Stirring Next strip under an unlock reveal"
 		},
 		{
 			"cat": "Will",
@@ -11485,8 +11488,8 @@
 			"cat": "Will",
 			"draft": true,
 			"key": "will.reveal.no_monsters",
-			"text": "No new threats.",
-			"where": "Unlock 2-panel when this notch has no monsters"
+			"text": "No new monsters this time.",
+			"where": "Unlock reveal empty monsters line"
 		},
 		{
 			"cat": "Will",
@@ -11567,7 +11570,163 @@
 			"key": "postcard.highlights",
 			"text": "Highlights",
 			"where": "Wave 2 Batch A"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.new",
+			"text": "New progress",
+			"where": "Will ledger news tag"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.waiting",
+			"text": "New unlocks waiting",
+			"where": "Will ledger row when notches are due"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.gain",
+			"text": "+{n} points earned",
+			"where": "Will ledger row for unread outing points"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.none",
+			"text": "Nothing new waiting",
+			"where": "Will ledger idle row"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.done",
+			"text": "Every unlock is open",
+			"where": "Will ledger when the schedule is finished"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.seals_done",
+			"text": "Every seal is broken",
+			"where": "Will ledger when every gold seal is spent"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.seal",
+			"text": "Next seal: {area} in {n}",
+			"where": "Will ledger next gold-seal distance with area name"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.seal_one",
+			"text": "Next seal: {area} in 1",
+			"where": "Will ledger one unlock from the next gold seal"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.seal_plain",
+			"text": "Next seal in {n}",
+			"where": "Will ledger next seal when the area name is unknown"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.collection",
+			"text": "Collection {n} of {total}",
+			"where": "Will ledger unlocks opened counter"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.next_reward",
+			"text": "Next: {item} & {monster}",
+			"where": "Will ledger outlines of the next unlock pair"
+		},
+		{
+			"cat": "Will",
+			"key": "will.ledger.why",
+			"text": "{why}",
+			"where": "Will ledger short why-line from the last outing tally"
+		},
+		{
+			"cat": "Will",
+			"key": "map.lantern.forces_verdant",
+			"text": "Grandpa's Lantern is lit. Start from Verdant Hollow. Break it for 3 Defeats, or carry it unlit all the way to the Shadow Abyss to open Grandpa's Bellyvault.",
+			"where": "Held map tip when a lit Lantern blocks starting mid-mountain"
+		},
+		{
+			"cat": "Will",
+			"key": "cabin.tithe.post",
+			"text": "Grandpa's Lantern. Break for 3 Defeats now, or keep it unlit to the Shadow Abyss for Grandpa's Bellyvault.",
+			"where": "Rest Area lantern post hover"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.tag",
+			"text": "+{n}",
+			"where": "Rest floor badge on an unused item that still pays first-time Will points (short so tags never overlap; hover has the full line)"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.tag_half",
+			"text": "+{n}",
+			"where": "Rest floor badge when a used item would still pay half after clear (short; hover has the full line)"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.hover",
+			"text": "Grandpa's Will: +{n} if you climb home unused. Soup / go deeper: no Will points from this find.",
+			"where": "Rest floor item hover when the item still pays Will if brought home"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.hover_half",
+			"text": "Grandpa's Will: +{n} once this dungeon is cleared (used find). Climb home to keep it on the shelves.",
+			"where": "Rest floor item hover for a used item that still pays half"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.hover_already",
+			"text": "Grandpa's Will already counted this find.",
+			"where": "Rest floor item hover when the item is already in will.homed"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.haul",
+			"text": "Climb home: +{n} Will from new unused finds. Soup / go deeper: those points stay behind.",
+			"where": "Head-home hover under the rope when unpaid Will finds are in hand"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.haul_none",
+			"text": "No first-time Will points left in this haul.",
+			"where": "Head-home hover when every held find is already counted or dud"
+		},
+		{
+			"cat": "Will",
+			"key": "rest.will.soup",
+			"text": "Soup / go deeper: unused finds that still pay Will (+{n} total) will not count until you climb home instead.",
+			"where": "Portal / soup hover when unpaid Will finds would be souped"
+		},
+		{
+			"cat": "Will",
+			"key": "cabin.hot.cabinet.will",
+			"text": "Grandpa's Will shelves",
+			"where": "Hover label for the trophy shelves while Grandpa's Will is on"
+		},
+		{
+			"cat": "Will",
+			"key": "nib.portal.reveal.cabinet.will",
+			"text": "Fill Grandpa's Will far enough and a gold seal opens {next}.",
+			"where": "Portal unlock reveal — Will reminder (generic)"
+		},
+		{
+			"cat": "Will",
+			"key": "nib.portal.crystal.reveal.cabinet.will",
+			"text": "Fill Grandpa's Will far enough and a gold seal opens Ashen Crypt.",
+			"where": "Crystal portal unlock reveal — Will reminder"
+		},
+		{
+			"cat": "Will",
+			"key": "nib.portal.shadow.reveal.cabinet.will",
+			"text": "Fill Grandpa's Will far enough and a gold seal opens the Shadow Abyss. The true end still wants Grandpa's Lantern from Verdant Hollow.",
+			"where": "Shadow Abyss portal unlock reveal — Will reminder"
 		}
 	],
-	"updated": "2026-12-28"
+	"updated": "2026-12-28T08:05:40Z"
 }

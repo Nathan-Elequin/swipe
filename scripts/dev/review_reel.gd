@@ -4,9 +4,9 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads the Grandpa's Will unlock explainer playlist
-## (review_reel_will_unlock_playlist.gd): cabin Will parchment, locked rest arch, map with
-## a locked area, and the Will Hall return.
+## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
+## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
+## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission.
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -623,6 +623,14 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_open_will()
 		"open_map_locked":
 			return await _do_open_map_locked()
+		"open_map_abyss_lantern":
+			return await _do_open_map_abyss_lantern()
+		"show_will_ledger":
+			return await _do_show_will_ledger()
+		"rest_will_tags":
+			return await _do_rest_will_tags()
+		"will_area_reveal":
+			return await _do_will_area_reveal()
 		"lock_next_arch":
 			return await _do_lock_next_arch()
 		"show_return_mission":
@@ -1520,6 +1528,293 @@ func _do_open_will() -> String:
 	return ""
 
 
+## Front Room: standing Will ledger with next-seal / next-reward rows visible.
+func _do_show_will_ledger() -> String:
+	var c = main.home_cabin
+	if c == null or not c.visible:
+		return "the cabin is not open"
+	if main._campaign != null:
+		var rules: Dictionary = main._campaign.rules
+		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+			rules["will"]["on"] = true
+			stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	if str(c.get("_current_room")) != "main":
+		var err: String = await _cabin_open("main")
+		if err != "":
+			return err
+	## Close overlays that would cover the ledger.
+	if c.get("_will") != null and c._will.visible and c._will.has_method("close"):
+		c._will.close()
+	if main.campaign_map != null and main.campaign_map.visible and main.has_method("_close_campaign_map"):
+		main._close_campaign_map()
+	var main_room = c._rooms.get("main") if c.get("_rooms") != null else null
+	if main_room == null or main_room.get("will_ledger") == null:
+		return "the Front Room has no Will ledger"
+	var ledger = main_room.will_ledger
+	if c.has_method("will_ledger_facts"):
+		ledger.set_facts(c.will_ledger_facts())
+	ledger.visible = true
+	await _frames(4)
+	if not ledger.visible:
+		return "the Will ledger stayed hidden"
+	var rows: Array = ledger.row_texts() if ledger.has_method("row_texts") else []
+	if rows.size() < 2:
+		return "the Will ledger has no rows"
+	var joined: String = " / ".join(PackedStringArray(rows))
+	if joined.to_lower().find("lever") >= 0 or joined.to_lower().find("cabinet") >= 0:
+		return "ledger still teaches lever/cabinet: %s" % joined
+	stop_notes.append("Ledger rows: %s" % joined)
+	_point_mouse(ledger.get_global_rect().get_center())
+	return ""
+
+
+## Held map: Shadow Abyss stamp hover shows Lantern break-vs-Bellyvault callout.
+func _do_open_map_abyss_lantern() -> String:
+	if main._campaign == null or main.campaign_map == null:
+		return "the campaign map is missing"
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	var state: Dictionary = main._campaign.state
+	## Open through Cinder so Abyss is the next seal / lantern door without Endless.
+	state["will"] = WILL_RULES.blank()
+	state["will"]["areas"] = ["b2", "b3", "b4", "b5"]
+	state["will"]["points"] = 2000
+	state["will"]["notches"] = 40
+	state["will"]["shown"] = 40
+	state["map_pieces"] = ["b1", "b2", "b3", "b4", "b5"]
+	state["endless_unlocked"] = false
+	state["tithe_lantern_owned"] = true
+	## Dimmed loadout: Abyss stays non-startable so WhyNot shows the Lantern tip.
+	state["mudroom_loadout"] = []
+	if typeof(state.get("run", null)) != TYPE_DICTIONARY:
+		state["run"] = {}
+	(state["run"] as Dictionary)["lantern"] = false
+	if main.home_cabin != null and main.home_cabin.visible:
+		_set_cabin_map_backdrop_frozen_safe(true)
+	main.campaign_map.show_map(rules, state, main.monsters_by_id, {})
+	await _frames(6)
+	if not main.campaign_map.visible:
+		return "the map did not open"
+	var held = null
+	if main.campaign_map.has_method("held_map"):
+		held = main.campaign_map.held_map()
+	if held == null:
+		held = main.campaign_map.get("_held")
+	if held == null:
+		return "the held map is missing"
+	## Sticky on-map tip — do not fake mouse_entered (Godot then fires mouse_exited and clears it).
+	var tip := ""
+	if held.has_method("show_blocked_tip_for"):
+		tip = str(held.show_blocked_tip_for("b5"))
+	elif held.has_method("_blocked_start_tip") and held.has_method("_show_tip_at") and held.has_method("_spot_for_pool"):
+		tip = str(held._blocked_start_tip("b5"))
+		held._show_tip_at(held._spot_for_pool("b5") + Vector2(0, -48), tip)
+	## Point at the Abyss WhyNot so a real hover also stays warm without clearing sticky.
+	var why = null
+	var hits = held.get("_hits")
+	if hits != null:
+		why = hits.get_node_or_null("WhyNot_b5")
+	if why == null and held.get("_pins") != null:
+		why = held._pins.get_node_or_null("WhyNot_b5")
+	if why is Control:
+		_point_mouse((why as Control).get_global_rect().get_center())
+	await _frames(4)
+	## Caption bar layout can race; re-pin sticky tip after a beat.
+	if held.has_method("show_blocked_tip_for"):
+		tip = str(held.show_blocked_tip_for("b5"))
+	await _frames(2)
+	if tip.strip_edges() == "" and held.has_method("tip_plain"):
+		tip = str(held.tip_plain())
+	if tip.strip_edges() == "":
+		var COPY = load("res://scripts/player_copy.gd")
+		tip = str(COPY.text("map.abyss.from_top", "")) if COPY != null else ""
+	if tip.strip_edges() == "":
+		return "Shadow Abyss Lantern tip is blank"
+	var low: String = tip.to_lower()
+	if low.find("lever") >= 0:
+		return "Abyss tip still teaches a lever"
+	if low.find("lantern") < 0 and low.find("bellyvault") < 0:
+		return "Abyss tip is missing Lantern / Bellyvault wording"
+	if held.has_method("tip_is_visible") and not bool(held.tip_is_visible()):
+		return "Shadow Abyss Lantern tip did not show on the map"
+	## Short note only — full tip lives on the parchment, not in the caption.
+	stop_notes.append("Abyss tip on map.")
+	call_deferred("_keep_abyss_lantern_tip")
+	return ""
+
+
+## Re-pin the sticky Abyss tip after the caption bar finishes laying out.
+func _keep_abyss_lantern_tip() -> void:
+	if not active or not _main_ok() or main.campaign_map == null or not main.campaign_map.visible:
+		return
+	var held = main.campaign_map.held_map() if main.campaign_map.has_method("held_map") else main.campaign_map.get("_held")
+	if held != null and held.has_method("show_blocked_tip_for"):
+		held.show_blocked_tip_for("b5")
+
+
+## Rest: paint Will +N tags on floor finds, hover rope then portal with Will haul lines.
+func _do_rest_will_tags() -> String:
+	var rx = main.rope_exit
+	if rx == null or str(main.phase) != "rest" or not rx.visible:
+		return "the rest room is not on screen"
+	if main._campaign != null:
+		var rules: Dictionary = main._campaign.rules
+		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+			rules["will"]["on"] = true
+	## Force Will-on chip with haul points from the playlist.
+	var haul_pts: int = int(_rest_stop.get("will_haul_pts", 24))
+	var areas: Array = _rest_stop.get("areas", [])
+	var next_name: String = str(areas[1]) if areas.size() > 1 else "Crystal Cavern"
+	var chip: Dictionary = {
+		"biome": str(areas[0]) if not areas.is_empty() else "Verdant Hollow",
+		"n": 0,
+		"quota": 5,
+		"next": next_name,
+		"next_id": "b2",
+		"next_area": next_name,
+		"show_next": true,
+		"portal_alive": true,
+		"shut_key": "rope.shut.sub",
+		"push_block_key": "nib.push_block.will",
+		"chain": _chain_rows(areas, 0),
+		"hidden": true,
+		"show_proj": false,
+		"haul_line": "",
+		"will_haul_pts": haul_pts,
+	}
+	## Rebuild floor loot with explicit Will tags from the playlist.
+	var tag_by: Dictionary = {}
+	for raw in _rest_stop.get("will_tags", []):
+		if typeof(raw) == TYPE_DICTIONARY:
+			tag_by[str(raw.get("id", ""))] = raw
+	var loot: Array = []
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var id: String = str(it.get("card_id", ""))
+		var tag: Dictionary = tag_by.get(id, {})
+		var pts: int = int(tag.get("will_pts", 0))
+		var mode: String = str(tag.get("will_mode", "none"))
+		loot.append({
+			"id": id,
+			"name": str(it.get("name", id)),
+			"tier": int(it.get("tier", 1)),
+			"rank": int(it.get("tier", 1)),
+			"will_pts": pts,
+			"will_mode": mode,
+			"is_new": pts > 0,
+			"is_dud": false,
+			"tex": main.tex_by_item.get(id, null) if main.get("tex_by_item") != null else null,
+			"uid": int(it.get("uid", -1)),
+		})
+	rx.open_exit(maxi(1, int(main.dungeons_cleared)), loot)
+	rx.apply_exit_mode(true, true, false, chip, false)
+	await _frames(4)
+	## Confirm at least one WillTag label landed on the floor.
+	var tagged := 0
+	var grid = rx.get("_loot_grid")
+	if grid != null:
+		for cell in grid.get_children():
+			if cell.get_node_or_null("WillTag") != null:
+				tagged += 1
+	if tagged < 1:
+		return "no Will +N tags on the rest floor"
+	## Hover the rope (climb) so the Will haul line shows.
+	var hatch = rx.get("_hatch_hit")
+	if hatch is Control:
+		_point_mouse((hatch as Control).get_global_rect().get_center())
+		if rx.has_method("_set_climb_hot"):
+			rx._set_climb_hot(true, hatch)
+		await _frames(4)
+	stop_notes.append("Will tags on floor: %d · haul +%d" % [tagged, haul_pts])
+	## Hover the open portal second so the soup/go-deeper Will warning is readable.
+	var gate = rx.get("_gate_hit")
+	if gate is Control:
+		_point_mouse((gate as Control).get_global_rect().get_center())
+		if rx.has_method("_set_delve_hot"):
+			rx._set_delve_hot(true, gate)
+		await _frames(4)
+	return ""
+
+
+## Stage a real Will notch that opens an area: inheritance title + gold page, live cue.
+func _do_will_area_reveal() -> String:
+	if main._campaign == null:
+		return "campaign is missing"
+	if not main.has_method("_will_show_notch") or not main.has_method("_will_plan"):
+		return "the unlock screen is not in this build"
+	_close_title_layers()
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	var COPY = load("res://scripts/player_copy.gd")
+	if COPY == null:
+		return "player_copy failed to load"
+	var title: String = str(COPY.text("will.reveal.title", ""))
+	if title.strip_edges() == "":
+		return "will.reveal.title is blank"
+	if title.to_lower().find("dangerous") >= 0:
+		return "will.reveal.title still frames progress as danger"
+	main.phase = "title"
+	main.in_delve = false
+	main.in_tutorial = false
+	_put("_campaign_on", false)
+	_put("_outing", {})
+	var plan: Array = main._will_plan()
+	var at := -1
+	for i in plan.size():
+		var notch: Dictionary = plan[i]
+		if str(notch.get("opens", "")) == "":
+			continue
+		var n_cards: int = (notch.get("items", []) as Array).size() + (notch.get("monsters", []) as Array).size()
+		if n_cards >= 1:
+			at = i
+			break
+	if at < 0:
+		return "Grandpa's Will has no notch that opens an area with cards"
+	## In memory only: everything before this notch has been watched.
+	var will: Dictionary = WILL_RULES.blank()
+	will["points"] = int(plan[at - 1]["at"]) if at > 0 else 0
+	WILL_RULES.reveal_due(will, plan)
+	will["shown"] = will["notches"]
+	WILL_RULES.catch_up(will, plan)
+	will["fresh"] = []
+	main._campaign.state["will"] = will
+	if main.overlay != null:
+		main.overlay.visible = false
+	## Fire-and-forget: _will_show_notch awaits the closed signal; reel keeps the card open.
+	main._will_show_notch(plan[at])
+	var card = null
+	var end_ms: int = Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < end_ms:
+		await _frames(1)
+		if not _main_ok():
+			return "the game went away"
+		card = main.get("will_card")
+		if card != null and card.has_method("is_open") and card.is_open():
+			break
+	if card == null or not card.is_open():
+		return "the unlock screen did not open"
+	await _frames(4)
+	var shown: String = ""
+	if card.get("_title") != null and "text" in card._title:
+		shown = str(card._title.text)
+	if shown.strip_edges() == "":
+		return "reveal title is missing on screen"
+	if shown.to_lower().find("dangerous") >= 0:
+		return "on-screen reveal title still says dangerous"
+	## Inheritance beat on the unlocks page (cards + chest); gold page follows on Got it / Next.
+	if shown.to_lower().find("will") < 0 and shown.to_lower().find("heirloom") < 0 and shown.to_lower().find("inherit") < 0:
+		## Gold-only page is wrong for this stop — we staged cards so unlocks should lead.
+		if card.has_method("page_kind") and str(card.page_kind()) == "locations":
+			return "reveal opened on the gold page without the inheritance title"
+	stop_notes.append("Reveal title: %s" % shown)
+	return ""
+
+
 ## Held map with only Verdant unlocked — Crystal stays locked; Endless sealed tip is Will-aware.
 func _do_open_map_locked() -> String:
 	if main._campaign == null or main.campaign_map == null:
@@ -1786,18 +2081,28 @@ func _quiesce() -> void:
 		main.playtest_hub.close_hub()
 	## Held map / Will parchment from a prior stop must not cover the next scene.
 	## hide_map only — do not call main._close_campaign_map (that resets the run).
-	if main.campaign_map != null and main.campaign_map.visible:
-		if main.campaign_map.has_method("hide_map"):
-			main.campaign_map.hide_map()
-		else:
-			main.campaign_map.visible = false
-		_set_cabin_map_backdrop_frozen_safe(false)
+	if main.campaign_map != null:
+		var held_clear = null
+		if main.campaign_map.has_method("held_map"):
+			held_clear = main.campaign_map.held_map()
+		if held_clear != null and held_clear.has_method("clear_sticky_tip"):
+			held_clear.clear_sticky_tip()
+		if main.campaign_map.visible:
+			if main.campaign_map.has_method("hide_map"):
+				main.campaign_map.hide_map()
+			else:
+				main.campaign_map.visible = false
+			_set_cabin_map_backdrop_frozen_safe(false)
 	## Pause menu, Will card and bar.
 	if main.settings_ui != null and main.settings_ui.visible and main.settings_ui.has_method("close_menu"):
 		main.settings_ui.close_menu()
 	var will_card = main.get("will_card")
-	if will_card != null and will_card.has_method("is_open") and will_card.is_open():
-		will_card.close_card()
+	if will_card != null:
+		## Always tear down between stops — a crashed / mid-play reveal must not
+		## leave the cave splash over Nib's next line.
+		if will_card.has_method("close_card"):
+			will_card.close_card()
+		will_card.visible = false
 	var strip = main.get("will_strip")
 	if strip != null and strip.has_method("go"):
 		strip.go("off", true)
@@ -2013,20 +2318,21 @@ func _build_bar() -> void:
 	add_child(_bar)
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 0)
-	margin.add_theme_constant_override("margin_bottom", 0)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
 	_bar.add_child(margin)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", -6)
+	col.add_theme_constant_override("separation", 4)
 	margin.add_child(col)
+	## Line 1: stop title (left) + controls (right). Caption stays out of this crush.
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
-	_title = _bar_label(14, BRASS_BRIGHT)
+	_title = _bar_label(18, BRASS_BRIGHT)
 	_title.name = "Title"
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -2038,6 +2344,7 @@ func _build_bar() -> void:
 	btn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn_row.add_theme_constant_override("separation", 6)
 	btn_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	row.add_child(btn_row)
 	for spec in [["prev", "Prev", prev], ["next", "Next", next], ["replay", "Replay FX", replay],
 			["move", "Move Bar", move_bar], ["exit", "Exit", leave]]:
@@ -2046,7 +2353,7 @@ func _build_bar() -> void:
 		b.pressed.connect(spec[2])
 		btn_row.add_child(b)
 		_buttons[str(spec[0])] = b
-	_legend = _bar_label(12, BRASS)
+	_legend = _bar_label(13, BRASS)
 	_legend.name = "Legend"
 	_legend.text = LEGEND
 	## The game's own font draws arrows as 12 px pixel art in dark ink: unreadable on oak.
@@ -2056,10 +2363,14 @@ func _build_bar() -> void:
 	_legend.add_theme_font_override("font", arrows)
 	_legend.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_legend)
-	_look = _bar_label(13, CREAM)
+	## Line 2: what to look at — one or two short, readable lines full-width under controls.
+	_look = _bar_label(17, CREAM)
 	_look.name = "Look"
 	_look.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_look.custom_minimum_size = Vector2(200, 0)
+	_look.max_lines_visible = 2
+	_look.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_look.custom_minimum_size = Vector2(400, 0)
+	_look.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(_look)
 	_place_bar()
 
@@ -2071,7 +2382,7 @@ func _bar_label(px: int, color: Color) -> Label:
 	lab.add_theme_color_override("font_color", color)
 	lab.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	lab.add_theme_constant_override("outline_size", 3)
-	lab.add_theme_constant_override("line_spacing", -2)
+	lab.add_theme_constant_override("line_spacing", 0)
 	return lab
 
 
@@ -2147,14 +2458,22 @@ func _paint_bar(stop: Dictionary, problem: String) -> void:
 	if _title == null:
 		return
 	_title.text = _title_text(index)
-	var text := str(stop.get("look", ""))
-	for note in stop_notes:
-		text += "  (" + str(note) + ")"
+	## Keep the caption to one or two short lines — never dump the full tip / notes.
+	var text := str(stop.get("look", "")).strip_edges()
 	if problem != "":
-		text = "Could not stage this stop: %s.  %s" % [problem, text]
+		text = "Could not stage: %s" % problem
+	elif not stop_notes.is_empty():
+		var note := str(stop_notes[stop_notes.size() - 1]).strip_edges()
+		if note != "" and text.find(note) < 0 and note.length() <= 48:
+			text = "%s · %s" % [text, note] if text != "" else note
+	if text.length() > 140:
+		text = text.substr(0, 137) + "…"
 	_look.text = text
 	_look.add_theme_color_override("font_color", WARN if problem != "" else CREAM)
 	_fit_bar()
+	## After layout, re-pin sticky map tip if this is the Abyss Lantern stop.
+	if stop_ok and str(stop.get("id", "")) == "will_map_abyss_lantern":
+		call_deferred("_keep_abyss_lantern_tip")
 
 
 func _title_text(i: int) -> String:

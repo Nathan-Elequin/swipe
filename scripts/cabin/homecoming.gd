@@ -1035,7 +1035,8 @@ func _after_items() -> void:
 	if not newly_ready.is_empty():
 		ready_face = int(newly_ready[0])
 	lever_ready_face = ready_face
-	if ready_face >= 0:
+	## Grandpa's Will owns progression while on — never teach "pull the lever" on return.
+	if ready_face >= 0 and not _will_on():
 		await _slide_board(ready_face, false)
 		_push_live_state_to_board()
 		if board != null and board.has_method("refresh"):

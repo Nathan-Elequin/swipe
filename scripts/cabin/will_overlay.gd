@@ -626,6 +626,19 @@ func ledger_facts() -> Dictionary:
 			left = j - shown + 1
 			area = SHELL.biome_name(rules, str(plan[j]["opens"]))
 			break
+	var next_reward := ""
+	var notch: Dictionary = WILL.next_notch(will, plan)
+	if not notch.is_empty():
+		var item_name: String = _card_name(str((notch.get("items", []) as Array)[0])) if not (notch.get("items", []) as Array).is_empty() else ""
+		var mon_name: String = _card_name(str((notch.get("monsters", []) as Array)[0])) if not (notch.get("monsters", []) as Array).is_empty() else ""
+		if item_name != "" and mon_name != "":
+			next_reward = COPY.fill(
+				"will.ledger.next_reward",
+				{"item": item_name, "monster": mon_name},
+				"Next: {item} & {monster}"
+			)
+		elif item_name != "" or mon_name != "":
+			next_reward = "Next: %s" % (item_name if item_name != "" else mon_name)
 	return {
 		"points": int(will.get("points", 0)),
 		"shown": shown,
@@ -636,7 +649,45 @@ func ledger_facts() -> Dictionary:
 		"area": area,
 		"share": WILL.progress(will, plan),
 		"done": plan.size() > 0 and shown >= plan.size(),
+		"next_reward": next_reward,
+		"why": _ledger_why_line(),
 	}
+
+
+## Short "why" from the newest outing postcard tally (monsters / home / clever…).
+func _ledger_why_line() -> String:
+	if cabin == null or typeof(cabin.get("run_history")) != TYPE_ARRAY:
+		return ""
+	var hist: Array = cabin.run_history
+	if hist.is_empty() or typeof(hist[0]) != TYPE_DICTIONARY:
+		return ""
+	var rec: Dictionary = hist[0]
+	if typeof(rec.get("will", null)) != TYPE_DICTIONARY:
+		return ""
+	var WILL_TALLY := preload("res://scripts/will_tally.gd")
+	var bits: PackedStringArray = []
+	var tally: Dictionary = WILL_TALLY.clean(rec.get("will", {}))
+	## Keep the ledger face short: at most two sources, no point totals (gain row has +N).
+	for key in ["home", "beaten", "clever", "used", "news"]:
+		if not tally.has(key):
+			continue
+		var n: int = int(tally[key][0])
+		if n <= 0:
+			continue
+		match key:
+			"home":
+				bits.append("new finds home" if n != 1 else "a new find home")
+			"beaten":
+				bits.append("monsters beaten")
+			"clever":
+				bits.append("exact kills / full Blocks")
+			"used":
+				bits.append("used finds cleared")
+			"news":
+				bits.append("new cards met")
+		if bits.size() >= 2:
+			break
+	return ", ".join(bits)
 
 
 func _fill_summary() -> void:
@@ -733,6 +784,8 @@ func _fill_primer() -> void:
 			bits.append(_earn_line("beaten", int(beaten[0])))
 		if home is Array and home.size() >= 1:
 			bits.append(_earn_line("home", int(home[0])))
+			## Half pay when a find was used and its dungeon cleared (same math as use_and_clear).
+			bits.append(_earn_line("used", int(int(home[0]) / 2.0)))
 		if bonus > 0:
 			bits.append(_earn_line("clever", bonus))
 	_primer.text = "\n".join(bits)

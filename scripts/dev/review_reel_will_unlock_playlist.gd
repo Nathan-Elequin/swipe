@@ -1,14 +1,28 @@
 extends RefCounted
-## Ctrl+F9 Review Reel — Grandpa's Will unlock explainers (cabin, map, return home).
+## Ctrl+F9 Review Reel — Slice 1 overnight: Grandpa's Will arc + Lantern + Rest Will tags.
 ## Dev only. Loaded by review_reel.gd; never packaged in the web build.
 ##
 ## Space / → next · ← prev · R replay · T move bar · Esc / F9 exit.
 
 const STOPS := [
 	{
+		"id": "will_ledger_cabin",
+		"title": "Cabin: Will Ledger",
+		"look": "Front Room standing ledger. Read the three rows: points earned (and why, if a haul just landed), next seal naming the area, and the next unlock pair — not a 5-item cabinet or a lever.",
+		"scene": "cabin",
+		"room": "main",
+		"after": [
+			{"do": "show_will_ledger"},
+		],
+		"replay": [
+			{"do": "show_will_ledger"},
+		],
+		"restage": true,
+	},
+	{
 		"id": "will_doc_cabin",
-		"title": "Cabin: Grandpa's Will",
-		"look": "The Will cover parchment (not the ledger folio): paragraphs 3–4 explain beating monsters and bringing new finds home to fill the Will, and gold seals opening places — not filling a 5-item cabinet or pulling a lever. R opens the cover again.",
+		"title": "Cabin: Grandpa's Will Cover",
+		"look": "The Will cover parchment: paragraphs 3–4 explain beating monsters and bringing new finds home to fill the Will, and gold seals opening places — not filling a 5-item cabinet or pulling a lever. R opens the cover again.",
 		"scene": "cabin",
 		"room": "main",
 		"after": [
@@ -20,13 +34,26 @@ const STOPS := [
 		"restage": true,
 	},
 	{
+		"id": "will_map_abyss_lantern",
+		"title": "Map: Shadow Abyss Lantern",
+		"look": "Tip on Shadow Abyss: break for 3 Defeats, or carry Lantern unlit from Verdant to open Bellyvault.",
+		"scene": "cabin",
+		"room": "main",
+		"after": [
+			{"do": "open_map_abyss_lantern"},
+		],
+		"replay": [
+			{"do": "open_map_abyss_lantern"},
+		],
+		"restage": true,
+	},
+	{
 		"id": "will_locked_arch",
 		"title": "Rest: Locked Way Down",
 		"look": "The way-down arch is shut (no swirl). Its real hover tip says Locked / fill Grandpa's Will to open Crystal Cavern — never a cabinet quota or a lever. R re-locks and re-hovers.",
 		"scene": "rest",
 		"areas": ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"],
 		"here": 0,
-		## No floor haul — locked-arch focus matches a clean Will-on rest (no cabinet chip, no loot shelf).
 		"items": [],
 		"locked_next": true,
 		"after": [
@@ -38,29 +65,52 @@ const STOPS := [
 		"restage": true,
 	},
 	{
-		"id": "will_map_locked",
-		"title": "Map: Locked Crystal Cavern",
-		"look": "Grandpa's Map with only Verdant open. Crystal Cavern stays locked. Hover Endless if sealed: it should say it opens when you clear the Shadow Abyss, not when you pull a lever.",
-		"scene": "cabin",
-		"room": "main",
+		"id": "will_rest_tags",
+		"title": "Rest: Rope vs Portal Will Tags",
+		"look": "Rest floor haul with Will +N tags on unpaid finds. Hover the rope: climb-home Will total. Hover the open portal: soup/go-deeper skips those points. Lantern post (if shown) teaches break vs Bellyvault.",
+		"scene": "rest",
+		"areas": ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"],
+		"here": 0,
+		"items": ["sledgehammer", "shield", "da_boot"],
+		"will_tags": [
+			{"id": "sledgehammer", "will_pts": 16, "will_mode": "full"},
+			{"id": "shield", "will_pts": 8, "will_mode": "full"},
+			{"id": "da_boot", "will_pts": 0, "will_mode": "already"},
+		],
+		"will_haul_pts": 24,
+		"locked_next": false,
 		"after": [
-			{"do": "open_map_locked"},
+			{"do": "rest_will_tags"},
 		],
 		"replay": [
-			{"do": "open_map_locked"},
+			{"do": "rest_will_tags"},
 		],
 		"restage": true,
 	},
 	{
 		"id": "will_return_hall",
-		"title": "Return Home: Will Hall Board",
-		"look": "Back at the Will Hall after a haul. The board is a rarity collection (Commons / Uncommons / Rares), not five lights and a lever. R plays a Will shelf burst: points from bringing a find home.",
+		"title": "Homecoming: Will Tally Burst",
+		"look": "Back at the Will Hall after a haul. The board is a rarity collection, not five lights and a lever. R plays a Will shelf burst: points from bringing a find home.",
 		"scene": "will_hall",
 		"replay": [
 			{"do": "will_burst", "id": "sledgehammer", "pts": 16},
 		],
 		"auto": true,
 		"restage": false,
+	},
+	{
+		"id": "will_area_reveal",
+		"title": "Homecoming: Area Unlock Reveal",
+		"look": "Unlock reveal title must read as an inheritance beat (Grandpa's Will fills…), not 'The dungeon grows more dangerous'. Gold page says the area is open. Chest still summons cards.",
+		"scene": "cabin",
+		"room": "main",
+		"after": [
+			{"do": "will_area_reveal"},
+		],
+		"replay": [
+			{"do": "will_area_reveal"},
+		],
+		"restage": true,
 	},
 	{
 		"id": "will_return_mission",
