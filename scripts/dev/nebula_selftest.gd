@@ -127,7 +127,7 @@ func _source_and_catalog() -> int:
 		return _fail("catalog: rarity")
 	if str(card.get("card_color", "")) != "utility":
 		return _fail("catalog: card_color utility")
-	if str(card.get("ability", "")) != "On the next [2] Spins, Silence your Enemy and choose an Item to Swap.":
+	if str(card.get("ability", "")) != "On the next [2] Spins, Silence your Monster and choose an Item to Swap.":
 		return _fail("catalog: ability text")
 	if str(card.get("ops", {}).get("kind", "")) != "nebula":
 		return _fail("catalog: ops.kind")
