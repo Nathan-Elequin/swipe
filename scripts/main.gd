@@ -556,6 +556,9 @@ var _spin_inflight: bool = false
 ## fight-ending clears wait until every On Spin effect of this Spin has happened.
 var _on_spin_stack_open: bool = false
 var _on_spin_flee_pending: bool = false
+var _on_spin_held_slay: bool = false
+var _on_spin_held_slay_banner: String = "slay"
+var _on_spin_held_slay_uid: int = -1
 ## Monotonic Spin generation. Bumped when a Spin commits (phase → spinning) and
 ## on run / dungeon / undo resets so in-flight awaits cannot finish on a stale Spin.
 var _spin_gen: int = 0
@@ -16913,6 +16916,7 @@ func _on_spin() -> void:
 	## not hand control back, and deaths wait to fill until this Spin ends.
 	_spin_inflight = true
 	_on_spin_stack_open = true
+	_on_spin_held_slay = false
 	_on_spin_flee_pending = false
 	_sync_buttons()
 	_log_user_hid = false
@@ -16964,6 +16968,7 @@ func _on_spin() -> void:
 		_undo_arm()
 		await _unlock_if_fighting()
 		_on_spin_stack_open = false
+		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
 	if _living_monster_count() > 0:
@@ -16972,16 +16977,23 @@ func _on_spin() -> void:
 			_undo_arm()
 			await _unlock_if_fighting()
 			_on_spin_stack_open = false
+			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
 	_on_spin_causal_armed = false
 	# Hex fires after Poison, never on a corpse Poison already Defeated.
-	if await _step_hexs():
+	var hex_defeated: bool = await _step_hexs()
+	if hex_defeated:
+		## Hex Defeats without lowering HP. The Defeat is held until this Spin's
+		## other On Spin effects finish, then applied before any bonus Spin.
 		await _bleed_end()
-		await _unlock_if_fighting()
-		_on_spin_stack_open = false
-		_on_spin_flee_pending = false
-		return
+		if hp <= 0 or phase != "fighting":
+			_undo_arm()
+			await _unlock_if_fighting()
+			_on_spin_stack_open = false
+			_on_spin_flee_pending = false
+			await _flush_held_on_spin_slay()
+			return
 	## Wave 2: The Boulder resolves after Poison + Hex, before everything else.
 	var skip_oligarch_tax: bool = false
 	if phase == "fighting":
@@ -16991,6 +17003,7 @@ func _on_spin() -> void:
 			_spin_inflight = false
 			await _unlock_if_fighting()
 			_on_spin_stack_open = false
+			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
 	## Nebula: after Poison / Hex / Boulder, before enemy on-Spin.
@@ -17001,6 +17014,7 @@ func _on_spin() -> void:
 			_spin_inflight = false
 			await _unlock_if_fighting()
 			_on_spin_stack_open = false
+			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
 	## Freeze Ray: after auto-kills (+ Nebula), before enemy on-Spin (Ice Queen…).
@@ -17011,6 +17025,7 @@ func _on_spin() -> void:
 			_spin_inflight = false
 			await _unlock_if_fighting()
 			_on_spin_stack_open = false
+			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
 	## Ouroboros Band: after auto-kills (+ Nebula / Freeze Ray), before enemy on-Spin.
@@ -17021,6 +17036,7 @@ func _on_spin() -> void:
 			_spin_inflight = false
 			await _unlock_if_fighting()
 			_on_spin_stack_open = false
+			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
 	# Bitter Blood +4 after this Spin's payment, so it waits for a later Spin.
@@ -17034,18 +17050,21 @@ func _on_spin() -> void:
 		await _unlock_if_fighting()
 		if not _on_spin_stack_open or hp <= 0:
 			_on_spin_stack_open = false
+			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
 	if await _apply_hydra_on_spin():
 		_undo_arm()
 		await _unlock_if_fighting()
 		_on_spin_stack_open = false
+		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
 	if hp <= 0:
 		_undo_arm()
 		await _unlock_if_fighting()
 		_on_spin_stack_open = false
+		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
 	await _headstrong_on_face(facing_index)
@@ -17069,6 +17088,7 @@ func _on_spin() -> void:
 				await _bleed_end()
 				await _unlock_if_fighting()
 				_on_spin_stack_open = false
+				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
 			_walker_busy = true
@@ -17085,6 +17105,7 @@ func _on_spin() -> void:
 				await _force_clear_dead_facing()
 			if not _on_spin_stack_open or hp <= 0:
 				_on_spin_stack_open = false
+				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
 		if str(m.get("card_id", "")) == "gargoyle":
@@ -17106,6 +17127,7 @@ func _on_spin() -> void:
 				await _force_clear_dead_facing()
 			if not _on_spin_stack_open or hp <= 0:
 				_on_spin_stack_open = false
+				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
 		if phase == "fighting" and _facing_can_act():
@@ -17117,6 +17139,7 @@ func _on_spin() -> void:
 			await _unlock_if_fighting()
 			if not _on_spin_stack_open or hp <= 0:
 				_on_spin_stack_open = false
+				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
 	_refresh()
@@ -17154,6 +17177,7 @@ func _on_spin() -> void:
 			await _unlock_if_fighting()
 			if not _on_spin_stack_open or hp <= 0:
 				_on_spin_stack_open = false
+				await _flush_held_on_spin_slay()
 				_on_spin_flee_pending = false
 				return
 	if phase == "fighting":
@@ -17183,6 +17207,7 @@ func _on_spin() -> void:
 		_undo_arm()
 		await _unlock_if_fighting()
 		_on_spin_stack_open = false
+		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
 	if phase == "fighting" and _facing_can_act() and (landed_uid < 0 or _seat_uid_at(facing_index) == landed_uid or bool(wheel[facing_index].get("polymorphed_this_fight", false))):
@@ -17217,10 +17242,12 @@ func _on_spin() -> void:
 		_spin_inflight = false
 		await _unlock_if_fighting()
 		_on_spin_stack_open = false
+		await _flush_held_on_spin_slay()
 		_on_spin_flee_pending = false
 		return
 	## Every On Spin effect of this Spin has resolved. Bonus Spins may start now.
 	_on_spin_stack_open = false
+	await _flush_held_on_spin_slay()
 	if _on_spin_flee_pending:
 		_on_spin_flee_pending = false
 		if phase == "fighting" and await _flee_spin():
@@ -17510,10 +17537,40 @@ func _on_done() -> void:
 	_flush_deferred_refresh()
 
 
+## A Defeat requested while this Spin's On Spin stack was open is applied now,
+## after those effects and before any bonus Spin. Works even when the Defeat
+## never lowered the monster's HP (Hex, The Boot, Orb, and similar).
+func _flush_held_on_spin_slay() -> void:
+	if not _on_spin_held_slay:
+		return
+	if _on_spin_stack_open:
+		return
+	var uid: int = _on_spin_held_slay_uid
+	var banner: String = _on_spin_held_slay_banner
+	_on_spin_held_slay = false
+	_on_spin_held_slay_uid = -1
+	_on_spin_held_slay_banner = "slay"
+	if hp <= 0 or phase != "fighting":
+		return
+	if facing_index < 0 or facing_index >= wheel.size():
+		return
+	if uid >= 0 and _seat_uid_at(facing_index) != uid:
+		return
+	if str(wheel[facing_index].get("kind", "")) != "monster":
+		return
+	_spin_inflight = false
+	await _begin_slay(banner)
+
+
 func _begin_slay(banner: String = "slay") -> void:
 	_undo_freeze_sequence()
 	if _on_spin_stack_open:
 		## Keep the corpse until this Spin's other On Spin effects have resolved.
+		## Remember a Defeat that does not lower HP (Hex, The Boot, …) so it
+		## still happens once this Spin's On Spin effects have finished.
+		_on_spin_held_slay = true
+		_on_spin_held_slay_banner = banner
+		_on_spin_held_slay_uid = _seat_uid_at(facing_index)
 		return
 	if _seat_is_dead_monster(facing_index):
 		_cancel_facing_monster_choice()
