@@ -14,6 +14,7 @@ extends Control
 ##
 ## Reads game state every frame; never writes gameplay state.
 
+const PASSIVE_INDICATORS_B3 := preload("res://scripts/fx/passive_indicators_batch3.gd")
 const DIR := "res://assets/ui/passive/"
 const OUTLINE := Color("100e0c")
 const FLAME := Color("f08a2a")
@@ -40,6 +41,7 @@ var _t: float = 0.0
 ## Last computed state, read by the self-test.
 var state: Dictionary = {}
 var _nitrous_hidden: bool = false
+var batch3: Control = null
 
 
 func setup(main: Node) -> void:
@@ -51,6 +53,11 @@ func setup(main: Node) -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	set_process(true)
+	## Locked Batch 3 indicators ride in a companion overlay (same rules: read-only).
+	var b3 := PASSIVE_INDICATORS_B3.new()
+	add_child(b3)
+	b3.setup(main)
+	batch3 = b3
 
 
 func _tex_of(file: String) -> Texture2D:
