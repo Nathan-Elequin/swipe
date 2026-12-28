@@ -152,6 +152,7 @@ files, retired words). Do not bypass it with `--no-verify`.
 
 ## Deeper docs that are still current
 
+- `docs/dev/standing-rules.md`: standing rules Nathan locked on 2026-12-28 (progression story, card text linter, combat pace, wheel honesty, no combat modals, silent help, audio variety, review reel, web/data hygiene)
 - `tests/README.md`: the test run, the fuzz, the word check, the scoreboard
 - `tools/PLAYTEST.md`: syncing a local copy before playing
 - `tools/playbot/README.md`: the play-test bot

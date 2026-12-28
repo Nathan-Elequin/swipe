@@ -189,6 +189,9 @@ var _plus: TextureRect
 var _ban: TextureRect
 var _used: Label
 var _danger: bool = false
+## Slice 3: self-HP-cost item would kill Sprout — skull badge on the plate.
+var _lethal_skull: bool = false
+var _lethal_skull_tex: TextureRect = null
 var _hex_good: bool = false
 var _bag_stamp: TextureRect
 var _bounty_check: TextureRect
@@ -3210,7 +3213,7 @@ func park_waiting(at: Vector2, sz: Vector2) -> void:
 
 
 func set_danger(on: bool) -> void:
-	## Toll at 1, and Spinning Top at 6 (next Spin Discards it). Hex uses mint instead.
+	## Toll at 1, Spinning Top at 6, and Slice 3 self-HP-cost lethal. Hex uses mint instead.
 	_danger = on
 	if on:
 		_hex_good = false
@@ -3220,6 +3223,33 @@ func set_danger(on: bool) -> void:
 		if not spent:
 			modulate = Color.WHITE
 	_apply_style(_hot)
+
+
+## Slice 3: blinking skull when using this card spends the last HP (no confirm modal).
+func set_lethal_skull(on: bool) -> void:
+	_lethal_skull = on
+	if not on:
+		if _lethal_skull_tex != null:
+			_lethal_skull_tex.visible = false
+		return
+	if _lethal_skull_tex == null:
+		_lethal_skull_tex = TextureRect.new()
+		_lethal_skull_tex.name = "LethalSkull"
+		_lethal_skull_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lethal_skull_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_lethal_skull_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_lethal_skull_tex.texture_filter = TEXTURE_FILTER_NEAREST
+		_lethal_skull_tex.custom_minimum_size = Vector2(22, 22)
+		_lethal_skull_tex.size = Vector2(22, 22)
+		_lethal_skull_tex.z_index = 8
+		const PIP_SKULL := "res://assets/ui/icons/pips/pip_skull_hp_s24_2x.png"
+		if ResourceLoader.exists(PIP_SKULL):
+			_lethal_skull_tex.texture = load(PIP_SKULL) as Texture2D
+		_overlay_host().add_child(_lethal_skull_tex)
+	var face_w: float = SHOW_W if _showcase else CARD_W
+	_lethal_skull_tex.position = Vector2(maxf(4.0, face_w - 26.0), 4.0)
+	_lethal_skull_tex.visible = true
+	set_process(_want_process())
 
 
 func set_hex_good(on: bool) -> void:
@@ -3495,12 +3525,15 @@ func _process(delta: float) -> void:
 	# compete with the banner. Active sai/marble item FX still tick.
 	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _junkie_flash <= 0.0 and not _waiting_entry:
 		return
-	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on or _waste_selected:
+	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on or _waste_selected or _lethal_skull:
 		_glow_t += delta
 		_style_wait -= delta
 		if _style_wait <= 0.0:
 			_style_wait = 0.05
 			_apply_style(_hot)
+		if _lethal_skull and _lethal_skull_tex != null and _lethal_skull_tex.visible:
+			var blink: float = 0.45 + 0.55 * absf(sin(_glow_t * TAU / 0.55))
+			_lethal_skull_tex.modulate = Color(1.0, 0.92, 0.88, blink)
 	elif _cube_boss_plate():
 		## Keep the outer Boss danger rim breathing without rewriting the plate every frame.
 		_style_wait -= delta
