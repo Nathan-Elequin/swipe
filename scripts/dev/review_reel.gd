@@ -8,7 +8,8 @@ extends CanvasLayer
 ## (review_reel_will_unlock_playlist.gd): wheel skull, lethal Take, defeat UI, then cabin
 ## ledger + Will cover, Lantern map tip, locked rest arch, Rest Will tags, homecoming,
 ## then appends Slice 2 Causal Clarity stops from review_reel_causal_clarity_playlist.gd
-## (card text, first/repeat On-Spin chains, impact freeze), then Smooth Easing stops when
+## (card text, first/repeat On-Spin chains, impact freeze), then Slice 7 feel stops
+## (eye-flow, hover pop, Full-Block, Will glint), then Smooth Easing stops when
 ## review_reel_smooth_easing_playlist.gd is present (loot flyer, Will tally, Rest soup/rope,
 ## Reduce Motion).
 ##
@@ -47,6 +48,8 @@ const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
 ## Slice 2 Causal Clarity stops — appended after Will unlock on Ctrl+F9.
 const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
+## Slice 7 feel stops — eye-flow, hover pop, Full-Block, Will glint.
+const SLICE7_PLAYLIST_PATH := "res://scripts/dev/review_reel_slice7_playlist.gd"
 ## Optional Smooth Easing stops — appended when the file exists (never preloaded from runtime game code).
 const SMOOTH_EASING_PLAYLIST_PATH := "res://scripts/dev/review_reel_smooth_easing_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -337,7 +340,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Slice 3 danger / Delve Again, then Grandpa's Will unlock explainers.
+## Ctrl+F9: Slice 3 danger / Delve Again, Will unlock, Causal Clarity, then Slice 7 feel.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -2472,9 +2475,12 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel: append Causal Clarity, then Smooth Easing, when those files exist.
+	## Ctrl+F9 Will reel: Causal Clarity → Slice 7 feel → Smooth Easing when present.
+	## Separate playlist files so Will / Causal / Slice 7 / Smooth edits merge cleanly.
+	## Never preload scripts/dev/* from runtime game code — ResourceLoader.exists + load only.
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
 		_append_playlist_if_present(out, CAUSAL_CLARITY_PLAYLIST_PATH)
+		_append_playlist_if_present(out, SLICE7_PLAYLIST_PATH)
 		_append_playlist_if_present(out, SMOOTH_EASING_PLAYLIST_PATH)
 	return out
 

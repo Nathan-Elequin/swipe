@@ -54,6 +54,8 @@ func _static_checks() -> void:
 	var reel_src := FileAccess.get_file_as_string(REEL_PATH)
 	_check("reel mentions smooth playlist path", reel_src.contains("review_reel_smooth_easing_playlist.gd"))
 	_check("reel does not preload smooth playlist", not reel_src.contains("preload(\"res://scripts/dev/review_reel_smooth_easing_playlist.gd\")"))
+	_check("reel mentions slice7 playlist path", reel_src.contains("review_reel_slice7_playlist.gd"))
+	_check("reel does not preload slice7 playlist", not reel_src.contains("preload(\"res://scripts/dev/review_reel_slice7_playlist.gd\")"))
 	_check("will unlock playlist still loads", WILL_PLAYLIST.STOPS.size() >= 6)
 	var deck_src := FileAccess.get_file_as_string("res://scripts/dungeon_deck.gd")
 	_check("play_deal_to snaps under reduce motion", deck_src.contains("Snap to the seat"))
