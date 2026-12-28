@@ -486,6 +486,9 @@ func _show_stop(i: int, gen: int) -> void:
 	stop_ok = err == ""
 	stop_error = err
 	_paint_bar(stop, err)
+	## Caption bar layout can clear rest hover tips; re-pin a locked-arch tip after paint.
+	if stop_ok and _rest_locked_arch:
+		call_deferred("_keep_locked_arch_tip")
 	stop_settled.emit(i, stop_ok, err)
 	if stop_ok and bool(stop.get("auto", false)):
 		_run_replay(i, false)
@@ -1455,9 +1458,12 @@ func _do_open_will() -> String:
 	if will_n.has_method("_fill_cover_text"):
 		will_n._fill_cover_text()
 	## Intact wax seal matches a first-read cover, even when the save had already opened the Will.
+	## Load the PNG directly — do not preload cabin runtime scripts from scripts/dev.
 	var seal_n = will_n.get("_seal")
 	if seal_n != null and "texture" in seal_n:
-		seal_n.texture = preload("res://scripts/cabin/cabin_kit.gd").load_tex("overlays/wax_seal.png")
+		var seal_tex: Texture2D = load("res://assets/dungeon/home/overlays/wax_seal.png") as Texture2D
+		if seal_tex != null:
+			seal_n.texture = seal_tex
 	await _frames(3)
 	if will_n.has_method("cover_visible") and not bool(will_n.cover_visible()):
 		return "Grandpa's Will opened on the ledger, not the cover"
@@ -1527,6 +1533,10 @@ func _do_lock_next_arch() -> String:
 	if gate == null or not is_instance_valid(gate):
 		return "the rest room has no gate hotspot"
 	## Real hover path — same tip a player sees on a shut arch.
+	## Keep focus + mouse on the gate so mouse_exited does not clear the tip.
+	if gate is Control:
+		(gate as Control).grab_focus()
+		_point_mouse((gate as Control).get_global_rect().get_center())
 	if rx.has_method("_set_delve_hot"):
 		rx._set_delve_hot(true, gate)
 	await _frames(4)
@@ -1539,7 +1549,8 @@ func _do_lock_next_arch() -> String:
 		shown = str(tip_n.get("_plain"))
 	if shown.strip_edges() == "" and "text" in tip_n:
 		shown = str(tip_n.text)
-	var want_body: String = preload("res://scripts/player_copy.gd").text("rope.shut.sub", "")
+	var COPY_SHUT = load("res://scripts/player_copy.gd")
+	var want_body: String = str(COPY_SHUT.text("rope.shut.sub", "")) if COPY_SHUT != null else ""
 	if want_body.strip_edges() == "":
 		return "rope.shut.sub is blank"
 	if shown.strip_edges() == "":
@@ -1549,17 +1560,38 @@ func _do_lock_next_arch() -> String:
 	if shown.to_lower().find("lever") >= 0 or shown.to_lower().find("five") >= 0:
 		return "locked-arch tip still teaches lever/cabinet quotas"
 	stop_notes.append("Locked arch tip: %s" % shown.replace("\n", " / "))
+	## Bar layout after staging can fire mouse_exited; re-pin on the next frames.
+	call_deferred("_keep_locked_arch_tip")
 	## Leave the tip up for the reviewer; Space advances the reel.
 	return ""
 
 
-## Front Room after keys: Nib's continue-mission line (Will-on wording) with the map pointer.
+## Re-apply the shut-arch hover tip after the caption bar finishes laying out.
+func _keep_locked_arch_tip() -> void:
+	if not active or not _rest_locked_arch or not _main_ok():
+		return
+	var rx = main.rope_exit
+	if rx == null or not rx.visible:
+		return
+	var gate = rx.get("_gate_hit")
+	if gate == null or not is_instance_valid(gate):
+		return
+	if gate is Control:
+		(gate as Control).grab_focus()
+		_point_mouse((gate as Control).get_global_rect().get_center())
+	if rx.has_method("_set_delve_hot"):
+		rx._set_delve_hot(true, gate)
+
+
+## Front Room after keys: Nib's continue-mission talk bar (Will-on wording) + map pointer.
+## Do not await dialog.finished — that dismisses the line before the reviewer can read it.
 func _do_show_return_mission() -> String:
 	var c = main.home_cabin
 	if c == null or not c.visible:
 		return "the cabin is not open"
-	if not c.has_method("_point_map_continue_mission"):
-		return "this build has no return-mission beat"
+	var dialog = c.get("_dialog")
+	if dialog == null or not dialog.has_method("say"):
+		return "the cabin has no talk bar"
 	## Will on so unlock_key picks nib.return.continue_mission.will.
 	if main._campaign != null:
 		var rules: Dictionary = main._campaign.rules
@@ -1575,21 +1607,65 @@ func _do_show_return_mission() -> String:
 		c._will.close()
 	if main.campaign_map != null and main.campaign_map.visible and main.has_method("_close_campaign_map"):
 		main._close_campaign_map()
-	await c._point_map_continue_mission()
-	await _frames(4)
-	## Confirm the live line is the Will-on return copy (not the old cabinet mission).
-	var COPY := preload("res://scripts/player_copy.gd")
-	var want: String = COPY.unlock_text(
-		"nib.return.continue_mission",
-		true,
-		""
-	)
+	## Same staging as home_cabin._point_map_continue_mission, but leave the bar open.
+	c.nib_in_hall = false
+	var main_room = c._rooms.get("main") if c.get("_rooms") != null else null
+	if main_room != null and main_room.get("nib") != null:
+		(main_room.nib as CanvasItem).visible = true
+		var nib_hot = null
+		if typeof(main_room.get("spots")) == TYPE_DICTIONARY:
+			nib_hot = (main_room.spots as Dictionary).get("Nib", null)
+		if nib_hot is CanvasItem:
+			(nib_hot as CanvasItem).visible = true
+			if nib_hot is Control:
+				(nib_hot as Control).mouse_filter = Control.MOUSE_FILTER_STOP
+		if main_room.nib.sprite_frames and main_room.nib.sprite_frames.has_animation("point"):
+			main_room.nib.play("point")
+	var COPY = load("res://scripts/player_copy.gd")
+	if COPY == null:
+		return "player_copy failed to load"
+	var key: String = str(COPY.unlock_key("nib.return.continue_mission", true))
+	var want: String = str(COPY.unlock_text("nib.return.continue_mission", true, ""))
 	if want.strip_edges() == "":
 		return "nib.return.continue_mission.will is blank"
 	if want.to_lower().find("cabinet") >= 0 and want.find("Grandpa's Will") < 0:
 		return "return-mission copy still teaches the cabinet"
-	stop_notes.append("Return-home line: %s" % want)
-	## Leave the line up — do not auto-dismiss; Space advances the reel.
+	dialog.say([key])
+	## Finish typing so the full line is readable; do not advance/dismiss.
+	for _i in 90:
+		await _frames(1)
+		if dialog.get("_typing") != null and not bool(dialog.get("_typing")):
+			break
+	## Pointer at the wall map (same as the real return-home beat).
+	var map_hit: Control = null
+	if c.has_method("_map_hotspot"):
+		map_hit = c._map_hotspot() as Control
+	if map_hit != null and is_instance_valid(map_hit) and c.has_method("show_nib_pointer_at"):
+		c.show_nib_pointer_at(map_hit)
+		if c.has_method("ensure_nib_pointer"):
+			var ptr = c.ensure_nib_pointer()
+			if ptr != null and ptr.has_method("set_long_arrow"):
+				ptr.set_long_arrow(true)
+	await _frames(4)
+	var open_ok: bool = bool(dialog.visible)
+	if dialog.has_method("is_open"):
+		open_ok = bool(dialog.is_open())
+	if not open_ok:
+		return "Nib's talk bar did not open"
+	## Read the live talk-bar body, not only the copy table.
+	var shown: String = ""
+	if dialog.get("_full") != null:
+		shown = str(dialog.get("_full"))
+	if shown.strip_edges() == "" and dialog.get("_text") != null and "text" in dialog._text:
+		shown = str(dialog._text.text)
+	if shown.strip_edges() == "":
+		return "Nib's talk bar opened but the line is blank"
+	if shown.find("Grandpa's Will") < 0:
+		return "talk bar is missing Grandpa's Will wording"
+	if dialog.has_method("line_key") and str(dialog.line_key()) != key:
+		return "talk bar key is %s, expected %s" % [str(dialog.line_key()), key]
+	stop_notes.append("Nib talk bar: %s" % shown.replace("\n", " "))
+	## Leave the bar + pointer up; Space advances the reel (do not await finished).
 	return ""
 
 

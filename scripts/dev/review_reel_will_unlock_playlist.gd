@@ -26,7 +26,7 @@ const STOPS := [
 		"scene": "rest",
 		"areas": ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"],
 		"here": 0,
-		"items": ["boot", "net", "shield"],
+		"items": ["da_boot", "net", "shield"],
 		"locked_next": true,
 		"after": [
 			{"do": "lock_next_arch"},
@@ -64,7 +64,7 @@ const STOPS := [
 	{
 		"id": "will_return_mission",
 		"title": "Return Home: Continue Mission",
-		"look": "Nib's return-home line on the Front Room talk bar: beat monsters and bring new items home to fill Grandpa's Will — not the trophy cabinet. He points at the wall map. R plays the line again.",
+		"look": "Nib's Front Room talk bar is open with the Will continue-mission line (Grandpa's Will, not the trophy cabinet). He points at the wall map. R opens the talk bar again.",
 		"scene": "cabin",
 		"room": "main",
 		"after": [

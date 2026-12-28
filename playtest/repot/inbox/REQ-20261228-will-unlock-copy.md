@@ -30,7 +30,7 @@ When Grandpa's Will is on, cabin / map / return-home text should explain Will un
 | 02 | rest | Ctrl+F9 stop 2 or locked arch below Verdant | tip says fill Grandpa's Will / bring new items home | 02-locked-arch.png |
 | 03 | held map | Ctrl+F9 stop 3; only Verdant open | Crystal locked; Endless sealed tip = clear Abyss (not lever) | 03-map-locked.png |
 | 04 | Will Hall | Ctrl+F9 stop 4 | rarity collection board, no lever teach | 04-will-hall.png |
-| 05 | Front Room | Ctrl+F9 stop 5 (return mission) | talk bar shows Grandpa's Will continue-mission line, not trophy cabinet | 05-return-mission.png |
+| 05 | Front Room | Ctrl+F9 stop 5 (return mission) | Nib talk bar is open on screen with Grandpa's Will continue-mission line (not caption-only; not trophy cabinet) | 05-return-mission.png |
 
 ## Pass criteria
 

@@ -77,7 +77,9 @@ func _init() -> void:
 	var reel: String = FileAccess.get_file_as_string("res://scripts/dev/review_reel.gd")
 	_check("Ctrl+F9 enters will unlock reel", reel.find("enter_will_unlock") >= 0 and reel.find("ctrl_pressed") >= 0)
 	_check("reel can stage return-mission line", reel.find("_do_show_return_mission") >= 0)
+	_check("return-mission opens talk bar without awaiting finished", reel.find("dialog.say") >= 0 and reel.find("await _dialog.finished") < 0 and reel.find("await c._point_map_continue_mission") < 0)
 	_check("open_will forces cover not ledger", reel.find("will_read = false") >= 0 and reel.find("cover_visible") >= 0)
+	_check("open_will does not preload cabin_kit", reel.find("cabin_kit.gd") < 0)
 	_check("lock_next_arch uses real shut hover", reel.find("_rest_locked_arch") >= 0 and reel.find("_set_delve_hot") >= 0)
 
 	print("WILL_UNLOCK_COPY_FAIL" if failed else "WILL_UNLOCK_COPY_OK")
