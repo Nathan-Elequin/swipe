@@ -277,6 +277,7 @@ var hub_hp_max: int = 6
 var hub_hp_ghost: int = -1
 ## True while Take would kill Sprout — extra skull + crimson pulse on the heart arc.
 var hub_lethal: bool = false
+## Slice 3: pulse the hub process loop while any seat has player_danger (passive skulls).
 var hub_moves: int = 0
 var hub_moves_max: int = 0
 ## 0 number inside the icon, 1 plate under the icon, 2 both. F5 test button cycles these.
@@ -621,7 +622,9 @@ func _hero_tick(delta: float) -> void:
 		_blk_punch_t = maxf(0.0, _blk_punch_t - delta)
 	# PR-A #35: low-HP heartbeat + red rim breath (hub badge only). Off at HP > 30%.
 	# Lethal Take telegraph also drives the pulse so the heart bar matches the End Combat button.
-	if (hub_lethal or _hero_is_low()) and not JUICE.reduce_motion_on(self):
+	# Slice 3: any seat with player_danger also needs a live redraw for blinking skulls.
+	var seat_danger_pulse: bool = _any_player_danger_seat()
+	if (hub_lethal or _hero_is_low() or seat_danger_pulse) and not JUICE.reduce_motion_on(self):
 		_hub_hp_heart_t += delta
 		# Double-pulse over 1.0s: 1.0→1.12→1.0→1.12→1.0
 		var cycle: float = fmod(_hub_hp_heart_t, 1.0)
@@ -4118,6 +4121,13 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	if sid != "" and tex_special.has(sid) and _wheel_tex(i) == null:
 		var st: Texture2D = tex_special[sid]
 		draw_texture_rect(st, Rect2(port_pos - Vector2(9, 9), Vector2(18, 18)), false, Color(dim, dim, dim, dim))
+	## Slice 3: passive danger skull — this Monster's Attack or On-Spin would kill Sprout.
+	if bool(s.get("player_danger", false)) and int(s.get("hp", 0)) > 0 and not spinning:
+		var blink: float = 0.45 + 0.55 * absf(sin(_glow_t * 8.0))
+		_draw_lethal_skull(port_pos + Vector2(plate_r * 0.55, -plate_r * 0.72), 18.0, blink)
+		## Soft crimson rim so the seat reads as danger without hover.
+		var rim_a: float = 0.22 + 0.28 * blink
+		draw_arc(port_pos, plate_r + 6.0, 0.0, TAU, 28, Color(0.88, 0.22, 0.18, rim_a), 3.0, true)
 	## Collapsing empty / dying seats hide chrome. A living replacement on this
 	## seat (Pick-2 after a hole fill) must still show nameplate / HP / Attack.
 	if i == slay_index and collapse > 0.4:
@@ -4140,6 +4150,15 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 		var arm: float = 22.0
 		draw_line(port_pos + Vector2(-arm, -arm), port_pos + Vector2(arm, arm), xc, 4.0, true)
 		draw_line(port_pos + Vector2(arm, -arm), port_pos + Vector2(-arm, arm), xc, 4.0, true)
+
+
+func _any_player_danger_seat() -> bool:
+	for s in slices:
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
+		if bool((s as Dictionary).get("player_danger", false)) and int((s as Dictionary).get("hp", 0)) > 0:
+			return true
+	return false
 
 
 func _draw_shroud_wedge(sprite_rect: Rect2, i: int = -1) -> void:

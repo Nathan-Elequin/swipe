@@ -1,13 +1,10 @@
 extends RefCounted
 class_name DeathAsk
-## "This will kill you. Do it anyway?"
+## Pure lethal math for Slice 3 passive danger badges (wheel skulls, Take glow, item glow).
 ##
-## Before a click that surely ends the run (an item whose HP cost is all the HP you have
-## left, or a Take that will finish you) the game asks once. Settings can switch it off.
-##
-## Pure rules: no nodes. main.gd gathers the facts (item kind, the card it plays as, its
-## ops, your HP, the incoming hit) and opens the question; scripts/ui/death_ask_card.gd is
-## the card itself.
+## The confirmation modal was removed: a lethal Take or self-HP-cost item executes on the
+## first click and Undo covers mistakes. main.gd still calls item_hp_cost / kills /
+## take_kills to light badges. scripts/ui/death_ask_card.gd is unused at runtime.
 
 ## HP an item takes from you for certain when used, before anything else it does.
 ## `played_id` is the card it plays as (an Echo Bell plays as the item it copied).

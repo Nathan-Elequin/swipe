@@ -496,7 +496,7 @@ func _shot_caught(filename: String) -> void:
 	if main.overlay_undo and main.overlay_undo.visible:
 		_skip(filename, "Undo must not show after defeat")
 		return
-	await _capture(filename, "phase=defeat spotlight: quote + Limp home / Quick start, no Undo")
+	await _capture(filename, "phase=defeat spotlight: quote + Delve Again / Return to Cabin, no Undo")
 
 
 func _shot_loss(filename: String) -> void:
