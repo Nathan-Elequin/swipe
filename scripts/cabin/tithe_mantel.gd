@@ -7,6 +7,7 @@ signal mantel_activated
 
 const KIT := preload("res://scripts/cabin/cabin_kit.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
+const WARMTH := preload("res://scripts/cabin/lantern_warmth.gd")
 const PX := KIT.PX
 ## Peg icons are 18×18 native. Mantel lantern must be more than twice that.
 const PEG_ICON_NATIVE := 18.0
@@ -24,6 +25,9 @@ var _tex_a: Texture2D = null
 var _tex_b: Texture2D = null
 var _flicker_on: bool = false
 var _flicker_busy: bool = false
+## Slice 8: warmth stage 1..5 from the best unlit carry (areas cleared with it in hand).
+var _warmth_stage: int = 1
+var _halo: Control = null
 
 
 func setup(host_cabin) -> void:
@@ -89,6 +93,15 @@ func _build() -> void:
 	_lantern.mouse_entered.connect(_on_lantern_hover)
 	_lantern.mouse_exited.connect(_on_lantern_unhover)
 	_shelf.add_child(_lantern)
+	_halo = Control.new()
+	_halo.name = "LanternWarmthHalo"
+	_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_halo.position = _lantern.position
+	_halo.size = _lantern.size
+	_halo.visible = false
+	_halo.draw.connect(_draw_halo)
+	_shelf.add_child(_halo)
+	_shelf.move_child(_halo, _lantern.get_index())
 
 
 func refresh() -> void:
@@ -104,6 +117,15 @@ func refresh() -> void:
 		tex = cabin.tex_by_item.get("tithe_lantern", null)
 	if tex == null and ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
 		tex = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
+	_warmth_stage = warmth_stage_for(cabin)
+	if _tex_a != null:
+		_tex_a = WARMTH.warm_texture(_tex_a, _warmth_stage)
+	if _tex_b != null:
+		_tex_b = WARMTH.warm_texture(_tex_b, _warmth_stage)
+	if _tex_a != null:
+		tex = _tex_a
+	elif tex != null:
+		tex = WARMTH.warm_texture(tex, _warmth_stage)
 	if _lantern:
 		_lantern.texture = tex
 		_lantern.visible = owned
@@ -111,6 +133,10 @@ func refresh() -> void:
 		## Lit = comes with you next delve. Dim = stays home on the mantel.
 		var lit: bool = owned and SHELL.tithe_loadout_lit(_state())
 		_lantern.modulate = Color.WHITE if lit else Color(0.42, 0.40, 0.38, 0.92)
+		if _halo != null:
+			## Halo only while it is packed for the next trip; a dim lantern stays dim.
+			_halo.visible = owned and lit and _warmth_stage >= 2
+			_halo.queue_redraw()
 	if _label:
 		_label.visible = false
 	visible = true
@@ -209,3 +235,26 @@ func _state() -> Dictionary:
 	if shell != null and typeof(shell.state) == TYPE_DICTIONARY:
 		return shell.state
 	return {}
+
+
+## Slice 8: 1/5 before any unlit carry, up to 5/5 once it has been carried unlit
+## through all five bellies in one outing (cabin `lantern_best`, the Brag-o-Meter count).
+static func warmth_stage_for(host) -> int:
+	if host == null or not ("lantern_best" in host):
+		return 1
+	return WARMTH.clamp_stage(int(host.lantern_best))
+
+
+func warmth_stage() -> int:
+	return _warmth_stage
+
+
+func _draw_halo() -> void:
+	if _halo == null or not _halo.visible:
+		return
+	var col: Color = WARMTH.halo_color(_warmth_stage)
+	var c := Vector2(_halo.size.x * 0.5, _halo.size.y * 0.52)
+	var strength: float = float(_warmth_stage - 1) / 4.0
+	for i in 3:
+		var rr: float = _halo.size.x * (0.30 + 0.08 * float(i))
+		_halo.draw_circle(c, rr, Color(col.r, col.g, col.b, (0.16 - 0.04 * float(i)) * (0.5 + strength)))
