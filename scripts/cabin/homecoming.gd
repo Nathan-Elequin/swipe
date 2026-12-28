@@ -863,6 +863,7 @@ func _flash_light(face_i: int, light_index: int, light_n: int) -> void:
 
 
 ## Pause unpack: Nib reacts, gestures at the lamp then the lever, then resume.
+## While Grandpa's Will is on, skip the lever teach — shelves are collection only.
 func _play_first_light_scene(face_i: int) -> void:
 	first_light_did_pause = true
 	first_light_paused.emit()
@@ -870,14 +871,21 @@ func _play_first_light_scene(face_i: int) -> void:
 		cabin.first_light_seen = true
 		if cabin.has_method("_save"):
 			cabin.call("_save")
+	var will_on: bool = _will_on()
 	## Open each line first so the talk bar has a real rect; then seat the hand.
 	## (Showing the hand before say parked it on the dialog while the ring covered the lamp.)
 	await _say_keys_pointing(["nib.board.first_light.1"], _light_anchor(face_i, 0))
-	await _say_keys_pointing(["nib.board.first_light.2"], _lever_anchor())
-	## Keep a faint lever glow from now until READY (5 lights).
-	if board != null and board.has_method("set_lever_faint_glow"):
-		board.set_lever_faint_glow(true)
-	_show_lever_ring(false)
+	var light2: String = COPY.unlock_key("nib.board.first_light.2", will_on)
+	if will_on:
+		## No lever to wake: stay on the light, explain Grandpa's Will instead.
+		await _say_keys_pointing([light2], _light_anchor(face_i, 0))
+		_show_lever_ring(false)
+	else:
+		await _say_keys_pointing([light2], _lever_anchor())
+		## Keep a faint lever glow from now until READY (5 lights).
+		if board != null and board.has_method("set_lever_faint_glow"):
+			board.set_lever_faint_glow(true)
+		_show_lever_ring(false)
 	first_light_resumed.emit()
 	## Refresh so faint glow applies on the current face.
 	if board != null and board.has_method("refresh"):
@@ -1367,6 +1375,12 @@ func _rules() -> Dictionary:
 	if cabin != null and cabin.has_method("_biome_rules"):
 		return cabin.call("_biome_rules")
 	return CAMPAIGN_SHELL.read_json(CAMPAIGN_SHELL.DATA_PATH)
+
+
+func _will_on() -> bool:
+	if cabin != null and cabin.has_method("_will_on"):
+		return bool(cabin.call("_will_on"))
+	return MODEL.by_rank(_rules())
 
 
 func _items() -> Dictionary:

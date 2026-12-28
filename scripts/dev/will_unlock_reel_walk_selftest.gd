@@ -1,0 +1,256 @@
+extends SceneTree
+## Headless Ctrl+F9 Will-unlock reel walk: attach, enter playlist, wait for each stop to settle.
+## Fails if a prior overlay still covers the intended screen, or if a stop stages with errors.
+## Run: godot --headless --path . --script res://scripts/dev/will_unlock_reel_walk_selftest.gd
+## Expect WILL_UNLOCK_REEL_WALK_OK.
+
+const REEL_PATH := "res://scripts/dev/review_reel.gd"
+const MAIN_SCENE := "res://scenes/main.tscn"
+const SHOT_DIR := "res://playtest/repot/outbox/REQ-20261228-will-unlock-copy/shots"
+
+var failed := false
+var _settled_i: int = -999
+var _settled_ok: bool = false
+var _settled_err: String = ""
+var _script_errors: PackedStringArray = PackedStringArray()
+
+
+func _initialize() -> void:
+	## Catch runtime errors printed while walking (read-only assign, etc.).
+	if not Engine.is_editor_hint():
+		pass
+	await process_frame
+	var err: Error = change_scene_to_file(MAIN_SCENE)
+	if err != OK:
+		_fail("could not load main scene (%s)" % err)
+		_done()
+		return
+	for _i in 90:
+		await process_frame
+	var main: Node = _find_main()
+	if main == null:
+		_fail("main scene node missing")
+		_done()
+		return
+	var reel_script: Script = load(REEL_PATH) as Script
+	if reel_script == null or not reel_script.can_instantiate():
+		_fail("review_reel.gd failed to load/instantiate")
+		_done()
+		return
+	## Guard: never preload cabin runtime scripts from this walk either.
+	if FileAccess.get_file_as_string(REEL_PATH).find("cabin_kit.gd") >= 0:
+		_fail("review_reel.gd still references cabin_kit.gd")
+		_done()
+		return
+	reel_script.call("attach", main)
+	await process_frame
+	await process_frame
+	var reel: Node = root.get_node_or_null("ReviewReel")
+	if reel == null or not reel.has_method("enter_will_unlock"):
+		_fail("ReviewReel did not attach")
+		_done()
+		return
+	if not reel.stop_settled.is_connected(_on_settled):
+		reel.stop_settled.connect(_on_settled)
+	_settled_i = -999
+	reel.call("enter_will_unlock")
+	## Wait for stop 0 to settle.
+	if not await _wait_settled(reel, 0, 600):
+		_fail("will-unlock reel never settled stop 0")
+		_done()
+		return
+	var stops: Array = reel.get("stops")
+	if stops.is_empty():
+		_fail("will-unlock playlist is empty")
+		_done()
+		return
+	print("WALK stops=", stops.size())
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SHOT_DIR))
+	for i in stops.size():
+		if int(reel.get("index")) != i:
+			_settled_i = -999
+			reel.call("_go", i)
+			if not await _wait_settled(reel, i, 600):
+				_fail("stop %d never settled" % i)
+				continue
+		## Extra frames so deferred tip re-pin and talk bar paint settle.
+		for _k in 30:
+			await process_frame
+		var sid: String = str(stops[i].get("id", "?"))
+		print(
+			"WALK stop ", i, " id=", sid,
+			" ok=", _settled_ok, " err=", _settled_err
+		)
+		if not _settled_ok:
+			_fail("%s staging failed: %s" % [sid, _settled_err])
+			continue
+		if _settled_err.find("read-only") >= 0 or _settled_err.find("Invalid assignment") >= 0:
+			_fail("%s reported assign error: %s" % [sid, _settled_err])
+		_assert_no_stale_overlay(main, sid)
+		match sid:
+			"will_doc_cabin":
+				_check_will_cover(main)
+			"will_locked_arch":
+				_check_locked_arch(main)
+			"will_map_locked":
+				_check_map_locked(main)
+			"will_return_hall":
+				_check_will_hall(main)
+			"will_return_mission":
+				_check_return_mission(main)
+		_try_shot(sid)
+	if reel.has_method("leave"):
+		reel.call("leave")
+	_done()
+
+
+func _assert_no_stale_overlay(main: Node, sid: String) -> void:
+	## Map must not cover non-map stops.
+	if sid != "will_map_locked":
+		if main.campaign_map != null and bool(main.campaign_map.visible):
+			_fail("%s: Grandpa's Map still open from a prior stop" % sid)
+	## Will parchment must not cover non-cover stops.
+	if sid != "will_doc_cabin":
+		var cabin = main.get("home_cabin")
+		var will_n = cabin.get("_will") if cabin != null else null
+		if will_n != null and bool(will_n.visible):
+			_fail("%s: Will parchment still open from a prior stop" % sid)
+
+
+func _check_will_cover(main: Node) -> void:
+	var cabin2 = main.get("home_cabin")
+	var will_n = cabin2.get("_will") if cabin2 != null else null
+	if will_n == null or not bool(will_n.visible):
+		_fail("will cover stop: Will overlay not visible")
+	elif will_n.has_method("cover_visible") and not bool(will_n.cover_visible()):
+		_fail("will cover stop: ledger showing instead of cover")
+	else:
+		print("WALK will cover OK")
+
+
+func _check_locked_arch(main: Node) -> void:
+	var rx = main.get("rope_exit")
+	if rx == null:
+		_fail("locked-arch stop: rope exit missing")
+		return
+	if bool(rx.get("_portal_alive")):
+		_fail("locked-arch stop: portal still alive")
+		return
+	var chip_b = rx.get("_chip_biome")
+	var chip_c = rx.get("_chip_count")
+	if chip_b != null and bool(chip_b.visible):
+		_fail("locked-arch stop: cabinet biome chip still visible")
+	if chip_c != null and bool(chip_c.visible):
+		_fail("locked-arch stop: cabinet count chip still visible")
+	## Floor haul should be empty for this Will locked-arch review.
+	if int(rx.get("_loot_count")) > 0:
+		_fail("locked-arch stop: floor loot shelf still has %d items" % int(rx.get("_loot_count")))
+
+	var tip = rx.get("_hover_tip")
+	var tip_on: bool = tip != null and bool(tip.visible)
+	if not tip_on:
+		_fail("locked-arch stop: tip not visible after settle")
+	else:
+		print("WALK locked arch OK tip_visible=true chips_hidden=true")
+
+
+func _check_map_locked(main: Node) -> void:
+	if main.campaign_map == null or not bool(main.campaign_map.visible):
+		_fail("map stop: Grandpa's Map not visible")
+	else:
+		print("WALK map locked OK")
+
+
+func _check_will_hall(main: Node) -> void:
+	if main.campaign_map != null and bool(main.campaign_map.visible):
+		_fail("will hall: Grandpa's Map still covering the board")
+		return
+	var cabin = main.get("home_cabin")
+	if cabin == null or not bool(cabin.visible):
+		_fail("will hall: cabin not visible")
+		return
+	if str(cabin.get("_current_room")) != "hall":
+		_fail("will hall: room is %s, expected hall" % str(cabin.get("_current_room")))
+		return
+	print("WALK will hall OK (map closed)")
+
+
+func _check_return_mission(main: Node) -> void:
+	var cabin = main.get("home_cabin")
+	var dialog = cabin.get("_dialog") if cabin != null else null
+	var open_ok: bool = dialog != null and bool(dialog.visible)
+	if dialog != null and dialog.has_method("is_open"):
+		open_ok = bool(dialog.is_open())
+	if not open_ok:
+		_fail("return-mission stop: talk bar not open")
+		return
+	var body: String = str(dialog.get("_full")) if dialog.get("_full") != null else ""
+	if body.find("Grandpa's Will") < 0:
+		_fail("return-mission stop: talk bar missing Grandpa's Will")
+	else:
+		print("WALK return-mission talk OK: ", body.substr(0, 100))
+
+
+func _try_shot(sid: String) -> void:
+	## Best-effort: headless may have no drawable viewport.
+	var win: Window = root
+	if win == null:
+		return
+	var img: Image = win.get_viewport().get_texture().get_image() if win.get_viewport() != null and win.get_viewport().get_texture() != null else null
+	if img == null or img.get_width() < 8:
+		print("WALK shot skip (no viewport image) for ", sid)
+		return
+	var path: String = "%s/walk-%s.png" % [SHOT_DIR, sid]
+	var abs_path: String = ProjectSettings.globalize_path(path)
+	var save_err: Error = img.save_png(abs_path)
+	if save_err != OK:
+		print("WALK shot save failed ", save_err, " ", abs_path)
+	else:
+		print("WALK shot ", abs_path)
+
+
+func _on_settled(i: int, ok: bool, error: String) -> void:
+	_settled_i = i
+	_settled_ok = ok
+	_settled_err = error
+
+
+func _wait_settled(reel: Node, want: int, max_frames: int) -> bool:
+	for _i in max_frames:
+		await process_frame
+		if _settled_i == want:
+			return true
+		## Also accept if the reel already painted this stop and is idle.
+		if int(reel.get("index")) == want and not bool(reel.get("_running")) and bool(reel.get("active")):
+			## Give stop_settled a couple more frames to fire.
+			for _j in 30:
+				await process_frame
+				if _settled_i == want:
+					return true
+			## Fallback: read stop_ok from the reel itself.
+			_settled_i = want
+			_settled_ok = bool(reel.get("stop_ok"))
+			_settled_err = str(reel.get("stop_error"))
+			return true
+	return false
+
+
+func _find_main() -> Node:
+	for n in root.get_children():
+		if n != null and n.has_method("_attach_review_reel"):
+			return n
+		if n != null:
+			for c in n.get_children():
+				if c != null and c.has_method("_attach_review_reel"):
+					return c
+	return null
+
+
+func _fail(msg: String) -> void:
+	failed = true
+	print("FAIL ", msg)
+
+
+func _done() -> void:
+	print("WILL_UNLOCK_REEL_WALK_FAIL" if failed else "WILL_UNLOCK_REEL_WALK_OK")
+	quit(1 if failed else 0)

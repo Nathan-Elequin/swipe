@@ -86,7 +86,8 @@ const TIP_START := "START HERE"
 ## Retired living-plate START HERE banner rect (v3/v4 plate has no painted banner).
 const START_BANNER := Rect2(805, 163, 280, 54)
 const TIP_ENDLESS_SEALED := "ENDLESS · SEALED"
-const TIP_ENDLESS_SEALED_SUB := "Opens when you pull the Shadow Abyss lever"
+const TIP_ENDLESS_SEALED_SUB := "Opens when you clear the Shadow Abyss"
+const TIP_ENDLESS_SEALED_SUB_LEVER := "Opens when you pull the Shadow Abyss lever"
 const LABEL_UNMAPPED := "%s · unmapped"
 const KNOWN_MODULATE := Color(0.62, 0.58, 0.52)
 const START_BANNER_BOTTOM := Vector2(945, 217)
@@ -582,9 +583,10 @@ func _rebuild() -> void:
 			sealed = TIP_ENDLESS_SEALED
 		_add_locked(ENDLESS_AT, sealed, "endless")
 		## Sealed sub stays on hover tip for v3; always-on line only on ink fallback.
-		var sealed_sub: String = KIT.copy_text("map.endless.sealed_will" if preload("res://scripts/will_rules.gd").is_on(_rules) else "map.endless.sealed_sub")
+		var will_on: bool = preload("res://scripts/will_rules.gd").is_on(_rules)
+		var sealed_sub: String = KIT.copy_text("map.endless.sealed_will" if will_on else "map.endless.sealed_sub")
 		if sealed_sub.strip_edges() == "":
-			sealed_sub = TIP_ENDLESS_SEALED_SUB
+			sealed_sub = TIP_ENDLESS_SEALED_SUB if will_on else TIP_ENDLESS_SEALED_SUB_LEVER
 		if sealed_sub.strip_edges() != "" and not _plate_paints_names and not _badges_carry_names:
 			_add_name(ENDLESS_LABEL_RIGHT + Vector2(0, 36), sealed_sub, false, true)
 	## Cabin foot of the road always reads as a warm lantern node when the chart is open.
@@ -844,10 +846,11 @@ func _add_locked(spot: Vector2, biome_name: String, pool: String) -> void:
 	_add_name(spot + Vector2(28, -8) if not endless else spot + Vector2(-90, 36), label, false)
 	if endless and not _read_only:
 		var hit := _hit_button(Rect2(spot + Vector2(-100, -40), Vector2(220, 130)))
-		## Reworded away from cabinets (Package D).
-		var sealed_sub: String = KIT.copy_text("map.endless.sealed_will" if preload("res://scripts/will_rules.gd").is_on(_rules) else "map.endless.sealed_sub")
+		## Grandpa's Will on: clear the Abyss. Off: the last lever.
+		var will_on: bool = preload("res://scripts/will_rules.gd").is_on(_rules)
+		var sealed_sub: String = KIT.copy_text("map.endless.sealed_will" if will_on else "map.endless.sealed_sub")
 		if sealed_sub.strip_edges() == "":
-			sealed_sub = TIP_ENDLESS_SEALED_SUB
+			sealed_sub = TIP_ENDLESS_SEALED_SUB if will_on else TIP_ENDLESS_SEALED_SUB_LEVER
 		## Badge already names Endless; hover tip is the sealed sub line.
 		var sealed_tip := sealed_sub if (_badges_carry_names or not _plate_paints_names) else TIP_ENDLESS_SEALED
 		if sealed_tip.strip_edges() == "":
