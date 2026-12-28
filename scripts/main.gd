@@ -5413,6 +5413,8 @@ func _will_commit_pending_unlocks() -> void:
 
 ## What You Gained strip on the defeat screen: Will points + unlocks earned this outing.
 ## Read-only — does not bump notches (reveal_due mutates; Delve Again / limp home still close cleanly).
+## Includes the first-notch promise `_will_close` will award, so the strip matches what
+## the player actually receives after Delve Again / Return to Cabin.
 func _defeat_gains_snapshot() -> Dictionary:
 	var will_pts: int = 0
 	var unlocks: Array = []
@@ -5430,8 +5432,11 @@ func _defeat_gains_snapshot() -> Dictionary:
 	if _will_live() and _campaign != null:
 		var will: Dictionary = _outing["will"]
 		var plan: Array = _will_plan()
+		## Preview only — keep_first_promise still awards once in `_will_close`.
+		var promise: int = WILL_RULES.first_promise_due(will, plan)
+		will_pts += promise
 		var n: int = int(will.get("notches", 0))
-		var pts: int = int(will.get("points", 0))
+		var pts: int = int(will.get("points", 0)) + promise
 		while n < plan.size() and pts >= int(plan[n].get("at", 999999)):
 			var notch: Dictionary = plan[n]
 			n += 1
