@@ -5,8 +5,8 @@ extends CanvasLayer
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
 ## Ctrl+F9 loads the Grandpa's Will unlock explainer playlist
-## (review_reel_will_unlock_playlist.gd): cabin Will parchment, locked rest arch, map with
-## a locked area, and the Will Hall return.
+## (review_reel_will_unlock_playlist.gd), then appends Slice 2 Causal Clarity stops from
+## review_reel_causal_clarity_playlist.gd (card text, first/repeat chains, impact freeze).
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -41,6 +41,8 @@ const WILL_RULES := preload("res://scripts/will_rules.gd")
 const SELF_PATH := "res://scripts/dev/review_reel.gd"
 const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
+## Slice 2 Causal Clarity stops — appended after Will unlock on Ctrl+F9.
+const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -633,8 +635,48 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_rest_tour(stop, fx)
 		"splash_next":
 			return await _do_splash_next(stop)
+		"causal_reset_pace":
+			return _do_causal_reset_pace()
+		"causal_mark_chain_seen":
+			return _do_causal_mark_chain_seen()
 		_:
 			return "unknown step '%s'" % str(step.get("do", ""))
+	return ""
+
+
+## Slice 2 review helpers — keep combat_pace / slash familiarity ready for the stop.
+func _do_causal_reset_pace() -> String:
+	if not _main_ok():
+		return "no main"
+	if main.combat_pace != null and main.combat_pace.has_method("reset"):
+		main.combat_pace.reset()
+	if main.ability_slash != null and main.ability_slash.has_method("reset_slash_seen"):
+		main.ability_slash.reset_slash_seen()
+	stop_notes.append("Combat pace reset: next On-Spin chain uses the first-time clear path.")
+	return ""
+
+
+func _do_causal_mark_chain_seen() -> String:
+	if not _main_ok():
+		return "no main"
+	if main.combat_pace == null:
+		return "combat_pace missing"
+	## Seed the Hydra→Fairweather signature so this stop opens on the repeat-fast path.
+	if main.combat_pace.has_method("reset"):
+		main.combat_pace.reset()
+	if main.combat_pace.has_method("begin_chain"):
+		main.combat_pace.begin_chain()
+	if main.combat_pace.has_method("chain_step"):
+		main.combat_pace.chain_step("hydra")
+		main.combat_pace.chain_step("fairweather")
+	if main.combat_pace.has_method("finish_chain"):
+		main.combat_pace.finish_chain()
+	## Re-open an empty chain so live On-Spin steps append against the familiar signature.
+	if main.combat_pace.has_method("begin_chain"):
+		main.combat_pace.begin_chain()
+		main.combat_pace.chain_step("hydra")
+		main.combat_pace.chain_step("fairweather")
+	stop_notes.append("Chain marked seen: On-Spin arcs/pauses should use the snappy repeat path.")
 	return ""
 
 
@@ -2001,6 +2043,14 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
+	## Ctrl+F9 Will reel: append Slice 2 Causal Clarity stops from a separate playlist
+	## file so Will-unlock edits (PR #1041) and Causal Clarity edits merge cleanly.
+	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
+		var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
+		if causal != null:
+			for s2 in causal.STOPS:
+				if typeof(s2) == TYPE_DICTIONARY:
+					out.append(s2)
 	return out
 
 
