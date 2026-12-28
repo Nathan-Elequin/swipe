@@ -287,7 +287,8 @@ func _check_will_hall(main: Node) -> void:
 
 func _check_starter_hand_balance(main: Node) -> void:
 	## Slice 6 stop: fight hand shows the after-swap example (Shield in, Ale Flagon out).
-	if str(main.get("phase", "")) == "":
+	## Node.get takes the property name only (Dictionary.get is the 2-arg form).
+	if str(main.get("phase")) == "":
 		_fail("starter hand balance: main has no phase")
 		return
 	var ids: Array = []
