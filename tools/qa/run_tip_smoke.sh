@@ -442,6 +442,7 @@ check_gd clarity_pillar1_selftest.gd CLARITY_PILLAR1_OK              # causal tr
 check_gd onspin_bonus_order_selftest.gd ONSPIN_BONUS_ORDER_OK        # On Spin finishes before bonus Spin
 check_gd hex_held_defeat_selftest.gd HEX_HELD_DEFEAT_OK              # Hex held defeat order
 check_gd domino_beat_selftest.gd DOMINO_BEAT_OK                      # domino-beat anticipation + pitch + cleanup
+check_gd domino_beat_reduce_motion_selftest.gd DOMINO_BEAT_REDUCE_MOTION_OK  # Reduce Motion skips AbilityLink arcs on whole chain
 
 # Everything else on disk. A self-test added later runs here with no edit to this file.
 for f in scripts/dev/*selftest*.gd; do

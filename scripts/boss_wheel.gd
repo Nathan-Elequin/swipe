@@ -129,6 +129,11 @@ var _seat_slash_sig: String = ""
 ## Pillar 2 hover telegraph: seat portrait aura (does NOT clobber Huntsman slash).
 var _hover_tele_seats: Dictionary = {} ## index → Color
 var _hover_tele_u: float = 0.0
+## Slice 7: item-hover focus — targets pop, non-targets soften. Independent of tele rings.
+var _hover_focus_on: bool = false
+var _hover_focus_targets: Dictionary = {} ## index → true
+const HOVER_FOCUS_POP := 0.42
+const HOVER_FOCUS_DIM := 0.58
 ## Beam in wheel-local space. Drawn under seat numbers and the Take control.
 var _shot_polys: Array = []
 var _shot_burst: Vector2 = Vector2.ZERO
@@ -1032,6 +1037,41 @@ func clear_hover_telegraph_seats() -> void:
 	_hover_tele_seats.clear()
 	_hover_tele_u = 0.0
 	queue_redraw()
+
+
+## Slice 7 eye-flow: pop targeted monsters, soften the rest. Empty clears.
+func set_hover_focus_seats(indices: Array) -> void:
+	_hover_focus_targets.clear()
+	for raw in indices:
+		var idx: int = int(raw)
+		if idx >= 0:
+			_hover_focus_targets[idx] = true
+	var want: bool = not _hover_focus_targets.is_empty()
+	if want == _hover_focus_on and not want:
+		return
+	_hover_focus_on = want
+	## Ease lift toward pop on targets; release when cleared.
+	if JUICE.reduce_motion_on(self):
+		for i in slices.size():
+			if _hover_focus_on and _hover_focus_targets.has(i):
+				_lift[i] = maxf(float(_lift.get(i, 0.0)), HOVER_FOCUS_POP * 0.55)
+			elif float(_lift.get(i, 0.0)) <= HOVER_FOCUS_POP + 0.05:
+				_lift[i] = 0.0
+		queue_redraw()
+		return
+	for i in slices.size():
+		var cur: float = float(_lift.get(i, 0.0))
+		if _hover_focus_on and _hover_focus_targets.has(i):
+			_lift[i] = maxf(cur, HOVER_FOCUS_POP)
+		elif cur > 0.0 and cur <= HOVER_FOCUS_POP + 0.08:
+			_lift[i] = 0.0
+	queue_redraw()
+
+
+func clear_hover_focus_seats() -> void:
+	if not _hover_focus_on and _hover_focus_targets.is_empty():
+		return
+	set_hover_focus_seats([])
 
 
 func set_player(frames: Array) -> void:
@@ -4067,6 +4107,12 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	var dim: float = 1.0
 	if facing_index >= 0 and not spinning and not is_face and not is_hover:
 		dim = 0.84
+	## Slice 7: item hover — targets stay bright, everyone else softens.
+	if _hover_focus_on and not spinning:
+		if _hover_focus_targets.has(i):
+			dim = 1.0
+		else:
+			dim *= HOVER_FOCUS_DIM
 	if str(s.get("kind", "")) != "monster":
 		if closed_empties:
 			_draw_closed_empty(origin, dir, r)

@@ -58,6 +58,14 @@ func _initialize() -> void:
 	_check(_source_has("res://scripts/main.gd", "func _end_on_spin_stack("), "main ends stack")
 	_check(_source_has("res://scripts/main.gd", "spin_chain_begin"), "main begins pitch ladder")
 	_check(_source_has("res://scripts/main.gd", "await _domino_anticipate(index)"), "announce awaits anticipate")
+	## AbilityLink travel must gate Reduce Motion inside _radiate_line (all callers).
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var rad_i: int = main_src.find("func _radiate_line(")
+	var rad_body: String = main_src.substr(rad_i, 2200) if rad_i >= 0 else ""
+	_check(
+		rad_body.find("skip_causal_motion") >= 0 or rad_body.find("reduce_motion_on") >= 0,
+		"_radiate_line skips AbilityLink under Reduce Motion"
+	)
 	_check(_source_has("res://scripts/audio_fx.gd", "func spin_chain_begin"), "audio spin_chain_begin")
 	_check(_source_has("res://scripts/audio_fx.gd", "func spin_chain_end"), "audio spin_chain_end")
 	_check(_source_has("res://scripts/boss_wheel.gd", "func pulse_seat("), "wheel pulse_seat")
