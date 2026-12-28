@@ -573,6 +573,8 @@ func _rebuild() -> void:
 		stop_kinds.append({"at": spot, "kind": stop_kind})
 		if not unlocked:
 			_add_fog_unknown(spot, str(b.get("name", pool)), pool)
+			if pool == "b5":
+				_add_abyss_lantern_seal(spot, false)
 		elif launchable:
 			_add_stamp(spot, str(b.get("name", pool)), pool, WAX.get(pool, KIT.INK), i, false, true)
 			_spawn_pool_monsters(pool, spot)
@@ -580,6 +582,9 @@ func _rebuild() -> void:
 			## Known: flat ink, no hit, no hover affordance.
 			_add_stamp(spot, str(b.get("name", pool)), pool, WAX.get(pool, KIT.INK), i, false, false)
 			_spawn_pool_monsters(pool, spot)
+			if pool == "b5":
+				## Open, but its door only opens for Grandpa's Lantern carried down.
+				_add_abyss_lantern_seal(spot, true)
 	var endless_name := str(_rules.get("endless", {}).get("name", "Endless"))
 	## Badge under seal for both sealed and unlocked Endless.
 	_add_badge(ENDLESS_AT, "endless", false, endless_name)
@@ -2052,6 +2057,68 @@ class IlluminatedFolio extends Control:
 
 
 ## Warm lantern orbs at cabin + biome stops (unlocked / active / cleared / locked).
+
+## Slice 8: a small lantern seal on the Shadow Abyss badge, marking where Grandpa's
+## Lantern has to be carried. Warm and glowing once the Abyss is open; a quiet unlit
+## seal while it is still fogged. Drawn from shapes and the existing lantern icon, so
+## no new art is added. Never covers the seal centre or the handwritten badge name.
+func _add_abyss_lantern_seal(spot: Vector2, glowing: bool) -> void:
+	if _pins == null:
+		return
+	var seal := AbyssLanternSeal.new()
+	seal.name = "AbyssLanternSeal"
+	seal.glowing = glowing
+	seal.still = _reduce_motion or _web_idle or JuiceUi.reduce_motion_enabled(self)
+	seal.size = Vector2(44, 44)
+	## Upper-right rim of the badge, clear of the stamp in the middle.
+	seal.position = spot + Vector2(BADGE_HALF - 52.0, -BADGE_HALF + 8.0)
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seal.z_index = 5
+	var icon: Texture2D = null
+	if ResourceLoader.exists("res://assets/dungeon/items/tithe_lantern.png"):
+		icon = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
+	seal.icon = icon
+	_pins.add_child(seal)
+
+
+func abyss_lantern_seal_glowing() -> int:
+	## -1 none, 0 quiet, 1 glowing (tests).
+	var s := _pins.get_node_or_null("AbyssLanternSeal") if _pins != null else null
+	if s == null:
+		return -1
+	return 1 if bool(s.get("glowing")) else 0
+
+class AbyssLanternSeal extends Control:
+	var glowing: bool = false
+	var still: bool = false
+	var icon: Texture2D = null
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		set_process(glowing and not still)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var breath: float = 0.5 + 0.5 * sin(_t * 2.6) if (glowing and not still) else 1.0
+		if glowing:
+			for i in 3:
+				var rr: float = 20.0 + 5.0 * float(2 - i)
+				draw_circle(c, rr, Color(1.0, 0.76, 0.30, (0.10 + 0.07 * float(i)) * lerpf(0.6, 1.0, breath)))
+		draw_circle(c, 19.0, Color("100e0c"))
+		draw_circle(c, 17.0, Color("d9a441") if glowing else Color("a8906a"))
+		draw_circle(c, 14.0, Color("3a2414") if glowing else Color("e2d2aa"))
+		if icon != null:
+			var mod := Color(1, 1, 1, 1) if glowing else Color(0.62, 0.58, 0.52, 1.0)
+			draw_texture_rect(icon, Rect2(c - Vector2(13, 13), Vector2(26, 26)), false, mod)
+		else:
+			draw_circle(c, 6.0, Color("ffc24a") if glowing else Color("8a7d70"))
+
+
 class LanternStops extends Control:
 	const CHROME := preload("res://scripts/ui/illuminated_map_chrome.gd")
 	## [{at: Vector2, kind: String}]
@@ -2140,6 +2207,10 @@ class RouteInk extends Control:
 			b = trimmed[1]
 			if fresh.has(i):
 				_pencil(a, b)
+			elif i >= solid:
+				## Slice 8: the road still ahead, down into bellies not yet opened, is a
+				## faint pencil line. The inked road is the part already unlocked.
+				_dash(a, b, Color("6b5a45", 0.72), 4.0, 9.0, 11.0)
 			else:
 				## Illuminated chart: clear inked lantern route with a faint gilt underlay.
 				_dash(a, b, CHROME.route_gilt_color(), 7.0, 16.0, 10.0)

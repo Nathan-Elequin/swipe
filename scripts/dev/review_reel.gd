@@ -649,6 +649,12 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_open_map_abyss_lantern()
 		"show_will_ledger":
 			return await _do_show_will_ledger()
+		"slice8_cabin":
+			return await _do_slice8_cabin(str(step.get("pct", "0%")))
+		"slice8_map":
+			return await _do_slice8_map(str(step.get("pct", "0%")))
+		"slice8_rest":
+			return await _do_slice8_rest(str(step.get("pct", "0%")))
 		"rest_will_tags":
 			return await _do_rest_will_tags()
 		"will_area_reveal":
@@ -2855,3 +2861,121 @@ static func _drop_backup() -> void:
 		n = d.get_next()
 	d.list_dir_end()
 	DirAccess.remove_absolute(abs_dir)
+
+
+## --- Slice 8: cabin and map world-state polish review stops. ---
+
+## Stage the Will / Lantern state for a Slice 8 review stop, in memory only.
+func _slice8_stage_state(pct: String) -> void:
+	if main._campaign == null:
+		return
+	var state: Dictionary = main._campaign.state
+	var rules: Dictionary = main._campaign.rules
+	var will: Dictionary = WILL_RULES.blank()
+	var plan: Array = main._will_plan() if main.has_method("_will_plan") else []
+	state["tithe_lantern_owned"] = false
+	state["tithe_ceremony_seen"] = false
+	state["mudroom_loadout"] = []
+	var c = main.home_cabin
+	match pct:
+		"0%":
+			state["map_pieces"] = ["b1"]
+		"50%":
+			## Areas follow the shown notches (the Will strips areas no shown notch opened),
+			## so stage through the notch that opens Ashen Crypt.
+			var upto := 0
+			for j in plan.size():
+				if str(plan[j].get("opens", "")) == "b3":
+					upto = j + 1
+					break
+			will["notches"] = upto
+			will["shown"] = upto
+			WILL_RULES.catch_up(will, plan)
+			will["fresh"] = []
+			state["map_pieces"] = ["b1", "b2", "b3"]
+			## About halfway through the next notch.
+			if upto < plan.size():
+				var notch: Dictionary = plan[upto]
+				var from: int = int(notch["at"]) - int(notch["cost"])
+				will["points"] = from + int(round(float(notch["cost"]) * 0.5))
+			elif upto > 0:
+				will["points"] = int(plan[upto - 1]["at"])
+		_:
+			will["notches"] = plan.size()
+			will["shown"] = plan.size()
+			WILL_RULES.catch_up(will, plan)
+			will["fresh"] = []
+			will["areas"] = ["b2", "b3", "b4", "b5"]
+			will["points"] = 2000
+			state["map_pieces"] = ["b1", "b2", "b3", "b4", "b5"]
+			state["tithe_lantern_owned"] = true
+			state["tithe_ceremony_seen"] = true
+			state["mudroom_loadout"] = ["tithe_lantern"]
+			if c != null and "lantern_best" in c:
+				c.lantern_best = 5
+	if pct != "Abyss ready" and c != null and "lantern_best" in c:
+		c.lantern_best = 0
+	state["will"] = will
+	state["endless_unlocked"] = false
+
+
+func _do_slice8_cabin(pct: String) -> String:
+	var c = main.home_cabin
+	if c == null or not c.visible:
+		return "the cabin is not open"
+	_slice8_stage_state(pct)
+	if c.get("_will") != null and c._will.visible and c._will.has_method("close"):
+		c._will.close()
+	if main.campaign_map != null and main.campaign_map.visible and main.campaign_map.has_method("hide_map"):
+		main.campaign_map.hide_map()
+	if c.has_method("_refresh_tithe_mantel"):
+		c._refresh_tithe_mantel()
+	var main_room = c._rooms.get("main") if c.get("_rooms") != null else null
+	if main_room == null or main_room.get("will_ledger") == null:
+		return "the Front Room has no Will ledger"
+	var ledger = main_room.will_ledger
+	if c.has_method("will_ledger_facts"):
+		ledger.set_facts(c.will_ledger_facts())
+	await _frames(6)
+	var f: Dictionary = ledger.facts() if ledger.has_method("facts") else {}
+	var filled: int = ledger.seals_filled() if ledger.has_method("seals_filled") else -1
+	var mantel = c.get("_tithe_mantel")
+	var stage := -1
+	if mantel != null and is_instance_valid(mantel) and mantel.has_method("warmth_stage"):
+		stage = int(mantel.warmth_stage())
+	stop_notes.append("Seals filled %d/5 (share %.2f). Lantern warmth %s." % [filled, float(f.get("share", 0.0)), str(stage) if stage > 0 else "-"])
+	return ""
+
+
+func _do_slice8_map(pct: String) -> String:
+	if main._campaign == null or main.campaign_map == null:
+		return "the campaign map is missing"
+	_slice8_stage_state(pct)
+	var rules: Dictionary = main._campaign.rules
+	var state: Dictionary = main._campaign.state
+	if main.home_cabin != null and main.home_cabin.visible:
+		_set_cabin_map_backdrop_frozen_safe(true)
+	main.campaign_map.show_map(rules, state, main.monsters_by_id, {})
+	await _frames(8)
+	if not main.campaign_map.visible:
+		return "the map did not open"
+	var held = main.campaign_map.held_map() if main.campaign_map.has_method("held_map") else main.campaign_map.get("_held")
+	if held == null:
+		return "the held map is missing"
+	var glow: int = held.abyss_lantern_seal_glowing() if held.has_method("abyss_lantern_seal_glowing") else -2
+	stop_notes.append("Abyss Lantern seal: %s." % ("glowing" if glow == 1 else ("quiet" if glow == 0 else "missing")))
+	return ""
+
+
+func _do_slice8_rest(pct: String) -> String:
+	var rx = main.rope_exit
+	if rx == null or not rx.visible:
+		return "the rest room is not on screen"
+	await _frames(4)
+	var post = rx.get("_lantern_post")
+	if post == null or not bool(post.visible):
+		return "the Lantern post is not showing (Lantern not in the staged haul)"
+	## The rest scene caps `here` at the fourth belly, so the Abyss rest is set here.
+	var stage: int = rx.lantern_warmth_stage() if rx.has_method("lantern_warmth_stage") else -1
+	stop_notes.append("Lantern warmth %d/5." % stage)
+	return ""
