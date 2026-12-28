@@ -72,8 +72,13 @@ func _init() -> void:
 	## Dev playlist for Ctrl+F9 exists and stays under scripts/dev.
 	var playlist: String = FileAccess.get_file_as_string("res://scripts/dev/review_reel_will_unlock_playlist.gd")
 	_check("will unlock playlist on disk", playlist.find("will_doc_cabin") >= 0 and playlist.find("will_map_locked") >= 0)
+	_check("playlist shows return-home continue mission", playlist.find("will_return_mission") >= 0 and playlist.find("show_return_mission") >= 0)
+	_check("playlist marks locked rest arch", playlist.find("locked_next") >= 0)
 	var reel: String = FileAccess.get_file_as_string("res://scripts/dev/review_reel.gd")
 	_check("Ctrl+F9 enters will unlock reel", reel.find("enter_will_unlock") >= 0 and reel.find("ctrl_pressed") >= 0)
+	_check("reel can stage return-mission line", reel.find("_do_show_return_mission") >= 0)
+	_check("open_will forces cover not ledger", reel.find("will_read = false") >= 0 and reel.find("cover_visible") >= 0)
+	_check("lock_next_arch uses real shut hover", reel.find("_rest_locked_arch") >= 0 and reel.find("_set_delve_hot") >= 0)
 
 	print("WILL_UNLOCK_COPY_FAIL" if failed else "WILL_UNLOCK_COPY_OK")
 	quit(1 if failed else 0)

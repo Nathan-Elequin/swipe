@@ -8,7 +8,7 @@ const STOPS := [
 	{
 		"id": "will_doc_cabin",
 		"title": "Cabin: Grandpa's Will",
-		"look": "The Will parchment: paragraphs 3–4 explain beating monsters and bringing new finds home to fill the Will, and gold seals opening places — not filling a 5-item cabinet or pulling a lever. R opens it again.",
+		"look": "The Will cover parchment (not the ledger folio): paragraphs 3–4 explain beating monsters and bringing new finds home to fill the Will, and gold seals opening places — not filling a 5-item cabinet or pulling a lever. R opens the cover again.",
 		"scene": "cabin",
 		"room": "main",
 		"after": [
@@ -22,15 +22,18 @@ const STOPS := [
 	{
 		"id": "will_locked_arch",
 		"title": "Rest: Locked Way Down",
-		"look": "Hover the locked arch below. The tip should say Grandpa's Will opens the next area when you fill it, and that bringing new items home fills it faster — never a cabinet quota or a lever.",
+		"look": "The way-down arch is shut (no swirl). Its real hover tip says Locked / fill Grandpa's Will to open Crystal Cavern — never a cabinet quota or a lever. R re-locks and re-hovers.",
 		"scene": "rest",
 		"areas": ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"],
 		"here": 0,
 		"items": ["boot", "net", "shield"],
+		"locked_next": true,
 		"after": [
 			{"do": "lock_next_arch"},
 		],
-		"replay": [],
+		"replay": [
+			{"do": "lock_next_arch"},
+		],
 		"restage": true,
 	},
 	{
@@ -48,8 +51,8 @@ const STOPS := [
 		"restage": true,
 	},
 	{
-		"id": "will_return_home",
-		"title": "Return Home: Will Hall",
+		"id": "will_return_hall",
+		"title": "Return Home: Will Hall Board",
 		"look": "Back at the Will Hall after a haul. The board is a rarity collection (Commons / Uncommons / Rares), not five lights and a lever. R plays a Will shelf burst: points from bringing a find home.",
 		"scene": "will_hall",
 		"replay": [
@@ -57,5 +60,19 @@ const STOPS := [
 		],
 		"auto": true,
 		"restage": false,
+	},
+	{
+		"id": "will_return_mission",
+		"title": "Return Home: Continue Mission",
+		"look": "Nib's return-home line on the Front Room talk bar: beat monsters and bring new items home to fill Grandpa's Will — not the trophy cabinet. He points at the wall map. R plays the line again.",
+		"scene": "cabin",
+		"room": "main",
+		"after": [
+			{"do": "show_return_mission"},
+		],
+		"replay": [
+			{"do": "show_return_mission"},
+		],
+		"restage": true,
 	},
 ]

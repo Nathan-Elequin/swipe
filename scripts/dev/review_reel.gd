@@ -111,6 +111,8 @@ var _cycle_i: int = 0
 ## Sprout stands on its rail.
 var _rest_stop: Dictionary = {}
 var _rail_here: int = 0
+## When true, `_apply_rest_mode` keeps the next arch shut (Will unlock tip on hover).
+var _rest_locked_arch: bool = false
 ## Rest stop with a wall to show (Bosses beaten and waiting, a score): the rows of who
 ## waits below, which state of its tour R shows next, and whether the reel opened an outing.
 var _rest_waiting: Array = []
@@ -620,6 +622,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_open_map_locked()
 		"lock_next_arch":
 			return await _do_lock_next_arch()
+		"show_return_mission":
+			return await _do_show_return_mission()
 		"reveal_click":
 			return await _do_reveal_click(int(step.get("n", 1)), fx)
 		"rest_tour":
@@ -784,14 +788,21 @@ func _apply_rest_mode() -> void:
 	var here: int = clampi(_rail_here, 0, maxi(0, areas.size() - 1))
 	var base: int = clampi(int(_rest_stop.get("here", 0)), 0, maxi(0, areas.size() - 2))
 	var sign_i: int = (base + 1 + _cycle_i) % areas.size()
-	main.rope_exit.apply_exit_mode(true, true, false, {
-		"biome": str(areas[base]),
+	var next_name: String = str(areas[sign_i]) if sign_i < areas.size() else "Crystal Cavern"
+	var next_id: String = "b%d" % (sign_i + 1)
+	## Locked-arch review stop: dead portal + real rope.shut.sub tip (not an open swirl).
+	var locked: bool = _rest_locked_arch or bool(_rest_stop.get("locked_next", false))
+	main.rope_exit.apply_exit_mode(true, not locked, false, {
+		"biome": str(areas[base]) if base < areas.size() else "Verdant Hollow",
 		"n": 2,
 		"quota": 5,
-		"next": str(areas[sign_i]),
-		"next_id": "b%d" % (sign_i + 1),
+		"next": next_name,
+		"next_id": next_id,
+		"next_area": next_name,
 		"show_next": true,
-		"portal_alive": true,
+		"portal_alive": not locked,
+		"shut_key": "rope.shut.sub",
+		"push_block_key": "nib.push_block.will",
 		"chain": _chain_rows(areas, here),
 	}, false)
 
@@ -805,7 +816,11 @@ func _keep_rest_rail() -> void:
 	if rx == null or not rx.visible or str(main.phase) != "rest":
 		return
 	var rail = rx.get("_chain")
+	var want_locked: bool = _rest_locked_arch or bool(_rest_stop.get("locked_next", false))
 	if rail != null and rail.stops.is_empty():
+		_apply_rest_mode()
+	elif want_locked and bool(rx.get("_portal_alive")):
+		## Something woke the swirl; put the shut arch back for this review stop.
 		_apply_rest_mode()
 	## Same for who waits below: without a story run the game clears that list.
 	if not _rest_waiting.is_empty() and rx.soup != null:
@@ -1412,6 +1427,8 @@ func _do_hover_credit(id: String) -> String:
 
 
 ## Open Grandpa's Will parchment in the cabin (cover text is the unlock explainer).
+## Always force the cover page — a save that already read the Will would otherwise open
+## on the ledger folio and hide paragraphs 3–4.
 func _do_open_will() -> String:
 	var c = main.home_cabin
 	if c == null or not c.visible:
@@ -1424,11 +1441,34 @@ func _do_open_will() -> String:
 		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
 			rules["will"]["on"] = true
 			stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	## In-memory only (reel disables cabin persist); makes open_will pick cover, not folio.
+	if "will_read" in c:
+		c.will_read = false
 	c._open_will()
 	await _frames(6)
 	var will_n = c.get("_will")
 	if will_n == null or not will_n.visible:
 		return "Grandpa's Will did not open"
+	## Belt-and-suspenders: if open_will still chose folio (save already read), flip to cover and refill.
+	if will_n.has_method("_show_mode"):
+		will_n._show_mode("cover", false)
+	if will_n.has_method("_fill_cover_text"):
+		will_n._fill_cover_text()
+	## Intact wax seal matches a first-read cover, even when the save had already opened the Will.
+	var seal_n = will_n.get("_seal")
+	if seal_n != null and "texture" in seal_n:
+		var kit = preload("res://scripts/cabin/cabin_kit.gd")
+		if kit.has_method("load_tex"):
+			seal_n.texture = kit.load_tex("overlays/wax_seal.png")
+	await _frames(3)
+	if will_n.has_method("cover_visible") and not bool(will_n.cover_visible()):
+		return "Grandpa's Will opened on the ledger, not the cover"
+	var body = will_n.get("_body")
+	if body != null and "text" in body:
+		var cover: String = str(body.text)
+		if cover.find("gold seals") < 0 and cover.to_lower().find("cabinet is full") >= 0:
+			return "cover still shows the old cabinet deed line"
+		stop_notes.append("Will cover is up (paragraphs 3–4 are the Will unlock lines).")
 	return ""
 
 
@@ -1461,35 +1501,97 @@ func _set_cabin_map_backdrop_frozen_safe(on: bool) -> void:
 		main.home_cabin.set_map_backdrop_frozen(on)
 
 
-## Rest room: force the next arch shut so rope.shut.sub (Will unlock tip) is the one to read.
+## Rest room: shut the next arch for real, then hover it so rope.shut.sub shows on the tip.
 func _do_lock_next_arch() -> String:
-	if main.rope_exit == null:
+	var rx = main.rope_exit
+	if rx == null:
 		return "the rest room has no rope exit"
-	## Prefer the live shut tip path when the shell says the next area is locked.
+	if str(main.phase) != "rest" or not rx.visible:
+		return "the rest room is not on screen"
+	## Will on + no gold seals: matches a real locked Crystal arch after Verdant.
 	if main._campaign != null:
 		var rules: Dictionary = main._campaign.rules
 		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
 			rules["will"]["on"] = true
+			stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
 		var state: Dictionary = main._campaign.state
 		state["will"] = WILL_RULES.blank()
-		if main.has_method("_refresh_rope_campaign") or main.rope_exit.has_method("set_campaign_chip"):
-			pass
-	## Show the locked tip text on the Push / way-down control when possible.
-	var tip: String = preload("res://scripts/player_copy.gd").unlock_fill(
-		"rope.shut.sub",
-		true,
-		{"area": "Crystal Cavern"},
-		"Fill Grandpa's Will to open {area}. Head home with new items to fill it faster."
-	)
-	if tip.strip_edges() == "":
-		return "rope.shut.sub is blank"
-	stop_notes.append("Locked-arch tip: %s" % tip)
-	## Paint it on the rope exit tip surface if the node exposes one.
-	if main.rope_exit.has_method("_show_exit_tip_plain"):
-		main.rope_exit._show_exit_tip_plain("Locked\n%s" % tip, main.rope_exit)
-	elif "shut_sub" in main.rope_exit:
-		main.rope_exit.shut_sub = tip
+		state["map_pieces"] = []
+	_rest_locked_arch = true
+	if not _rest_stop.is_empty():
+		_rest_stop["locked_next"] = true
+	_apply_rest_mode()
 	await _frames(4)
+	## Dead portal: swirl off, gate still hoverable.
+	if bool(rx.get("_portal_alive")):
+		return "the next arch is still awake"
+	var gate = rx.get("_gate_hit")
+	if gate == null or not is_instance_valid(gate):
+		return "the rest room has no gate hotspot"
+	## Real hover path — same tip a player sees on a shut arch.
+	if rx.has_method("_set_delve_hot"):
+		rx._set_delve_hot(true, gate)
+	await _frames(4)
+	var tip_n = rx.get("_hover_tip")
+	if tip_n == null or not tip_n.visible:
+		return "the locked-arch tip did not show on the gate"
+	## FitLabelBox exposes `.text` / `_plain` for the last set_plain / set_copy body.
+	var shown: String = ""
+	if tip_n.get("_plain") != null:
+		shown = str(tip_n.get("_plain"))
+	if shown.strip_edges() == "" and "text" in tip_n:
+		shown = str(tip_n.text)
+	var want_body: String = preload("res://scripts/player_copy.gd").text("rope.shut.sub", "")
+	if want_body.strip_edges() == "":
+		return "rope.shut.sub is blank"
+	if shown.strip_edges() == "":
+		return "could not read the locked-arch tip text"
+	if shown.find("Grandpa's Will") < 0:
+		return "locked-arch tip is missing Grandpa's Will wording"
+	if shown.to_lower().find("lever") >= 0 or shown.to_lower().find("five") >= 0:
+		return "locked-arch tip still teaches lever/cabinet quotas"
+	stop_notes.append("Locked arch tip: %s" % shown.replace("\n", " / "))
+	## Leave the tip up for the reviewer; Space advances the reel.
+	return ""
+
+
+## Front Room after keys: Nib's continue-mission line (Will-on wording) with the map pointer.
+func _do_show_return_mission() -> String:
+	var c = main.home_cabin
+	if c == null or not c.visible:
+		return "the cabin is not open"
+	if not c.has_method("_point_map_continue_mission"):
+		return "this build has no return-mission beat"
+	## Will on so unlock_key picks nib.return.continue_mission.will.
+	if main._campaign != null:
+		var rules: Dictionary = main._campaign.rules
+		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+			rules["will"]["on"] = true
+			stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	if str(c.get("_current_room")) != "main":
+		var err: String = await _cabin_open("main")
+		if err != "":
+			return err
+	## Close overlays that would cover the talk bar.
+	if c.get("_will") != null and c._will.visible and c._will.has_method("close"):
+		c._will.close()
+	if main.campaign_map != null and main.campaign_map.visible and main.has_method("_close_campaign_map"):
+		main._close_campaign_map()
+	await c._point_map_continue_mission()
+	await _frames(4)
+	## Confirm the live line is the Will-on return copy (not the old cabinet mission).
+	var COPY := preload("res://scripts/player_copy.gd")
+	var want: String = COPY.unlock_text(
+		"nib.return.continue_mission",
+		true,
+		""
+	)
+	if want.strip_edges() == "":
+		return "nib.return.continue_mission.will is blank"
+	if want.to_lower().find("cabinet") >= 0 and want.find("Grandpa's Will") < 0:
+		return "return-mission copy still teaches the cabinet"
+	stop_notes.append("Return-home line: %s" % want)
+	## Leave the line up — do not auto-dismiss; Space advances the reel.
 	return ""
 
 
@@ -1547,6 +1649,7 @@ func _quiesce() -> void:
 				return
 	_rest_stop = {}
 	_rest_waiting = []
+	_rest_locked_arch = false
 	## The area splash covers the whole screen and takes clicks: it goes first.
 	_drop_splash()
 	if _rest_outing:
