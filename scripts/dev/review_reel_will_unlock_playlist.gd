@@ -1,5 +1,5 @@
 extends RefCounted
-## Ctrl+F9 Review Reel — Slice 1 overnight: Grandpa's Will arc + Lantern + Rest Will tags.
+## Ctrl+F9 Review Reel — overnight slices (Will / Lantern / opening-hand balance).
 ## Dev only. Loaded by review_reel.gd; never packaged in the web build.
 ##
 ## Space / → next · ← prev · R replay · T move bar · Esc / F9 exit.
@@ -124,6 +124,19 @@ const STOPS := [
 		"replay": [
 			{"do": "show_return_mission"},
 		],
+		"restage": true,
+	},
+	## --- Slice 6: hidden opening-hand balance (dev caption only) ---
+	{
+		"id": "starter_hand_balance",
+		"title": "Opening Hand Balance",
+		"look": "Dev only. Before the quiet swap this opener was all Heal/Utility (Lollipop, Ale Flagon, Cursed Scroll, Victory Flask, Lantern, Hammock) — no Attack or Block. After: Shield replaced Ale Flagon at the same rank. Same deal animation; no player message. Mid-run loot and wheel odds untouched.",
+		"scene": "fight",
+		"monsters": ["goblin", "ogre", "skeleton", "bandit", "wizard", "golem"],
+		"face": "goblin",
+		"items": ["lollipop", "shield", "cursed_scroll", "victory_flask", "lantern", "hammock"],
+		"delve": false,
+		"replay": [],
 		"restage": true,
 	},
 ]
