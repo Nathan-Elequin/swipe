@@ -31,6 +31,9 @@ var music_state: StringName = &"boot"
 var cutscene_autoplay: bool = true
 ## Slice 3: lethal confirm removed. Field kept so old Settings saves still load.
 var death_ask: bool = false
+## Slice 5 stuck helper: "" = auto (Full in tutorial, Minimal after), or full/minimal/off.
+## See scripts/stuck_helper.gd.
+var help_level: String = ""
 ## Fight speed the player picked in Settings (1, 1.5 or 2). See scripts/game_speed.gd.
 var game_speed: float = 1.0
 ## How many times the "hold to speed up" hint has been shown (it stops after a few).
@@ -2253,6 +2256,12 @@ func set_death_ask(on: bool) -> void:
 	_save()
 
 
+func set_help_level(level: String) -> void:
+	var STUCK := preload("res://scripts/stuck_helper.gd")
+	help_level = STUCK.clean_level(level)
+	_save()
+
+
 func set_game_speed(mult: float) -> void:
 	game_speed = GAME_SPEED.clean(mult)
 	_save()
@@ -2374,6 +2383,8 @@ func _load_save() -> void:
 	ui_lin = clampf(float(d.get("ui", 0.9)), 0.0, 1.0)
 	cutscene_autoplay = bool(d.get("cutscene_autoplay", true))
 	death_ask = bool(d.get("death_ask", true))
+	var STUCK := preload("res://scripts/stuck_helper.gd")
+	help_level = STUCK.clean_level(d.get("help_level", ""))
 	game_speed = GAME_SPEED.clean(float(d.get("game_speed", 1.0)))
 	ff_hint_shown = int(d.get("ff_hint_shown", 0))
 	hover_text_large = bool(d.get("hover_text_large", false))
@@ -2403,6 +2414,7 @@ func _save() -> void:
 		"ui": ui_lin,
 		"cutscene_autoplay": cutscene_autoplay,
 		"death_ask": death_ask,
+		"help_level": help_level,
 		"game_speed": game_speed,
 		"ff_hint_shown": ff_hint_shown,
 		"hover_text_large": hover_text_large,
