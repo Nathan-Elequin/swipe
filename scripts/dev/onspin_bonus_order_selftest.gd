@@ -63,6 +63,7 @@ func _initialize() -> void:
 	await _sandbag_case()
 	await _mouse_case()
 	print("FAILS=", fails)
+	print("ONSPIN_BONUS_ORDER_OK" if fails == 0 else "ONSPIN_BONUS_ORDER_FAIL")
 	quit(0 if fails == 0 else 1)
 
 func _hydra_case() -> void:

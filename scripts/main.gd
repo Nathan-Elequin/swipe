@@ -25,6 +25,7 @@ const FX_ONESHOT := preload("res://scripts/fx_oneshot.gd")
 const JUICE := preload("res://scripts/fx/juice_combat.gd")
 const COMFORT := preload("res://scripts/comfort.gd")
 const COMBAT_PACE := preload("res://scripts/combat_pace.gd")
+const DOMINO_BEAT := preload("res://scripts/fx/domino_beat.gd")
 const JUICE_ITEMS := preload("res://scripts/fx/juice_items.gd")
 const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png")
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
@@ -3845,6 +3846,9 @@ func _reset_run() -> void:
 		chain_strip.finish()
 	if combat_pace != null and combat_pace.has_method("finish_chain"):
 		combat_pace.finish_chain()
+	if sfx != null and sfx.has_method("spin_chain_end"):
+		sfx.spin_chain_end()
+	_cleanup_domino_fx()
 	_restore_cascade_time_scale()
 	if speech_box:
 		speech_box.hide_speech()
@@ -8575,13 +8579,6 @@ func _hotbar_card_for_uid(uid: int) -> Control:
 	return null
 
 
-
-func _end_on_spin_stack() -> void:
-	_on_spin_stack_open = false
-	if sfx != null and sfx.has_method("spin_chain_end"):
-		sfx.spin_chain_end()
-
-
 func _campaign_grant_starter_six() -> void:
 	if _campaign == null:
 		return
@@ -12571,6 +12568,10 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_PREDELETE:
+		_cleanup_domino_fx()
+		if sfx != null and sfx.has_method("spin_chain_end"):
+			sfx.spin_chain_end()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		# Alt-tab clears the 3x scale; holding Shift after focus returns re-applies it.
 		# Shot harness may run unfocused — keep QA force-shift alive.
@@ -17966,9 +17967,6 @@ func _on_spin() -> void:
 	_on_spin_stack_open = true
 	_on_spin_held_slay = false
 	_on_spin_flee_pending = false
-	## Slice 7: rising semitone on chained On-Spin combat/UI cues.
-	if sfx != null and sfx.has_method("spin_chain_begin"):
-		sfx.spin_chain_begin()
 	_sync_buttons()
 	_log_user_hid = false
 	_sync_log_panel()
@@ -18012,6 +18010,10 @@ func _on_spin() -> void:
 		chain_strip.begin()
 	if combat_pace != null and combat_pace.has_method("begin_chain"):
 		combat_pace.begin_chain()
+	## Single spin-chain ladder for Domino-beat / Slice 7 rising pitch.
+	if sfx != null and sfx.has_method("spin_chain_begin"):
+		sfx.spin_chain_begin()
+	_cleanup_domino_fx()
 	# Facing Poison first, then player Poison, then other On Spin. Neighbors
 	# never pay Poison until they are facing. A facing Poison Defeat skips
 	# player Poison and other On Spin (Hydra, Frog, Plague, …). Hex / Marble /
@@ -18494,6 +18496,9 @@ func _unlock_if_fighting(item_tail: bool = false) -> void:
 		chain_strip.finish()
 	if combat_pace != null and combat_pace.has_method("finish_chain"):
 		combat_pace.finish_chain()
+	if sfx != null and sfx.has_method("spin_chain_end"):
+		sfx.spin_chain_end()
+	_cleanup_domino_fx()
 	_restore_cascade_time_scale()
 	_clear_fight_input_lock(not item_tail)
 
@@ -19274,6 +19279,9 @@ func _player_down(skip_pose: bool = false, cause: String = "") -> void:
 		chain_strip.finish()
 	if combat_pace != null and combat_pace.has_method("finish_chain"):
 		combat_pace.finish_chain()
+	if sfx != null and sfx.has_method("spin_chain_end"):
+		sfx.spin_chain_end()
+	_cleanup_domino_fx()
 	_restore_cascade_time_scale()
 	if wheel_view != null:
 		wheel_view.busy = false
@@ -19894,6 +19902,9 @@ func _undo_invalidate_inflight() -> void:
 	_undo_kill_motion()
 	_clear_fx_banners()
 	_cube_enter_cleanup_fx()
+	_cleanup_domino_fx()
+	if sfx != null and sfx.has_method("spin_chain_end"):
+		sfx.spin_chain_end()
 	_cube_enter_mouth = Vector2.ZERO
 	_cube_enter_speech_on = false
 	_fill_delve_hole_depth = 0
@@ -30640,9 +30651,16 @@ func _announce_slice(index: int, to: Vector2 = Vector2.INF, fast: bool = false, 
 		follow_ds = ability_slash.followup_dur_scale(mid, ds)
 	## Record the chain step before slash/beam so a repeat Hydra→Fairweather stack
 	## already reads as familiar for travel/hold on this step's first beat.
-	if combat_pace != null and combat_pace.has_method("is_chain_open") and bool(combat_pace.is_chain_open()):
-		if combat_pace.has_method("chain_step"):
-			combat_pace.chain_step(mid, true)
+	var chain_open: bool = (
+		combat_pace != null
+		and combat_pace.has_method("is_chain_open")
+		and bool(combat_pace.is_chain_open())
+	)
+	if chain_open and combat_pace.has_method("chain_step"):
+		combat_pace.chain_step(mid, true)
+	## Domino-beat: brief source anticipation before portrait / arc on On-Spin chains.
+	if chain_open:
+		await _domino_anticipate(index)
 	_floater_source(art.monster_still(mid) if art != null else null)
 	if ability_slash:
 		var tex: Texture2D = null
@@ -30703,6 +30721,8 @@ const CAUSAL_LINE_TRAVEL_S := 0.22
 const CAUSAL_LINE_HOLD_S := 0.16
 const CAUSAL_INTER_SOURCE_S := 0.20
 var _on_spin_causal_armed: bool = false
+## Domino-beat FX nodes (AbilityLink arcs, etc.) — cleared on chain end / undo / leave.
+var _domino_fx_ids: Array[int] = []
 
 
 func _moves_count_pos() -> Vector2:
@@ -30726,6 +30746,44 @@ func _player_poison_pos() -> Vector2:
 
 func _mark_on_spin_causal() -> void:
 	_on_spin_causal_armed = true
+
+
+## Close the On-Spin stack + rising pitch ladder + free leftover domino FX.
+func _end_on_spin_stack() -> void:
+	_on_spin_stack_open = false
+	if sfx != null and sfx.has_method("spin_chain_end"):
+		sfx.spin_chain_end()
+	_cleanup_domino_fx()
+
+
+func _cleanup_domino_fx() -> void:
+	for nid in _domino_fx_ids:
+		var n: Object = instance_from_id(int(nid))
+		if n is Node and is_instance_valid(n):
+			(n as Node).queue_free()
+	_domino_fx_ids.clear()
+	if wheel_view != null and wheel_view.has_method("clear_hover_telegraph_seats"):
+		## Domino anticipation never uses telegraph seats; belt-and-suspenders clear.
+		pass
+
+
+## Domino-beat: brief source-seat pulse before the arc. Skips under Reduce Motion / QA.
+func _domino_anticipate(seat: int) -> void:
+	if seat < 0 or seat >= wheel.size():
+		return
+	if _qa_instant() or JUICE.reduce_motion_on(self):
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	var pulse_s: float = COMBAT_PACE.ANTICIPATE_FIRST_S
+	if combat_pace != null and combat_pace.has_method("anticipate_s"):
+		pulse_s = float(combat_pace.anticipate_s())
+	if pulse_s <= 0.0:
+		return
+	if wheel_view != null and wheel_view.has_method("pulse_seat"):
+		wheel_view.pulse_seat(seat, pulse_s)
+	if get_tree():
+		await get_tree().create_timer(pulse_s * DOMINO_BEAT.ANTICIPATE_GLOW_FRAC).timeout
 
 
 func _pause_between_on_spin_sources() -> void:
@@ -35739,6 +35797,16 @@ func _radiate_line(
 	var pace: float = pow(1.3, float(maxi(step, 0)))
 	var ds: float = 1.0 if dur_scale <= 0.0 else dur_scale
 	if not stone:
+		## Domino-beat / causal: Reduce Motion skips AbilityLink travel arcs on
+		## every caller (announce, radiate_causal, Fairweather _play_stat_count, …).
+		## Rules still resolve; no pulse/arc choreography.
+		if JUICE.skip_causal_motion(self):
+			if play_sound and step <= 0 and sound_id != "" and sfx:
+				if sound_id.begins_with("mon.") or sound_id.begins_with("item."):
+					sfx.play_event(StringName(sound_id))
+				else:
+					_sfx_ability(sound_id)
+			return
 		## No shared whoosh. The first line of a burst uses that monster's own cue.
 		if play_sound and step <= 0 and sound_id != "" and sfx:
 			if sound_id.begins_with("mon.") or sound_id.begins_with("item."):
@@ -35746,7 +35814,9 @@ func _radiate_line(
 			else:
 				_sfx_ability(sound_id)
 		var link := ABILITY_LINK.new()
+		link.set_meta("domino_fx", true)
 		add_child(link)
+		_domino_fx_ids.append(link.get_instance_id())
 		var travel: float = 0.0
 		var hold: float = 0.0
 		if travel_s > 0.0:
@@ -35763,6 +35833,8 @@ func _radiate_line(
 		if hold > 0.0 and get_tree():
 			await get_tree().create_timer(hold).timeout
 		if is_instance_valid(link):
+			var lid: int = link.get_instance_id()
+			_domino_fx_ids.erase(lid)
 			link.queue_free()
 		return
 	var host: Node2D = _petrify_fx_host()

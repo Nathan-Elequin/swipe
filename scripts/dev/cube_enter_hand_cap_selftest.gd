@@ -50,5 +50,5 @@ func _initialize() -> void:
 	print("HAND_LIMIT=", main.HAND_LIMIT, " has _feed_bell_overlay=", main.has_method("_feed_bell_overlay"))
 	await _run_case("FULL", ["cleaver", "grimoire", "spiked_shield", "bola", "sai", "scythe", "tesla_coil", "polymorph", "swift_sneaks", "rubber_vest", "longbow"])
 	await _run_case("ROOM", ["cleaver", "grimoire", "spiked_shield"])
-	print("CUBE_ENTER_HAND_CAP_DONE")
+	print("CUBE_ENTER_HAND_CAP_OK")
 	quit(0)

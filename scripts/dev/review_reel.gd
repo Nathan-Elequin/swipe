@@ -10,7 +10,8 @@ extends CanvasLayer
 ## Lantern map tip, locked rest arch, Rest Will tags, homecoming tally, area unlock reveal,
 ## continue-mission) — then appends Slice 2 Causal Clarity stops from
 ## review_reel_causal_clarity_playlist.gd (card text, first/repeat On-Spin chains, impact
-## freeze), then Slice 7 feel stops (eye-flow, hover pop, Full-Block, Will glint).
+## freeze), then Slice 7 feel stops (eye-flow, hover pop, Full-Block, Will glint), then
+## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion).
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -49,6 +50,8 @@ const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_pl
 const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
 ## Slice 7 feel stops — eye-flow, hover pop, Full-Block, Will glint.
 const SLICE7_PLAYLIST_PATH := "res://scripts/dev/review_reel_slice7_playlist.gd"
+## Domino-beat 3-step chain stops — appended after Slice 7.
+const DOMINO_BEAT_PLAYLIST_PATH := "res://scripts/dev/review_reel_domino_beat_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -337,7 +340,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Slice 3 danger / Delve Again, Will unlock, Causal Clarity, then Slice 7 feel.
+## Ctrl+F9: Slice 5 stuck helper, Slice 3 / Will unlock, Causal Clarity, Slice 7, Domino-beat.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -674,6 +677,10 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_causal_reset_pace()
 		"causal_mark_chain_seen":
 			return _do_causal_mark_chain_seen()
+		"domino_mark_chain_seen":
+			return _do_domino_mark_chain_seen()
+		"domino_reduce_motion":
+			return _do_domino_reduce_motion(bool(step.get("on", true)))
 		"spin_onto":
 			return await _do_spin_onto(str(step.get("id", "")))
 		_:
@@ -717,6 +724,48 @@ func _do_causal_mark_chain_seen() -> String:
 	if main.combat_pace.has_method("finish_chain"):
 		main.combat_pace.finish_chain()
 	stop_notes.append("Chain marked seen: On-Spin arcs/pauses should use the snappy repeat path.")
+	return ""
+
+
+## Seed Hydra→Fairweather→Poison Frog as already seen (domino 3-step signature).
+func _do_domino_mark_chain_seen() -> String:
+	if not _main_ok():
+		return "no main"
+	if main.combat_pace == null:
+		return "combat_pace missing"
+	if main.combat_pace.has_method("reset"):
+		main.combat_pace.reset()
+	if main.ability_slash != null and main.ability_slash.has_method("reset_slash_seen"):
+		main.ability_slash.reset_slash_seen()
+	if main.ability_slash != null and main.ability_slash.has_method("mark_slash_seen"):
+		main.ability_slash.mark_slash_seen("hydra")
+		main.ability_slash.mark_slash_seen("fairweather")
+		main.ability_slash.mark_slash_seen("poison_frog")
+	if main.combat_pace.has_method("begin_chain"):
+		main.combat_pace.begin_chain()
+	if main.combat_pace.has_method("chain_step"):
+		main.combat_pace.chain_step("hydra")
+		main.combat_pace.chain_step("fairweather")
+		main.combat_pace.chain_step("poison_frog")
+	if main.combat_pace.has_method("finish_chain"):
+		main.combat_pace.finish_chain()
+	stop_notes.append("3-step chain marked seen: pulses/arcs should use the snappy repeat path.")
+	return ""
+
+
+func _do_domino_reduce_motion(on: bool) -> String:
+	if not _main_ok():
+		return "no main"
+	## JuiceCombat.reduce_motion_on reads settings_ui + home_cabin (and any
+	## reduce_motion property on main). Set both so the whole On-Spin chain
+	## skips anticipation + AbilityLink travel arcs in review and real play.
+	if main.settings_ui != null and "reduce_motion" in main.settings_ui:
+		main.settings_ui.reduce_motion = on
+	if main.home_cabin != null and "reduce_motion" in main.home_cabin:
+		main.home_cabin.reduce_motion = on
+	if "reduce_motion" in main:
+		main.reduce_motion = on
+	stop_notes.append("Reduce Motion %s for this stop." % ("on" if on else "off"))
 	return ""
 
 
@@ -2532,8 +2581,8 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel: append Causal Clarity, then Slice 7 feel.
-	## Separate playlist files so Will / Causal / Slice 7 edits merge cleanly.
+	## Ctrl+F9 Will reel base has Slice 5 stuck helper + Slice 3 / Will; then append
+	## Causal Clarity → Slice 7 feel → Domino-beat (separate files merge cleanly).
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
 		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
 			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
@@ -2547,6 +2596,12 @@ func _load_stops() -> Array:
 				for s3 in s7.STOPS:
 					if typeof(s3) == TYPE_DICTIONARY:
 						out.append(s3)
+		if ResourceLoader.exists(DOMINO_BEAT_PLAYLIST_PATH):
+			var domino: Script = load(DOMINO_BEAT_PLAYLIST_PATH) as Script
+			if domino != null:
+				for s4 in domino.STOPS:
+					if typeof(s4) == TYPE_DICTIONARY:
+						out.append(s4)
 	return out
 
 
