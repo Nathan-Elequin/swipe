@@ -11,8 +11,10 @@ func _run() -> void:
 	var PLAYER_COPY = load("res://scripts/player_copy.gd")
 	PLAYER_COPY.reload()
 	failed = _check(failed, "attrib B.S.", PLAYER_COPY.text("defeat.journal.attrib", "") == "B.S.") or failed
-	failed = _check(failed, "defeat.home", PLAYER_COPY.text("defeat.home", "") == "Limp home") or failed
-	failed = _check(failed, "defeat.quick", PLAYER_COPY.text("defeat.quick", "") == "Quick start") or failed
+	failed = _check(failed, "defeat.home", PLAYER_COPY.text("defeat.home", "") == "Return to Cabin") or failed
+	failed = _check(failed, "defeat.quick", PLAYER_COPY.text("defeat.quick", "") == "Delve Again") or failed
+	failed = _check(failed, "defeat.gains.title", PLAYER_COPY.text("defeat.gains.title", "") == "What You Gained") or failed
+	failed = _check(failed, "defeat.gains.none", PLAYER_COPY.text("defeat.gains.none", "") == "Nothing new this run") or failed
 	var n := 0
 	for i in range(1, 51):
 		var key := "defeat.journal.%02d" % i
@@ -68,6 +70,9 @@ func _run() -> void:
 		var attrib: Label = null
 		var scorecard: Control = null
 		var stamp: Control = null
+		var gains: Node = null
+		var btn_quick: Button = null
+		var btn_home: Button = null
 		if root_n != null:
 			seal = root_n.find_child("Seal", true, false)
 			seal_intact = root_n.find_child("SealIntact", true, false) as TextureRect
@@ -75,6 +80,16 @@ func _run() -> void:
 			attrib = root_n.find_child("Attrib", true, false) as Label
 			scorecard = root_n.find_child("Scorecard", true, false) as Control
 			stamp = root_n.find_child("DefeatStamp", true, false) as Control
+			gains = root_n.find_child("GainsStrip", true, false)
+			btn_quick = root_n.find_child("Buttons", true, false).get_child(0) as Button if root_n.find_child("Buttons", true, false) else null
+			var buttons: Node = root_n.find_child("Buttons", true, false)
+			if buttons != null:
+				for c in buttons.get_children():
+					if c is Button:
+						if btn_quick == null:
+							btn_quick = c
+						else:
+							btn_home = c
 		failed = _check(failed, "Seal widget present", seal != null) or failed
 		failed = _check(failed, "SealIntact present", seal_intact != null) or failed
 		failed = _check(failed, "SealBroken present", seal_broken != null) or failed
@@ -105,6 +120,19 @@ func _run() -> void:
 				"scorecard centered-ish on 1680",
 				scorecard.position.x > 200.0 and scorecard.position.x < 500.0
 			) or failed
+		failed = _check(failed, "gains strip present", gains != null) or failed
+		if ui.has_method("configure_gains"):
+			ui.configure_gains({"will_points": 12, "unlocks": ["Crystal Cavern", "Hex"]})
+			for _g in 2:
+				await process_frame
+			var will_lab: Label = root_n.find_child("GainsWill", true, false) as Label if root_n != null else null
+			var unlock_lab: Label = root_n.find_child("GainsUnlock", true, false) as Label if root_n != null else null
+			failed = _check(failed, "gains will line", will_lab != null and will_lab.text.find("12") >= 0) or failed
+			failed = _check(failed, "gains unlock line", unlock_lab != null and unlock_lab.text.find("Hex") >= 0) or failed
+		if btn_quick != null:
+			failed = _check(failed, "Delve Again label", btn_quick.text.find("Delve") >= 0 or btn_quick.text.find("Again") >= 0) or failed
+		if btn_home != null:
+			failed = _check(failed, "Return to Cabin label", btn_home.text.find("Cabin") >= 0 or btn_home.text.find("Return") >= 0) or failed
 		## Wave 2: Report bug / Leave feedback (not Yes/No/Not sure).
 		var fair: Array = ui.fair_buttons() if ui.has_method("fair_buttons") else []
 		failed = _check(failed, "two feedback buttons", fair.size() == 2) or failed

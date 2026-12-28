@@ -1744,8 +1744,42 @@
 			"cat": "Defeat",
 			"draft": true,
 			"key": "defeat.home",
-			"text": "Limp home",
-			"where": "Caught screen button (replaces 'Again'): starts the loss homecoming"
+			"text": "Return to Cabin",
+			"where": "Defeat screen secondary: leave the outing and go home",
+			"author_lock": true,
+			"locked_at": "2026-12-28"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.gains.title",
+			"text": "What You Gained",
+			"where": "Defeat screen strip title between Delve Again and Return to Cabin",
+			"author_lock": true,
+			"locked_at": "2026-12-28"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.gains.will",
+			"text": "+{n} Will",
+			"where": "Defeat gains strip: Will points earned this outing. {n} = points",
+			"author_lock": true,
+			"locked_at": "2026-12-28"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.gains.unlock",
+			"text": "Unlocked: {list}",
+			"where": "Defeat gains strip: new cards/biomes. {list} = comma names",
+			"author_lock": true,
+			"locked_at": "2026-12-28"
+		},
+		{
+			"cat": "Defeat",
+			"key": "defeat.gains.none",
+			"text": "Nothing new this run",
+			"where": "Defeat gains strip when no Will points or unlocks",
+			"author_lock": true,
+			"locked_at": "2026-12-28"
 		},
 		{
 			"cat": "Defeat",
@@ -2179,10 +2213,10 @@
 		{
 			"cat": "Defeat",
 			"key": "defeat.quick",
-			"text": "Quick start",
-			"where": "Defeat spotlight button: new Verdant Hollow run, skip splash, deal hotbar",
+			"text": "Delve Again",
+			"where": "Defeat spotlight primary: fresh run in the same starting biome",
 			"author_lock": true,
-			"locked_at": "2026-11-05"
+			"locked_at": "2026-12-28"
 		},
 		{
 			"cat": "Defeat",

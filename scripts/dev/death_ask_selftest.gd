@@ -1,9 +1,10 @@
 extends SceneTree
-## "This will kill you. Do it anyway?": which clicks surely end the run.
+## Slice 3: death_ask.gd is pure math for lethal badges (modal removed).
 ## Run: godot --headless --path . --script res://scripts/dev/death_ask_selftest.gd
 ## Expect DEATH_ASK_OK.
 
 const D := preload("res://scripts/death_ask.gd")
+const PD := preload("res://scripts/player_danger.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 
 var failed := false
@@ -26,8 +27,14 @@ func _init() -> void:
 	_check("Take 3 at 3 HP kills", D.take_kills(3, 3))
 	_check("Take 2 at 3 HP does not", not D.take_kills(2, 3))
 	_check("Take 0 never kills", not D.take_kills(0, 1))
-	## The words exist.
-	for key in ["death_ask.title", "death_ask.item", "death_ask.take", "death_ask.go", "death_ask.back", "death_ask.foot", "settings.death_ask.on", "settings.death_ask.off"]:
+	## PlayerDanger wrappers.
+	_check("attack_kills mirrors take_kills", PD.attack_kills(4, 4) and not PD.attack_kills(3, 4))
+	_check("mouse scurry only when player > mouse HP", PD.mouse_scurry_kills(5, 2, 5, false) and not PD.mouse_scurry_kills(2, 5, 5, false))
+	_check("mouse scurry silenced never", not PD.mouse_scurry_kills(5, 2, 5, true))
+	_check("seat_danger attack", PD.seat_danger({"attack_lethal": true, "spin_lethal": false}))
+	_check("seat_danger shrouded never", not PD.seat_danger({"shrouded": true, "attack_lethal": true}))
+	## Modal copy may remain for old saves; Settings toggle copy is unused.
+	for key in ["death_ask.title", "death_ask.item", "death_ask.take", "death_ask.go", "death_ask.back", "death_ask.foot"]:
 		_check("copy %s" % key, COPY.has_key(key) and COPY.text(key) != "")
 	if failed:
 		print("DEATH_ASK_FAIL")
