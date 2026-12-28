@@ -418,17 +418,6 @@
 			"id": "wallflower",
 			"kind": "monster",
 			"note": "Bashful Pool 2 Minion shipped"
-		},
-		"warhorn": {
-			"id": "warhorn",
-			"kind": "item",
-			"at": "2026-12-28T09:28:13Z",
-			"fields": [
-				"ability",
-				"explainer",
-				"review_note"
-			],
-			"note": "Gold box: Ability/Shift wording to Give +3 Attack…"
 		}
 	},
 	"id": "boss-rush-recent-edits",

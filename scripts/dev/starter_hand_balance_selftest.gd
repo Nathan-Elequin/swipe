@@ -309,6 +309,21 @@ func _source_locks() -> bool:
 	var deal: int = main_src.find("await _deal_opening_hand(queue)", grant)
 	var adj: int = main_src.find("_starter_hand_balance_adjust(queue)", grant)
 	bad = _check("adjust sits before _deal_opening_hand", grant >= 0 and adj > grant and deal > adj) or bad
+	var cand_fn: int = main_src.find("func _starter_hand_balance_candidates")
+	var opener_fn: int = main_src.find("func _starter_hand_balance_opener_ok")
+	var cand_end: int = main_src.find("\nfunc ", cand_fn + 1)
+	var cand_body: String = ""
+	if cand_fn >= 0 and cand_end > cand_fn:
+		cand_body = main_src.substr(cand_fn, cand_end - cand_fn)
+	var opener_end: int = main_src.find("\nfunc ", opener_fn + 1)
+	var opener_body: String = ""
+	if opener_fn >= 0 and opener_end > opener_fn:
+		opener_body = main_src.substr(opener_fn, opener_end - opener_fn)
+	bad = _check("opener_ok helper exists", opener_fn >= 0) or bad
+	bad = _check("candidates do not walk all items_by_id", cand_body.find("items_by_id.keys()") < 0) or bad
+	bad = _check("candidates use runtime mill items", cand_body.find('runtime.get("items"') >= 0) or bad
+	bad = _check("candidates call opener_ok", cand_body.find("_starter_hand_balance_opener_ok") >= 0) or bad
+	bad = _check("opener_ok requires live status", opener_body.find('!= "live"') >= 0) or bad
 	var wheel: String = FileAccess.get_file_as_string("res://scripts/boss_wheel.gd")
 	bad = _check("boss_wheel untouched by this slice file ref", wheel.find("starter_hand_balance") < 0) or bad
 	var playlist: String = FileAccess.get_file_as_string("res://scripts/dev/review_reel_will_unlock_playlist.gd")

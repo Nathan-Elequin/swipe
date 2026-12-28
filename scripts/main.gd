@@ -8493,39 +8493,52 @@ func _starter_hand_balance_candidates(dealt: Array, carried: Array) -> Array:
 			held[hid2] = true
 	var out: Array = []
 	var seen := {}
-	## Prefer ids still in the mill bag, then any other unlocked opener-legal card.
+	## Prefer ids still in the mill bag, then other opener-legal unlocked live cards
+	## from the same runtime mill set `_delve_reshuffle_items` draws from.
 	for raw_p in item_pool:
 		var pid: String = str(raw_p)
 		if pid == "" or held.has(pid) or seen.has(pid):
 			continue
+		if not _starter_hand_balance_opener_ok(pid):
+			continue
 		seen[pid] = true
 		out.append(pid)
-	for id in items_by_id.keys():
-		var iid: String = str(id)
+	for raw_r in runtime.get("items", []):
+		var iid: String = str(raw_r)
 		if iid == "" or held.has(iid) or seen.has(iid):
 			continue
-		var card: Dictionary = items_by_id.get(iid, {})
-		if card.is_empty():
-			continue
-		var st: String = str(card.get("status", "live"))
-		if st == "hold" or st == "retired":
-			continue
-		if BucketRules.is_always_starter_id(iid):
-			continue
-		if BucketRules.is_grant_only(card):
-			continue
-		if BucketRules.is_token(card):
-			continue
-		if _campaign_on:
-			if not _campaign_card_ok(card):
-				continue
-		elif _delve_item_banned(iid) or not _bucket_open(card):
-			continue
-		if STARTER_HAND_BALANCE.roles_of_id(iid).is_empty():
+		if not _starter_hand_balance_opener_ok(iid):
 			continue
 		seen[iid] = true
 		out.append(iid)
 	return out
+
+
+## Same gates as the opening mill bag, plus status must be live (never todo/draft).
+func _starter_hand_balance_opener_ok(iid: String) -> bool:
+	if iid == "" or iid == STARTER_HAND_BALANCE.LANTERN_ID:
+		return false
+	var card: Dictionary = items_by_id.get(iid, {})
+	if card.is_empty():
+		return false
+	if str(card.get("status", "live")) != "live":
+		return false
+	if BucketRules.is_always_starter_id(iid):
+		return false
+	if BucketRules.is_grant_only(card):
+		return false
+	if BucketRules.is_token(card):
+		return false
+	if _rug_secret_gated(iid):
+		return false
+	if _campaign_on:
+		if not _campaign_card_ok(card):
+			return false
+	elif _delve_item_banned(iid) or not _bucket_open(card):
+		return false
+	if STARTER_HAND_BALANCE.roles_of_id(iid).is_empty():
+		return false
+	return true
 
 
 func _sync_item_deal_deck() -> void:

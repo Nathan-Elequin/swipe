@@ -7,8 +7,8 @@ extends SceneTree
 ## Expect: WARHORN_OK
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
-const ABILITY := "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster."
-const EXPLAINER := "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster."
+const ABILITY := "Choose any Monster to gain +3 Attack. Then Block equal to the lowest Attack Monster."
+const EXPLAINER := "Pick any living Monster on the wheel to gain +3 Attack for the rest of the dungeon, then gain Block equal to the lowest Attack among living Monsters on the wheel."
 const OK_MARK := "WARHORN_OK"
 const FAIL_MARK := "WARHORN_FAIL"
 const PNG_SHA := "1e82e6a649ee5e3a7fb98338ce68c5df0d84bde44e5541c5c99236466a3f14db"

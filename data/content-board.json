@@ -5424,7 +5424,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
+			"ability": "Choose any Monster to gain +3 Attack. Then Block equal to the lowest Attack Monster.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5468,13 +5468,22 @@
 			"ops": {
 				"kind": "warhorn"
 			},
-			"pending_fields": {},
+			"pending_fields": {
+				"explainer": {
+					"from": "Pick any living Monster on the wheel to gain +3 Attack for the rest of the dungeon, then gain Block equal to the lowest Attack among living Monsters on the wheel.",
+					"to": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster."
+				},
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "Rewrite text to be: Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
 			"status": "todo",
 			"tier": 2
 		},
