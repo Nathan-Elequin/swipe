@@ -29,6 +29,7 @@ const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const STARTER_HAND_BALANCE := preload("res://scripts/starter_hand_balance.gd")
 const ITEM_CONSEQUENCES := preload("res://scripts/item_consequences.gd")
 const FORCED_USE_RULES := preload("res://scripts/forced_use_rules.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
@@ -8428,6 +8429,8 @@ func _campaign_grant_starter_six() -> void:
 			var lantern: Dictionary = _make_item("tithe_lantern")
 			_stamp_pack(lantern, _pack_tier_for("tithe_lantern", items_by_id, 0), "draft")
 			queue.append(lantern.duplicate(true))
+	## Slice 6: quiet Attack/Block (and soft Utility) balance before the deal animation.
+	_starter_hand_balance_adjust(queue)
 	if queue.is_empty():
 		return
 	if _qa_busy():
@@ -8439,6 +8442,103 @@ func _campaign_grant_starter_six() -> void:
 		_sort_hotbar()
 		return
 	await _deal_opening_hand(queue)
+
+
+## Slice 6: at most one same-rank swap on newly dealt openers. Never touches Lantern,
+## carried soup items, wheel odds, or mid-run loot. No player-facing message.
+func _starter_hand_balance_adjust(queue: Array) -> void:
+	if queue.is_empty():
+		return
+	var carried: Array = []
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY:
+			carried.append(raw)
+	var candidates: Array = _starter_hand_balance_candidates(queue, carried)
+	var plan: Dictionary = STARTER_HAND_BALANCE.plan_swap(
+		queue, carried, candidates, items_by_id, rng
+	)
+	if plan.is_empty():
+		return
+	var idx: int = int(plan.get("index", -1))
+	var old_id: String = str(plan.get("removed_id", ""))
+	var new_id: String = str(plan.get("new_id", ""))
+	var tier: int = int(plan.get("tier", 1))
+	if idx < 0 or idx >= queue.size() or new_id == "" or old_id == STARTER_HAND_BALANCE.LANTERN_ID:
+		return
+	if typeof(queue[idx]) != TYPE_DICTIONARY:
+		return
+	if str((queue[idx] as Dictionary).get("card_id", "")) == STARTER_HAND_BALANCE.LANTERN_ID:
+		return
+	var seated: Dictionary = _make_item(new_id)
+	_stamp_pack(seated, _pack_tier_for(new_id, items_by_id, tier), "draft")
+	queue[idx] = seated.duplicate(true)
+	item_pool.erase(new_id)
+	if old_id != "" and old_id != STARTER_HAND_BALANCE.LANTERN_ID and not item_pool.has(old_id):
+		item_pool.append(old_id)
+
+
+func _starter_hand_balance_candidates(dealt: Array, carried: Array) -> Array:
+	var held := {}
+	for raw in carried:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var hid: String = str(raw.get("card_id", raw.get("id", "")))
+		if hid != "":
+			held[hid] = true
+	for raw2 in dealt:
+		if typeof(raw2) != TYPE_DICTIONARY:
+			continue
+		var hid2: String = str(raw2.get("card_id", raw2.get("id", "")))
+		if hid2 != "":
+			held[hid2] = true
+	var out: Array = []
+	var seen := {}
+	## Prefer ids still in the mill bag, then other opener-legal unlocked live cards
+	## from the same runtime mill set `_delve_reshuffle_items` draws from.
+	for raw_p in item_pool:
+		var pid: String = str(raw_p)
+		if pid == "" or held.has(pid) or seen.has(pid):
+			continue
+		if not _starter_hand_balance_opener_ok(pid):
+			continue
+		seen[pid] = true
+		out.append(pid)
+	for raw_r in runtime.get("items", []):
+		var iid: String = str(raw_r)
+		if iid == "" or held.has(iid) or seen.has(iid):
+			continue
+		if not _starter_hand_balance_opener_ok(iid):
+			continue
+		seen[iid] = true
+		out.append(iid)
+	return out
+
+
+## Same gates as the opening mill bag, plus status must be live (never todo/draft).
+func _starter_hand_balance_opener_ok(iid: String) -> bool:
+	if iid == "" or iid == STARTER_HAND_BALANCE.LANTERN_ID:
+		return false
+	var card: Dictionary = items_by_id.get(iid, {})
+	if card.is_empty():
+		return false
+	if str(card.get("status", "live")) != "live":
+		return false
+	if BucketRules.is_always_starter_id(iid):
+		return false
+	if BucketRules.is_grant_only(card):
+		return false
+	if BucketRules.is_token(card):
+		return false
+	if _rug_secret_gated(iid):
+		return false
+	if _campaign_on:
+		if not _campaign_card_ok(card):
+			return false
+	elif _delve_item_banned(iid) or not _bucket_open(card):
+		return false
+	if STARTER_HAND_BALANCE.roles_of_id(iid).is_empty():
+		return false
+	return true
 
 
 func _sync_item_deal_deck() -> void:
