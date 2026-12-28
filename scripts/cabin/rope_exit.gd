@@ -95,6 +95,8 @@ var _next_name: String = ""
 ## What climbing home now would add ("3 new finds. That lights the ... lever.").
 ## Made by scripts/lever_progress.gd in main; shown under the Head home hover.
 var _haul_line: String = ""
+## First-time Will points still available if this haul climbs home unused (Will on).
+var _will_haul_pts: int = 0
 var _nib: Sprite2D
 var _dialog
 var _busy: bool = false
@@ -457,9 +459,13 @@ func _build_lantern_post() -> void:
 	_lantern_post.name = "LanternPost"
 	_lantern_post.position = LANTERN_POST.position
 	_lantern_post.size = LANTERN_POST.size
-	_lantern_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Hoverable so Rest Area can teach break-for-3 vs carry-to-Bellyvault.
+	_lantern_post.mouse_filter = Control.MOUSE_FILTER_STOP
+	_lantern_post.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_lantern_post.z_index = 3
 	_lantern_post.visible = false
+	_lantern_post.mouse_entered.connect(_on_lantern_post_hover)
+	_lantern_post.mouse_exited.connect(_on_lantern_post_unhover)
 	add_child(_lantern_post)
 	_lantern_swing = TextureRect.new()
 	_lantern_swing.name = "SwingingLantern"
@@ -478,6 +484,19 @@ func _build_lantern_post() -> void:
 		_lantern_post_tex_a = load("res://assets/dungeon/items/tithe_lantern.png") as Texture2D
 	_lantern_swing.texture = _lantern_post_tex_a
 	_lantern_post.add_child(_lantern_swing)
+
+
+func _on_lantern_post_hover() -> void:
+	if _lantern_post == null or not _lantern_post.visible:
+		return
+	var line: String = KIT.copy_text("cabin.tithe.post")
+	if line.strip_edges() == "":
+		line = "Grandpa's Lantern. Break for 3 Defeats now, or keep it unlit to the Shadow Abyss for Grandpa's Bellyvault."
+	_show_exit_tip_plain(line, _lantern_post)
+
+
+func _on_lantern_post_unhover() -> void:
+	_hide_exit_tip()
 
 
 func _set_lantern_post_visible(on: bool) -> void:
@@ -1219,7 +1238,14 @@ func _build_satchel_floor_grid(rows: Array) -> void:
 				star_at.y = PORTAL_FOOT_Y - cell.position.y
 			_add_gold_star(cell, star_at)
 			_new_tips.append(cell.position + Vector2(cell_px * 0.5, star_at.y))
+		## Grandpa's Will first-time value tag (+N Will home) on unpaid finds.
+		var will_pts: int = int(row.get("will_pts", 0))
+		var will_mode: String = str(row.get("will_mode", ""))
+		if will_pts > 0 and not dud:
+			_add_will_tag(cell, will_pts, will_mode, cell_px)
 		cell.set_meta("uid", int(row.get("uid", -1)))
+		cell.set_meta("will_pts", will_pts)
+		cell.set_meta("will_mode", will_mode)
 		var cid := str(row.get("id", ""))
 		var tip_name := str(row.get("name", cid))
 		cell.mouse_entered.connect(_on_loot_icon_hover.bind(cid, tip_name, cell))
@@ -1252,6 +1278,29 @@ func _add_dud_bleh(parent: Control, bleh: Texture2D, at: Vector2) -> void:
 		parent.add_child(lab)
 		return
 	parent.add_child(badge)
+
+
+## Small +N Will badge under the star — Rest Area only, Will-on unpaid finds.
+func _add_will_tag(parent: Control, pts: int, mode: String, cell_px: float) -> void:
+	if pts <= 0 or parent == null:
+		return
+	var lab := Label.new()
+	lab.name = "WillTag"
+	var key := "rest.will.tag_half" if mode == "half" else "rest.will.tag"
+	var fb := "+{n} Will if cleared" if mode == "half" else "+{n} Will home"
+	lab.text = KIT.fill_text(key, {"n": pts})
+	if lab.text.strip_edges() == "" or lab.text.find("{n}") >= 0:
+		lab.text = fb.replace("{n}", str(pts))
+	lab.add_theme_font_size_override("font_size", 12)
+	lab.add_theme_color_override("font_color", Color("ffd84a"))
+	lab.add_theme_color_override("font_outline_color", Color("1c120c"))
+	lab.add_theme_constant_override("outline_size", 3)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.z_index = 3
+	lab.position = Vector2(0.0, cell_px - 2.0)
+	lab.size = Vector2(cell_px, 18.0)
+	parent.add_child(lab)
 
 
 func _add_gold_star(parent: Control, at: Vector2) -> void:
@@ -1823,11 +1872,16 @@ func apply_exit_mode(campaign: bool, can_push: bool, push_interrupt: bool = fals
 	_chip_quota = int(chip.get("quota", 5))
 	_push_block_key = str(chip.get("push_block_key", ""))
 	if _push_block_key == "":
-		_push_block_key = "nib.push_block.lever" if _chip_n >= _chip_quota else "nib.push_block.1"
+		## Will-on chip already cleared haul_line; never fall back to lever copy.
+		if _chip_hidden:
+			_push_block_key = "nib.push_block.will" if _chip_n >= _chip_quota else "nib.push_block.1"
+		else:
+			_push_block_key = "nib.push_block.lever" if _chip_n >= _chip_quota else "nib.push_block.1"
 	_chip_show_proj = bool(chip.get("show_proj", false))
 	_next_name = str(chip.get("next", ""))
 	_next_biome_id = str(chip.get("next_id", "")).strip_edges()
 	_haul_line = "" if endless else str(chip.get("haul_line", ""))
+	_will_haul_pts = int(chip.get("will_haul_pts", 0))
 	_portal_alive = bool(chip.get("portal_alive", _can_push))
 	_set_arch_lights(0)
 	set_biome_sign(_next_name if _portal_alive else "", _next_biome_id if _portal_alive else "")
@@ -1894,6 +1948,11 @@ func _set_climb_hot(on: bool, hit: Control = null) -> void:
 		KIT.cue(cabin.sfx if cabin else null, &"amb.rope_creak")
 		if _soup_blocks_climb():
 			_show_exit_tip("rope.home", "rope.home.too_late", {}, hit)
+		elif _will_haul_pts > 0:
+			var will_line: String = KIT.fill_text("rest.will.haul", {"n": _will_haul_pts})
+			if will_line.strip_edges() == "" or will_line.find("{n}") >= 0:
+				will_line = "Climb home: +%d Will from new unused finds. Soup / go deeper: those points stay behind." % _will_haul_pts
+			_show_exit_tip_plain("%s\n%s\n%s" % [KIT.copy_text("rope.home"), KIT.copy_text("rope.home.sub"), will_line], hit)
 		elif _haul_line != "":
 			_show_exit_tip_plain("%s\n%s\n%s" % [KIT.copy_text("rope.home"), KIT.copy_text("rope.home.sub"), _haul_line], hit)
 		else:
@@ -1950,7 +2009,14 @@ func _set_delve_hot(on: bool, hit: Control = null) -> void:
 		KIT.cue(cabin.sfx if cabin else null, &"cabin.hover")
 		if _portal_alive:
 			# Spin-locked Delve strings. {n} = next dungeon = cleared + 1.
-			_show_exit_tip("rope.next", "rope.next.fed" if _soup_fed() else "rope.next.sub", {"n": _cleared + 1}, hit)
+			if _will_haul_pts > 0:
+				var soup_line: String = KIT.fill_text("rest.will.soup", {"n": _will_haul_pts})
+				if soup_line.strip_edges() == "" or soup_line.find("{n}") >= 0:
+					soup_line = "Soup / go deeper: unused finds that still pay Will (+%d total) will not count until you climb home instead." % _will_haul_pts
+				var next_body: String = KIT.fill_text("rope.next.fed" if _soup_fed() else "rope.next.sub", {"n": _cleared + 1})
+				_show_exit_tip_plain("%s\n%s\n%s" % [KIT.copy_text("rope.next"), next_body, soup_line], hit)
+			else:
+				_show_exit_tip("rope.next", "rope.next.fed" if _soup_fed() else "rope.next.sub", {"n": _cleared + 1}, hit)
 		else:
 			_show_exit_tip("rope.shut", _shut_key, {"area": _next_area if _next_area != "" else KIT.copy_text("rope.shut.below")}, hit)
 	elif hit == null or hit == _hover_tip_hit:

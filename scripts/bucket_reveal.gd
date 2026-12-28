@@ -21,7 +21,7 @@ const ATK_ICON := "res://assets/ui/icons/atk_burst.png"
 const ATK_ICON_ALT := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 ## Boss monster rim — crimson, distinct from item Rare gold.
 const MONSTER_BOSS := Color("c41e1e")
-const HEADLINE := "The dungeon grows more dangerous."
+const HEADLINE := "Grandpa's Will fills — new heirlooms await"
 ## Monster plaque height/width vs tile width (items use ITEM_H_RATIO).
 const MONSTER_H_RATIO := 1.55
 const ITEM_H_RATIO := 1.22

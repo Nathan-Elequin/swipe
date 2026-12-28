@@ -5360,6 +5360,10 @@ func _rope_deeper() -> void:
 
 func _rope_loot_rows() -> Array:
 	var rows: Array = []
+	var WILL_VALUE := preload("res://scripts/will_value.gd")
+	var will_on: bool = _will_on()
+	var will_now: Dictionary = _will_now() if will_on else {}
+	var used_uids: Dictionary = _outing.get("used", {}) if _outing != null else {}
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -5370,12 +5374,23 @@ func _rope_loot_rows() -> Array:
 		## rope_exit filters it out of the floor grid and never gives it a new-item star.
 		var dud: bool = _item_is_token_or_curse_dud(it)
 		var owned: bool = home_cabin != null and bool(home_cabin.swiped.get(id, false))
+		var rank: int = _will_item_rank(id) if will_on else _tier_of(it)
+		var used: bool = used_uids.has(str(int(it.get("uid", -1))))
+		var preview: Dictionary = WILL_VALUE.preview(_campaign.rules, will_now, id, rank, used) if will_on and _campaign != null else {}
+		var will_pts: int = int(preview.get("pts", 0))
+		var will_mode: String = str(preview.get("mode", "none"))
+		## Will on: star = still pays first-time Will if brought home. Off: cabinet uniqueness.
+		var is_new: bool = false if dud or id == "tithe_lantern" else (will_pts > 0 if will_on else not owned)
 		rows.append({
 			"id": id,
 			"name": str(it.get("name", id)),
 			"tier": _tier_of(it),
+			"rank": rank,
+			"used": used,
+			"will_pts": will_pts,
+			"will_mode": will_mode,
 			## Tokens / curses never show the uncollected gold star.
-			"is_new": false if dud or id == "tithe_lantern" else not owned,
+			"is_new": is_new,
 			"is_dud": dud,
 			"tex": tex_by_item.get(id, null),
 			"uid": int(it.get("uid", -1)),
@@ -5409,6 +5424,45 @@ func _on_rest_floor_item_hovered(card_id: String, uid: int, host: Control) -> vo
 	if it.is_empty() and card_id != "":
 		it = {"card_id": card_id, "name": card_id}
 	_on_item_hovered(it, host)
+	## Grandpa's Will first-time value: one plain line under the plate while Will is on.
+	_rest_will_tip_line(it)
+
+
+## Rest floor / soup hover: accurate Will home-vs-soup line for this find.
+func _rest_will_tip_line(it: Dictionary) -> void:
+	if not _will_on() or _campaign == null or fly_tip == null:
+		return
+	var id: String = str(it.get("card_id", ""))
+	if id == "" or id == "tithe_lantern":
+		return
+	var WILL_VALUE := preload("res://scripts/will_value.gd")
+	var used_uids: Dictionary = _outing.get("used", {}) if _outing != null else {}
+	var used: bool = used_uids.has(str(int(it.get("uid", -1))))
+	var preview: Dictionary = WILL_VALUE.preview(_campaign.rules, _will_now(), id, _will_item_rank(id), used)
+	var mode: String = str(preview.get("mode", "none"))
+	var pts: int = int(preview.get("pts", 0))
+	var line := ""
+	match mode:
+		"full":
+			line = PLAYER_COPY.fill(
+				"rest.will.hover",
+				{"n": pts},
+				"Grandpa's Will: +{n} if you climb home unused. Soup / go deeper: no Will points from this find."
+			)
+		"half":
+			line = PLAYER_COPY.fill(
+				"rest.will.hover_half",
+				{"n": pts},
+				"Grandpa's Will: +{n} once this dungeon is cleared (used find). Climb home to keep it on the shelves."
+			)
+		"already":
+			line = PLAYER_COPY.text("rest.will.hover_already", "Grandpa's Will already counted this find.")
+		_:
+			return
+	if line.strip_edges() == "":
+		return
+	if fly_tip.has_method("set_extra_line"):
+		fly_tip.set_extra_line(line)
 
 
 ## Wave 3 Batch 4: a Boss still waiting below (the threat panels over the portal) gets the
@@ -50483,6 +50537,9 @@ func _sync_overlay() -> void:
 						chip["show_proj"] = false
 						chip["haul_line"] = ""
 						chip["next_area"] = _will_next_area()
+						chip["will_haul_pts"] = preload("res://scripts/will_value.gd").haul_home_total(
+							_campaign.rules, _will_now(), _rope_loot_rows()
+						)
 						if CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state):
 							chip["shut_key"] = "rope.shut.lantern"
 						chip["lights_lit"] = 5 if can_push else _will_lights()

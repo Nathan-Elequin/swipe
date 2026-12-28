@@ -1016,15 +1016,25 @@ func _refresh_lantern_route_icon(lit: bool) -> void:
 
 
 func _blocked_start_tip(pool: String) -> String:
+	## Lit Lantern forces Verdant — say the break-vs-carry choice on every blocked start.
 	if SHELL.tithe_loadout_lit(_state):
 		var lit_tip: String = KIT.copy_text("map.lantern.forces_verdant")
 		if lit_tip.strip_edges() != "":
 			return lit_tip
-		return "Grandpa's Lantern is lit. Start from Verdant Hollow and carry it all the way down."
-	if pool == "b5" or preload("res://scripts/will_rules.gd").is_on(_rules):
+		return "Grandpa's Lantern is lit. Start from Verdant Hollow. Break it for 3 Defeats, or carry it unlit to the Shadow Abyss to open Grandpa's Bellyvault."
+	## Only the Shadow Abyss stamp uses the Lantern-door callout (not every Will-locked floor).
+	if pool == "b5":
 		var abyss_tip: String = KIT.copy_text("map.abyss.from_top")
 		if abyss_tip.strip_edges() != "":
 			return abyss_tip
+		return "Shadow Abyss door. Carry Grandpa's Lantern unlit from Verdant Hollow to open Grandpa's Bellyvault — or break it earlier for 3 Defeats."
+	## Other sealed floors: Will gold-seal tip when the Will is on.
+	if preload("res://scripts/will_rules.gd").is_on(_rules):
+		var sealed: String = KIT.copy_text("board.locked.tip.will")
+		if sealed.strip_edges() == "":
+			sealed = KIT.copy_text("board.locked.tip")
+		if sealed.strip_edges() != "":
+			return sealed
 	return "This floor is not a start right now."
 
 

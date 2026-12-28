@@ -331,7 +331,7 @@ func _play_page(page: Dictionary, still: bool, cue: Callable, mine: int, later: 
 		_title.size = Vector2(1500, 88)
 		GAME_FONTS.dress_card_title(_title, 58)
 	else:
-		_title.text = COPY.text("will.reveal.title", "The dungeon grows more dangerous")
+		_title.text = COPY.text("will.reveal.title", "Grandpa's Will fills — new heirlooms await")
 		_title.position = Vector2(90, 14)
 		_title.size = Vector2(1500, 66)
 		GAME_FONTS.dress_card_title(_title, 46)

@@ -4,9 +4,9 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads the Grandpa's Will unlock explainer playlist
-## (review_reel_will_unlock_playlist.gd): cabin Will parchment, locked rest arch, map with
-## a locked area, and the Will Hall return.
+## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
+## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
+## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission.
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -623,6 +623,14 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_open_will()
 		"open_map_locked":
 			return await _do_open_map_locked()
+		"open_map_abyss_lantern":
+			return await _do_open_map_abyss_lantern()
+		"show_will_ledger":
+			return await _do_show_will_ledger()
+		"rest_will_tags":
+			return await _do_rest_will_tags()
+		"will_area_reveal":
+			return await _do_will_area_reveal()
 		"lock_next_arch":
 			return await _do_lock_next_arch()
 		"show_return_mission":
@@ -1517,6 +1525,223 @@ func _do_open_will() -> String:
 		if cover.find("gold seals") < 0 and cover.to_lower().find("cabinet is full") >= 0:
 			return "cover still shows the old cabinet deed line"
 		stop_notes.append("Will cover is up (paragraphs 3–4 are the Will unlock lines).")
+	return ""
+
+
+## Front Room: standing Will ledger with next-seal / next-reward rows visible.
+func _do_show_will_ledger() -> String:
+	var c = main.home_cabin
+	if c == null or not c.visible:
+		return "the cabin is not open"
+	if main._campaign != null:
+		var rules: Dictionary = main._campaign.rules
+		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+			rules["will"]["on"] = true
+			stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	if str(c.get("_current_room")) != "main":
+		var err: String = await _cabin_open("main")
+		if err != "":
+			return err
+	## Close overlays that would cover the ledger.
+	if c.get("_will") != null and c._will.visible and c._will.has_method("close"):
+		c._will.close()
+	if main.campaign_map != null and main.campaign_map.visible and main.has_method("_close_campaign_map"):
+		main._close_campaign_map()
+	var main_room = c._rooms.get("main") if c.get("_rooms") != null else null
+	if main_room == null or main_room.get("will_ledger") == null:
+		return "the Front Room has no Will ledger"
+	var ledger = main_room.will_ledger
+	if c.has_method("will_ledger_facts"):
+		ledger.set_facts(c.will_ledger_facts())
+	ledger.visible = true
+	await _frames(4)
+	if not ledger.visible:
+		return "the Will ledger stayed hidden"
+	var rows: Array = ledger.row_texts() if ledger.has_method("row_texts") else []
+	if rows.size() < 2:
+		return "the Will ledger has no rows"
+	var joined: String = " / ".join(PackedStringArray(rows))
+	if joined.to_lower().find("lever") >= 0 or joined.to_lower().find("cabinet") >= 0:
+		return "ledger still teaches lever/cabinet: %s" % joined
+	stop_notes.append("Ledger rows: %s" % joined)
+	_point_mouse(ledger.get_global_rect().get_center())
+	return ""
+
+
+## Held map: Shadow Abyss stamp hover shows Lantern break-vs-Bellyvault callout.
+func _do_open_map_abyss_lantern() -> String:
+	if main._campaign == null or main.campaign_map == null:
+		return "the campaign map is missing"
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	var state: Dictionary = main._campaign.state
+	## Open through Cinder so Abyss is the next seal / lantern door without Endless.
+	state["will"] = WILL_RULES.blank()
+	state["will"]["areas"] = ["b2", "b3", "b4", "b5"]
+	state["will"]["points"] = 2000
+	state["will"]["notches"] = 40
+	state["will"]["shown"] = 40
+	state["map_pieces"] = ["b1", "b2", "b3", "b4", "b5"]
+	state["endless_unlocked"] = false
+	state["tithe_lantern_owned"] = true
+	if typeof(state.get("run", null)) != TYPE_DICTIONARY:
+		state["run"] = {}
+	(state["run"] as Dictionary)["lantern"] = false
+	if main.home_cabin != null and main.home_cabin.visible:
+		_set_cabin_map_backdrop_frozen_safe(true)
+	main.campaign_map.show_map(rules, state, main.monsters_by_id, {})
+	await _frames(6)
+	if not main.campaign_map.visible:
+		return "the map did not open"
+	## Prefer held_map tip helper if present; otherwise call blocked tip for b5.
+	var tip := ""
+	var held = null
+	if main.campaign_map.has_method("held_map"):
+		held = main.campaign_map.held_map()
+	if held == null:
+		held = main.campaign_map.get("_held")
+	if held != null and held.has_method("_blocked_start_tip"):
+		tip = str(held._blocked_start_tip("b5"))
+	elif main.campaign_map.has_method("_blocked_start_tip"):
+		tip = str(main.campaign_map._blocked_start_tip("b5"))
+	if tip.strip_edges() == "":
+		var COPY = load("res://scripts/player_copy.gd")
+		tip = str(COPY.text("map.abyss.from_top", "")) if COPY != null else ""
+	if tip.strip_edges() == "":
+		return "Shadow Abyss Lantern tip is blank"
+	var low: String = tip.to_lower()
+	if low.find("lever") >= 0:
+		return "Abyss tip still teaches a lever"
+	if low.find("lantern") < 0 and low.find("bellyvault") < 0:
+		return "Abyss tip is missing Lantern / Bellyvault wording"
+	stop_notes.append("Abyss tip: %s" % tip.replace("\n", " / "))
+	return ""
+
+
+## Rest: paint Will +N tags on floor finds, hover rope then portal with Will haul lines.
+func _do_rest_will_tags() -> String:
+	var rx = main.rope_exit
+	if rx == null or str(main.phase) != "rest" or not rx.visible:
+		return "the rest room is not on screen"
+	if main._campaign != null:
+		var rules: Dictionary = main._campaign.rules
+		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+			rules["will"]["on"] = true
+	## Force Will-on chip with haul points from the playlist.
+	var haul_pts: int = int(_rest_stop.get("will_haul_pts", 24))
+	var areas: Array = _rest_stop.get("areas", [])
+	var next_name: String = str(areas[1]) if areas.size() > 1 else "Crystal Cavern"
+	var chip: Dictionary = {
+		"biome": str(areas[0]) if not areas.is_empty() else "Verdant Hollow",
+		"n": 0,
+		"quota": 5,
+		"next": next_name,
+		"next_id": "b2",
+		"next_area": next_name,
+		"show_next": true,
+		"portal_alive": true,
+		"shut_key": "rope.shut.sub",
+		"push_block_key": "nib.push_block.will",
+		"chain": _chain_rows(areas, 0),
+		"hidden": true,
+		"show_proj": false,
+		"haul_line": "",
+		"will_haul_pts": haul_pts,
+	}
+	## Rebuild floor loot with explicit Will tags from the playlist.
+	var tag_by: Dictionary = {}
+	for raw in _rest_stop.get("will_tags", []):
+		if typeof(raw) == TYPE_DICTIONARY:
+			tag_by[str(raw.get("id", ""))] = raw
+	var loot: Array = []
+	for it in main.hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var id: String = str(it.get("card_id", ""))
+		var tag: Dictionary = tag_by.get(id, {})
+		var pts: int = int(tag.get("will_pts", 0))
+		var mode: String = str(tag.get("will_mode", "none"))
+		loot.append({
+			"id": id,
+			"name": str(it.get("name", id)),
+			"tier": int(it.get("tier", 1)),
+			"rank": int(it.get("tier", 1)),
+			"will_pts": pts,
+			"will_mode": mode,
+			"is_new": pts > 0,
+			"is_dud": false,
+			"tex": main.tex_by_item.get(id, null) if main.get("tex_by_item") != null else null,
+			"uid": int(it.get("uid", -1)),
+		})
+	rx.open_exit(maxi(1, int(main.dungeons_cleared)), loot)
+	rx.apply_exit_mode(true, true, false, chip, false)
+	await _frames(4)
+	## Confirm at least one WillTag label landed on the floor.
+	var tagged := 0
+	var grid = rx.get("_loot_grid")
+	if grid != null:
+		for cell in grid.get_children():
+			if cell.get_node_or_null("WillTag") != null:
+				tagged += 1
+	if tagged < 1:
+		return "no Will +N tags on the rest floor"
+	## Hover the rope (climb) so the Will haul line shows.
+	var hatch = rx.get("_hatch_hit")
+	if hatch is Control:
+		_point_mouse((hatch as Control).get_global_rect().get_center())
+		if rx.has_method("_set_climb_hot"):
+			rx._set_climb_hot(true, hatch)
+		await _frames(4)
+	stop_notes.append("Will tags on floor: %d · haul +%d" % [tagged, haul_pts])
+	## Hover the open portal second so the soup/go-deeper Will warning is readable.
+	var gate = rx.get("_gate_hit")
+	if gate is Control:
+		_point_mouse((gate as Control).get_global_rect().get_center())
+		if rx.has_method("_set_delve_hot"):
+			rx._set_delve_hot(true, gate)
+		await _frames(4)
+	return ""
+
+
+## Stage a gold-seal area unlock reveal and assert the inheritance title (not danger).
+func _do_will_area_reveal() -> String:
+	if main._campaign == null:
+		return "campaign is missing"
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+	var COPY = load("res://scripts/player_copy.gd")
+	if COPY == null:
+		return "player_copy failed to load"
+	var title: String = str(COPY.text("will.reveal.title", ""))
+	if title.strip_edges() == "":
+		return "will.reveal.title is blank"
+	if title.to_lower().find("dangerous") >= 0:
+		return "will.reveal.title still frames progress as danger"
+	## Open a short gold-page reveal if the card helper is available.
+	if main.will_card == null:
+		main.will_card = preload("res://scripts/ui/will_reveal_card.gd").new()
+		main.add_child(main.will_card)
+	var card = main.will_card
+	if card.has_method("setup"):
+		card.setup()
+	var area := {"name": "Crystal Cavern", "slug": "crystal_cavern"}
+	var prog := {"n": 3, "total": 12, "left": 0, "area": "Crystal Cavern", "gold_now": true}
+	if card.has_method("play"):
+		card.play([], area, "", Callable(), prog)
+		await _frames(8)
+	if card.has_method("is_open") and not bool(card.is_open()):
+		## Some builds auto-close empty gold pages — title check above still counts.
+		stop_notes.append("Reveal title copy OK (empty gold page closed). Title: %s" % title)
+		return ""
+	var shown: String = ""
+	if card.get("_title") != null and "text" in card._title:
+		shown = str(card._title.text)
+	if shown.strip_edges() != "" and shown.to_lower().find("dangerous") >= 0:
+		return "on-screen reveal title still says dangerous"
+	stop_notes.append("Reveal title: %s" % (shown if shown != "" else title))
 	return ""
 
 
