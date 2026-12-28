@@ -8,6 +8,8 @@ signal item_unhovered
 signal held_map_wanted
 signal tutorial_wanted
 signal tutorial_short_wanted
+## Dev-menu only: Slice 4 pop-in tutorial comparison.
+signal tutorial_popin_wanted
 ## Road-frame O1 Skip (or mid-tutorial Skip): declined → pool-1 reveal → arrive.
 signal road_skip_wanted
 signal quit_wanted
@@ -5047,6 +5049,8 @@ func _open_pause() -> void:
 			settings_ui.tutorial_pressed.connect(_on_pause_tutorial)
 		if settings_ui.has_signal("tutorial_short_pressed") and not settings_ui.tutorial_short_pressed.is_connected(_on_pause_tutorial_short):
 			settings_ui.tutorial_short_pressed.connect(_on_pause_tutorial_short)
+		if settings_ui.has_signal("tutorial_popin_pressed") and not settings_ui.tutorial_popin_pressed.is_connected(_on_pause_tutorial_popin):
+			settings_ui.tutorial_popin_pressed.connect(_on_pause_tutorial_popin)
 	## How close the next lever is, once there has been an outing to count from.
 	if "lever_note" in settings_ui:
 		var lever_on: bool = int(counters.get("delves", 0)) > 0
@@ -5081,6 +5085,16 @@ func _on_pause_tutorial_short() -> void:
 		return
 	return_room = _current_room if is_room_unlocked(_current_room) else "main"
 	tutorial_short_wanted.emit()
+
+
+## Developer Mode only: pop-in tutorial comparison (Slice 4 Option B).
+func _on_pause_tutorial_popin() -> void:
+	if settings_ui and settings_ui.visible:
+		await settings_ui.close_menu()
+	if not can_replay_tutorial():
+		return
+	return_room = _current_room if is_room_unlocked(_current_room) else "main"
+	tutorial_popin_wanted.emit()
 
 
 func on_pause_closed() -> void:
