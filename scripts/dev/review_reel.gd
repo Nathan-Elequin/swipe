@@ -1585,17 +1585,72 @@ func _do_will_burst(id: String, pts: int) -> String:
 		return "no campaign is loaded"
 	if not main.items_by_id.has(id):
 		return "item '%s' is not in the catalog" % id
-	## All in memory: the bar starts empty toward the next reveal, then one shelf item lands.
-	main._dev_will_jump("b2", false)
-	var will: Dictionary = main._campaign.state.get("will", {})
-	will["points"] = int(will.get("points", 0)) + pts
+	## Every play/replay starts clean: no leftover +N labels, no stale shelf hold.
+	_clear_will_float_labels()
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	main._will_hall_ceremony = false
+	main._will_busy = false
+	main._will_shelf_pts.clear()
+	main._will_visual_hold = 0
+	main._will_tick_rise = 0
+	## Stage Will at the start of a notch whose cost can show +pts as a clear diamond fill.
+	## (jump("b2") lands on a huge later notch where +16 is a hairline.)
+	var plan: Array = main._will_plan()
+	if plan.is_empty():
+		return "Grandpa's Will has no notches"
+	var notch_i := 0
+	var need: int = maxi(pts * 2, 32)
+	for i in plan.size():
+		if int(plan[i].get("cost", 0)) >= need:
+			notch_i = i
+			break
+	var notch: Dictionary = plan[notch_i]
+	var base: int = int(notch["at"]) - int(notch["cost"])
+	var will: Dictionary = WILL_RULES.blank()
+	will["points"] = base
+	WILL_RULES.reveal_due(will, plan)
+	will["shown"] = will["notches"]
+	WILL_RULES.catch_up(will, plan)
+	will["fresh"] = []
+	(will["homed"] as Dictionary).erase(id)
 	main._campaign.state["will"] = will
-	main._will_scroll()
-	main._will_shelf_pts = {id: pts}
-	main._will_visual_hold = pts
-	main._will_seen = int(will["points"]) - pts
-	## Match real homecoming: show the item's trophy face before the +N float, and mark
-	## the slot claimed so the board count moves with the Will strip.
+	## Mini outing so bring_home uses the real shelf path (cabin review clears outing).
+	main._outing = {
+		"open": true,
+		"will": will.duplicate(true),
+		"will_from": {},
+		"will_first": [],
+		"will_used": [],
+		"will_blocks": [],
+		"used": {},
+		"auto_soup_items": [],
+	}
+	main.hotbar = [main._make_item(id)]
+	main._hotbar_sig = ""
+	main._will_seen = int(main._outing["will"].get("points", base))
+	## Real earn: points land on the outing Will, held off the strip until the burst.
+	var paid: int = WILL_RULES.bring_home(rules, main._outing["will"], id, main._will_item_rank(id))
+	if paid <= 0:
+		return "bring_home paid 0 for '%s'" % id
+	if paid != pts:
+		pts = paid
+		stop_notes.append("Shelf paid +%d for %s (rank home value)." % [paid, id])
+	main._will_shelf_pts = {id: paid}
+	main._will_visual_hold = paid
+	main._campaign.state["will"] = (main._outing["will"] as Dictionary).duplicate(true)
+	## Rares / Commons counter: bank + place_claimed so apply_states counts the slot.
+	var state: Dictionary = main._campaign.state
+	var banked: Variant = state.get("banked", {})
+	if typeof(banked) != TYPE_DICTIONARY:
+		banked = {}
+	var pool := "b1"
+	if main.has_method("_campaign_pool_of_item"):
+		pool = str(main._campaign_pool_of_item(id))
+	(banked as Dictionary)[id] = pool
+	state["banked"] = banked
 	var board = null
 	var cabin = main.home_cabin
 	if cabin != null and "_trophy_board" in cabin:
@@ -1614,16 +1669,44 @@ func _do_will_burst(id: String, pts: int) -> String:
 	if main.will_strip == null or not main.will_strip.visible:
 		return "the Will bar did not slide in"
 	var seen0: int = int(main._will_seen)
+	var share0: float = float(main.will_strip.share_shown()) if main.will_strip.has_method("share_shown") else 0.0
 	await main._will_shelf_burst(id)
 	if not _main_ok():
 		return ""
 	if int(main._will_seen) < seen0 + pts:
 		return "Will strip did not advance by +%d (was %d, now %d)" % [pts, seen0, int(main._will_seen)]
-	await _wait(0.6)
+	if main.will_strip.has_method("share_shown"):
+		var share1: float = float(main.will_strip.share_shown())
+		if share1 <= share0 + 0.02:
+			return "Will diamonds did not fill after +%d (share %.3f → %.3f)" % [pts, share0, share1]
+	## Let the +N float play, then tuck ceremony leftovers and wipe any stuck labels.
+	await _wait(0.75)
 	if not _main_ok():
 		return ""
 	await main._will_shelf_finish()
+	## Hall finish hides the strip; keep it up so the review look matches the burst.
+	if main.will_strip != null:
+		main.will_strip.go("cabin", true)
+		main.will_strip.show_state(main._will_face(int(main._will_seen)), true)
+	main._outing["open"] = false
+	if main._outing.has("will"):
+		main._campaign.state["will"] = (main._outing["will"] as Dictionary).duplicate(true)
+	await _wait(0.12)
+	_clear_will_float_labels()
 	return ""
+
+
+## Drop leftover shelf +N labels from a prior auto/replay (parented on Main).
+func _clear_will_float_labels() -> void:
+	if main == null or not is_instance_valid(main):
+		return
+	for c in main.get_children():
+		if c is Label and (c as Label).has_meta("will_float_plus"):
+			(c as Label).queue_free()
+	if main.will_strip != null and is_instance_valid(main.will_strip):
+		for c in main.will_strip.get_children():
+			if c is Label and (c as Label).has_meta("will_float_plus"):
+				(c as Label).queue_free()
 
 
 ## Face index that holds `card_id` on the trophy board (-1 if missing).

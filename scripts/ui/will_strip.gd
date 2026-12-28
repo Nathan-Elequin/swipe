@@ -358,6 +358,8 @@ func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Labe
 	l.add_theme_constant_override("outline_size", 8 if punchy else 5)
 	l.size = Vector2(160, 56)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	## Review / cleanup can find leftover shelf floats without guessing at Label text.
+	l.set_meta("will_float_plus", true)
 	if host != null:
 		host.add_child(l)
 	var at: Vector2 = at_global

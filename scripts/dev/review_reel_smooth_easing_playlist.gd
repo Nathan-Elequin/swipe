@@ -31,17 +31,18 @@ const STOPS := [
 	{
 		"id": "smooth_will_tally",
 		"title": "Will tally easing",
-		"look": "Hall Will strip. R: Sledgehammer shelf burst — visible +16 over the board, Will diamonds fill by 16. Cubic rise; impact timing unchanged.",
+		"look": "Hall Will strip. Sledgehammer shelf burst — one +16 over the board, Will diamonds fill by 16, Rares count moves. R replays from a clean state. Cubic rise; impact timing unchanged.",
 		"scene": "will_hall",
 		"after": [
 			{"do": "reduce_motion", "on": false},
+			{"do": "will_burst", "id": "sledgehammer", "pts": 16},
 		],
 		"replay": [
 			{"do": "reduce_motion", "on": false},
 			{"do": "will_burst", "id": "sledgehammer", "pts": 16},
 		],
-		"auto": true,
-		"restage": false,
+		"auto": false,
+		"restage": true,
 	},
 	{
 		"id": "smooth_rest_soup_rope",

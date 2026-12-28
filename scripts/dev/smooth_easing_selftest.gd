@@ -51,7 +51,19 @@ func _static_checks() -> void:
 	_check("will stop present", ids.has("smooth_will_tally"))
 	_check("rest stop present", ids.has("smooth_rest_soup_rope"))
 	_check("reduce-motion stop present", ids.has("smooth_reduce_motion"))
+	for s in PLAYLIST.STOPS:
+		if str(s.get("id", "")) != "smooth_will_tally":
+			continue
+		_check("will tally restages on R", bool(s.get("restage", false)))
+		_check("will tally not double-auto", not bool(s.get("auto", false)))
+		var after_has_burst := false
+		for step in s.get("after", []):
+			if typeof(step) == TYPE_DICTIONARY and str(step.get("do", "")) == "will_burst":
+				after_has_burst = true
+		_check("will tally runs burst on enter", after_has_burst)
 	var reel_src := FileAccess.get_file_as_string(REEL_PATH)
+	_check("reel clears will float labels", reel_src.contains("func _clear_will_float_labels"))
+	_check("reel uses bring_home for will_burst", reel_src.contains("WILL_RULES.bring_home"))
 	_check("reel mentions smooth playlist path", reel_src.contains("review_reel_smooth_easing_playlist.gd"))
 	_check("reel does not preload smooth playlist", not reel_src.contains("preload(\"res://scripts/dev/review_reel_smooth_easing_playlist.gd\")"))
 	_check("reel mentions slice7 playlist path", reel_src.contains("review_reel_slice7_playlist.gd"))
@@ -153,6 +165,54 @@ func _live_main_paths() -> void:
 	)
 	_check("reduce-motion loot fly under 900ms (was %dms)" % dt, dt < 900)
 	main._smooth_easing_review_set_reduce_motion(false)
+
+	await _live_will_tally_burst_twice()
+
+
+## Live: review will_burst play + replay must each advance +16 and fill the strip.
+func _live_will_tally_burst_twice() -> void:
+	if main == null or main._campaign == null:
+		return
+	var reel_script: Script = load(REEL_PATH) as Script
+	if reel_script == null or not reel_script.can_instantiate():
+		_check("review reel loads for will tally", false)
+		return
+	var reel: Node = reel_script.new()
+	root.add_child(reel)
+	reel.set("main", main)
+	reel.set("active", true)
+	if main.settings_ui != null:
+		main.settings_ui.reduce_motion = false
+	## Stage the hall the same way the stop does.
+	var hall_err: String = await reel.call("_scene_will_hall", {})
+	_check("will hall staged (%s)" % hall_err, hall_err == "")
+	if hall_err != "":
+		reel.queue_free()
+		return
+	var err1: String = await reel.call("_do_will_burst", "sledgehammer", 16)
+	_check("will_burst play ok (%s)" % err1, err1 == "")
+	var floats_after_play: int = _count_will_floats()
+	_check("no leftover +N after play (n=%d)" % floats_after_play, floats_after_play == 0)
+	var banked: Dictionary = main._campaign.state.get("banked", {})
+	_check("sledgehammer banked for Rares count", banked.has("sledgehammer"))
+	var err2: String = await reel.call("_do_will_burst", "sledgehammer", 16)
+	_check("will_burst replay ok (%s)" % err2, err2 == "")
+	var floats_after_replay: int = _count_will_floats()
+	_check("no leftover +N after replay (n=%d)" % floats_after_replay, floats_after_replay == 0)
+	if main.will_strip != null and main.will_strip.has_method("share_shown"):
+		_check("will strip share advanced on replay", float(main.will_strip.share_shown()) > 0.05)
+	reel.queue_free()
+	await process_frame
+
+
+func _count_will_floats() -> int:
+	var n := 0
+	if main == null:
+		return 0
+	for c in main.get_children():
+		if c is Label and (c as Label).has_meta("will_float_plus"):
+			n += 1
+	return n
 
 
 func _hotbar_has(id: String) -> bool:
