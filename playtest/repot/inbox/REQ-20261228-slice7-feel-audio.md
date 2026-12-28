@@ -2,6 +2,8 @@
 id: REQ-20261228-slice7-feel-audio
 status: open
 priority: high
+pr: 1046
+tip_sha: de8513264e81f13cd347973cb8d87257d97b706a
 branch: cursor/slice7-feel-audio-fbe2
 created: 2026-12-28T09:45:00Z
 created_by: cursor-cloud
