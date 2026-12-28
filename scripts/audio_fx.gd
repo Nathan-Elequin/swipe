@@ -64,7 +64,13 @@ var _cues: Dictionary = {}
 var _cue_streams: Dictionary = {}
 var _streams: Dictionary = {}
 var _last_file: Dictionary = {}
+## Round-robin cursor per multi-file cue (anti-repeat without pure randomness).
+var _rr_index: Dictionary = {}
+## How many times this cue fired recently — widens pitch on repeats.
+var _cue_repeat: Dictionary = {}
 var _last_fired_ms: Dictionary = {}
+## On-Spin chain pitch ladder: rising semitone per combat/UI trigger while open.
+var _spin_chain_step: int = -1
 var _pool: Array[AudioStreamPlayer] = []
 var _voice_meta: Array[Dictionary] = []
 var _tick: AudioStreamPlayer
@@ -655,7 +661,16 @@ func _play_cue_voice(id: String, cue: Dictionary, ctx: Dictionary, files: Array)
 		return
 	var bus: String = str(ctx.get("bus", cue.get("bus", _defaults.get("bus", "SFX"))))
 	var db: float = float(cue.get("db", _defaults.get("db", -8))) + float(ctx.get("db_offset", 0.0))
-	var pitch: float = _cue_pitch(cue) * float(ctx.get("pitch_mul", 1.0))
+	var feel: bool = _allows_feel_jitter(id, bus, cue)
+	if feel and not bool(ctx.get("skip_db_jitter", false)):
+		## ±1.2 dB soft variety; stay under the Master hard limiter ceiling.
+		db = minf(db + randf_range(-1.2, 1.2), -1.5)
+	var repeats: int = int(_cue_repeat.get(id, 0))
+	var pitch: float = _cue_pitch(cue, repeats if feel else 0) * float(ctx.get("pitch_mul", 1.0))
+	if feel and _spin_chain_step >= 0 and not bool(ctx.get("skip_chain_pitch", false)):
+		## Rising semitone on chained On-Spin triggers (2^(n/12)).
+		pitch *= pow(2.0, float(mini(_spin_chain_step, 12)) / 12.0)
+		_spin_chain_step += 1
 	pitch = clampf(pitch, 0.5, 2.0)
 	var prio: int = int(cue.get("priority", _defaults.get("priority", 1)))
 	var max_v: int = int(cue.get("max_voices", _defaults.get("max_voices", 4)))
@@ -672,7 +687,37 @@ func _play_cue_voice(id: String, cue: Dictionary, ctx: Dictionary, files: Array)
 	player.volume_db = db
 	player.pitch_scale = pitch
 	player.play()
+	if feel:
+		_cue_repeat[id] = mini(repeats + 1, 8)
 	_sfx_watch_print(id, "play")
+
+
+## Percussive / UI / combat only — never music beds, voices, or melodic board chimes.
+func _allows_feel_jitter(id: String, bus: String, cue: Dictionary) -> bool:
+	if bool(cue.get("loop", false)):
+		return false
+	if bus in ["Music", "Ambience", "Stings"]:
+		return false
+	if id.begins_with("music.") or id.begins_with("amb.") or id.begins_with("speech."):
+		return false
+	if id.begins_with("board.light_chime") or id.begins_with("board.complete_chime"):
+		return false
+	if id.begins_with("sting."):
+		return false
+	return bus == "SFX" or bus == "UI"
+
+
+## Open an On-Spin chain so successive combat/UI cues climb a semitone each.
+func spin_chain_begin() -> void:
+	_spin_chain_step = 0
+
+
+func spin_chain_end() -> void:
+	_spin_chain_step = -1
+
+
+func spin_chain_open() -> bool:
+	return _spin_chain_step >= 0
 
 
 func _pick_stream(id: String, files: Array) -> AudioStream:
@@ -680,22 +725,31 @@ func _pick_stream(id: String, files: Array) -> AudioStream:
 		return null
 	if files.size() == 1:
 		return files[0]
+	## Round-robin with last-file skip so the same file never plays twice in a row
+	## when there are 2+ variants.
+	var n: int = files.size()
+	var start: int = int(_rr_index.get(id, 0)) % n
+	var chosen: AudioStream = files[start]
 	var last: AudioStream = _last_file.get(id, null)
-	var picks: Array = []
-	for s in files:
-		if s != last:
-			picks.append(s)
-	if picks.is_empty():
-		picks = files
-	var chosen: AudioStream = picks[randi() % picks.size()]
+	if chosen == last and n > 1:
+		start = (start + 1) % n
+		chosen = files[start]
+	_rr_index[id] = (start + 1) % n
 	_last_file[id] = chosen
 	return chosen
 
 
-func _cue_pitch(cue: Dictionary) -> float:
+func _cue_pitch(cue: Dictionary, repeats: int = 0) -> float:
 	var p: Variant = cue.get("pitch", _defaults.get("pitch", [0.97, 1.03]))
 	if typeof(p) == TYPE_ARRAY and p.size() >= 2:
-		return randf_range(float(p[0]), float(p[1]))
+		var lo: float = float(p[0])
+		var hi: float = float(p[1])
+		## Wider pitch variance when the same combat/UI cue repeats in a burst.
+		if repeats > 0:
+			var widen: float = minf(0.04 * float(repeats), 0.12)
+			lo = maxf(0.5, lo - widen)
+			hi = minf(2.0, hi + widen)
+		return randf_range(lo, hi)
 	return 1.0
 
 

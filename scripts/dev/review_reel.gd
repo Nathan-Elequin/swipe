@@ -4,11 +4,10 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
-## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
-## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission —
+## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd),
 ## then appends Slice 2 Causal Clarity stops from review_reel_causal_clarity_playlist.gd
-## (card text, first/repeat On-Spin chains, impact freeze).
+## (card text, first/repeat On-Spin chains, impact freeze), then Slice 7 feel stops
+## (eye-flow, hover pop, Full-Block, Will glint).
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -45,6 +44,8 @@ const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
 ## Slice 2 Causal Clarity stops — appended after Will unlock on Ctrl+F9.
 const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
+## Slice 7 feel stops — eye-flow, hover pop, Full-Block, Will glint.
+const SLICE7_PLAYLIST_PATH := "res://scripts/dev/review_reel_slice7_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -333,7 +334,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Grandpa's Will unlock explainers only (cabin, locked map, return home).
+## Ctrl+F9: Grandpa's Will unlock, then Causal Clarity (if present), then Slice 7 feel.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -2398,14 +2399,21 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel: append Slice 2 Causal Clarity stops from a separate playlist
-	## file so Will-unlock edits (PR #1041) and Causal Clarity edits merge cleanly.
+	## Ctrl+F9 Will reel: append Causal Clarity, then Slice 7 feel.
+	## Separate playlist files so Will / Causal / Slice 7 edits merge cleanly.
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
-		var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
-		if causal != null:
-			for s2 in causal.STOPS:
-				if typeof(s2) == TYPE_DICTIONARY:
-					out.append(s2)
+		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
+			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
+			if causal != null:
+				for s2 in causal.STOPS:
+					if typeof(s2) == TYPE_DICTIONARY:
+						out.append(s2)
+		if ResourceLoader.exists(SLICE7_PLAYLIST_PATH):
+			var s7: Script = load(SLICE7_PLAYLIST_PATH) as Script
+			if s7 != null:
+				for s3 in s7.STOPS:
+					if typeof(s3) == TYPE_DICTIONARY:
+						out.append(s3)
 	return out
 
 
