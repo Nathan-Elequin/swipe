@@ -580,10 +580,10 @@ func _play_one_item(card_id: String, deposit_n: int = 1) -> void:
 	_cue("board.rise_glint")
 	var rise_tw := _tween()
 	rise_tw.set_parallel(true)
-	rise_tw.tween_property(spr, "position", rise_peak, _dur(0.40)).set_ease(Tween.EASE_OUT)
-	rise_tw.tween_property(spr, "scale", Vector2.ONE, _dur(0.40)).set_ease(Tween.EASE_OUT)
+	rise_tw.tween_property(spr, "position", rise_peak, _dur(0.40)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	rise_tw.tween_property(spr, "scale", Vector2.ONE, _dur(0.40)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if glint != null:
-		rise_tw.tween_property(glint, "position", rise_peak, _dur(0.40)).set_ease(Tween.EASE_OUT)
+		rise_tw.tween_property(glint, "position", rise_peak, _dur(0.40)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await _await_tween(rise_tw)
 	if is_instance_valid(glint):
 		glint.queue_free()
@@ -592,6 +592,7 @@ func _play_one_item(card_id: String, deposit_n: int = 1) -> void:
 		_free_fx(spr)
 		return
 	var bob_tw := _tween()
+	bob_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	bob_tw.tween_property(spr, "position:y", rise_peak.y - 2.0, _dur(0.075))
 	bob_tw.tween_property(spr, "position:y", rise_peak.y + 2.0, _dur(0.075))
 	await _await_tween(bob_tw)
@@ -617,7 +618,7 @@ func _play_one_item(card_id: String, deposit_n: int = 1) -> void:
 				swoosh.position = p
 				if going.length_squared() > 0.01:
 					swoosh.rotation = going.angle()
-	, 0.0, 1.0, _dur(fly_t)).set_ease(Tween.EASE_IN_OUT)
+	, 0.0, 1.0, _dur(fly_t)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	var swell: Vector2 = slot_scale * peak
 	fly_tw.tween_method(func(t: float) -> void:
 		if is_instance_valid(spr):
@@ -625,7 +626,7 @@ func _play_one_item(card_id: String, deposit_n: int = 1) -> void:
 			## to jump straight to the shelf size on the first frame.
 			var s: float = lerpf(1.0, peak, sin(t * PI))
 			spr.scale = Vector2.ONE.lerp(slot_scale, t) * s
-	, 0.0, 1.0, _dur(fly_t)).set_ease(Tween.EASE_IN_OUT)
+	, 0.0, 1.0, _dur(fly_t)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await _await_tween(fly_tw)
 	if swoosh != null:
 		_free_fx(swoosh)
@@ -634,20 +635,21 @@ func _play_one_item(card_id: String, deposit_n: int = 1) -> void:
 		return
 	if metal == "gold":
 		var hang_tw := _tween()
-		hang_tw.tween_property(spr, "scale", swell, _dur(0.12)).set_ease(Tween.EASE_OUT)
+		hang_tw.tween_property(spr, "scale", swell, _dur(0.12)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		await _await_tween(hang_tw)
 		var snap_tw := _tween()
-		snap_tw.tween_property(spr, "scale", slot_scale, _dur(0.10)).set_trans(Tween.TRANS_BACK)
+		snap_tw.tween_property(spr, "scale", slot_scale, _dur(0.10)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		await _await_tween(snap_tw)
 		var nudge: float = clampf(randf_range(-2.0, 2.0), -2.0, 2.0)
 		if absf(nudge) > 0.01:
 			var ntw := _tween()
+			ntw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			ntw.tween_property(spr, "position:x", spr.position.x + nudge, _dur(0.08))
 			ntw.tween_property(spr, "position:x", spr.position.x, _dur(0.08))
 			await _await_tween(ntw)
 	else:
 		var settle := _tween()
-		settle.tween_property(spr, "scale", slot_scale, _dur(0.08))
+		settle.tween_property(spr, "scale", slot_scale, _dur(0.08)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		await _await_tween(settle)
 	_record_land(card_id, metal)
 	await _land_fx_at(to_local, metal)
@@ -722,7 +724,7 @@ func _place_reduce_motion(card_id: String, face_i: int, lights_before: int, meta
 	_track_fx(spr)
 	_cue("board.whoosh.%s" % metal)
 	var tw := _tween()
-	tw.tween_property(spr, "modulate:a", 1.0, _dur(0.25))
+	tw.tween_property(spr, "modulate:a", 1.0, _dur(0.25)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await _await_tween(tw)
 	if _stale() or _skip_requested:
 		_free_fx(spr)
@@ -767,8 +769,8 @@ func _land_fx_crossfade(at_local: Vector2, metal: String, spr: Sprite2D) -> void
 	_track_fx(land)
 	var tw := _tween()
 	tw.set_parallel(true)
-	tw.tween_property(spr, "modulate:a", 0.0, _dur(0.20))
-	tw.tween_property(land, "modulate:a", 1.0, _dur(0.20))
+	tw.tween_property(spr, "modulate:a", 0.0, _dur(0.20)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(land, "modulate:a", 1.0, _dur(0.20)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	land.play("land")
 	await _await_tween(tw)
 	## High Engine.time_scale can finish the sprite before this await — never hang
@@ -1120,7 +1122,7 @@ func _drop_satchel() -> void:
 		_satchel = null
 		return
 	var tw := _tween()
-	tw.tween_property(_satchel, "position:y", SATCHEL_OFF_Y, _dur(0.30))
+	tw.tween_property(_satchel, "position:y", SATCHEL_OFF_Y, _dur(0.30)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await _await_tween(tw)
 	_free_fx(_satchel)
 	_satchel = null

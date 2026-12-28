@@ -963,7 +963,7 @@ func _spawn_vortex_ring() -> void:
 		n.scale = Vector2.ONE * (0.55 + 1.15 * t)
 		n.rotation = t * TAU * 2.4
 		n.modulate = Color(1.0, 0.9, 0.45, (1.0 - t) * pulse * 0.85)
-	, 0.0, 1.0, 1.15)
+	, 0.0, 1.0, 1.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(ring.queue_free)
 	KIT.cue(_sfx(), &"cabin.hole_rumble")
 
@@ -992,7 +992,7 @@ func _throw(row: Dictionary, from: Vector2, i: int, total: int, vortex: bool = f
 			n.rotation = t * TAU * 3.2
 			n.scale = Vector2.ONE * lerpf(1.0, 0.55, t)
 			n.modulate = Color(1.0, lerpf(1.0, 0.85, t), lerpf(1.0, 0.45, t), 1.0)
-		, 0.0, 1.0, 0.62)
+		, 0.0, 1.0, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	else:
 		tw.tween_method(func(t: float) -> void:
 			var n := instance_from_id(gid) as Control
@@ -1001,7 +1001,7 @@ func _throw(row: Dictionary, from: Vector2, i: int, total: int, vortex: bool = f
 			var u := 1.0 - t
 			n.global_position = u * u * from + 2.0 * u * t * top + t * t * end
 			n.rotation = t * TAU * 1.25
-		, 0.0, 1.0, 0.5)
+		, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	var dud: bool = bool(row.get("is_dud", false)) or bool(row.get("junk", false))
 	var card_id: String = str(row.get("card_id", ""))
 	var is_curse: bool = bool(row.get("is_curse", false))
@@ -1195,7 +1195,7 @@ func _splash(n: int, power: float) -> void:
 			var b := instance_from_id(did) as Control
 			if b != null:
 				b.global_position = start + v * t + Vector2(0, 900.0 * t * t)
-		, 0.0, 0.9, 0.9)
+		, 0.0, 0.9, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(d.queue_free)
 
 
@@ -1494,7 +1494,7 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 				(g as Control).position.y = tree_y
 			stack_bottom = tree_y + top - TUCK + tall
 		_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, minf(stack_bottom + gap, cap_held))
-	_tween().tween_property(_trees, "modulate:a", 1.0, 0.12)
+	_tween().tween_property(_trees, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if not _still():
 		## The small ones slide out from under the big one.
 		for s in smalls:
@@ -1671,7 +1671,7 @@ func play_downgrade(i: int) -> void:
 	_held.visible = false
 	_hide_haul(false)
 	_drop_token(i)
-	_tween().tween_property(_trees, "modulate:a", 0.0, 0.18)
+	_tween().tween_property(_trees, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	## The tile that turns: one holder, its face swapped while it is edge-on.
 	var coin := Control.new()
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
