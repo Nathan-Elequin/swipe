@@ -176,6 +176,7 @@ const CHAIN_STRIP := preload("res://scripts/ui/chain_strip.gd")
 const POISON_POP := preload("res://scripts/poison_pop.gd")
 const COMBAT_STATUS_FX := preload("res://scripts/combat_status_fx.gd")
 const NITROUS_DROP := preload("res://scripts/fx/nitrous_drop.gd")
+const PASSIVE_INDICATORS := preload("res://scripts/fx/passive_indicators.gd")
 const HOOK_FX := preload("res://scripts/hook_fx.gd")
 const STRAIGHT_SHOT_LINK := preload("res://scripts/fx/straight_shot_link.gd")
 const HOVER_TELEGRAPH := preload("res://scripts/fx/hover_telegraph.gd")
@@ -735,6 +736,7 @@ var chain_strip = null
 var poison_pop
 var combat_status_fx
 var nitrous_drop
+var passive_indicators
 var hook_fx
 var _cascade_ff: bool = false
 var _phase_for_ff: String = ""
@@ -2364,6 +2366,9 @@ func _build_ui() -> void:
 	combat_status_fx.setup(self)
 	nitrous_drop = NITROUS_DROP.new()
 	add_child(nitrous_drop)
+	passive_indicators = PASSIVE_INDICATORS.new()
+	add_child(passive_indicators)
+	passive_indicators.setup(self)
 	nitrous_drop.setup(self)
 	if nitrous_drop.has_signal("hovered"):
 		nitrous_drop.hovered.connect(_on_nitrous_drop_hovered)
