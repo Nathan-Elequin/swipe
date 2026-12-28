@@ -564,6 +564,8 @@ static func begin_run(state: Dictionary, biome_index: int, shortcut: bool, endle
 	state["run"] = {
 		"active": true,
 		"biome_index": idx,
+		## Slice 3 Delve Again: restart at the biome this outing opened on.
+		"start_biome_index": idx,
 		"endless": endless,
 		"shortcut": shortcut,
 		"rerolls": 0,
