@@ -65,6 +65,9 @@ var _cue_streams: Dictionary = {}
 var _streams: Dictionary = {}
 var _last_file: Dictionary = {}
 var _last_fired_ms: Dictionary = {}
+## On-Spin chain pitch ladder: rising semitone per combat/UI cue while open.
+## Same API as Slice 7 / PR #1046 — keep this minimal and merge-compatible.
+var _spin_chain_step: int = -1
 var _pool: Array[AudioStreamPlayer] = []
 var _voice_meta: Array[Dictionary] = []
 var _tick: AudioStreamPlayer
@@ -656,6 +659,19 @@ func _play_cue_voice(id: String, cue: Dictionary, ctx: Dictionary, files: Array)
 	var bus: String = str(ctx.get("bus", cue.get("bus", _defaults.get("bus", "SFX"))))
 	var db: float = float(cue.get("db", _defaults.get("db", -8))) + float(ctx.get("db_offset", 0.0))
 	var pitch: float = _cue_pitch(cue) * float(ctx.get("pitch_mul", 1.0))
+	## Rising semitone on chained On-Spin combat/UI cues (2^(n/12)). Skip music beds.
+	if _spin_chain_step >= 0 and not bool(ctx.get("skip_chain_pitch", false)):
+		if bus == "SFX" or bus == "UI":
+			if not (
+				id.begins_with("music.")
+				or id.begins_with("amb.")
+				or id.begins_with("speech.")
+				or id.begins_with("sting.")
+				or id.begins_with("board.light_chime")
+				or id.begins_with("board.complete_chime")
+			):
+				pitch *= pow(2.0, float(mini(_spin_chain_step, 12)) / 12.0)
+				_spin_chain_step += 1
 	pitch = clampf(pitch, 0.5, 2.0)
 	var prio: int = int(cue.get("priority", _defaults.get("priority", 1)))
 	var max_v: int = int(cue.get("max_voices", _defaults.get("max_voices", 4)))
@@ -673,6 +689,19 @@ func _play_cue_voice(id: String, cue: Dictionary, ctx: Dictionary, files: Array)
 	player.pitch_scale = pitch
 	player.play()
 	_sfx_watch_print(id, "play")
+
+
+## Open an On-Spin chain so successive combat/UI cues climb a semitone each.
+func spin_chain_begin() -> void:
+	_spin_chain_step = 0
+
+
+func spin_chain_end() -> void:
+	_spin_chain_step = -1
+
+
+func spin_chain_open() -> bool:
+	return _spin_chain_step >= 0
 
 
 func _pick_stream(id: String, files: Array) -> AudioStream:

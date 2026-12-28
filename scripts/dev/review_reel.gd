@@ -4,11 +4,8 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
-## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
-## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission —
-## then appends Slice 2 Causal Clarity stops from review_reel_causal_clarity_playlist.gd
-## (card text, first/repeat On-Spin chains, impact freeze).
+## Ctrl+F9 loads the Slice 1 Will/Lantern playlist, then Causal Clarity stops, then
+## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion).
 ##
 ## Keys while the reel is up (all swallowed here, so Space never Spins):
 ##   Space / Right  next stop      Left  previous stop     R  replay this stop's FX
@@ -45,6 +42,8 @@ const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
 ## Slice 2 Causal Clarity stops — appended after Will unlock on Ctrl+F9.
 const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
+## Domino-beat 3-step chain stops — appended after Causal Clarity.
+const DOMINO_BEAT_PLAYLIST_PATH := "res://scripts/dev/review_reel_domino_beat_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -649,6 +648,10 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_causal_reset_pace()
 		"causal_mark_chain_seen":
 			return _do_causal_mark_chain_seen()
+		"domino_mark_chain_seen":
+			return _do_domino_mark_chain_seen()
+		"domino_reduce_motion":
+			return _do_domino_reduce_motion(bool(step.get("on", true)))
 		"spin_onto":
 			return await _do_spin_onto(str(step.get("id", "")))
 		_:
@@ -692,6 +695,45 @@ func _do_causal_mark_chain_seen() -> String:
 	if main.combat_pace.has_method("finish_chain"):
 		main.combat_pace.finish_chain()
 	stop_notes.append("Chain marked seen: On-Spin arcs/pauses should use the snappy repeat path.")
+	return ""
+
+
+## Seed Hydra→Fairweather→Poison Frog as already seen (domino 3-step signature).
+func _do_domino_mark_chain_seen() -> String:
+	if not _main_ok():
+		return "no main"
+	if main.combat_pace == null:
+		return "combat_pace missing"
+	if main.combat_pace.has_method("reset"):
+		main.combat_pace.reset()
+	if main.ability_slash != null and main.ability_slash.has_method("reset_slash_seen"):
+		main.ability_slash.reset_slash_seen()
+	if main.ability_slash != null and main.ability_slash.has_method("mark_slash_seen"):
+		main.ability_slash.mark_slash_seen("hydra")
+		main.ability_slash.mark_slash_seen("fairweather")
+		main.ability_slash.mark_slash_seen("poison_frog")
+	if main.combat_pace.has_method("begin_chain"):
+		main.combat_pace.begin_chain()
+	if main.combat_pace.has_method("chain_step"):
+		main.combat_pace.chain_step("hydra")
+		main.combat_pace.chain_step("fairweather")
+		main.combat_pace.chain_step("poison_frog")
+	if main.combat_pace.has_method("finish_chain"):
+		main.combat_pace.finish_chain()
+	stop_notes.append("3-step chain marked seen: pulses/arcs should use the snappy repeat path.")
+	return ""
+
+
+func _do_domino_reduce_motion(on: bool) -> String:
+	if not _main_ok():
+		return "no main"
+	if main.settings_ui != null and "reduce_motion" in main.settings_ui:
+		main.settings_ui.reduce_motion = on
+	if main.home_cabin != null and "reduce_motion" in main.home_cabin:
+		main.home_cabin.reduce_motion = on
+	if "reduce_motion" in main:
+		main.reduce_motion = on
+	stop_notes.append("Reduce Motion %s for this stop." % ("on" if on else "off"))
 	return ""
 
 
@@ -2398,14 +2440,21 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel: append Slice 2 Causal Clarity stops from a separate playlist
-	## file so Will-unlock edits (PR #1041) and Causal Clarity edits merge cleanly.
+	## Ctrl+F9 Will reel: append Slice 2 Causal Clarity, then Domino-beat stops.
+	## Separate playlist files so Will / Causal / Domino edits merge cleanly.
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
-		var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
-		if causal != null:
-			for s2 in causal.STOPS:
-				if typeof(s2) == TYPE_DICTIONARY:
-					out.append(s2)
+		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
+			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
+			if causal != null:
+				for s2 in causal.STOPS:
+					if typeof(s2) == TYPE_DICTIONARY:
+						out.append(s2)
+		if ResourceLoader.exists(DOMINO_BEAT_PLAYLIST_PATH):
+			var domino: Script = load(DOMINO_BEAT_PLAYLIST_PATH) as Script
+			if domino != null:
+				for s3 in domino.STOPS:
+					if typeof(s3) == TYPE_DICTIONARY:
+						out.append(s3)
 	return out
 
 
