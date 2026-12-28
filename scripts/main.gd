@@ -12725,7 +12725,8 @@ func _stuck_note_activity(kind: String = "input") -> void:
 	if kind == "motion":
 		return
 	if kind != "lamp":
-		_stuck_hide_lamp(false)
+		## Clicks / keys dismiss the lamp and its hint line together.
+		_stuck_hide_lamp(true)
 
 
 func _stuck_help_level() -> String:
@@ -12940,6 +12941,9 @@ func _stuck_show_pulse(force: bool = false) -> void:
 			node = btn_spin
 		if node == null or not is_instance_valid(node) or not node.visible:
 			return
+	## Clear any prior tween first — _stuck_clear_pulse nulls the target, so assign
+	## `_stuck_pulse_target` only after that (Cherry: pulse=false after clear).
+	_stuck_clear_pulse(true)
 	_stuck_pulse_shown = true
 	_stuck_pulse_target = node
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
@@ -12948,7 +12952,6 @@ func _stuck_show_pulse(force: bool = false) -> void:
 	if reduce:
 		node.modulate = Color(1.15, 1.08, 0.85, 1.0)
 		return
-	_stuck_clear_pulse(false)
 	_stuck_pulse_tw = JuiceUi.confirm_pulse(self, node, 1.08, 0.45)
 	if _stuck_pulse_tw != null:
 		_stuck_pulse_tw.set_loops(3)
@@ -12974,33 +12977,105 @@ func _stuck_ensure_spin_visible() -> void:
 	_place_hub_spin()
 
 
-## Seat the hint above the hotbar / Copy-my-hand band, clear of the Nib lamp.
+## Seat the hint in free space: bottom-right chrome above the lamp, never across
+## the wheel / monster plate / hotbar cards / Copy my hand.
 func _stuck_place_hint() -> void:
 	if _stuck_hint_label == null:
 		return
 	var vp: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1680, 1040)
-	var hint_w: float = clampf(vp.x * 0.28, 280.0, 420.0)
+	## Right gutter only. After a tall two-row hotbar, mid-screen lifts cover Dragon.
+	var cards: Control = null
+	if hotbar_box is Control and (hotbar_box as Control).is_visible_in_tree():
+		cards = hotbar_box as Control
+	elif hotbar_panel is Control and (hotbar_panel as Control).is_visible_in_tree():
+		cards = hotbar_panel as Control
+	var cards_r: Rect2 = cards.get_global_rect() if cards != null else Rect2(vp.x * 0.3, vp.y - 200.0, vp.x * 0.4, 160.0)
+	## Fit beside the card row when there is a right gutter; otherwise sit above it.
+	var gutter: float = maxf(0.0, vp.x - cards_r.end.x - 16.0)
+	var hint_w: float = clampf(gutter if gutter >= 180.0 else vp.x * 0.18, 180.0, 280.0)
+	var hint_h: float = 72.0
 	_stuck_hint_label.custom_minimum_size = Vector2(hint_w, 0)
-	_stuck_hint_label.size = Vector2(hint_w, 110)
-	## Lift well above bottom-right chrome (Copy my hand + Feedback + lamp).
-	var lift: float = 168.0
-	if hotbar_box != null and is_instance_valid(hotbar_box) and hotbar_box.visible:
-		var hb: Rect2 = hotbar_box.get_global_rect()
-		## Keep the hint above the hotbar top with a small gap.
-		lift = maxf(lift, vp.y - hb.position.y + 24.0)
-	## Prefer sitting left of the lamp column so the line does not cover Copy my hand.
-	_stuck_hint_label.offset_left = -hint_w - 24.0
-	_stuck_hint_label.offset_right = -24.0
-	_stuck_hint_label.offset_top = -lift - 110.0
-	_stuck_hint_label.offset_bottom = -lift
-	## Also dodge the Copy-my-hand tag if it is up.
+	_stuck_hint_label.size = Vector2(hint_w, hint_h)
+	_stuck_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var keeps: Array = _stuck_hint_keepouts()
+	## Prefer the lamp corner (right of the card row), then just above the cards.
+	var above_cards_bottom: float = maxf(100.0, vp.y - cards_r.position.y + 12.0)
+	var cands: Array = [
+		{"right": 16.0, "bottom": 100.0},
+		{"right": 16.0, "bottom": 128.0},
+		{"right": 16.0, "bottom": above_cards_bottom},
+		{"right": 16.0, "bottom": above_cards_bottom + 36.0},
+		{"right": 16.0, "bottom": above_cards_bottom + 72.0},
+	]
+	var picked: Dictionary = cands[0]
+	for raw in cands:
+		var c: Dictionary = raw
+		_stuck_apply_hint_offsets(hint_w, hint_h, float(c.right), float(c.bottom))
+		## Force a layout pass so get_global_rect matches the new offsets.
+		if is_inside_tree():
+			_stuck_hint_label.reset_size()
+			if _stuck_hint_label.size.y < 8.0:
+				_stuck_hint_label.size = Vector2(hint_w, hint_h)
+		var hr: Rect2 = _stuck_hint_label.get_global_rect() if is_inside_tree() else Rect2(
+			vp.x - float(c.right) - hint_w, vp.y - float(c.bottom) - hint_h, hint_w, hint_h
+		)
+		if not _stuck_rect_hits_any(hr, keeps):
+			picked = c
+			break
+		picked = c
+	_stuck_apply_hint_offsets(hint_w, hint_h, float(picked.right), float(picked.bottom))
+
+
+func _stuck_apply_hint_offsets(hint_w: float, hint_h: float, margin_right: float, margin_bottom: float) -> void:
+	if _stuck_hint_label == null:
+		return
+	_stuck_hint_label.offset_left = -margin_right - hint_w
+	_stuck_hint_label.offset_right = -margin_right
+	_stuck_hint_label.offset_top = -margin_bottom - hint_h
+	_stuck_hint_label.offset_bottom = -margin_bottom
+
+
+func _stuck_hint_keepouts() -> Array:
+	var out: Array = []
+	var vp: Vector2 = get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1680, 1040)
+	var max_keep_area: float = vp.x * vp.y * 0.45
+	## Do not include the Nib lamp itself — the hint sits next to it on purpose.
+	## hotbar_wrap is often full-width; keep out the card row only so the right
+	## gutter next to the lamp stays usable.
+	for host in [
+		hotbar_box, hotbar_panel, btn_spin, btn_done,
+		btn_undo, btn_redo, cue_label,
+	]:
+		if host is Control and is_instance_valid(host) and (host as Control).is_visible_in_tree():
+			var gr: Rect2 = (host as Control).get_global_rect().grow(6.0)
+			if gr.get_area() <= max_keep_area:
+				out.append(gr)
+	## Move chevrons: only when they are real chrome, not a stretched shell.
+	for host in [btn_move_left, btn_move_right]:
+		if host is Control and is_instance_valid(host) and (host as Control).is_visible_in_tree():
+			var mr: Rect2 = (host as Control).get_global_rect().grow(4.0)
+			if mr.get_area() <= vp.x * vp.y * 0.08:
+				out.append(mr)
 	var copy_btn: Control = get_node_or_null("CopyHandTag") as Control
-	if copy_btn != null and copy_btn.visible:
-		var cr: Rect2 = copy_btn.get_global_rect()
-		var hr: Rect2 = _stuck_hint_label.get_global_rect()
-		if hr.intersects(cr):
-			_stuck_hint_label.offset_top = -lift - 160.0
-			_stuck_hint_label.offset_bottom = -lift - 50.0
+	if copy_btn != null and copy_btn.is_visible_in_tree():
+		out.append(copy_btn.get_global_rect().grow(6.0))
+	## Center board where monster cards / callouts live (not the full wheel node).
+	## Leave the bottom strip free for the hint above a tall hotbar.
+	var board: Rect2 = Rect2(vp.x * 0.18, vp.y * 0.08, vp.x * 0.64, vp.y * 0.55)
+	out.append(board)
+	## Facing monster callout / inspect plate if the wheel exposes one.
+	if wheel_view != null and wheel_view.has_method("facing_plate_rect"):
+		var fr: Variant = wheel_view.facing_plate_rect()
+		if typeof(fr) == TYPE_RECT2:
+			out.append((fr as Rect2).grow(6.0))
+	return out
+
+
+func _stuck_rect_hits_any(r: Rect2, keeps: Array) -> bool:
+	for raw in keeps:
+		if typeof(raw) == TYPE_RECT2 and r.intersects(raw as Rect2):
+			return true
+	return false
 
 
 func _stuck_clear_pulse(reset_modulate: bool = true) -> void:
@@ -13044,16 +13119,24 @@ func _stuck_hide_lamp(clear_hint: bool = true) -> void:
 func _stuck_on_lamp_pressed() -> void:
 	_stuck_note_activity("lamp")
 	var snap: Dictionary = _stuck_snap()
-	## Review force: build a lethal board hint even if idle state drifted.
-	if _stuck_force_review == "lamp" and STUCK_HELPER.hint(snap).is_empty():
+	## Review force: always use a lethal-Move board so the click shows a line even
+	## when the live snap drifted (cabin coach flags, animating, missing delve).
+	if _stuck_force_review == "lamp":
+		snap["scene"] = "fight"
+		snap["help_level"] = "full"
+		snap["in_tutorial"] = false
+		snap["animating"] = false
 		snap["hp"] = 1
+		snap["blk"] = 0
 		snap["incoming"] = 6
-		snap["moves_left"] = maxi(1, int(snap.get("moves_left", 0)))
+		snap["moves_left"] = maxi(2, int(snap.get("moves_left", 0)))
+		snap["moved"] = false
+		snap["blocked"] = true ## Prefer lethal Move over a Block teaching line.
 		snap["facing"] = {
 			"id": "dragon", "name": "Dragon", "hp": 6, "atk": 6,
 			"immune_attacks": false, "alive": true,
 		}
-		snap["moved"] = false
+		snap["hand"] = []
 	var h: Dictionary = STUCK_HELPER.hint(snap)
 	if h.is_empty():
 		_stuck_hide_lamp(true)
@@ -13062,6 +13145,11 @@ func _stuck_on_lamp_pressed() -> void:
 		_stuck_hint_label.text = str(h.get("text", ""))
 		_stuck_place_hint()
 		_stuck_hint_label.visible = true
+		## Layout pass so get_global_rect has a real size for review / live tests.
+		if is_inside_tree():
+			_stuck_hint_label.reset_size()
+			if _stuck_hint_label.size.y < 8.0:
+				_stuck_hint_label.size = Vector2(_stuck_hint_label.size.x, 96.0)
 	## Quiet — no modal, no pause. Soft click only.
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"ui.click2")
@@ -13121,7 +13209,8 @@ func stuck_helper_review_hint() -> void:
 
 
 func stuck_helper_review_settings() -> void:
-	_stuck_force_review = ""
+	## Leaving a hint stop must not leave the line over Settings.
+	stuck_helper_review_clear()
 	if settings_ui == null:
 		return
 	if settings_ui.has_method("open_menu"):
@@ -13131,9 +13220,13 @@ func stuck_helper_review_settings() -> void:
 		settings_ui.open_video_page()
 
 
+## Full clear for review stop changes / exit: pulse, lamp, and hint line.
 func stuck_helper_review_clear() -> void:
 	_stuck_force_review = ""
-	_stuck_note_activity("input")
+	_stuck_idle_s = 0.0
+	_stuck_pulse_shown = false
+	_stuck_clear_pulse(true)
+	_stuck_hide_lamp(true)
 
 
 ## True when the silent pulse is currently attached to a visible control (review/tests).
@@ -13146,14 +13239,23 @@ func stuck_helper_lamp_waiting() -> bool:
 	return _stuck_lamp_shown and _stuck_lamp != null and _stuck_lamp.visible and (_stuck_hint_label == null or not _stuck_hint_label.visible)
 
 
-## True when the hint line is showing and clear of the Copy-my-hand tag (review/tests).
-func stuck_helper_hint_clear_of_copy_hand() -> bool:
+## Global rect of the visible stuck hint, or empty when hidden (review/tests).
+func stuck_helper_hint_rect() -> Rect2:
+	if _stuck_hint_label == null or not _stuck_hint_label.visible:
+		return Rect2()
+	return _stuck_hint_label.get_global_rect()
+
+
+## True when the hint line is showing and clear of Copy my hand + wheel + hotbar.
+func stuck_helper_hint_clear_of_hud() -> bool:
 	if _stuck_hint_label == null or not _stuck_hint_label.visible:
 		return false
-	var copy_btn: Control = get_node_or_null("CopyHandTag") as Control
-	if copy_btn == null or not copy_btn.visible:
-		return true
-	return not _stuck_hint_label.get_global_rect().intersects(copy_btn.get_global_rect())
+	return not _stuck_rect_hits_any(_stuck_hint_label.get_global_rect(), _stuck_hint_keepouts())
+
+
+## True when the hint line is showing and clear of the Copy-my-hand tag (review/tests).
+func stuck_helper_hint_clear_of_copy_hand() -> bool:
+	return stuck_helper_hint_clear_of_hud()
 
 
 func _manual_spin_on() -> bool:

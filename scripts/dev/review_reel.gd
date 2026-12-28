@@ -381,6 +381,9 @@ func leave() -> void:
 	visible = false
 	playlist_path = PLAYLIST_PATH
 	_sync_lift()
+	## Drop stuck helper chrome so a hint/lamp/pulse cannot linger after Exit.
+	if _main_ok() and main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
 	var tree: SceneTree = get_tree()
 	tree.paused = false
 	if _main_ok() and main.ability_slash != null and main.ability_slash.has_method("abort_all"):
@@ -481,6 +484,10 @@ func _show_stop(i: int, gen: int) -> void:
 	replay_error = ""
 	_cycle_i = 0
 	replay_busy = false
+	## Clear leftover stuck pulse / lamp / hint from the previous stop (Cherry: hint
+	## from stop 2 sat on top of Settings stop 3).
+	if _main_ok() and main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
 	_paint_bar(stop, "")
 	_sync_lift()
 	var err: String = await _stage(stop, gen)
@@ -1694,6 +1701,8 @@ func _do_stuck_pulse() -> String:
 func _do_stuck_hint() -> String:
 	if main == null:
 		return "no game"
+	if main.has_method("stuck_helper_review_clear"):
+		main.stuck_helper_review_clear()
 	if "hp" in main:
 		main.hp = 1
 	if "blk" in main:

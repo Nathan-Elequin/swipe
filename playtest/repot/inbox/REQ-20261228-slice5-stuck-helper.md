@@ -4,7 +4,7 @@ status: open
 priority: normal
 branch: cursor/slice5-stuck-helper-c657
 created: 2026-12-28T09:45:00Z
-updated: 2026-12-28T10:40:00Z
+updated: 2026-12-28T11:05:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
 entry: F5 playtest hub → Continue / Brand New; Ctrl+F9 for guided stops
@@ -14,7 +14,7 @@ entry: F5 playtest hub → Continue / Brand New; Ctrl+F9 for guided stops
 
 Two-stage stuck help (silent pulse → opt-in Nib lamp) and Settings Help Level (Full / Minimal / Off).
 
-Cherry live fail follow-up (same PR): silent pulse must land on visible Spin; hint must clear Copy my hand and wait for lamp click; Settings stop must open Video Preferences (not pause root).
+Cherry retest follow-up: pulse target must survive show_pulse; hint must clear wheel/monster plates (not just Copy my hand); clear chrome when leaving a stop.
 
 ## What to verify
 

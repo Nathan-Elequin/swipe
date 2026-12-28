@@ -62,6 +62,18 @@ func _review_api_shape() -> void:
 	var pulse_next: int = src.find("\nfunc ", pulse_start + 1)
 	var pulse_body: String = src.substr(pulse_start, pulse_next - pulse_start) if pulse_start >= 0 and pulse_next > pulse_start else ""
 	_check("review pulse calls ensure Spin", pulse_body.find("_stuck_ensure_spin_visible") >= 0)
+	## show_pulse must clear before assigning the target (Cherry pulse=false).
+	var show_start: int = src.find("func _stuck_show_pulse")
+	var show_next: int = src.find("\nfunc ", show_start + 1)
+	var show_body: String = src.substr(show_start, show_next - show_start) if show_start >= 0 and show_next > show_start else ""
+	var clear_i: int = show_body.find("_stuck_clear_pulse")
+	var assign_i: int = show_body.find("_stuck_pulse_target = node")
+	_check("show_pulse clears before assigning target", clear_i >= 0 and assign_i >= 0 and clear_i < assign_i)
+	## review_clear must hide the hint line (not leave it over Settings).
+	var clear_start: int = src.find("func stuck_helper_review_clear")
+	var clear_next: int = src.find("\nfunc ", clear_start + 1)
+	var clear_body: String = src.substr(clear_start, clear_next - clear_start) if clear_start >= 0 and clear_next > clear_start else ""
+	_check("review_clear hides lamp+hint", clear_body.find("_stuck_hide_lamp(true)") >= 0)
 	_check("off still quiet", STUCK.due_stage(999.0, "off") == "")
 
 
