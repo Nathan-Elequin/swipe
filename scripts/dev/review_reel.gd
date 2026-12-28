@@ -743,10 +743,14 @@ func _scene_rest(stop: Dictionary) -> String:
 	if rx == null:
 		return "the rest room is missing"
 	_close_title_layers()
-	var areas: Array = stop.get("areas", [])
-	var here: int = clampi(int(stop.get("here", 0)), 0, maxi(0, areas.size() - 2))
+	## Const playlist rows are read-only in Godot 4.7 — always copy before staging.
+	var stop_live: Dictionary = stop.duplicate(true)
+	var areas: Array = stop_live.get("areas", [])
+	var here: int = clampi(int(stop_live.get("here", 0)), 0, maxi(0, areas.size() - 2))
 	if areas.size() < 2:
 		return "the stop lists fewer than two areas"
+	## Locked-arch Will review: no floor haul shelf (matches a clean Will-on rest).
+	var locked_next: bool = bool(stop_live.get("locked_next", false))
 	main.in_tutorial = false
 	main.in_delve = true
 	_put("_campaign_on", false)
@@ -754,10 +758,14 @@ func _scene_rest(stop: Dictionary) -> String:
 	main.facing_index = -1
 	main.dungeons_cleared = here + 1
 	main.hotbar.clear()
-	for id in stop.get("items", []):
-		if not main.items_by_id.has(str(id)):
-			return "item '%s' is not in the catalog" % str(id)
-		main.hotbar.append(main._make_item(str(id)))
+	var loot_rows: Array = []
+	if not locked_next:
+		for id in stop_live.get("items", []):
+			if not main.items_by_id.has(str(id)):
+				return "item '%s' is not in the catalog" % str(id)
+			main.hotbar.append(main._make_item(str(id)))
+		if main.has_method("_rope_loot_rows"):
+			loot_rows = main._rope_loot_rows()
 	main._hotbar_sig = ""
 	if main.overlay != null:
 		main.overlay.visible = false
@@ -765,12 +773,13 @@ func _scene_rest(stop: Dictionary) -> String:
 		main.play_field.visible = false
 	rx.z_index = 200
 	rx.open_instant = true
-	rx.open_exit(here + 1, main._rope_loot_rows() if main.has_method("_rope_loot_rows") else [])
+	rx.open_exit(here + 1, loot_rows)
 	rx.modulate.a = 1.0
-	_rest_stop = stop
+	_rest_stop = stop_live
 	_rail_here = here
 	_rest_tour = 0
-	var wall_err: String = _stage_rest_wall(stop)
+	_rest_locked_arch = locked_next
+	var wall_err: String = _stage_rest_wall(stop_live)
 	if wall_err != "":
 		return wall_err
 	_apply_rest_mode()
@@ -782,6 +791,14 @@ func _scene_rest(stop: Dictionary) -> String:
 	var rail = rx.get("_chain")
 	if rail == null or not rail.visible:
 		return "the compass rail is not showing"
+	if locked_next:
+		## Will-on rest hides the cabinet counter; floor haul stays empty for this stop.
+		var chip_b = rx.get("_chip_biome")
+		var chip_c = rx.get("_chip_count")
+		if chip_b != null and bool(chip_b.visible):
+			return "cabinet biome chip is still showing on a Will locked-arch stop"
+		if chip_c != null and bool(chip_c.visible):
+			return "cabinet count chip is still showing on a Will locked-arch stop"
 	return ""
 
 
@@ -795,9 +812,10 @@ func _apply_rest_mode() -> void:
 	var next_id: String = "b%d" % (sign_i + 1)
 	## Locked-arch review stop: dead portal + real rope.shut.sub tip (not an open swirl).
 	var locked: bool = _rest_locked_arch or bool(_rest_stop.get("locked_next", false))
-	main.rope_exit.apply_exit_mode(true, not locked, false, {
+	## Match live Will-on rest: hide cabinet counter chips (main.gd sets chip.hidden when Will is on).
+	var chip: Dictionary = {
 		"biome": str(areas[base]) if base < areas.size() else "Verdant Hollow",
-		"n": 2,
+		"n": 0 if locked else 2,
 		"quota": 5,
 		"next": next_name,
 		"next_id": next_id,
@@ -807,7 +825,11 @@ func _apply_rest_mode() -> void:
 		"shut_key": "rope.shut.sub",
 		"push_block_key": "nib.push_block.will",
 		"chain": _chain_rows(areas, here),
-	}, false)
+		"hidden": locked,
+		"show_proj": false,
+		"haul_line": "",
+	}
+	main.rope_exit.apply_exit_mode(true, not locked, false, chip, false)
 
 
 ## The staged fight has no story run behind it, so whenever the game redraws the rest room
@@ -1022,7 +1044,19 @@ func splash_node() -> Node:
 
 
 func _scene_will_hall(_stop: Dictionary) -> String:
-	return await _cabin_open("hall")
+	## Prior map stop must not cover the Will Hall board.
+	if main.campaign_map != null and main.campaign_map.visible:
+		if main.campaign_map.has_method("hide_map"):
+			main.campaign_map.hide_map()
+		else:
+			main.campaign_map.visible = false
+		_set_cabin_map_backdrop_frozen_safe(false)
+	var err: String = await _cabin_open("hall")
+	if err != "":
+		return err
+	if main.campaign_map != null and main.campaign_map.visible:
+		return "Grandpa's Map is still open over the Will Hall"
+	return ""
 
 
 ## A cabin room: "main" (Front Room), "hall", "study", "workshop", "loft", or
@@ -1061,6 +1095,16 @@ func _cabin_open(room: String) -> String:
 	if not main.has_method("_will_shelf_burst"):
 		return "Grandpa's Will is not in this build"
 	_close_title_layers()
+	## Close leftovers from a prior cabin/map stop before opening a room.
+	if main.campaign_map != null and main.campaign_map.visible:
+		if main.campaign_map.has_method("hide_map"):
+			main.campaign_map.hide_map()
+		else:
+			main.campaign_map.visible = false
+		_set_cabin_map_backdrop_frozen_safe(false)
+	var prior_will = c.get("_will")
+	if prior_will != null and prior_will.visible and prior_will.has_method("close"):
+		prior_will.close()
 	if main._campaign != null:
 		var rules: Dictionary = main._campaign.rules
 		if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
@@ -1522,7 +1566,9 @@ func _do_lock_next_arch() -> String:
 		state["will"] = WILL_RULES.blank()
 		state["map_pieces"] = []
 	_rest_locked_arch = true
+	## Playlist / prior assign may be read-only — always write on a mutable copy.
 	if not _rest_stop.is_empty():
+		_rest_stop = _rest_stop.duplicate(true)
 		_rest_stop["locked_next"] = true
 	_apply_rest_mode()
 	await _frames(4)
@@ -1738,6 +1784,14 @@ func _quiesce() -> void:
 		hall.close()
 	if main.playtest_hub != null and main.playtest_hub.visible:
 		main.playtest_hub.close_hub()
+	## Held map / Will parchment from a prior stop must not cover the next scene.
+	## hide_map only — do not call main._close_campaign_map (that resets the run).
+	if main.campaign_map != null and main.campaign_map.visible:
+		if main.campaign_map.has_method("hide_map"):
+			main.campaign_map.hide_map()
+		else:
+			main.campaign_map.visible = false
+		_set_cabin_map_backdrop_frozen_safe(false)
 	## Pause menu, Will card and bar.
 	if main.settings_ui != null and main.settings_ui.visible and main.settings_ui.has_method("close_menu"):
 		main.settings_ui.close_menu()
@@ -1764,6 +1818,16 @@ func _quiesce() -> void:
 			dw_hall.close()
 		if cab.has_method("hide_hover_tag"):
 			cab.hide_hover_tag()
+		var will_overlay = cab.get("_will")
+		if will_overlay != null and will_overlay.visible and will_overlay.has_method("close"):
+			will_overlay.close()
+		var dialog = cab.get("_dialog")
+		if dialog != null and dialog.has_method("dismiss"):
+			dialog.dismiss()
+		elif dialog != null and dialog.has_method("is_open") and bool(dialog.is_open()) and dialog.has_method("_close"):
+			dialog._close(-1)
+		if cab.has_method("clear_nib_pointer"):
+			cab.clear_nib_pointer()
 		main.home_cabin.stop_story()
 		main.home_cabin.hide_for_run()
 		main.home_cabin.visible = false

@@ -26,7 +26,8 @@ const STOPS := [
 		"scene": "rest",
 		"areas": ["Verdant Hollow", "Crystal Cavern", "Ashen Crypt", "Cinder Forge", "Shadow Abyss"],
 		"here": 0,
-		"items": ["da_boot", "net", "shield"],
+		## No floor haul — locked-arch focus matches a clean Will-on rest (no cabinet chip, no loot shelf).
+		"items": [],
 		"locked_next": true,
 		"after": [
 			{"do": "lock_next_arch"},

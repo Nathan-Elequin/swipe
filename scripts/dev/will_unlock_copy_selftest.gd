@@ -81,6 +81,9 @@ func _init() -> void:
 	_check("open_will forces cover not ledger", reel.find("will_read = false") >= 0 and reel.find("cover_visible") >= 0)
 	_check("open_will does not preload cabin_kit", reel.find("cabin_kit.gd") < 0)
 	_check("lock_next_arch uses real shut hover", reel.find("_rest_locked_arch") >= 0 and reel.find("_set_delve_hot") >= 0)
+	_check("rest stop duplicates playlist row before mutate", reel.find("stop.duplicate") >= 0 or reel.find("stop_live") >= 0)
+	_check("quiesce closes held map", reel.find("hide_map") >= 0)
+	_check("locked rest hides cabinet chips", reel.find("\"hidden\": locked") >= 0 or reel.find("\"hidden\":locked") >= 0 or reel.find("hidden\": locked") >= 0)
 
 	print("WILL_UNLOCK_COPY_FAIL" if failed else "WILL_UNLOCK_COPY_OK")
 	quit(1 if failed else 0)

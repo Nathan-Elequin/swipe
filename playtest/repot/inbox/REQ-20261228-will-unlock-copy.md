@@ -18,9 +18,10 @@ When Grandpa's Will is on, cabin / map / return-home text should explain Will un
 - Will parchment **cover** (not the ledger folio) paragraphs 3–4 talk about filling the Will and gold seals, not "Cabinet is full." Ctrl+F9 stop 1 must force cover even if the save already read the Will.
 - After keys unlock rooms, Nib's continue-mission line names Grandpa's Will (not trophy-cabinet unlock).
 - Held map with Crystal still locked: no lever/cabinet unlock tip; Endless sealed tip says clear Shadow Abyss.
-- Rest locked arch is **actually shut** (no swirl); its real hover tip uses `rope.shut` / `rope.shut.sub` Will language — not a caption-only fake.
-- Will Hall board is rarity shelves (Commons / Uncommons / Rares), not five lights + lever.
-- Ctrl+F9 Review Reel steps: Will cover → locked rest arch + live tip → locked map → Will Hall board → return-home continue-mission line.
+- Rest locked arch is **actually shut** (no swirl); its real hover tip uses `rope.shut` / `rope.shut.sub` Will language — not a caption-only fake. No cabinet 2/5 chip and no floor loot shelf of boots.
+- Will Hall board is rarity shelves (Commons / Uncommons / Rares), not five lights + lever — and Grandpa's Map from the prior stop must be closed so the board is visible.
+- Ctrl+F9 Review Reel steps: Will cover → locked rest arch + live tip → locked map → Will Hall board → return-home continue-mission line. Each stop closes overlays from the previous one.
+
 
 ## Screenshots required
 
