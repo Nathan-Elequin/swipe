@@ -343,6 +343,7 @@ func _fire_marks(before: float, after: float, mark: Callable) -> void:
 
 
 ## Bold floating +N over a global point (shelf ring-out). Returns the label node.
+## Clamps into the host / viewport so an off-carousel trophy slot never parks +N at x≈3000.
 func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Label:
 	var host: Node = fx_host if fx_host != null else get_parent()
 	var l := Label.new()
@@ -357,16 +358,27 @@ func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Labe
 	l.add_theme_constant_override("outline_size", 8 if punchy else 5)
 	l.size = Vector2(160, 56)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	## Review / cleanup can find leftover shelf floats without guessing at Label text.
+	l.set_meta("will_float_plus", true)
 	if host != null:
 		host.add_child(l)
-	l.global_position = at_global - Vector2(80, 28)
+	var at: Vector2 = at_global
+	var view := Rect2(Vector2.ZERO, Vector2(1680, 1040))
+	if is_inside_tree() and get_viewport() != null:
+		view = get_viewport().get_visible_rect()
+	elif host is Control and (host as Control).size.x > 8.0:
+		view = Rect2((host as Control).global_position, (host as Control).size)
+	var half := Vector2(80, 28)
+	at.x = clampf(at.x, view.position.x + half.x, view.position.x + view.size.x - half.x)
+	at.y = clampf(at.y, view.position.y + half.y, view.position.y + view.size.y - half.y)
+	l.global_position = at - half
 	l.pivot_offset = l.size * 0.5
 	l.scale = Vector2.ONE * (1.35 if punchy else 1.1)
 	var tw: Tween = l.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "global_position:y", l.global_position.y - (70.0 if punchy else 42.0), 0.7)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN).set_delay(0.18)
+	tw.parallel().tween_property(l, "global_position:y", l.global_position.y - (70.0 if punchy else 42.0), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN).set_delay(0.18)
 	tw.tween_callback(l.queue_free)
 	return l
 
@@ -447,7 +459,8 @@ func _draw() -> void:
 		var t: float = clampf((_clock - float(p.t0)) / float(p.dur), 0.0, 1.0)
 		if _clock < float(p.t0):
 			continue
-		var ease_t: float = t * t
+		## Smoothstep: weighty arc into the bar (was linear-squared).
+		var ease_t: float = t * t * (3.0 - 2.0 * t)
 		var at: Vector2 = (p.from as Vector2).lerp(p.to, ease_t) + (p.bend as Vector2) * sin(PI * ease_t)
 		var px: float = lerpf(10.0, 5.0, t)
 		draw_rect(Rect2(at - Vector2(px, px) * 0.5, Vector2(px, px)), GOLD)

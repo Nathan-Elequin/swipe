@@ -11,7 +11,8 @@ extends CanvasLayer
 ## continue-mission) — then appends Slice 2 Causal Clarity stops from
 ## review_reel_causal_clarity_playlist.gd (card text, first/repeat On-Spin chains, impact
 ## freeze), then Slice 7 feel stops (eye-flow, hover pop, Full-Block, Will glint), then
-## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion).
+## Domino-beat 3-step chain stops (pulse → arc → rising pitch; first / repeat / Reduce Motion),
+## then Smooth Easing stops when present (loot flyer, Will tally, Rest soup/rope, Reduce Motion).
 ## Ctrl+Shift+F9 loads the Slice 4 tutorial guided playlist
 ## (review_reel_tutorial_playlist.gd): remaining teaching beats + pop-in sample.
 ##
@@ -55,6 +56,8 @@ const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clar
 const SLICE7_PLAYLIST_PATH := "res://scripts/dev/review_reel_slice7_playlist.gd"
 ## Domino-beat 3-step chain stops — appended after Slice 7.
 const DOMINO_BEAT_PLAYLIST_PATH := "res://scripts/dev/review_reel_domino_beat_playlist.gd"
+## Optional Smooth Easing stops — appended when the file exists (never preloaded from runtime game code).
+const SMOOTH_EASING_PLAYLIST_PATH := "res://scripts/dev/review_reel_smooth_easing_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -654,6 +657,8 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return _do_sign_cycle(stop)
 		"will_burst":
 			return await _do_will_burst(str(step.get("id", "sledgehammer")), int(step.get("pts", 16)))
+		"reduce_motion":
+			return _do_set_reduce_motion(bool(step.get("on", true)))
 		"hover_credit":
 			return _do_hover_credit(str(step.get("id", "")))
 		"hover_spot":
@@ -1775,28 +1780,242 @@ func _do_will_burst(id: String, pts: int) -> String:
 		return "no campaign is loaded"
 	if not main.items_by_id.has(id):
 		return "item '%s' is not in the catalog" % id
-	## All in memory: the bar starts empty toward the next reveal, then one shelf item lands.
-	main._dev_will_jump("b2", false)
-	var will: Dictionary = main._campaign.state.get("will", {})
-	will["points"] = int(will.get("points", 0)) + pts
+	## Every play/replay starts clean: no leftover +N labels, no stale shelf hold.
+	_clear_will_float_labels()
+	var rules: Dictionary = main._campaign.rules
+	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
+		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
+	main._will_busy = false
+	main._will_shelf_pts.clear()
+	main._will_visual_hold = 0
+	main._will_tick_rise = 0
+	## Stage Will at the start of a notch whose cost ≈ pts so +pts fills all four diamonds
+	## (share → 1.0). A huge later notch only paints a hairline.
+	var plan: Array = main._will_plan()
+	if plan.is_empty():
+		return "Grandpa's Will has no notches"
+	var notch_i := _will_burst_notch_index(plan, pts)
+	var notch: Dictionary = plan[notch_i]
+	var cost: int = maxi(1, int(notch["cost"]))
+	var base: int = int(notch["at"]) - cost
+	var will: Dictionary = WILL_RULES.blank()
+	will["points"] = base
+	WILL_RULES.reveal_due(will, plan)
+	will["shown"] = will["notches"]
+	WILL_RULES.catch_up(will, plan)
+	will["fresh"] = []
+	(will["homed"] as Dictionary).erase(id)
 	main._campaign.state["will"] = will
-	main._will_scroll()
-	main._will_shelf_pts = {id: pts}
-	main._will_visual_hold = pts
-	main._will_seen = int(will["points"]) - pts
+	## Mini outing so bring_home uses the real shelf path (cabin review clears outing).
+	main._outing = {
+		"open": true,
+		"will": will.duplicate(true),
+		"will_from": {},
+		"will_first": [],
+		"will_used": [],
+		"will_blocks": [],
+		"used": {},
+		"auto_soup_items": [],
+	}
+	main.hotbar = [main._make_item(id)]
+	main._hotbar_sig = ""
+	main._will_seen = base
+	## Real earn: points land on the outing Will, held off the strip until the burst.
+	var paid: int = WILL_RULES.bring_home(rules, main._outing["will"], id, main._will_item_rank(id))
+	if paid <= 0:
+		return "bring_home paid 0 for '%s'" % id
+	if paid != pts:
+		pts = paid
+		stop_notes.append("Shelf paid +%d for %s (rank home value)." % [paid, id])
+	main._will_shelf_pts = {id: paid}
+	main._will_visual_hold = paid
+	main._campaign.state["will"] = (main._outing["will"] as Dictionary).duplicate(true)
+	## Unbank first so the Rares face starts without this id, then bank + claim so the
+	## counter visibly moves on every play/replay (not stuck at an already-banked 1/22).
+	var state: Dictionary = main._campaign.state
+	var banked: Variant = state.get("banked", {})
+	if typeof(banked) != TYPE_DICTIONARY:
+		banked = {}
+	(banked as Dictionary).erase(id)
+	state["banked"] = banked
+	var pool := "b1"
+	if main.has_method("_campaign_pool_of_item"):
+		pool = str(main._campaign_pool_of_item(id))
+	var board = null
+	var cabin = main.home_cabin
+	if cabin != null and "_trophy_board" in cabin:
+		board = cabin._trophy_board
+	var face_i: int = _will_burst_face_index(board, id)
+	if board != null:
+		if board.has_method("set_campaign_state"):
+			board.set_campaign_state(state)
+		if board.has_method("set_hold"):
+			board.set_hold([])
+		## Drop a stale landed mark from a prior replay so apply_states can recount.
+		if "_landed" in board and typeof(board._landed) == TYPE_DICTIONARY:
+			(board._landed as Dictionary).erase(id)
+		if face_i >= 0 and board.has_method("slide_to"):
+			if board.has_method("current_face") and int(board.current_face()) != face_i:
+				await board.slide_to(face_i, true)
+				await _frames(2)
+		_will_burst_refresh_board(board)
+		await _frames(1)
+	var rares_before: int = _will_burst_face_home_count(board, face_i)
+	## Now bank + claim — counters must rise by one.
+	(banked as Dictionary)[id] = pool
+	state["banked"] = banked
+	if board != null:
+		if board.has_method("set_campaign_state"):
+			board.set_campaign_state(state)
+		if board.has_method("place_claimed"):
+			board.place_claimed(id, false)
+		_will_burst_refresh_board(board)
+		await _frames(1)
+	var rares_after: int = _will_burst_face_home_count(board, face_i)
+	if rares_after < rares_before + 1:
+		return "Rares count did not move after banking %s (was %d, now %d)" % [id, rares_before, rares_after]
+	## Keep Hall ceremony on so cabin sync cannot tuck the filled strip mid-look.
+	main._will_hall_ceremony = true
 	await main._will_shelf_prepare()
 	if not _main_ok():
 		return ""
 	if main.will_strip == null or not main.will_strip.visible:
 		return "the Will bar did not slide in"
+	var seen0: int = int(main._will_seen)
+	var share0: float = float(main.will_strip.share_shown()) if main.will_strip.has_method("share_shown") else 0.0
 	await main._will_shelf_burst(id)
 	if not _main_ok():
 		return ""
-	await _wait(0.6)
+	if int(main._will_seen) < seen0 + pts:
+		return "Will strip did not advance by +%d (was %d, now %d)" % [pts, seen0, int(main._will_seen)]
+	var share1: float = float(main.will_strip.share_shown()) if main.will_strip.has_method("share_shown") else 0.0
+	if share1 <= share0 + 0.02:
+		return "Will diamonds did not fill after +%d (share %.3f → %.3f)" % [pts, share0, share1]
+	## +pts into a ~pts-cost notch should settle near a full bar (all four diamonds).
+	if share1 < 0.9:
+		return "Will diamonds did not settle filled after +%d (share %.3f, cost %d)" % [pts, share1, cost]
+	## Let the +N float play. Do not run hall finish (it tucks the strip and clears ceremony).
+	await _wait(0.75)
 	if not _main_ok():
 		return ""
-	await main._will_shelf_finish()
+	## Catch any leftover hold without hiding the strip.
+	if main._will_visual_hold > 0:
+		main._will_visual_hold = 0
+	for k in main._will_shelf_pts.keys():
+		main._will_shelf_pts[k] = 0
+	main._will_hall_ceremony = true
+	main._will_busy = false
+	if main.will_strip != null:
+		main.will_strip.go("cabin", true)
+		main.will_strip.show_state(main._will_face(int(main._will_seen)), true)
+	## Sync campaign Will, but keep the mini outing open so _will_face still reads these points.
+	if main._outing.has("will"):
+		main._campaign.state["will"] = (main._outing["will"] as Dictionary).duplicate(true)
+	## Re-assert after settle: chrome sync must not wipe the fill or the Rares count.
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
+		await _frames(2)
+	if main.will_strip == null or not main.will_strip.visible \
+			or float(main.will_strip.share_shown()) < 0.9:
+		## Chrome may still try to tuck — force the filled look for the review caption.
+		main._will_hall_ceremony = true
+		if main.will_strip != null:
+			main.will_strip.go("cabin", true)
+			main.will_strip.show_state(main._will_face(int(main._will_seen)), true)
+	var share_final: float = float(main.will_strip.share_shown()) if main.will_strip != null else 0.0
+	if share_final < 0.9:
+		return "Will diamonds emptied after settle (share %.3f)" % share_final
+	var rares_final: int = _will_burst_face_home_count(board, face_i)
+	if rares_final < rares_before + 1:
+		return "Rares count reset after settle (was %d → %d, now %d)" % [rares_before, rares_after, rares_final]
+	await _wait(0.12)
+	_clear_will_float_labels()
 	return ""
+
+
+## Notch index whose cost is closest to `pts` (prefer cost >= pts so +pts can fill the bar).
+func _will_burst_notch_index(plan: Array, pts: int) -> int:
+	var best_i := 0
+	var best_d: int = 999999
+	for i in plan.size():
+		var c: int = int(plan[i].get("cost", 0))
+		if c < maxi(1, pts):
+			continue
+		var d: int = c - pts
+		if d < best_d:
+			best_d = d
+			best_i = i
+			if d == 0:
+				break
+	## Fallback: first notch with any positive cost.
+	if best_d >= 999999:
+		for i in plan.size():
+			if int(plan[i].get("cost", 0)) > 0:
+				return i
+	return best_i
+
+
+## apply_states on every face so Rares / crest labels match banked (not only current).
+func _will_burst_refresh_board(board) -> void:
+	if board == null:
+		return
+	var faces: Array = board.get("_face_nodes") if "_face_nodes" in board else []
+	var rules = board.get("_rules") if "_rules" in board else {}
+	var state = board.get("_campaign_state") if "_campaign_state" in board else {}
+	var seen = board.get("_cabin_seen") if "_cabin_seen" in board else {}
+	var hold = board.get("_hold") if "_hold" in board else []
+	var landed = board.get("_landed") if "_landed" in board else {}
+	for face_n in faces:
+		if face_n != null and face_n.has_method("apply_states"):
+			face_n.apply_states(rules, state, seen, hold, landed)
+	if board.has_method("_update_chrome"):
+		board._update_chrome()
+
+
+## Claimed-home count on a trophy face (Rares / Uncommons / Commons plate).
+func _will_burst_face_home_count(board, face_i: int) -> int:
+	if board == null or face_i < 0:
+		return 0
+	var faces: Array = board.get("_face_nodes") if "_face_nodes" in board else []
+	if face_i >= faces.size():
+		return 0
+	var face_n = faces[face_i]
+	if face_n == null:
+		return 0
+	if face_n.has_method("get_count_text"):
+		var text: String = str(face_n.get_count_text())
+		if text.contains("/"):
+			return int(text.get_slice("/", 0).strip_edges())
+	var home_lab = face_n.get("_count_home") if "_count_home" in face_n else null
+	if home_lab != null and "text" in home_lab:
+		return int(str(home_lab.text))
+	return 0
+
+
+## Drop leftover shelf +N labels from a prior auto/replay (parented on Main).
+func _clear_will_float_labels() -> void:
+	if main == null or not is_instance_valid(main):
+		return
+	for c in main.get_children():
+		if c is Label and (c as Label).has_meta("will_float_plus"):
+			(c as Label).queue_free()
+	if main.will_strip != null and is_instance_valid(main.will_strip):
+		for c in main.will_strip.get_children():
+			if c is Label and (c as Label).has_meta("will_float_plus"):
+				(c as Label).queue_free()
+
+
+## Face index that holds `card_id` on the trophy board (-1 if missing).
+func _will_burst_face_index(board, card_id: String) -> int:
+	if board == null or not board.has_method("slot_node"):
+		return -1
+	var faces: Array = board.get("_face_nodes") if "_face_nodes" in board else []
+	for i in faces.size():
+		var face_n = faces[i]
+		if face_n != null and face_n.has_method("slot_node") and face_n.slot_node(card_id) != null:
+			return i
+	return -1
 
 
 func _do_hover_credit(id: String) -> String:
@@ -2714,28 +2933,40 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
-	## Ctrl+F9 Will reel base has Slice 5 stuck helper + Slice 3 / Will; then append
-	## Causal Clarity → Slice 7 feel → Domino-beat (separate files merge cleanly).
+	## Ctrl+F9 Will reel: Causal Clarity → Slice 7 → Domino-beat → Smooth Easing.
+	## Separate playlist files so edits merge cleanly. Never preload scripts/dev/* from
+	## runtime game code — ResourceLoader.exists + load only.
 	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
-		if ResourceLoader.exists(CAUSAL_CLARITY_PLAYLIST_PATH):
-			var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
-			if causal != null:
-				for s2 in causal.STOPS:
-					if typeof(s2) == TYPE_DICTIONARY:
-						out.append(s2)
-		if ResourceLoader.exists(SLICE7_PLAYLIST_PATH):
-			var s7: Script = load(SLICE7_PLAYLIST_PATH) as Script
-			if s7 != null:
-				for s3 in s7.STOPS:
-					if typeof(s3) == TYPE_DICTIONARY:
-						out.append(s3)
-		if ResourceLoader.exists(DOMINO_BEAT_PLAYLIST_PATH):
-			var domino: Script = load(DOMINO_BEAT_PLAYLIST_PATH) as Script
-			if domino != null:
-				for s4 in domino.STOPS:
-					if typeof(s4) == TYPE_DICTIONARY:
-						out.append(s4)
+		_append_playlist_if_present(out, CAUSAL_CLARITY_PLAYLIST_PATH)
+		_append_playlist_if_present(out, SLICE7_PLAYLIST_PATH)
+		_append_playlist_if_present(out, DOMINO_BEAT_PLAYLIST_PATH)
+		_append_playlist_if_present(out, SMOOTH_EASING_PLAYLIST_PATH)
 	return out
+
+
+func _append_playlist_if_present(out: Array, path: String) -> void:
+	if out == null or path.strip_edges() == "":
+		return
+	if not ResourceLoader.exists(path):
+		return
+	var extra: Script = load(path) as Script
+	if extra == null:
+		return
+	for s in extra.STOPS:
+		if typeof(s) == TYPE_DICTIONARY:
+			out.append(s)
+
+
+func _do_set_reduce_motion(on: bool) -> String:
+	if not _main_ok():
+		return "the game went away"
+	if main.has_method("_smooth_easing_review_set_reduce_motion"):
+		main._smooth_easing_review_set_reduce_motion(on)
+	elif main.settings_ui != null and "reduce_motion" in main.settings_ui:
+		main.settings_ui.reduce_motion = on
+	if on:
+		stop_notes.append("Reduce motion is on for this stop.")
+	return ""
 
 
 ## --- caption bar ---

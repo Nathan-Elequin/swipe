@@ -922,7 +922,7 @@ func open_exit(cleared: int, loot: Array = []) -> void:
 	else:
 		modulate.a = 0.0
 		var tw := create_tween()
-		tw.tween_property(self, "modulate:a", 1.0, 0.3)
+		tw.tween_property(self, "modulate:a", 1.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	KIT.cue(cabin.sfx if cabin else null, &"amb.rope_creak")
 
 
@@ -2026,6 +2026,7 @@ func _set_ladder_sway(on: bool) -> void:
 	_climb_hot_tw = create_tween()
 	_climb_hot_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_climb_hot_tw.set_loops()
+	_climb_hot_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_climb_hot_tw.tween_property(_ladder, "position:x", _ladder_rest.x + 3.0, 0.18)
 	if _ladder_hover:
 		_climb_hot_tw.parallel().tween_property(_ladder_hover, "position:x", _ladder_rest.x + 3.0, 0.18)
@@ -2139,8 +2140,8 @@ func _show_nib_interrupt() -> void:
 		_nib.position = KIT.pt(282, 188)
 		var tw := create_tween()
 		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tw.tween_property(_nib, "modulate:a", 1.0, 0.18)
-		tw.parallel().tween_property(_nib, "position:y", KIT.pt(282, 168).y, 0.22)
+		tw.tween_property(_nib, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(_nib, "position:y", KIT.pt(282, 168).y, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(func() -> void:
 			if _nib:
 				_nib.texture = KIT.load_tex("nib/nib_point.png")
@@ -2206,7 +2207,7 @@ func _do_climb() -> void:
 	if _hero:
 		var fade := create_tween()
 		fade.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		fade.tween_property(_hero, "modulate:a", 0.0, 0.28)
+		fade.tween_property(_hero, "modulate:a", 0.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		await fade.finished
 	# 3) Quick vertical wipe UP, then leave.
 	# Keep the wipe covering until Main swaps in its own full black cover.
@@ -2220,7 +2221,7 @@ func _do_climb() -> void:
 		_climb_wipe.position = Vector2(0, KIT.ROOM_H)
 		var wipe := create_tween()
 		wipe.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		wipe.tween_property(_climb_wipe, "position:y", 0.0, 0.32)
+		wipe.tween_property(_climb_wipe, "position:y", 0.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		await wipe.finished
 	climb.emit()
 	## Main hides the exit under its own cover. If nobody handled climb, drop us.
@@ -2241,14 +2242,14 @@ func _do_deeper() -> void:
 	var back := step + Vector2(36.0, -28.0) ## slight right-diagonal back
 	_play_sprout_run()
 	var tw := create_tween()
-	tw.tween_property(_hero, "position", step, 0.55)
+	tw.tween_property(_hero, "position", step, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	var tw2 := create_tween()
 	if not JuiceUi.reduce_motion_enabled(self):
 		tw2.tween_property(_hero, "position", back, 0.38).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tw2.parallel().tween_property(_hero, "modulate:a", 0.0, 0.38)
+		tw2.parallel().tween_property(_hero, "modulate:a", 0.0, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	else:
-		tw2.tween_property(_hero, "modulate:a", 0.0, 0.3)
+		tw2.tween_property(_hero, "modulate:a", 0.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await tw2.finished
 	hide_exit()
 	deeper.emit()
