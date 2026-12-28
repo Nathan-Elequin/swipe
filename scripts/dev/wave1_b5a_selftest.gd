@@ -141,7 +141,8 @@ func _will() -> void:
 	_check("the cards start face down, item beside monster", card.revealing() and card.page_kind() == "unlocks" and card._slots.size() == 2 and card._slots[0].kind == "item" and card._slots[1].kind == "monster" and card.flipped_count() == 0)
 	card.skip_to(1)
 	_check("then the item is open", card.flipped_count() == 1 and card._slots[0].flipped and not card._slots[1].flipped)
-	_check("its header", card.title_text().contains("more dangerous"))
+	## Slice 1: inheritance framing (not "more dangerous").
+	_check("its header", card.title_text().contains("Grandpa's Will") or card.title_text().contains("heirlooms"))
 	card.skip_to(2)
 	_check("then the monster", card.flipped_count() == 2 and card._slots[1].flipped and not card.revealing())
 	card.close_card()
@@ -163,7 +164,8 @@ func _settings() -> void:
 			for o in seats:
 				_check("%s overlaps nothing" % b.text, not (o as Rect2).intersects(r))
 			seats.append(r)
-	_check("thirteen switches and the reset", seats.size() == 14)
+	## Slice 3: lethal-confirm switch removed → twelve switches + Reset.
+	_check("twelve switches and the reset", seats.size() == 13)
 	_check("the Video page fits the screen", p._video_page.size.y < 800.0)
 	p._btn_sparkles.mouse_entered.emit()
 	_check("pointing at a switch shows its picture", p.preview_node().visible)
