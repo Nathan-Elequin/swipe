@@ -104,6 +104,8 @@ func _initialize() -> void:
 				_check_will_hall(main)
 			"will_return_mission":
 				_check_return_mission(main)
+			"starter_hand_balance":
+				_check_starter_hand_balance(main)
 		_try_shot(sid)
 	if reel.has_method("leave"):
 		reel.call("leave")
@@ -281,6 +283,25 @@ func _check_will_hall(main: Node) -> void:
 		_fail("will hall: room is %s, expected hall" % str(cabin.get("_current_room")))
 		return
 	print("WALK will hall OK (map closed)")
+
+
+func _check_starter_hand_balance(main: Node) -> void:
+	## Slice 6 stop: fight hand shows the after-swap example (Shield in, Ale Flagon out).
+	if str(main.get("phase", "")) == "":
+		_fail("starter hand balance: main has no phase")
+		return
+	var ids: Array = []
+	for raw in main.hotbar:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		ids.append(str(raw.get("card_id", "")))
+	if not ids.has("shield"):
+		_fail("starter hand balance: expected Shield in the after hand")
+		return
+	if ids.has("ale_flagon"):
+		_fail("starter hand balance: Ale Flagon should be the replaced before-card")
+		return
+	print("WALK starter hand balance OK hand=", ids)
 
 
 func _check_return_mission(main: Node) -> void:
