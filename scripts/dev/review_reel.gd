@@ -970,7 +970,7 @@ func _scene_tutorial(stop: Dictionary) -> String:
 	return ""
 
 
-## Slice 3: settled defeat scorecard with Delve Again + What You Gained (no live death).
+## Slice 3: live defeat sequence (same play_sequence path as a real death).
 func _scene_defeat(stop: Dictionary) -> String:
 	_close_title_layers()
 	if main.defeat_spotlight == null:
@@ -985,12 +985,17 @@ func _scene_defeat(stop: Dictionary) -> String:
 		ui.configure_death_drama(0, "Dragon", "monster", [])
 	if ui.has_method("configure_report"):
 		ui.configure_report(["Verdant Hollow", "Fell to Dragon"])
-	if ui.has_method("debug_show_settled"):
-		ui.debug_show_settled(main.wheel_view, main.art)
-	else:
-		return "defeat spotlight has no debug_show_settled"
 	main.phase = "defeat"
-	await _frames(4)
+	if ui.has_method("play_sequence"):
+		## Same entrance as a real death — not debug_show_settled (skips the rise).
+		if main.wheel_view != null and main.wheel_view.has_method("play_hero"):
+			main.wheel_view.play_hero("death", 1, true)
+		await ui.play_sequence(main.wheel_view, main.art)
+	elif ui.has_method("debug_show_settled"):
+		ui.debug_show_settled(main.wheel_view, main.art)
+		await _frames(4)
+	else:
+		return "defeat spotlight has no play_sequence"
 	if not ui.visible:
 		return "defeat spotlight did not show"
 	if ui.has_method("buttons_ready") and not ui.buttons_ready():

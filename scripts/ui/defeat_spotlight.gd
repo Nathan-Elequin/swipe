@@ -604,9 +604,15 @@ func play_sequence(wheel: Node, art) -> void:
 		rep_tw.tween_property(_report, "modulate:a", 1.0, BUTTON_FADE_S)
 	var recap_tw := JuiceUi.process_tween(self)
 	recap_tw.tween_property(_recap_box, "modulate:a", 1.0, BUTTON_FADE_S)
-	# Delve Again → gains strip → Return to Cabin rise in staggered.
+	# Delve Again → gains strip → Return to Cabin. VBox owns their slots; stagger_rise
+	# only fades container children so the rise tween cannot pile them on one rect.
 	_btn_row.visible = true
 	_btn_row.modulate.a = 1.0
+	_layout()
+	await get_tree().process_frame
+	if token != _seq:
+		return
+	_layout()
 	_btn_quick.modulate.a = 0.0
 	if _gains_box:
 		_gains_box.modulate.a = 0.0
@@ -624,6 +630,7 @@ func play_sequence(wheel: Node, art) -> void:
 				(n as CanvasItem).modulate.a = 1.0
 	if token != _seq:
 		return
+	_layout()
 	_btn_home.disabled = false
 	_btn_quick.disabled = false
 	_buttons_live = true

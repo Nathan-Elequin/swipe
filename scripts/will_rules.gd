@@ -329,12 +329,19 @@ static func jump(plan: Array, opens: String, short := false) -> Dictionary:
 	return will
 
 
-## The first notch is a promise: after the first dungeon, however it went, it is due.
-## Returns the points given.
-static func keep_first_promise(will: Dictionary, plan: Array) -> int:
+## Read-only: points the first-notch promise will still give (0 once kept or already topped).
+## Defeat's "What You Gained" strip peeks this before `_will_close` awards it.
+static func first_promise_due(will: Dictionary, plan: Array) -> int:
 	if plan.is_empty() or int(will["notches"]) > 0:
 		return 0
 	var short: int = int(plan[0]["at"]) - int(will["points"])
+	return short if short > 0 else 0
+
+
+## The first notch is a promise: after the first dungeon, however it went, it is due.
+## Returns the points given.
+static func keep_first_promise(will: Dictionary, plan: Array) -> int:
+	var short: int = first_promise_due(will, plan)
 	return _earn(will, short) if short > 0 else 0
 
 
