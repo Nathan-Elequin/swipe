@@ -284,7 +284,9 @@ func setup() -> void:
 	CHROME.dress_route_label(_tip, LEG_TIP.FLOOR_MAP_TIP + 4, false)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	## Autowrap stays OFF until _show_tip_at measures width; enabling wrap on a
+	## zero-width Label turns the first hover into a one-glyph-per-line cream slab.
+	_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
 	## Illuminated parchment tip plate (replaces the dark plank look).
 	_tip.add_theme_stylebox_override("normal", CHROME.tip_style())
 	_sheet.add_child(_tip)
@@ -1376,26 +1378,55 @@ func _show_tip_at(at: Vector2, text: String) -> void:
 	if _tip == null or text.strip_edges() == "":
 		return
 	_tip.text = text
-	## Long Abyss / Lantern lines must wrap — a single huge row falls off the paper
-	## (clamp max < min) and reads as "no tip".
-	const TIP_MAX_W := 520.0
-	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tip.custom_minimum_size = Vector2(TIP_MAX_W, 0.0)
-	_tip.size = Vector2(TIP_MAX_W, 0.0)
-	_tip.reset_size()
-	var tip_w: float = minf(TIP_MAX_W, maxf(160.0, _tip.size.x))
-	var tip_h: float = maxf(36.0, _tip.size.y)
-	_tip.size = Vector2(tip_w, tip_h)
+	## Measure first — never reset_size() under AUTOWRAP with an open height.
+	## That path wraps one glyph per line on the first hover (~520×4600 blank cream).
+	var tip_sz: Vector2 = _measure_stamp_tip(text)
+	_tip.custom_minimum_size = tip_sz
+	_tip.size = tip_sz
 	## Clear above the seal, and always on the paper.
-	var over := at - Vector2(tip_w * 0.5, tip_h + 38.0)
-	var max_x: float = maxf(226.0, SHEET.x - 226.0 - tip_w)
+	var over := at - Vector2(tip_sz.x * 0.5, tip_sz.y + 38.0)
+	var max_x: float = maxf(226.0, SHEET.x - 226.0 - tip_sz.x)
 	over.x = clampf(over.x, 226.0, max_x)
-	over.y = clampf(over.y, 70.0, SHEET.y - 90.0 - tip_h)
+	over.y = clampf(over.y, 70.0, SHEET.y - 90.0 - tip_sz.y)
 	_tip.position = over.round()
 	_tip.visible = true
 	_tip.modulate.a = 1.0
 	_tip.move_to_front()
 	_tip.queue_redraw()
+
+
+## Stamp tip plate size from font metrics (same width on first and later hovers).
+func _measure_stamp_tip(text: String) -> Vector2:
+	const TIP_MAX_W := 520.0
+	const TIP_MIN_W := 160.0
+	const TIP_MAX_H := 280.0
+	const WORD_BREAK := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+	var font: Font = _tip.get_theme_font("font")
+	var font_px: int = _tip.get_theme_font_size("font_size")
+	var sb: StyleBox = _tip.get_theme_stylebox("normal")
+	var pad_x: float = 0.0
+	var pad_y: float = 0.0
+	if sb != null:
+		pad_x = sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
+		pad_y = sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM)
+	var inner_max: float = maxf(48.0, TIP_MAX_W - pad_x)
+	var body := Vector2(TIP_MIN_W - pad_x, 24.0)
+	if font != null and font_px > 0:
+		var one: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px)
+		if one.x <= inner_max + 0.5:
+			_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
+			body = one
+		else:
+			_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			body = font.get_multiline_string_size(
+				text, HORIZONTAL_ALIGNMENT_LEFT, inner_max, font_px, -1, WORD_BREAK
+			)
+			body.x = inner_max
+	else:
+		_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var tip_w: float = clampf(body.x + pad_x, TIP_MIN_W, TIP_MAX_W)
+	var tip_h: float = clampf(body.y + pad_y, 36.0, TIP_MAX_H)
+	return Vector2(tip_w, tip_h)
 
 
 ## Review / QA: show the WhyNot tip for a pool stamp without needing a real mouse hover.
@@ -1416,7 +1447,15 @@ func clear_sticky_tip() -> void:
 
 
 func tip_is_visible() -> bool:
-	return _tip != null and _tip.visible and str(_tip.text).strip_edges() != "" and _tip.size.x > 8.0 and _tip.size.y > 8.0
+	## Reject the first-hover cream-slab failure (width ok, height thousands of px).
+	return (
+		_tip != null
+		and _tip.visible
+		and str(_tip.text).strip_edges() != ""
+		and _tip.size.x > 8.0
+		and _tip.size.y > 8.0
+		and _tip.size.y <= 280.0
+	)
 
 
 func tip_plain() -> String:

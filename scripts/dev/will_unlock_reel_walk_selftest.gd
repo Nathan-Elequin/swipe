@@ -184,11 +184,19 @@ func _check_map_abyss_lantern(main: Node) -> void:
 	if held == null:
 		_fail("abyss lantern stop: held map missing")
 		return
-	## Re-pin in case caption layout raced the sticky tip.
+	## Fresh single show (hide first) — catches the first-hover cream-slab size bug.
+	if held.has_method("clear_sticky_tip"):
+		held.clear_sticky_tip()
+	var tip_lab: Label = held.get_node_or_null("Sheet/StampTip") as Label
+	if tip_lab != null:
+		tip_lab.visible = false
 	if held.has_method("show_blocked_tip_for"):
 		held.show_blocked_tip_for("b5")
 	if held.has_method("tip_is_visible") and not bool(held.tip_is_visible()):
 		_fail("abyss lantern stop: on-map tip not visible")
+		return
+	if tip_lab != null and (tip_lab.size.x > 520.5 or tip_lab.size.y > 280.0 or tip_lab.size.y < 8.0):
+		_fail("abyss lantern stop: tip size bad on first show %s" % str(tip_lab.size))
 		return
 	var tip := ""
 	if held.has_method("tip_plain"):
@@ -208,7 +216,7 @@ func _check_map_abyss_lantern(main: Node) -> void:
 	if why == null:
 		_fail("abyss lantern stop: WhyNot_b5 hit missing above monsters")
 		return
-	print("WALK abyss lantern tip OK: ", tip.substr(0, 90))
+	print("WALK abyss lantern tip OK size=", tip_lab.size if tip_lab else Vector2.ZERO, " ", tip.substr(0, 90))
 
 
 func _check_rest_will_tags(main: Node) -> void:
