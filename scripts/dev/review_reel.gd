@@ -4,9 +4,11 @@ extends CanvasLayer
 ## F9 anywhere in a play session steps through a playlist of real game states, one after
 ## another, with a slim caption bar that says what to look at. The stops are data in
 ## review_reel_playlist.gd; this file only knows how to stage a scene and run a step.
-## Ctrl+F9 loads the Slice 1 Will/Lantern playlist (review_reel_will_unlock_playlist.gd):
-## cabin ledger + Will cover, Shadow Abyss Lantern map tip, locked rest arch, Rest Will
-## tags (rope vs portal), homecoming tally burst, area unlock reveal, continue-mission.
+## Ctrl+F9 loads Slice 3 danger / Delve Again stops, then the Slice 1 Will/Lantern playlist
+## (review_reel_will_unlock_playlist.gd): wheel skull, lethal Take, defeat UI, then cabin
+## ledger + Will cover, Lantern map tip, locked rest arch, Rest Will tags, homecoming,
+## then appends Slice 2 Causal Clarity stops from review_reel_causal_clarity_playlist.gd
+## (card text, first/repeat On-Spin chains, impact freeze).
 ## Ctrl+Shift+F9 loads the Slice 4 tutorial guided playlist
 ## (review_reel_tutorial_playlist.gd): remaining teaching beats + pop-in sample.
 ##
@@ -44,6 +46,8 @@ const SELF_PATH := "res://scripts/dev/review_reel.gd"
 const PLAYLIST_PATH := "res://scripts/dev/review_reel_playlist.gd"
 const WILL_UNLOCK_PLAYLIST_PATH := "res://scripts/dev/review_reel_will_unlock_playlist.gd"
 const TUTORIAL_PLAYLIST_PATH := "res://scripts/dev/review_reel_tutorial_playlist.gd"
+## Slice 2 Causal Clarity stops — appended after Will unlock on Ctrl+F9.
+const CAUSAL_CLARITY_PLAYLIST_PATH := "res://scripts/dev/review_reel_causal_clarity_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -337,7 +341,7 @@ func toggle() -> void:
 		enter()
 
 
-## Ctrl+F9: Grandpa's Will unlock explainers only (cabin, locked map, return home).
+## Ctrl+F9: Slice 3 danger / Delve Again, then Grandpa's Will unlock explainers.
 func enter_will_unlock() -> void:
 	playlist_path = WILL_UNLOCK_PLAYLIST_PATH
 	enter()
@@ -523,6 +527,8 @@ func _stage(stop: Dictionary, gen: int = -1) -> String:
 	match str(stop.get("scene", "")):
 		"fight":
 			err = await _scene_fight(stop)
+		"defeat":
+			err = await _scene_defeat(stop)
 		"rest":
 			err = await _scene_rest(stop)
 		"will_hall":
@@ -657,8 +663,96 @@ func _step(step: Dictionary, stop: Dictionary, fx: int) -> String:
 			return await _do_rest_tour(stop, fx)
 		"splash_next":
 			return await _do_splash_next(stop)
+		"causal_reset_pace":
+			return _do_causal_reset_pace()
+		"causal_mark_chain_seen":
+			return _do_causal_mark_chain_seen()
+		"spin_onto":
+			return await _do_spin_onto(str(step.get("id", "")))
 		_:
 			return "unknown step '%s'" % str(step.get("do", ""))
+	return ""
+
+
+## Slice 2 review helpers — keep combat_pace / slash familiarity ready for the stop.
+func _do_causal_reset_pace() -> String:
+	if not _main_ok():
+		return "no main"
+	if main.combat_pace != null and main.combat_pace.has_method("reset"):
+		main.combat_pace.reset()
+	if main.ability_slash != null and main.ability_slash.has_method("reset_slash_seen"):
+		main.ability_slash.reset_slash_seen()
+	stop_notes.append("Combat pace reset: next On-Spin chain uses the first-time clear path.")
+	return ""
+
+
+func _do_causal_mark_chain_seen() -> String:
+	if not _main_ok():
+		return "no main"
+	if main.combat_pace == null:
+		return "combat_pace missing"
+	## Seed Hydra→Fairweather as already seen, then leave the chain closed so the
+	## next real Spin begins clean and still matches the familiar signature.
+	if main.combat_pace.has_method("reset"):
+		main.combat_pace.reset()
+	if main.ability_slash != null and main.ability_slash.has_method("reset_slash_seen"):
+		main.ability_slash.reset_slash_seen()
+	## Ability slash still needs each id "seen" for portrait speed; chain signature
+	## drives inter-step pauses / arcs.
+	if main.ability_slash != null and main.ability_slash.has_method("mark_slash_seen"):
+		main.ability_slash.mark_slash_seen("hydra")
+		main.ability_slash.mark_slash_seen("fairweather")
+	if main.combat_pace.has_method("begin_chain"):
+		main.combat_pace.begin_chain()
+	if main.combat_pace.has_method("chain_step"):
+		main.combat_pace.chain_step("hydra")
+		main.combat_pace.chain_step("fairweather")
+	if main.combat_pace.has_method("finish_chain"):
+		main.combat_pace.finish_chain()
+	stop_notes.append("Chain marked seen: On-Spin arcs/pauses should use the snappy repeat path.")
+	return ""
+
+
+## Real Spin onto a living catalog id (same path as a player Spin / every_card_lib).
+## Keeps visual FX on so Nathan can watch first-time vs repeat chains.
+func _do_spin_onto(card_id: String) -> String:
+	if not _main_ok():
+		return "no main"
+	var id := card_id.strip_edges()
+	if id == "":
+		return "spin_onto needs an id"
+	var seat: int = _seat_of(id)
+	if seat < 0:
+		return "monster '%s' is not on the wheel" % id
+	## Staging locks numbers as if a Spin already landed — unlock for a real Spin.
+	for i in main.wheel.size():
+		if typeof(main.wheel[i]) == TYPE_DICTIONARY:
+			main.wheel[i]["spin_locked"] = false
+	main.facing_index = -1
+	main.phase = "ready"
+	## Review stops must show FX; never leave a prior QA instant flag on.
+	if main.wheel_view != null and main.wheel_view.has_meta("qa_instant"):
+		main.wheel_view.remove_meta("qa_instant")
+	main._refresh()
+	main.set_meta("qa_spin_idx", seat)
+	await main._on_spin()
+	if main.has_meta("qa_spin_idx"):
+		main.remove_meta("qa_spin_idx")
+	## Wait out slash / stack so the caption is not sitting on a mid-chain freeze.
+	var t0: int = Time.get_ticks_msec()
+	while _main_ok() and (
+		_busy()
+		or bool(main.get("_on_spin_stack_open"))
+		or (main.ability_slash != null and main.ability_slash.visible)
+	):
+		if float(Time.get_ticks_msec() - t0) / 1000.0 > 45.0:
+			return "spin onto '%s' timed out (stack still open)" % id
+		await _frames(1)
+	if not _main_ok():
+		return "the game went away"
+	if bool(main.get("_on_spin_stack_open")):
+		return "On-Spin stack still open after spinning onto %s" % id
+	stop_notes.append("Spun onto %s — watch the On-Spin chain." % id)
 	return ""
 
 
@@ -736,6 +830,34 @@ func _scene_tutorial(stop: Dictionary) -> String:
 		## Branch beats (B27a) or B01-a may land on a sibling; still usable for review.
 		if not str(tut.beat_id).begins_with(beat.substr(0, mini(3, beat.length()))):
 			return "tutorial landed on %s, wanted %s" % [str(tut.beat_id), beat]
+	return ""
+
+
+## Slice 3: settled defeat scorecard with Delve Again + What You Gained (no live death).
+func _scene_defeat(stop: Dictionary) -> String:
+	_close_title_layers()
+	if main.defeat_spotlight == null:
+		return "defeat spotlight is missing"
+	var ui = main.defeat_spotlight
+	if ui.has_method("configure_gains"):
+		ui.configure_gains({
+			"will_points": int(stop.get("will_points", 12)),
+			"unlocks": stop.get("unlocks", ["Crystal Cavern"]),
+		})
+	if ui.has_method("configure_death_drama"):
+		ui.configure_death_drama(0, "Dragon", "monster", [])
+	if ui.has_method("configure_report"):
+		ui.configure_report(["Verdant Hollow", "Fell to Dragon"])
+	if ui.has_method("debug_show_settled"):
+		ui.debug_show_settled(main.wheel_view, main.art)
+	else:
+		return "defeat spotlight has no debug_show_settled"
+	main.phase = "defeat"
+	await _frames(4)
+	if not ui.visible:
+		return "defeat spotlight did not show"
+	if ui.has_method("buttons_ready") and not ui.buttons_ready():
+		return "defeat buttons are not live"
 	return ""
 
 
@@ -2281,6 +2403,9 @@ func _close_title_layers() -> void:
 		main._close_playtest_teaser()
 	if main.playtest_hub != null:
 		main.playtest_hub.close_hub()
+	if main.defeat_spotlight != null and main.defeat_spotlight.visible \
+			and main.defeat_spotlight.has_method("dismiss"):
+		main.defeat_spotlight.dismiss()
 	_put("_playtest_boot", false)
 
 
@@ -2374,6 +2499,14 @@ func _load_stops() -> Array:
 	for s in scr.STOPS:
 		if typeof(s) == TYPE_DICTIONARY:
 			out.append(s)
+	## Ctrl+F9 Will reel: append Slice 2 Causal Clarity stops from a separate playlist
+	## file so Will-unlock edits (PR #1041) and Causal Clarity edits merge cleanly.
+	if path == WILL_UNLOCK_PLAYLIST_PATH or path.ends_with("review_reel_will_unlock_playlist.gd"):
+		var causal: Script = load(CAUSAL_CLARITY_PLAYLIST_PATH) as Script
+		if causal != null:
+			for s2 in causal.STOPS:
+				if typeof(s2) == TYPE_DICTIONARY:
+					out.append(s2)
 	return out
 
 

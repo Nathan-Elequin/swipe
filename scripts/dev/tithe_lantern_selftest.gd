@@ -47,7 +47,7 @@ func _catalog() -> bool:
 	failed = _check(
 		failed,
 		"catalog.ability",
-		str(card.get("ability", "")) == "Defeat any three Enemies"
+		str(card.get("ability", "")) == "Defeat any three Monsters"
 	) or failed
 	failed = _check(
 		failed,

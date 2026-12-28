@@ -7,7 +7,7 @@ extends SceneTree
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 
-const ABILITY := "Lose 1 HP, then Attack 2 to both Neighbors. Heal 2 if you Defeat an Enemy."
+const ABILITY := "Lose 1 HP, then Attack 2 to both Neighbors. Heal 2 if you Defeat a Monster."
 
 var lib
 
