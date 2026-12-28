@@ -147,6 +147,9 @@ func _row_waiting() -> String:
 	## Points an outing earned that the player has not looked at here yet.
 	var gain: int = int(_facts.get("gain", 0))
 	if gain > 0:
+		var why: String = str(_facts.get("why", "")).strip_edges()
+		if why != "":
+			return COPY.fill("will.ledger.gain", {"n": gain}, "+{n} points earned") + " — " + why
 		return COPY.fill("will.ledger.gain", {"n": gain}, "+{n} points earned")
 	return COPY.text("will.ledger.none", "Nothing new waiting")
 
@@ -157,10 +160,18 @@ func _row_seal() -> String:
 	var left: int = int(_facts.get("left", -1))
 	if left < 0:
 		return COPY.text("will.ledger.seals_done", "Every seal is broken")
-	return COPY.fill("will.ledger.seal", {"n": left}, "Next seal in {n}")
+	var area: String = str(_facts.get("area", "")).strip_edges()
+	if area != "" and left == 1:
+		return COPY.fill("will.ledger.seal_one", {"area": area}, "Next seal: {area} in 1")
+	if area != "":
+		return COPY.fill("will.ledger.seal", {"n": left, "area": area}, "Next seal: {area} in {n}")
+	return COPY.fill("will.ledger.seal_plain", {"n": left}, "Next seal in {n}")
 
 
 func _row_collection() -> String:
+	var reward: String = str(_facts.get("next_reward", "")).strip_edges()
+	if reward != "":
+		return reward
 	return COPY.fill(
 		"will.ledger.collection",
 		{"n": int(_facts.get("shown", 0)), "total": int(_facts.get("total", 0))},

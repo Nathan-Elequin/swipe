@@ -29,6 +29,7 @@ const POISON_BADGE_TEX := preload("res://assets/ui/anim/poison_badge_drip_f0.png
 const MONSTER_LINES := preload("res://scripts/monster_lines.gd")
 const P1 := preload("res://scripts/spinheritance_p1.gd")
 const SOUP_RULES := preload("res://scripts/soup_rules.gd")
+const STARTER_HAND_BALANCE := preload("res://scripts/starter_hand_balance.gd")
 const ITEM_CONSEQUENCES := preload("res://scripts/item_consequences.gd")
 const FORCED_USE_RULES := preload("res://scripts/forced_use_rules.gd")
 const STABLE_JSON := preload("res://scripts/stable_json.gd")
@@ -5365,6 +5366,10 @@ func _rope_deeper() -> void:
 
 func _rope_loot_rows() -> Array:
 	var rows: Array = []
+	var WILL_VALUE := preload("res://scripts/will_value.gd")
+	var will_on: bool = _will_on()
+	var will_now: Dictionary = _will_now() if will_on else {}
+	var used_uids: Dictionary = _outing.get("used", {}) if _outing != null else {}
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
 			continue
@@ -5375,12 +5380,23 @@ func _rope_loot_rows() -> Array:
 		## rope_exit filters it out of the floor grid and never gives it a new-item star.
 		var dud: bool = _item_is_token_or_curse_dud(it)
 		var owned: bool = home_cabin != null and bool(home_cabin.swiped.get(id, false))
+		var rank: int = _will_item_rank(id) if will_on else _tier_of(it)
+		var used: bool = used_uids.has(str(int(it.get("uid", -1))))
+		var preview: Dictionary = WILL_VALUE.preview(_campaign.rules, will_now, id, rank, used) if will_on and _campaign != null else {}
+		var will_pts: int = int(preview.get("pts", 0))
+		var will_mode: String = str(preview.get("mode", "none"))
+		## Will on: star = still pays first-time Will if brought home. Off: cabinet uniqueness.
+		var is_new: bool = false if dud or id == "tithe_lantern" else (will_pts > 0 if will_on else not owned)
 		rows.append({
 			"id": id,
 			"name": str(it.get("name", id)),
 			"tier": _tier_of(it),
+			"rank": rank,
+			"used": used,
+			"will_pts": will_pts,
+			"will_mode": will_mode,
 			## Tokens / curses never show the uncollected gold star.
-			"is_new": false if dud or id == "tithe_lantern" else not owned,
+			"is_new": is_new,
 			"is_dud": dud,
 			"tex": tex_by_item.get(id, null),
 			"uid": int(it.get("uid", -1)),
@@ -5414,6 +5430,45 @@ func _on_rest_floor_item_hovered(card_id: String, uid: int, host: Control) -> vo
 	if it.is_empty() and card_id != "":
 		it = {"card_id": card_id, "name": card_id}
 	_on_item_hovered(it, host)
+	## Grandpa's Will first-time value: one plain line under the plate while Will is on.
+	_rest_will_tip_line(it)
+
+
+## Rest floor / soup hover: accurate Will home-vs-soup line for this find.
+func _rest_will_tip_line(it: Dictionary) -> void:
+	if not _will_on() or _campaign == null or fly_tip == null:
+		return
+	var id: String = str(it.get("card_id", ""))
+	if id == "" or id == "tithe_lantern":
+		return
+	var WILL_VALUE := preload("res://scripts/will_value.gd")
+	var used_uids: Dictionary = _outing.get("used", {}) if _outing != null else {}
+	var used: bool = used_uids.has(str(int(it.get("uid", -1))))
+	var preview: Dictionary = WILL_VALUE.preview(_campaign.rules, _will_now(), id, _will_item_rank(id), used)
+	var mode: String = str(preview.get("mode", "none"))
+	var pts: int = int(preview.get("pts", 0))
+	var line := ""
+	match mode:
+		"full":
+			line = PLAYER_COPY.fill(
+				"rest.will.hover",
+				{"n": pts},
+				"Grandpa's Will: +{n} if you climb home unused. Soup / go deeper: no Will points from this find."
+			)
+		"half":
+			line = PLAYER_COPY.fill(
+				"rest.will.hover_half",
+				{"n": pts},
+				"Grandpa's Will: +{n} once this dungeon is cleared (used find). Climb home to keep it on the shelves."
+			)
+		"already":
+			line = PLAYER_COPY.text("rest.will.hover_already", "Grandpa's Will already counted this find.")
+		_:
+			return
+	if line.strip_edges() == "":
+		return
+	if fly_tip.has_method("set_extra_line"):
+		fly_tip.set_extra_line(line)
 
 
 ## Wave 3 Batch 4: a Boss still waiting below (the threat panels over the portal) gets the
@@ -8379,6 +8434,8 @@ func _campaign_grant_starter_six() -> void:
 			var lantern: Dictionary = _make_item("tithe_lantern")
 			_stamp_pack(lantern, _pack_tier_for("tithe_lantern", items_by_id, 0), "draft")
 			queue.append(lantern.duplicate(true))
+	## Slice 6: quiet Attack/Block (and soft Utility) balance before the deal animation.
+	_starter_hand_balance_adjust(queue)
 	if queue.is_empty():
 		return
 	if _qa_busy():
@@ -8390,6 +8447,103 @@ func _campaign_grant_starter_six() -> void:
 		_sort_hotbar()
 		return
 	await _deal_opening_hand(queue)
+
+
+## Slice 6: at most one same-rank swap on newly dealt openers. Never touches Lantern,
+## carried soup items, wheel odds, or mid-run loot. No player-facing message.
+func _starter_hand_balance_adjust(queue: Array) -> void:
+	if queue.is_empty():
+		return
+	var carried: Array = []
+	for raw in hotbar:
+		if typeof(raw) == TYPE_DICTIONARY:
+			carried.append(raw)
+	var candidates: Array = _starter_hand_balance_candidates(queue, carried)
+	var plan: Dictionary = STARTER_HAND_BALANCE.plan_swap(
+		queue, carried, candidates, items_by_id, rng
+	)
+	if plan.is_empty():
+		return
+	var idx: int = int(plan.get("index", -1))
+	var old_id: String = str(plan.get("removed_id", ""))
+	var new_id: String = str(plan.get("new_id", ""))
+	var tier: int = int(plan.get("tier", 1))
+	if idx < 0 or idx >= queue.size() or new_id == "" or old_id == STARTER_HAND_BALANCE.LANTERN_ID:
+		return
+	if typeof(queue[idx]) != TYPE_DICTIONARY:
+		return
+	if str((queue[idx] as Dictionary).get("card_id", "")) == STARTER_HAND_BALANCE.LANTERN_ID:
+		return
+	var seated: Dictionary = _make_item(new_id)
+	_stamp_pack(seated, _pack_tier_for(new_id, items_by_id, tier), "draft")
+	queue[idx] = seated.duplicate(true)
+	item_pool.erase(new_id)
+	if old_id != "" and old_id != STARTER_HAND_BALANCE.LANTERN_ID and not item_pool.has(old_id):
+		item_pool.append(old_id)
+
+
+func _starter_hand_balance_candidates(dealt: Array, carried: Array) -> Array:
+	var held := {}
+	for raw in carried:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var hid: String = str(raw.get("card_id", raw.get("id", "")))
+		if hid != "":
+			held[hid] = true
+	for raw2 in dealt:
+		if typeof(raw2) != TYPE_DICTIONARY:
+			continue
+		var hid2: String = str(raw2.get("card_id", raw2.get("id", "")))
+		if hid2 != "":
+			held[hid2] = true
+	var out: Array = []
+	var seen := {}
+	## Prefer ids still in the mill bag, then other opener-legal unlocked live cards
+	## from the same runtime mill set `_delve_reshuffle_items` draws from.
+	for raw_p in item_pool:
+		var pid: String = str(raw_p)
+		if pid == "" or held.has(pid) or seen.has(pid):
+			continue
+		if not _starter_hand_balance_opener_ok(pid):
+			continue
+		seen[pid] = true
+		out.append(pid)
+	for raw_r in runtime.get("items", []):
+		var iid: String = str(raw_r)
+		if iid == "" or held.has(iid) or seen.has(iid):
+			continue
+		if not _starter_hand_balance_opener_ok(iid):
+			continue
+		seen[iid] = true
+		out.append(iid)
+	return out
+
+
+## Same gates as the opening mill bag, plus status must be live (never todo/draft).
+func _starter_hand_balance_opener_ok(iid: String) -> bool:
+	if iid == "" or iid == STARTER_HAND_BALANCE.LANTERN_ID:
+		return false
+	var card: Dictionary = items_by_id.get(iid, {})
+	if card.is_empty():
+		return false
+	if str(card.get("status", "live")) != "live":
+		return false
+	if BucketRules.is_always_starter_id(iid):
+		return false
+	if BucketRules.is_grant_only(card):
+		return false
+	if BucketRules.is_token(card):
+		return false
+	if _rug_secret_gated(iid):
+		return false
+	if _campaign_on:
+		if not _campaign_card_ok(card):
+			return false
+	elif _delve_item_banned(iid) or not _bucket_open(card):
+		return false
+	if STARTER_HAND_BALANCE.roles_of_id(iid).is_empty():
+		return false
+	return true
 
 
 func _sync_item_deal_deck() -> void:
@@ -50488,6 +50642,9 @@ func _sync_overlay() -> void:
 						chip["show_proj"] = false
 						chip["haul_line"] = ""
 						chip["next_area"] = _will_next_area()
+						chip["will_haul_pts"] = preload("res://scripts/will_value.gd").haul_home_total(
+							_campaign.rules, _will_now(), _rope_loot_rows()
+						)
 						if CAMPAIGN_SHELL.lantern_door_shut(_campaign.rules, _campaign.state):
 							chip["shut_key"] = "rope.shut.lantern"
 						chip["lights_lit"] = 5 if can_push else _will_lights()

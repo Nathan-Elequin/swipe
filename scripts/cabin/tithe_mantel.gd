@@ -187,7 +187,11 @@ func _on_lantern_hover() -> void:
 		return
 	var lit: bool = SHELL.tithe_loadout_lit(_state())
 	var key := "cabin.tithe.mantel.on" if lit else "cabin.tithe.mantel.off"
-	var fallback := "Grandpa's Lantern is lit. Click to leave it home." if lit else "Grandpa's Lantern is dim. Click to take it with you."
+	var fallback := (
+		"Lit for the next trip. Break it in a fight for 3 Defeats — or carry it unlit from Verdant Hollow to the Shadow Abyss to open Grandpa's Bellyvault."
+		if lit else
+		"Dim on the mantel. Click to take it: break for 3 Defeats in a fight, or carry it unlit from Verdant Hollow to the Shadow Abyss to open Grandpa's Bellyvault."
+	)
 	cabin.show_hover_tag(key, lantern_hit(), {}, fallback)
 
 

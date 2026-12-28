@@ -94,10 +94,18 @@ func _initialize() -> void:
 				_check_locked_arch(main)
 			"will_map_locked":
 				_check_map_locked(main)
+			"will_map_abyss_lantern":
+				_check_map_abyss_lantern(main)
+			"will_rest_tags":
+				_check_rest_will_tags(main)
+			"will_area_reveal":
+				_check_will_area_reveal(main)
 			"will_return_hall":
 				_check_will_hall(main)
 			"will_return_mission":
 				_check_return_mission(main)
+			"starter_hand_balance":
+				_check_starter_hand_balance(main)
 		_try_shot(sid)
 	if reel.has_method("leave"):
 		reel.call("leave")
@@ -105,8 +113,8 @@ func _initialize() -> void:
 
 
 func _assert_no_stale_overlay(main: Node, sid: String) -> void:
-	## Map must not cover non-map stops.
-	if sid != "will_map_locked":
+	## Map must not cover non-map stops (Abyss Lantern tip is a held-map stop).
+	if sid != "will_map_locked" and sid != "will_map_abyss_lantern":
 		if main.campaign_map != null and bool(main.campaign_map.visible):
 			_fail("%s: Grandpa's Map still open from a prior stop" % sid)
 	## Will parchment must not cover non-cover stops.
@@ -115,6 +123,11 @@ func _assert_no_stale_overlay(main: Node, sid: String) -> void:
 		var will_n = cabin.get("_will") if cabin != null else null
 		if will_n != null and bool(will_n.visible):
 			_fail("%s: Will parchment still open from a prior stop" % sid)
+	## Unlock reveal cave splash must not linger into later cabin stops.
+	if sid != "will_area_reveal":
+		var card = main.get("will_card")
+		if card != null and bool(card.visible):
+			_fail("%s: Will unlock reveal still covering the screen" % sid)
 
 
 func _check_will_cover(main: Node) -> void:
@@ -161,6 +174,103 @@ func _check_map_locked(main: Node) -> void:
 		print("WALK map locked OK")
 
 
+func _check_map_abyss_lantern(main: Node) -> void:
+	if main.campaign_map == null or not bool(main.campaign_map.visible):
+		_fail("abyss lantern stop: Grandpa's Map not visible")
+		return
+	var held = null
+	if main.campaign_map.has_method("held_map"):
+		held = main.campaign_map.held_map()
+	if held == null:
+		held = main.campaign_map.get("_held")
+	if held == null:
+		_fail("abyss lantern stop: held map missing")
+		return
+	## Fresh single show (hide first) — catches the first-hover cream-slab size bug.
+	if held.has_method("clear_sticky_tip"):
+		held.clear_sticky_tip()
+	var tip_lab: Label = held.get_node_or_null("Sheet/StampTip") as Label
+	if tip_lab != null:
+		tip_lab.visible = false
+	if held.has_method("show_blocked_tip_for"):
+		held.show_blocked_tip_for("b5")
+	if held.has_method("tip_is_visible") and not bool(held.tip_is_visible()):
+		_fail("abyss lantern stop: on-map tip not visible")
+		return
+	if tip_lab != null and (tip_lab.size.x > 520.5 or tip_lab.size.y > 280.0 or tip_lab.size.y < 8.0):
+		_fail("abyss lantern stop: tip size bad on first show %s" % str(tip_lab.size))
+		return
+	var tip := ""
+	if held.has_method("tip_plain"):
+		tip = str(held.tip_plain())
+	var low := tip.to_lower()
+	if low.find("lantern") < 0 and low.find("bellyvault") < 0:
+		_fail("abyss lantern stop: tip missing Lantern/Bellyvault wording")
+		return
+	if low.find("lever") >= 0:
+		_fail("abyss lantern stop: tip still teaches a lever")
+		return
+	## WhyNot must sit above living walkers so normal hover also works.
+	var why = null
+	var hits = held.get("_hits")
+	if hits != null:
+		why = hits.get_node_or_null("WhyNot_b5")
+	if why == null:
+		_fail("abyss lantern stop: WhyNot_b5 hit missing above monsters")
+		return
+	print("WALK abyss lantern tip OK size=", tip_lab.size if tip_lab else Vector2.ZERO, " ", tip.substr(0, 90))
+
+
+func _check_rest_will_tags(main: Node) -> void:
+	var rx = main.get("rope_exit")
+	if rx == null or not bool(rx.visible):
+		_fail("rest will tags: rope exit not visible")
+		return
+	var grid = rx.get("_loot_grid")
+	if grid == null:
+		_fail("rest will tags: loot grid missing")
+		return
+	var tagged := 0
+	var wide := 0
+	for cell in grid.get_children():
+		var lab = cell.get_node_or_null("WillTag")
+		if lab == null:
+			continue
+		tagged += 1
+		var txt := str(lab.text)
+		## Compact badge only — long "Will home" strings overlap neighboring cells.
+		if txt.length() > 6 or txt.to_lower().find("will home") >= 0:
+			wide += 1
+		## Tag must sit inside the cell, not below it into the next row.
+		if float(lab.position.y) >= float(cell.size.y) - 0.5:
+			_fail("rest will tags: tag sits outside cell for %s" % str(cell.name))
+			return
+	if tagged < 1:
+		_fail("rest will tags: no WillTag labels on the floor")
+		return
+	if wide > 0:
+		_fail("rest will tags: %d tags are still too wide to share a cell" % wide)
+		return
+	print("WALK rest will tags OK tagged=", tagged)
+
+
+func _check_will_area_reveal(main: Node) -> void:
+	var card = main.get("will_card")
+	if card == null or not card.has_method("is_open") or not bool(card.is_open()):
+		_fail("area reveal: unlock card not open")
+		return
+	var shown := ""
+	if card.get("_title") != null and "text" in card._title:
+		shown = str(card._title.text)
+	if shown.strip_edges() == "":
+		_fail("area reveal: title missing on screen")
+		return
+	if shown.to_lower().find("dangerous") >= 0:
+		_fail("area reveal: title still frames danger")
+		return
+	print("WALK area reveal title OK: ", shown.substr(0, 80))
+
+
 func _check_will_hall(main: Node) -> void:
 	if main.campaign_map != null and bool(main.campaign_map.visible):
 		_fail("will hall: Grandpa's Map still covering the board")
@@ -173,6 +283,25 @@ func _check_will_hall(main: Node) -> void:
 		_fail("will hall: room is %s, expected hall" % str(cabin.get("_current_room")))
 		return
 	print("WALK will hall OK (map closed)")
+
+
+func _check_starter_hand_balance(main: Node) -> void:
+	## Slice 6 stop: fight hand shows the after-swap example (Shield in, Ale Flagon out).
+	if str(main.get("phase", "")) == "":
+		_fail("starter hand balance: main has no phase")
+		return
+	var ids: Array = []
+	for raw in main.hotbar:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		ids.append(str(raw.get("card_id", "")))
+	if not ids.has("shield"):
+		_fail("starter hand balance: expected Shield in the after hand")
+		return
+	if ids.has("ale_flagon"):
+		_fail("starter hand balance: Ale Flagon should be the replaced before-card")
+		return
+	print("WALK starter hand balance OK hand=", ids)
 
 
 func _check_return_mission(main: Node) -> void:
