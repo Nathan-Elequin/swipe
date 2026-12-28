@@ -245,6 +245,79 @@ func _on_gui(event: InputEvent) -> void:
 	accept_event()
 
 
+const SEAL_SLOTS := 5
+const SEAL_WAX := Color("c8922e")
+const SEAL_WAX_LIT := Color("f2c75a")
+const SEAL_WAX_DARK := Color("8a5e1a")
+const SEAL_EMPTY := Color("cdb98a")
+const SEAL_EMPTY_EDGE := Color("9a8358")
+
+
+## How many of the five seals are fully pressed for a share (for tests).
+func seals_filled() -> int:
+	var share: float = clampf(float(_facts.get("share", 0.0)), 0.0, 1.0)
+	if bool(_facts.get("done", false)):
+		return SEAL_SLOTS
+	return int(floor(share * SEAL_SLOTS + 0.0001))
+
+
+## A small round wax seal, pixel-stepped on the 4 px grid: dark rim, wax body, lit top.
+func _wax_seal(c: Vector2, fill: float) -> void:
+	## fill 0 = empty pressed ring, 1 = full gold seal, between = partly poured.
+	var rows := [
+		[-8.0, 16.0], [-12.0, 24.0], [-12.0, 24.0], [-16.0, 32.0],
+		[-16.0, 32.0], [-16.0, 32.0], [-12.0, 24.0], [-12.0, 24.0], [-8.0, 16.0],
+	]
+	var top: float = c.y - 18.0
+	## Empty pressed ring first.
+	for i in rows.size():
+		var x0: float = rows[i][0]
+		var w: float = rows[i][1]
+		var y: float = top + float(i) * 4.0
+		_block(Rect2(c.x + x0, y, w, 4.0), SEAL_EMPTY_EDGE)
+		if w > 8.0:
+			_block(Rect2(c.x + x0 + 4.0, y, w - 8.0, 4.0), SEAL_EMPTY)
+	if fill <= 0.0:
+		## A faint cross pressed in the blank wax, like an unstamped seal.
+		_block(Rect2(c.x - 4.0, c.y - 2.0, 8.0, 4.0), SEAL_EMPTY_EDGE)
+		_block(Rect2(c.x - 2.0, c.y - 6.0, 4.0, 12.0), SEAL_EMPTY_EDGE)
+		return
+	## Gold wax fills from the bottom up.
+	var filled_rows: int = rows.size() if fill >= 1.0 else maxi(1, int(round(fill * float(rows.size()))))
+	for i in rows.size():
+		if i < rows.size() - filled_rows:
+			continue
+		var x0: float = rows[i][0]
+		var w: float = rows[i][1]
+		var y: float = top + float(i) * 4.0
+		_block(Rect2(c.x + x0, y, w, 4.0), SEAL_WAX_DARK)
+		if w > 8.0:
+			_block(Rect2(c.x + x0 + 4.0, y, w - 8.0, 4.0), SEAL_WAX)
+	if fill >= 1.0:
+		_block(Rect2(c.x - 8.0, top + 4.0, 12.0, 4.0), SEAL_WAX_LIT)
+		## Stamped mark: a small dark cross, the Will's seal.
+		_block(Rect2(c.x - 6.0, c.y - 2.0, 12.0, 4.0), SEAL_WAX_DARK)
+		_block(Rect2(c.x - 2.0, c.y - 6.0, 4.0, 12.0), SEAL_WAX_DARK)
+
+
+func _draw_seal_row(share: float, done: bool) -> void:
+	var exact: float = float(SEAL_SLOTS) if done else share * float(SEAL_SLOTS)
+	var full: int = int(floor(exact + 0.0001))
+	var part: float = exact - float(full)
+	## Groove the seals sit in, where the old gold bar was.
+	_block(Rect2(BAR.position.x, BAR.position.y + 6.0, BAR.size.x, 4.0), Color(TROUGH, 0.55))
+	var step: float = BAR.size.x / float(SEAL_SLOTS)
+	for k in SEAL_SLOTS:
+		var cx: float = snappedf(BAR.position.x + step * (float(k) + 0.5), 4.0)
+		var cy: float = BAR.position.y + 8.0
+		var fill := 0.0
+		if k < full:
+			fill = 1.0
+		elif k == full and part > 0.08:
+			fill = part
+		_wax_seal(Vector2(cx, cy), fill)
+
+
 func _block(r: Rect2, col: Color) -> void:
 	draw_rect(r, col)
 
@@ -336,16 +409,9 @@ func _draw() -> void:
 			_line(_row_font, n, badge.get_center(), bw - 6.0, 17, PAPER_LIT)
 			text_w -= bw + 4.0
 		_line(_row_font, str(rows[i]), text_mid, text_w, 17, INK, false)
-	## The way to the next unlock, as a small gold bar.
-	_block(BAR.grow(2.0), WOOD_DARK)
-	_block(BAR, TROUGH)
-	var share: float = clampf(float(_facts.get("share", 0.0)), 0.0, 1.0)
-	if share > 0.0:
-		var fill := Rect2(BAR.position, Vector2(maxf(4.0, snappedf(BAR.size.x * share, 4.0)), BAR.size.y))
-		_block(fill, GOLD)
-		_block(Rect2(fill.position, Vector2(fill.size.x, 4)), GOLD_HOT)
-	for k in range(1, 4):
-		_block(Rect2(BAR.position.x + BAR.size.x * k / 4.0 - 1.0, BAR.position.y, 2, BAR.size.y), Color(WOOD_DARK, 0.6))
+	## Slice 8: the way to the next unlock, as a row of wax seals pressed into the page.
+	## Each seal fills with gold as the Will fills toward the next unlock (`share`, 0 to 1).
+	_draw_seal_row(clampf(float(_facts.get("share", 0.0)), 0.0, 1.0), bool(_facts.get("done", false)))
 	## Red wax seal on the upper right of the page, over the frame's corner.
 	if _seal_tex != null:
 		draw_texture_rect(_seal_tex, Rect2(BODY.x - 50, -14, 56, 56), false)
