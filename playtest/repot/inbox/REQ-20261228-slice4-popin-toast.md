@@ -3,7 +3,7 @@ id: REQ-20261228-slice4-popin-toast
 status: open
 priority: high
 pr: 1045
-tip_sha: b9247ff71
+tip_sha: 8566a18bf
 branch: cursor/shorter-guided-tutorial-700c
 created: 2026-12-28T12:00:00-06:00
 created_by: cloud-agent
