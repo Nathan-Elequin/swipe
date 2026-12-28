@@ -15,6 +15,9 @@ signal finished
 
 const PAD := 10.0
 const TALK_W := 420.0
+## Pop-in toast: compact one-line callout (no face / Next / blocking panel).
+const POPIN_TOAST_W := 340.0
+const POPIN_AUTO_CONTINUE_S := 1.15
 const TALK_SLIDE_PX := 24.0
 const DIM_FADE_OPEN_S := 0.18
 const DIM_FADE_CLOSE_S := 0.14
@@ -115,6 +118,8 @@ var _ink
 var _pin_key: String = ""
 var _pin_pos: Vector2 = Vector2.ZERO
 var _idle: float = 0.0
+## Pop-in continue beats auto-advance after the line finishes (no Next button).
+var _popin_auto_t: float = -1.0
 var _space_hint: Label
 var sfx
 var lift_dim: bool = false
@@ -466,6 +471,8 @@ func open() -> void:
 		_beats = short_beats(_beats, wrap)
 	elif popin_mode:
 		_beats = popin_beats(_beats)
+	_popin_auto_t = -1.0
+	_apply_popin_chrome()
 	visible = true
 	_show_chrome_skip(true)
 	_set_talk_on(true)
@@ -552,6 +559,7 @@ func _close_finalize() -> void:
 	_face_shake_t = 0.0
 	_prompt_held = false
 	_held_hint = ""
+	_popin_auto_t = -1.0
 	_show_chrome_skip(false)
 	_set_talk_on(false)
 	## Skip and finish both land here: wipe the last hand and gold ring off the screen.
@@ -715,7 +723,8 @@ func _sync_talk_layer() -> void:
 	if _talk != null and is_instance_valid(_talk):
 		_talk.z_as_relative = false
 		_talk.z_index = z
-		_talk.mouse_filter = Control.MOUSE_FILTER_IGNORE if modal or _tip_passes_clicks() else Control.MOUSE_FILTER_STOP
+		## Pop-in toast never catches clicks — board stays fully playable.
+		_talk.mouse_filter = Control.MOUSE_FILTER_IGNORE if (modal or popin_mode or _tip_passes_clicks()) else Control.MOUSE_FILTER_STOP
 	if _skip != null and is_instance_valid(_skip):
 		_skip.z_as_relative = false
 		_skip.z_index = z + 1
@@ -827,6 +836,7 @@ func _apply_beat(b: Dictionary) -> void:
 	_type_total = 0
 	_type_acc = 0.0
 	_held_hint = COPY.apply_names(str(b.get("hint", "")))
+	_popin_auto_t = -1.0
 	## Hold the spoken prompt while a combat/callout animation still owns the board
 	## (Harpy Impatient slash over B42; next line over mid-flight / SLAIN).
 	var hold: bool = spoken != "" and _host_overlay_anim_busy()
@@ -858,6 +868,8 @@ func _apply_beat(b: Dictionary) -> void:
 	_show_chrome_skip(not (beat_id == "B54" or beat_id == "B55"))
 	## Nathan lock: Next always clickable on continue (and similar talk-only) beats.
 	## Hide only when the beat requires an item click, Take, choice, draft, spin, move, hover, etc.
+	## Pop-in: toast chrome (no face / Next); continue lines auto-advance after reading.
+	_apply_popin_chrome()
 	_body_lock_key = ""
 	_sync_next_slot()
 	_go.z_index = 20
@@ -868,7 +880,10 @@ func _apply_beat(b: Dictionary) -> void:
 	if beat_id == "B52" and line_n >= 2:
 		## Last B52 line arms free play after this advance resolves via Main rig.
 		pass
-	_body.add_theme_font_size_override("normal_font_size", 12 if _tiny else 20)
+	## Pop-in toast stays readable at 14; guided tiny stays 12.
+	var toast_font: int = 14 if popin_mode else 12
+	_body.add_theme_font_size_override("normal_font_size", toast_font if _tiny else 20)
+	_body.add_theme_font_size_override("bold_font_size", toast_font if _tiny else 20)
 	_arm = 0.2
 	_talk.reset_size()
 	## Re-pin talk each beat so Next never sits under a stale layout.
@@ -879,8 +894,11 @@ func _apply_beat(b: Dictionary) -> void:
 		var rig_now: String = rig if beat_id != prev_beat else ""
 		beat_entered.emit(line_key, rig_now)
 	if not hold:
-		_pulse_face_on_beat()
+		if not popin_mode:
+			_pulse_face_on_beat()
 		_play_line_fx()
+	if not _typing and not hold:
+		_arm_popin_auto_continue()
 
 
 func enter_free() -> void:
@@ -950,11 +968,99 @@ func jump_to_beat(beat: String) -> void:
 
 
 func _wait_shows_next(w: String) -> bool:
+	## Pop-in never uses Next — toast auto-advances or dismisses on the highlighted action.
+	if popin_mode:
+		return false
 	## Talk-only beats show Next. Action gates hide it so the player must do the thing.
 	if w == "continue" or w == "":
 		return true
 	## item:*, done/Take, choice, draft:*, spin, auto_spin, move, hover* — require the action.
 	return false
+
+
+## Guided dialogue: face + Next (or continue parchment). False in pop-in toast mode.
+func is_blocking_dialogue_panel() -> bool:
+	if popin_mode:
+		return false
+	if not _talk_on or _talk == null or not is_instance_valid(_talk) or not _talk.visible:
+		return false
+	return _go != null and _go.visible
+
+
+## Non-blocking one-line Nib toast (pop-in). Face/Next must be hidden.
+func is_popin_toast_visible() -> bool:
+	if not popin_mode or not _talk_on:
+		return false
+	if _talk == null or not is_instance_valid(_talk) or not _talk.visible:
+		return false
+	if _go != null and _go.visible:
+		return false
+	if _face != null and _face.visible:
+		return false
+	if _name != null and bool(_name.visible):
+		return false
+	return true
+
+
+func _apply_popin_chrome() -> void:
+	## Toast chrome: body only. Guided restores face / name / Next layout.
+	var toast: bool = popin_mode
+	if _face != null and is_instance_valid(_face):
+		_face.visible = not toast
+	if _name != null and is_instance_valid(_name):
+		_name.visible = not toast
+	if _space_hint != null and is_instance_valid(_space_hint) and toast:
+		_space_hint.modulate.a = 0.0
+	if _talk != null and is_instance_valid(_talk):
+		if toast:
+			_talk.custom_minimum_size = Vector2(POPIN_TOAST_W, 0)
+			_talk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sb: StyleBox = _talk.get_theme_stylebox("panel")
+			if sb is StyleBoxFlat:
+				var flat := sb as StyleBoxFlat
+				flat.content_margin_left = 12
+				flat.content_margin_right = 12
+				flat.content_margin_top = 10
+				flat.content_margin_bottom = 10
+				flat.set_corner_radius_all(6)
+		else:
+			_talk.custom_minimum_size = Vector2(TALK_W, 0)
+			var sb2: StyleBox = _talk.get_theme_stylebox("panel")
+			if sb2 is StyleBoxFlat:
+				var flat2 := sb2 as StyleBoxFlat
+				flat2.content_margin_left = 16
+				flat2.content_margin_right = 16
+				flat2.content_margin_top = 16
+				flat2.content_margin_bottom = 14
+				flat2.set_corner_radius_all(8)
+	if toast and _go != null and is_instance_valid(_go):
+		_go.visible = false
+		_go.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_go.modulate = Color(1, 1, 1, 0)
+	if _hint != null and is_instance_valid(_hint):
+		## Toast is one spoken line; action cues stay on the board pointer.
+		_hint.visible = not toast
+
+
+func _review_reel_holding() -> bool:
+	## Ctrl+Shift+F9 stop must keep the toast on the listed beat (no auto-advance).
+	if not is_inside_tree():
+		return false
+	var reel: Node = get_tree().root.get_node_or_null("ReviewReel")
+	return reel != null and bool(reel.get("active"))
+
+
+func _arm_popin_auto_continue() -> void:
+	_popin_auto_t = -1.0
+	if not popin_mode:
+		return
+	if _review_reel_holding():
+		return
+	if wait != "continue" and wait != "":
+		return
+	if not _talk_on or _typing or _prompt_held:
+		return
+	_popin_auto_t = POPIN_AUTO_CONTINUE_S
 
 
 func nudge(msg: String) -> void:
@@ -1040,8 +1146,10 @@ func _release_held_prompt() -> void:
 		_body.visible_characters = 0
 	if vo_enabled and sfx and sfx.has_method("speak"):
 		sfx.speak(&"nib", spoken)
+	_apply_popin_chrome()
 	_sync_next_slot()
-	_pulse_face_on_beat()
+	if not popin_mode:
+		_pulse_face_on_beat()
 	_play_line_fx()
 	if is_inside_tree():
 		_layout()
@@ -1153,12 +1261,23 @@ func _finish_type() -> void:
 	_type_shown = _type_total if _type_total > 0 else _bbcode_plain(_type_full).length()
 	_body.visible_characters = -1
 	_sync_next_slot()
+	_arm_popin_auto_continue()
 
 
 func _sync_next_slot() -> void:
 	## Keep Next in the layout the whole time it will be used, so the box
 	## does not grow and shove Nib down when the letters finish.
 	if _go == null:
+		return
+	## Pop-in toast never shows Next.
+	if popin_mode:
+		_go.visible = false
+		_go.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_go.modulate = Color(1, 1, 1, 0)
+		if _go_show_prev:
+			_stop_next_breath()
+		_go_show_prev = false
+		_apply_tip_tree_filter()
 		return
 	var slot: bool = _wait_shows_next(wait) and not _prompt_held and _talk_on
 	_go.visible = slot
@@ -1183,9 +1302,10 @@ func _sync_next_slot() -> void:
 func _apply_tip_tree_filter() -> void:
 	## The row under the parchment is PASS, so it still catches Take when the
 	## panel itself is IGNORE. Push IGNORE through the whole bubble on action beats.
+	## Pop-in toast always passes clicks through.
 	if _talk == null:
 		return
-	var through: bool = _modal_covering() or _tip_passes_clicks()
+	var through: bool = popin_mode or _modal_covering() or _tip_passes_clicks()
 	_walk_tip_filter(_talk, through)
 
 
@@ -1404,6 +1524,15 @@ func _process(delta: float) -> void:
 		if _type_shown >= budget:
 			_finish_type()
 	_sync_next_slot()
+	## Pop-in continue: auto-advance after the toast finishes typing (no Next).
+	## Review reel holds the beat so stop captions stay accurate.
+	if popin_mode and _popin_auto_t >= 0.0 and not _typing and not _prompt_held and not _review_reel_holding():
+		_popin_auto_t -= delta
+		if _popin_auto_t <= 0.0:
+			_popin_auto_t = -1.0
+			continued.emit()
+	elif popin_mode and _review_reel_holding():
+		_popin_auto_t = -1.0
 	var host: Node = get_tree().root.get_node_or_null("Main")
 	if host != null:
 		var slash: Variant = host.get("ability_slash")
@@ -1415,11 +1544,12 @@ func _process(delta: float) -> void:
 			set_lift(want)
 	if _space_hint != null:
 		## Always show the Space line while waiting on continue (SP-10 blink alone is not enough).
-		var waiting_space: bool = _wait_shows_next(wait) and not _typing
+		## Pop-in never shows it — toast only.
+		var waiting_space: bool = (not popin_mode) and _wait_shows_next(wait) and not _typing
 		var pulse: float = 0.72 + 0.28 * absf(sin(_idle * 4.5)) if waiting_space else 0.0
 		var step_a: float = delta / 0.28
 		_space_hint.modulate.a = move_toward(_space_hint.modulate.a, pulse, step_a)
-	if not _frames.is_empty() and _face != null:
+	if not popin_mode and not _frames.is_empty() and _face != null:
 		_fi += delta * 5.0
 		var n: int = _frames.size()
 		_face.texture = _frames[int(_fi) % n]
@@ -1454,8 +1584,9 @@ func _layout() -> void:
 	_push_dim(vp)
 	_ring.visible = false
 	_place_dims(Rect2(), vp)
+	_apply_popin_chrome()
 	var face_s: float = 1.0 + 1.125 * nib_close
-	if _face != null:
+	if _face != null and not popin_mode:
 		var face_px: float = 96.0 * face_s
 		_face.custom_minimum_size = Vector2(face_px, face_px)
 		## Keep Nib's face bob from shoving the body text under the top margin.
@@ -1491,6 +1622,12 @@ func _layout() -> void:
 
 
 func _talk_outer_width(vp: Vector2) -> float:
+	## Pop-in: compact toast — prefer one wrapped line, never the full dialogue plate.
+	if popin_mode:
+		var plain_p: String = _bbcode_plain(_strip_author_paint(_type_full))
+		if plain_p.length() > 70:
+			return clampf(vp.x * 0.32, POPIN_TOAST_W, 420.0)
+		return POPIN_TOAST_W
 	## Long keyword-dense lines (Move teach, Fangs explain) need a wider parchment
 	## so the finished sentence wraps inside the box instead of clipping mid-word.
 	## Chip icons add ~font_px horizontal each; pad so "Movement" stays on one line.
@@ -1576,13 +1713,14 @@ func _talk_text_width(vp: Vector2) -> float:
 	## this whenever a spotlight was up, then the panel stayed 420 wide,
 	## so the height was measured for a different wrap than the one drawn.
 	var face_s: float = 1.0 + 1.125 * nib_close
-	var face_w: float = 64.0 * face_s
+	var face_w: float = 0.0 if popin_mode else (64.0 * face_s)
 	var margin_x: float = 32.0
 	if _talk != null:
 		var sb: StyleBox = _talk.get_theme_stylebox("panel")
 		if sb != null:
 			margin_x = sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT)
-	return maxf(200.0, _talk_outer_width(vp) - margin_x - 12.0 - face_w)
+	var min_w: float = 160.0 if popin_mode else 200.0
+	return maxf(min_w, _talk_outer_width(vp) - margin_x - 12.0 - face_w)
 
 
 func _bbcode_plain(bb: String) -> String:
@@ -1622,7 +1760,7 @@ func _lock_talk_body(vp: Vector2) -> void:
 	## letter is shown. visible_characters must not change that height.
 	if _talk == null or _body == null:
 		return
-	var font_px: int = 12 if _tiny else 20
+	var font_px: int = (14 if popin_mode else 12) if _tiny else 20
 	var col_w: float = _talk_text_width(vp)
 	## Keep font ≥ 18 when keyword chips are present so img chips cannot crush letters.
 	_body_font_px = font_px
@@ -1630,8 +1768,9 @@ func _lock_talk_body(vp: Vector2) -> void:
 	var has_chip: bool = painted.find("[img=") >= 0
 	var est: float = _bbcode_wrap_height(painted, col_w, font_px) if _type_full != "" else 0.0
 	var cap: float = maxf(160.0, vp.y - 28.0)
-	var chrome: float = 28.0 + 28.0 + 24.0 + 18.0
-	if _wait_shows_next(wait):
+	## Pop-in toast: body only — no face / name / Next chrome budget.
+	var chrome: float = 24.0 if popin_mode else (28.0 + 28.0 + 24.0 + 18.0)
+	if (not popin_mode) and _wait_shows_next(wait):
 		chrome += 64.0
 	var room: float = maxf(48.0, cap - chrome)
 	## Prefer a wider column (already in _talk_outer_width) over shrinking past chip size.

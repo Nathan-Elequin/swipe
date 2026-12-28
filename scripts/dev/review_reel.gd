@@ -906,6 +906,18 @@ func _scene_tutorial(stop: Dictionary) -> String:
 	## Pop-in toast should still be on for the sample stop.
 	if mode == "popin" and not bool(tut.popin_mode):
 		return "pop-in mode did not stick after restage"
+	## Live check: non-blocking one-line toast, not the full Nib dialogue + Next.
+	if mode == "popin":
+		if tut.has_method("is_blocking_dialogue_panel") and bool(tut.is_blocking_dialogue_panel()):
+			return "pop-in still showing blocking dialogue panel"
+		if tut.has_method("is_popin_toast_visible") and not bool(tut.is_popin_toast_visible()):
+			return "pop-in toast not visible (face/Next still up?)"
+		var go = tut.get("_go")
+		if go != null and bool(go.visible):
+			return "pop-in Next button still visible"
+		var face = tut.get("_face")
+		if face != null and bool(face.visible):
+			return "pop-in still showing full Nib face panel"
 	return ""
 
 

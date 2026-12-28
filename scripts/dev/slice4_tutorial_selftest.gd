@@ -145,6 +145,18 @@ func _boot() -> void:
 			await process_frame
 	_check("pop-in opens on ambush (beat=%s)" % (str(tut.beat_id) if tut else "?"), tut != null and str(tut.beat_id).begins_with("B01"))
 	_check("pop-in beat list shorter", tut != null and tut._beats.size() < guided_n)
+	## Live toast chrome: no Next / face / blocking dialogue panel.
+	if tut != null:
+		if tut.has_method("finish_typing"):
+			tut.finish_typing()
+		for i in 8:
+			await process_frame
+		_check("pop-in toast visible", tut.has_method("is_popin_toast_visible") and bool(tut.is_popin_toast_visible()))
+		_check("pop-in dialogue panel hidden", tut.has_method("is_blocking_dialogue_panel") and not bool(tut.is_blocking_dialogue_panel()))
+		var go = tut.get("_go")
+		_check("pop-in Next hidden", go == null or not bool(go.visible))
+		var face = tut.get("_face")
+		_check("pop-in face hidden", face == null or not bool(face.visible))
 	## Dim does not block in pop-in.
 	if tut != null and tut.has_method("_place_dims"):
 		tut._place_dims(Rect2(), Vector2(1680, 1040))

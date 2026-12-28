@@ -124,6 +124,22 @@ func _assert_guide_visible(main: Node, sid: String, want_beat: String, want_mode
 			if full.length() >= 8:
 				_fail("%s: spoken line truncated (visible_characters=%d)" % [sid, vc])
 				return
+	## Pop-in: toast visible, full dialogue panel (face + Next) hidden.
+	if want_mode == "popin":
+		if tut.has_method("is_blocking_dialogue_panel") and bool(tut.is_blocking_dialogue_panel()):
+			_fail("%s: pop-in still showing blocking dialogue panel" % sid)
+			return
+		if tut.has_method("is_popin_toast_visible") and not bool(tut.is_popin_toast_visible()):
+			_fail("%s: pop-in toast not visible" % sid)
+			return
+		var go = tut.get("_go")
+		if go != null and bool(go.visible):
+			_fail("%s: pop-in Next button still visible" % sid)
+			return
+		var face = tut.get("_face")
+		if face != null and bool(face.visible):
+			_fail("%s: pop-in still showing Nib face panel" % sid)
+			return
 	print("WALK ", sid, " guide OK beat=", landed, " mode=", want_mode)
 
 
