@@ -11658,14 +11658,14 @@
 		{
 			"cat": "Will",
 			"key": "rest.will.tag",
-			"text": "+{n} Will home",
-			"where": "Rest floor badge on an unused item that still pays first-time Will points"
+			"text": "+{n}",
+			"where": "Rest floor badge on an unused item that still pays first-time Will points (short so tags never overlap; hover has the full line)"
 		},
 		{
 			"cat": "Will",
 			"key": "rest.will.tag_half",
-			"text": "+{n} Will if cleared",
-			"where": "Rest floor badge when a used item would still pay half after clear"
+			"text": "+{n}",
+			"where": "Rest floor badge when a used item would still pay half after clear (short; hover has the full line)"
 		},
 		{
 			"cat": "Will",

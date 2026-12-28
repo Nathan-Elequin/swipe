@@ -94,6 +94,12 @@ func _initialize() -> void:
 				_check_locked_arch(main)
 			"will_map_locked":
 				_check_map_locked(main)
+			"will_map_abyss_lantern":
+				_check_map_abyss_lantern(main)
+			"will_rest_tags":
+				_check_rest_will_tags(main)
+			"will_area_reveal":
+				_check_will_area_reveal(main)
 			"will_return_hall":
 				_check_will_hall(main)
 			"will_return_mission":
@@ -105,8 +111,8 @@ func _initialize() -> void:
 
 
 func _assert_no_stale_overlay(main: Node, sid: String) -> void:
-	## Map must not cover non-map stops.
-	if sid != "will_map_locked":
+	## Map must not cover non-map stops (Abyss Lantern tip is a held-map stop).
+	if sid != "will_map_locked" and sid != "will_map_abyss_lantern":
 		if main.campaign_map != null and bool(main.campaign_map.visible):
 			_fail("%s: Grandpa's Map still open from a prior stop" % sid)
 	## Will parchment must not cover non-cover stops.
@@ -115,6 +121,11 @@ func _assert_no_stale_overlay(main: Node, sid: String) -> void:
 		var will_n = cabin.get("_will") if cabin != null else null
 		if will_n != null and bool(will_n.visible):
 			_fail("%s: Will parchment still open from a prior stop" % sid)
+	## Unlock reveal cave splash must not linger into later cabin stops.
+	if sid != "will_area_reveal":
+		var card = main.get("will_card")
+		if card != null and bool(card.visible):
+			_fail("%s: Will unlock reveal still covering the screen" % sid)
 
 
 func _check_will_cover(main: Node) -> void:
@@ -159,6 +170,84 @@ func _check_map_locked(main: Node) -> void:
 		_fail("map stop: Grandpa's Map not visible")
 	else:
 		print("WALK map locked OK")
+
+
+func _check_map_abyss_lantern(main: Node) -> void:
+	if main.campaign_map == null or not bool(main.campaign_map.visible):
+		_fail("abyss lantern stop: Grandpa's Map not visible")
+		return
+	var held = null
+	if main.campaign_map.has_method("held_map"):
+		held = main.campaign_map.held_map()
+	if held == null:
+		held = main.campaign_map.get("_held")
+	if held == null:
+		_fail("abyss lantern stop: held map missing")
+		return
+	if held.has_method("tip_is_visible") and not bool(held.tip_is_visible()):
+		_fail("abyss lantern stop: on-map tip not visible")
+		return
+	var tip := ""
+	if held.has_method("tip_plain"):
+		tip = str(held.tip_plain())
+	var low := tip.to_lower()
+	if low.find("lantern") < 0 and low.find("bellyvault") < 0:
+		_fail("abyss lantern stop: tip missing Lantern/Bellyvault wording")
+		return
+	if low.find("lever") >= 0:
+		_fail("abyss lantern stop: tip still teaches a lever")
+		return
+	print("WALK abyss lantern tip OK: ", tip.substr(0, 90))
+
+
+func _check_rest_will_tags(main: Node) -> void:
+	var rx = main.get("rope_exit")
+	if rx == null or not bool(rx.visible):
+		_fail("rest will tags: rope exit not visible")
+		return
+	var grid = rx.get("_loot_grid")
+	if grid == null:
+		_fail("rest will tags: loot grid missing")
+		return
+	var tagged := 0
+	var wide := 0
+	for cell in grid.get_children():
+		var lab = cell.get_node_or_null("WillTag")
+		if lab == null:
+			continue
+		tagged += 1
+		var txt := str(lab.text)
+		## Compact badge only — long "Will home" strings overlap neighboring cells.
+		if txt.length() > 6 or txt.to_lower().find("will home") >= 0:
+			wide += 1
+		## Tag must sit inside the cell, not below it into the next row.
+		if float(lab.position.y) >= float(cell.size.y) - 0.5:
+			_fail("rest will tags: tag sits outside cell for %s" % str(cell.name))
+			return
+	if tagged < 1:
+		_fail("rest will tags: no WillTag labels on the floor")
+		return
+	if wide > 0:
+		_fail("rest will tags: %d tags are still too wide to share a cell" % wide)
+		return
+	print("WALK rest will tags OK tagged=", tagged)
+
+
+func _check_will_area_reveal(main: Node) -> void:
+	var card = main.get("will_card")
+	if card == null or not card.has_method("is_open") or not bool(card.is_open()):
+		_fail("area reveal: unlock card not open")
+		return
+	var shown := ""
+	if card.get("_title") != null and "text" in card._title:
+		shown = str(card._title.text)
+	if shown.strip_edges() == "":
+		_fail("area reveal: title missing on screen")
+		return
+	if shown.to_lower().find("dangerous") >= 0:
+		_fail("area reveal: title still frames danger")
+		return
+	print("WALK area reveal title OK: ", shown.substr(0, 80))
 
 
 func _check_will_hall(main: Node) -> void:

@@ -1280,26 +1280,31 @@ func _add_dud_bleh(parent: Control, bleh: Texture2D, at: Vector2) -> void:
 	parent.add_child(badge)
 
 
-## Small +N Will badge under the star — Rest Area only, Will-on unpaid finds.
+## Compact +N Will badge inside the cell — Rest Area only, Will-on unpaid finds.
+## Kept short so tags never spill into neighboring cells (any haul size).
 func _add_will_tag(parent: Control, pts: int, mode: String, cell_px: float) -> void:
 	if pts <= 0 or parent == null:
 		return
 	var lab := Label.new()
 	lab.name = "WillTag"
+	## Badge is only the number; hover shows the full Will home / soup line.
 	var key := "rest.will.tag_half" if mode == "half" else "rest.will.tag"
-	var fb := "+{n} Will if cleared" if mode == "half" else "+{n} Will home"
 	lab.text = KIT.fill_text(key, {"n": pts})
-	if lab.text.strip_edges() == "" or lab.text.find("{n}") >= 0:
-		lab.text = fb.replace("{n}", str(pts))
-	lab.add_theme_font_size_override("font_size", 12)
+	if lab.text.strip_edges() == "" or lab.text.find("{n}") >= 0 or lab.text.length() > 6:
+		lab.text = "+%d" % pts
+	lab.add_theme_font_size_override("font_size", 11)
 	lab.add_theme_color_override("font_color", Color("ffd84a"))
 	lab.add_theme_color_override("font_outline_color", Color("1c120c"))
 	lab.add_theme_constant_override("outline_size", 3)
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.clip_text = true
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lab.z_index = 3
-	lab.position = Vector2(0.0, cell_px - 2.0)
-	lab.size = Vector2(cell_px, 18.0)
+	## Sit on the tile floor, inside the cell width — never below/beside neighbors.
+	var tag_h: float = 16.0
+	lab.position = Vector2(1.0, maxf(0.0, cell_px - tag_h - 1.0))
+	lab.size = Vector2(maxf(12.0, cell_px - 2.0), tag_h)
 	parent.add_child(lab)
 
 

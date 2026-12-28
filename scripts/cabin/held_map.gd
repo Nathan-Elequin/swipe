@@ -1367,6 +1367,24 @@ func _show_tip_at(at: Vector2, text: String) -> void:
 	_tip.queue_redraw()
 
 
+## Review / QA: show the WhyNot tip for a pool stamp without needing a real mouse hover.
+func show_blocked_tip_for(pool: String) -> String:
+	var tip := _blocked_start_tip(pool)
+	if tip.strip_edges() == "":
+		return ""
+	var spot := _spot_for_pool(pool)
+	_show_tip_at(spot + Vector2(0, -48), tip)
+	return tip
+
+
+func tip_is_visible() -> bool:
+	return _tip != null and _tip.visible and str(_tip.text).strip_edges() != ""
+
+
+func tip_plain() -> String:
+	return str(_tip.text) if _tip != null else ""
+
+
 ## Illuminated parchment tip plate (gilt rim). Kept as a named helper for tests.
 func _tip_plank() -> StyleBox:
 	return CHROME.tip_style()

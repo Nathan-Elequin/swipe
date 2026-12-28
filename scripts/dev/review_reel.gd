@@ -1586,6 +1586,8 @@ func _do_open_map_abyss_lantern() -> String:
 	state["map_pieces"] = ["b1", "b2", "b3", "b4", "b5"]
 	state["endless_unlocked"] = false
 	state["tithe_lantern_owned"] = true
+	## Dimmed loadout: Abyss stays non-startable so WhyNot shows the Lantern tip.
+	state["mudroom_loadout"] = []
 	if typeof(state.get("run", null)) != TYPE_DICTIONARY:
 		state["run"] = {}
 	(state["run"] as Dictionary)["lantern"] = false
@@ -1595,17 +1597,32 @@ func _do_open_map_abyss_lantern() -> String:
 	await _frames(6)
 	if not main.campaign_map.visible:
 		return "the map did not open"
-	## Prefer held_map tip helper if present; otherwise call blocked tip for b5.
-	var tip := ""
 	var held = null
 	if main.campaign_map.has_method("held_map"):
 		held = main.campaign_map.held_map()
 	if held == null:
 		held = main.campaign_map.get("_held")
-	if held != null and held.has_method("_blocked_start_tip"):
+	if held == null:
+		return "the held map is missing"
+	## Show the real on-map tip (not only caption text).
+	var tip := ""
+	if held.has_method("show_blocked_tip_for"):
+		tip = str(held.show_blocked_tip_for("b5"))
+	elif held.has_method("_blocked_start_tip") and held.has_method("_show_tip_at") and held.has_method("_spot_for_pool"):
 		tip = str(held._blocked_start_tip("b5"))
-	elif main.campaign_map.has_method("_blocked_start_tip"):
-		tip = str(main.campaign_map._blocked_start_tip("b5"))
+		held._show_tip_at(held._spot_for_pool("b5") + Vector2(0, -48), tip)
+	## Also poke the WhyNot hit so hover wiring stays warm if tip helper was skipped.
+	var why = null
+	if held.get("_pins") != null:
+		why = held._pins.get_node_or_null("WhyNot_b5")
+	if why is Control:
+		_point_mouse((why as Control).get_global_rect().get_center())
+		if why.has_signal("mouse_entered"):
+			why.mouse_entered.emit()
+		await _frames(2)
+	await _frames(4)
+	if tip.strip_edges() == "" and held.has_method("tip_plain"):
+		tip = str(held.tip_plain())
 	if tip.strip_edges() == "":
 		var COPY = load("res://scripts/player_copy.gd")
 		tip = str(COPY.text("map.abyss.from_top", "")) if COPY != null else ""
@@ -1616,6 +1633,8 @@ func _do_open_map_abyss_lantern() -> String:
 		return "Abyss tip still teaches a lever"
 	if low.find("lantern") < 0 and low.find("bellyvault") < 0:
 		return "Abyss tip is missing Lantern / Bellyvault wording"
+	if held.has_method("tip_is_visible") and not bool(held.tip_is_visible()):
+		return "Shadow Abyss Lantern tip did not show on the map"
 	stop_notes.append("Abyss tip: %s" % tip.replace("\n", " / "))
 	return ""
 
@@ -1705,13 +1724,17 @@ func _do_rest_will_tags() -> String:
 	return ""
 
 
-## Stage a gold-seal area unlock reveal and assert the inheritance title (not danger).
+## Stage a real Will notch that opens an area: inheritance title + gold page, live cue.
 func _do_will_area_reveal() -> String:
 	if main._campaign == null:
 		return "campaign is missing"
+	if not main.has_method("_will_show_notch") or not main.has_method("_will_plan"):
+		return "the unlock screen is not in this build"
+	_close_title_layers()
 	var rules: Dictionary = main._campaign.rules
 	if typeof(rules.get("will", null)) == TYPE_DICTIONARY and not bool(rules["will"].get("on", false)):
 		rules["will"]["on"] = true
+		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
 	var COPY = load("res://scripts/player_copy.gd")
 	if COPY == null:
 		return "player_copy failed to load"
@@ -1720,28 +1743,60 @@ func _do_will_area_reveal() -> String:
 		return "will.reveal.title is blank"
 	if title.to_lower().find("dangerous") >= 0:
 		return "will.reveal.title still frames progress as danger"
-	## Open a short gold-page reveal if the card helper is available.
-	if main.will_card == null:
-		main.will_card = preload("res://scripts/ui/will_reveal_card.gd").new()
-		main.add_child(main.will_card)
-	var card = main.will_card
-	if card.has_method("setup"):
-		card.setup()
-	var area := {"name": "Crystal Cavern", "slug": "crystal_cavern"}
-	var prog := {"n": 3, "total": 12, "left": 0, "area": "Crystal Cavern", "gold_now": true}
-	if card.has_method("play"):
-		card.play([], area, "", Callable(), prog)
-		await _frames(8)
-	if card.has_method("is_open") and not bool(card.is_open()):
-		## Some builds auto-close empty gold pages — title check above still counts.
-		stop_notes.append("Reveal title copy OK (empty gold page closed). Title: %s" % title)
-		return ""
+	main.phase = "title"
+	main.in_delve = false
+	main.in_tutorial = false
+	_put("_campaign_on", false)
+	_put("_outing", {})
+	var plan: Array = main._will_plan()
+	var at := -1
+	for i in plan.size():
+		var notch: Dictionary = plan[i]
+		if str(notch.get("opens", "")) == "":
+			continue
+		var n_cards: int = (notch.get("items", []) as Array).size() + (notch.get("monsters", []) as Array).size()
+		if n_cards >= 1:
+			at = i
+			break
+	if at < 0:
+		return "Grandpa's Will has no notch that opens an area with cards"
+	## In memory only: everything before this notch has been watched.
+	var will: Dictionary = WILL_RULES.blank()
+	will["points"] = int(plan[at - 1]["at"]) if at > 0 else 0
+	WILL_RULES.reveal_due(will, plan)
+	will["shown"] = will["notches"]
+	WILL_RULES.catch_up(will, plan)
+	will["fresh"] = []
+	main._campaign.state["will"] = will
+	if main.overlay != null:
+		main.overlay.visible = false
+	## Fire-and-forget: _will_show_notch awaits the closed signal; reel keeps the card open.
+	main._will_show_notch(plan[at])
+	var card = null
+	var end_ms: int = Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < end_ms:
+		await _frames(1)
+		if not _main_ok():
+			return "the game went away"
+		card = main.get("will_card")
+		if card != null and card.has_method("is_open") and card.is_open():
+			break
+	if card == null or not card.is_open():
+		return "the unlock screen did not open"
+	await _frames(4)
 	var shown: String = ""
 	if card.get("_title") != null and "text" in card._title:
 		shown = str(card._title.text)
-	if shown.strip_edges() != "" and shown.to_lower().find("dangerous") >= 0:
+	if shown.strip_edges() == "":
+		return "reveal title is missing on screen"
+	if shown.to_lower().find("dangerous") >= 0:
 		return "on-screen reveal title still says dangerous"
-	stop_notes.append("Reveal title: %s" % (shown if shown != "" else title))
+	## Inheritance beat on the unlocks page (cards + chest); gold page follows on Got it / Next.
+	if shown.to_lower().find("will") < 0 and shown.to_lower().find("heirloom") < 0 and shown.to_lower().find("inherit") < 0:
+		## Gold-only page is wrong for this stop — we staged cards so unlocks should lead.
+		if card.has_method("page_kind") and str(card.page_kind()) == "locations":
+			return "reveal opened on the gold page without the inheritance title"
+	stop_notes.append("Reveal title: %s" % shown)
 	return ""
 
 
@@ -2021,8 +2076,12 @@ func _quiesce() -> void:
 	if main.settings_ui != null and main.settings_ui.visible and main.settings_ui.has_method("close_menu"):
 		main.settings_ui.close_menu()
 	var will_card = main.get("will_card")
-	if will_card != null and will_card.has_method("is_open") and will_card.is_open():
-		will_card.close_card()
+	if will_card != null:
+		## Always tear down between stops — a crashed / mid-play reveal must not
+		## leave the cave splash over Nib's next line.
+		if will_card.has_method("close_card"):
+			will_card.close_card()
+		will_card.visible = false
 	var strip = main.get("will_strip")
 	if strip != null and strip.has_method("go"):
 		strip.go("off", true)
