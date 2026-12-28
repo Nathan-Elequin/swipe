@@ -176,6 +176,11 @@ const COL_BASILISK := Color("9DB86E")
 const COL_UNPLAYABLE := Color("8A8F96")
 var _aura: bool = false
 var _aura_role: String = AURA_OFF
+## Slice 7: first-time Will points still available if brought home (warm wax-seal glint).
+var _will_save_glint: bool = false
+## Slice 7: warm keep shimmer for Rope/Soup haul (same eligibility; softer pulse).
+var _will_keep_shimmer: bool = false
+var _will_glint_tex: Texture2D
 var _toss_pick: bool = false
 ## Gelatinous Cube: this seat is one of the two snacks (pulse + cyan ring).
 var _offer_pick: bool = false
@@ -1369,6 +1374,23 @@ func _draw_dashed_ring(col: Color, width: float, _pulse: float) -> void:
 				draw_line(a + dir * t, a + dir * (t + seg), col, width)
 			t += seg
 			draw_on = not draw_on
+
+
+## Slice 7 spend-vs-save: tiny warm wax seal + soft edge shimmer. Not the keyword blink.
+func _draw_will_save_glint() -> void:
+	if spent or (not _will_save_glint and not _will_keep_shimmer):
+		return
+	var pulse: float = 0.55 + 0.45 * absf(sin(_glow_t * TAU / 2.4))
+	if JUICE_UI.reduce_motion_enabled(self):
+		pulse = 0.7
+	if _will_keep_shimmer:
+		var edge := Color(1.0, 0.92, 0.72, 0.18 + 0.16 * pulse)
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), edge, false, 1.5)
+	if _will_save_glint and _will_glint_tex != null:
+		var side: float = 18.0
+		var at := Vector2(size.x - side - 3.0, size.y - side - 3.0)
+		var col := Color(1.0, 0.86, 0.55, 0.35 + 0.30 * pulse)
+		draw_texture_rect(_will_glint_tex, Rect2(at, Vector2(side, side)), false, col)
 
 
 func _ensure_stone() -> void:
@@ -3074,6 +3096,30 @@ func set_log_focus(on: bool) -> void:
 	_apply_style(_hot)
 
 
+## Warm wax-seal glint for items that still pay first-time Will if brought home.
+## Subtle — never the keyword golden blink aura.
+func set_will_save_glint(on: bool) -> void:
+	if on == _will_save_glint:
+		return
+	_will_save_glint = on
+	if on and _will_glint_tex == null:
+		var path := "res://assets/dungeon/home/overlays/wax_seal.png"
+		if ResourceLoader.exists(path):
+			_will_glint_tex = load(path) as Texture2D
+	if on:
+		set_process(true)
+	queue_redraw()
+
+
+func set_will_keep_shimmer(on: bool) -> void:
+	if on == _will_keep_shimmer:
+		return
+	_will_keep_shimmer = on
+	if on:
+		set_process(true)
+	queue_redraw()
+
+
 func set_aura(on: bool) -> void:
 	## Compat shim — overloaded ember becomes READY role.
 	set_aura_role(AURA_READY if on else AURA_OFF)
@@ -3525,12 +3571,14 @@ func _process(delta: float) -> void:
 	# compete with the banner. Active sai/marble item FX still tick.
 	if FX_BUDGET.hold_low_priority_idles() and not _sai_busy and not _marble_busy and _junkie_flash <= 0.0 and not _waiting_entry:
 		return
-	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on or _waste_selected or _lethal_skull:
+	if _glow or _aura or _aura_role != AURA_OFF or _log_focus or _danger or _hex_good or _hot or _toss_pick or _offer_pick or _upgrade_offer or _gaze_warn or _decay_warn or _decay_link or _decay_solo or _gaze_entry or _junkie_kept_on or _junkie_on or _waste_selected or _will_save_glint or _will_keep_shimmer or _lethal_skull:
 		_glow_t += delta
 		_style_wait -= delta
 		if _style_wait <= 0.0:
 			_style_wait = 0.05
 			_apply_style(_hot)
+		if _will_save_glint or _will_keep_shimmer:
+			queue_redraw()
 		if _lethal_skull and _lethal_skull_tex != null and _lethal_skull_tex.visible:
 			var blink: float = 0.45 + 0.55 * absf(sin(_glow_t * TAU / 0.55))
 			_lethal_skull_tex.modulate = Color(1.0, 0.92, 0.88, blink)
@@ -4325,6 +4373,7 @@ func _apply_style(hot: bool) -> void:
 
 func _draw() -> void:
 	_draw_decay_rot()
+	_draw_will_save_glint()
 	if _cube_boss_plate():
 		## Inner dark-gold sheen + outer orange Boss danger rim (wheel pack_tier-3 language).
 		_draw_dashed_ring(Color("c9a04a"), 2.0, 0.42)
