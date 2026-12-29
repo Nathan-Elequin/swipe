@@ -3,6 +3,7 @@ id: REQ-20261229-blightblade
 status: open
 priority: normal
 branch: cursor/blightblade-ed42
+tip_sha: e10df55341ec9e1b75f6ddedb808a967596079e4
 created: 2026-12-29T21:55:00Z
 created_by: cloud-agent
 viewport: 1680x1040
