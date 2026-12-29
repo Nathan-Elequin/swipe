@@ -95,6 +95,9 @@ const ITEM_STRIKE := {
 	"sledgehammer": "sledgehammer_swing",
 	"wrecking_ball": "wrecking_ball_swing",
 	"cleaver": "cleaver_chop",
+	## Pixel: blightblade slash portrait / strike strip → assets/dungeon/fx/items/blightblade_slash(_fN).png
+	## Hotbar icon (auto-picked when present): assets/dungeon/items/blightblade.png
+	"blightblade": "blightblade_slash",
 	## Batch B defeat signatures.
 	"tesla_coil": "tesla_coil_zap",
 	"napalm": "napalm_burst",

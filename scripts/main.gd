@@ -239,6 +239,8 @@ const ITEM_OPS := {
 	"bag_of_holding": {"kind": "bag_hold"},
 	"gelatinous_cube_curse": {"kind": "cube_devour"},
 	"bloody_gauntlets": {"kind": "atk_7_hp"},
+	## Blightblade: 1 Attack + facing Monster's current Poison (read-only; never changes Poison).
+	"blightblade": {"kind": "atk_1_poison"},
 	"bracers": {"kind": "blk_neighbor", "side": "right"},
 	"left_bracer": {"kind": "blk_neighbor", "side": "left"},
 	"knucklers": {"kind": "atk_discard"},
@@ -21609,7 +21611,7 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			await _flee_spin()
 			_refresh()
 			return
-		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "atk_wheel", "atk_echo":
+		"atk", "atk_alt_24", "atk_7_hp", "atk_1_poison", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "atk_wheel", "atk_echo":
 			## Prefer live view.n so Homunculus mult (and Knucklers / Sai alt) apply once.
 			var n2: int = int(view.get("n", ops.get("n", 0)))
 			if kind == "atk_echo" and n2 <= 0:
@@ -35547,7 +35549,7 @@ func _echo_played_id(it: Dictionary) -> String:
 
 func _echo_number_tracks(card_id: String) -> bool:
 	match card_id:
-		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "blood_bank", "grimoire", "knucklers", "bloody_gauntlets", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight", "steel_drum":
+		"spiked_flail", "sai", "grief_jar", "medallion", "helmet", "left_bracer", "bracers", "shardplate", "anchor", "lantern", "victory_flask", "spiked_shield", "double_buckler", "iron_chain", "counting_beads", "abacus", "blood_chalice", "blood_bank", "grimoire", "knucklers", "bloody_gauntlets", "blightblade", "hex", "toll", "recycler", "pacemaker", "chakram", "fangs", "cursed_scroll", "lollipop", "pain_mail", "blight_flight", "steel_drum":
 			return true
 	return false
 
@@ -44937,6 +44939,16 @@ func _item_view(it: Dictionary) -> Dictionary:
 			out["n"] = 1 + _missing_hp()
 			out["number"] = str(out["n"])
 			out["note"] = ""
+		"atk_1_poison":
+			# Blightblade: 1 + aimed/facing Monster's current Poison. Read-only — never
+			# apply/tick/clear Poison. Redirect (Bodyguard/Prism) still uses this aimed dose.
+			var poison_bonus: int = 0
+			if fighting and not m.is_empty():
+				poison_bonus = _poison_of(m)
+			out["n"] = 1 + poison_bonus
+			out["number"] = str(out["n"])
+			out["note"] = ""
+			out["can_use"] = fighting
 		"blk_neighbor":
 			out["kind"] = "BLK"
 			var side: String = str(ops.get("side", ""))
@@ -46340,7 +46352,7 @@ func _preview_from_item(it: Dictionary) -> Dictionary:
 				if _bola_will_silence_after():
 					bola_slot["who"] = true
 				p[facing_index] = bola_slot
-		"atk", "atk_alt_24", "atk_7_hp", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty", "atk_then_set_hp", "atk_cleave_until", "atk_draw_on_defeat":
+		"atk", "atk_alt_24", "atk_7_hp", "atk_1_poison", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "choose", "atk_wheel", "atk_echo", "atk_exact_keep", "atk_empty", "atk_then_set_hp", "atk_cleave_until", "atk_draw_on_defeat":
 			var drop_prev := false
 			var blk_only_prev := false
 			if kind == "choose":
@@ -47301,6 +47313,11 @@ func _item_rule(it: Dictionary) -> Dictionary:
 		"atk_7_hp":
 			out["value"] = _value_bb("Attack", str(live), atk_c)
 			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(hp_c, "missing HP")]
+			out["body"] = str(it.get("ability", ""))
+		"atk_1_poison":
+			out["value"] = _value_bb("Attack", str(live), atk_c)
+			## House style like Bloody Wraps "(1 + missing HP)" — Poison is the live bonus.
+			out["equation"] = "(%s + %s)" % [_bb(cream, "1"), _bb(var_c, "Poison")]
 			out["body"] = str(it.get("ability", ""))
 		"blk_neighbor":
 			out["value"] = _value_bb("Block", str(live) if live >= 0 else "—", blk_c)
