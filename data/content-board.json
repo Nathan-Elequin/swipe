@@ -73,10 +73,10 @@
 			"card_color": "atk",
 			"count": 1,
 			"defined": "Click during a fight. Deal Attack = 1 + the aimed/facing Monster's current Poison, read at Use before HP changes. Uses the normal Attack path (Bodyguard, Prism, immunities, Homunculus doubles the total, Twins, undo, Bag of Holding, Bookworm, Recycler, Frozen, Silence). Never apply, tick, clear, consume, or otherwise change Poison, and never fire Poison apply/tick/clear listeners or VFX. With 0 Poison it is still usable as Attack 1. Discarded after Use like a normal Attack item. Redirect still uses the aimed Monster's Poison for the bonus.",
-			"exceptions": "Placeholder art/SFX until Pixel. Expected: assets/dungeon/items/blightblade.png (hotbar), assets/dungeon/fx/items/blightblade_slash (strike), cues item.use.blightblade and optional item.hit.blightblade venom layer. Pool 2 Crystal Cavern, Tier 1 Uncommon Attack. Locked Nathan 2026-12-29.",
+			"exceptions": "Pixel art/SFX approved Nathan 2026-12-29. Hotbar assets/dungeon/items/blightblade.png; strike blightblade_slash_fx; venom flare when Poison bonus > 0; cues item.use.blightblade and item.hit.blightblade_venom. Pool 2 Crystal Cavern, Tier 1 Uncommon Attack.",
 			"explainer": "(1 + Poison)",
 			"flags": {
-				"art": false,
+				"art": true,
 				"dev": true,
 				"hide": false
 			},

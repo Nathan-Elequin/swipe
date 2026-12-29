@@ -95,9 +95,11 @@ const ITEM_STRIKE := {
 	"sledgehammer": "sledgehammer_swing",
 	"wrecking_ball": "wrecking_ball_swing",
 	"cleaver": "cleaver_chop",
-	## Pixel: blightblade slash portrait / strike strip → assets/dungeon/fx/items/blightblade_slash(_fN).png
-	## Hotbar icon (auto-picked when present): assets/dungeon/items/blightblade.png
-	"blightblade": "blightblade_slash",
+	## Blightblade plain strike arc under fx/items/blightblade/.
+	## Hotbar: assets/dungeon/items/blightblade.png. Flourish: anim/items/blightblade_flourish_f*.
+	## Venom flare (Poison bonus > 0): blightblade_venom_flare_f*. Slash portrait staged under
+	## anim/slash/ but items keep the gutter icon banner (ANIM-slash-portrait).
+	"blightblade": "blightblade_slash_fx",
 	## Batch B defeat signatures.
 	"tesla_coil": "tesla_coil_zap",
 	"napalm": "napalm_burst",
@@ -177,6 +179,7 @@ const FX_FRAME_DIRS := [
 	"res://assets/dungeon/fx/items/lollipop",
 	"res://assets/dungeon/fx/items/pain_mail",
 	"res://assets/dungeon/fx/items/blight_flight",
+	"res://assets/dungeon/fx/items/blightblade",
 	"res://assets/dungeon/fx/items/glass_cannon",
 	"res://assets/dungeon/fx/monsters/junkie",
 	"res://assets/dungeon/fx/monsters/scaredcrow",
@@ -201,6 +204,7 @@ const ITEM_PNG := {
 	"breastplate": "res://assets/dungeon/items/breastplate.png",
 	"pain_mail": "res://assets/dungeon/items/pain_mail.png",
 	"blight_flight": "res://assets/dungeon/items/blight_flight.png",
+	"blightblade": "res://assets/dungeon/items/blightblade.png",
 	"glass_cannon": "res://assets/dungeon/items/glass_cannon.png",
 	"big_shard": "res://assets/dungeon/items/big_shard.png",
 	"medium_shard": "res://assets/dungeon/items/medium_shard.png",

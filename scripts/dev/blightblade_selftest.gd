@@ -1,7 +1,7 @@
 extends SceneTree
 ## Blightblade: Attack 1 + aimed Monster's Poison (read-only). Discard after Use.
 ## Covers 0 Poison, Poison bonus, Poison unchanged, Bodyguard redirect uses aimed Poison,
-## and discard after Use. Does not fire Poison apply/tick/clear.
+## Pixel asset loading, venom flare/SFX only when Poison adds damage, and no Poison status cues.
 ## Run: godot --headless --path . --script res://scripts/dev/blightblade_selftest.gd
 ## Expect BLIGHTBLADE_OK.
 
@@ -22,6 +22,8 @@ func _initialize() -> void:
 		return
 	var code := 0
 	code = maxi(code, _contracts())
+	code = maxi(code, _assets())
+	code = maxi(code, await _venom_layer_gated())
 	code = maxi(code, await _zero_poison_attack_1())
 	code = maxi(code, await _poison_bonus_unchanged())
 	code = maxi(code, await _bodyguard_uses_aimed_poison())
@@ -56,14 +58,40 @@ func _contracts() -> int:
 		"rule_equation",
 		_match_arm_body(src, "_item_rule", "atk_1_poison").find("Poison") >= 0
 	)
+	failed += _check(
+		"strike_calls_juice",
+		_func_body(src, "_play_item_strike_fx").find('cid == "blightblade"') >= 0
+		and _func_body(src, "_play_item_strike_fx").find("blightblade_strike") >= 0
+	)
 	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	failed += _check(
-		"strike_stem_awaiting_pixel",
-		art_src.find('"blightblade": "blightblade_slash"') >= 0
+		"strike_stem_slash_fx",
+		art_src.find('"blightblade": "blightblade_slash_fx"') >= 0
 	)
 	failed += _check(
-		"no_handcoded_png",
-		not FileAccess.file_exists("res://assets/dungeon/items/blightblade.png")
+		"item_png_wired",
+		art_src.find('"blightblade": "res://assets/dungeon/items/blightblade.png"') >= 0
+	)
+	failed += _check(
+		"fx_dir_blightblade",
+		art_src.find('"res://assets/dungeon/fx/items/blightblade"') >= 0
+	)
+	var juice := FileAccess.get_file_as_string("res://scripts/fx/juice_items.gd")
+	failed += _check("juice_fn", juice.find("func blightblade_strike") >= 0)
+	failed += _check(
+		"venom_gated_on_bonus",
+		juice.find("if bonus > 0:") >= 0
+		and juice.find('item.hit.blightblade_venom') >= 0
+		and juice.find("blightblade_venom_flare") >= 0
+	)
+	var juice_body := _blightblade_juice_body(juice)
+	failed += _check(
+		"no_poison_status_in_juice",
+		juice_body.find("status.poison_apply") < 0
+		and juice_body.find("status.poison_tick") < 0
+		and juice_body.find("status.poison_clear") < 0
+		and juice_body.find("&\"status.poison") < 0
+		and juice_body.find("\"status.poison") < 0
 	)
 	var cat: Dictionary = _load_json("res://data/catalog.json")
 	var ops: Dictionary = _catalog_ops(cat, "blightblade")
@@ -81,23 +109,114 @@ func _contracts() -> int:
 	var flags_v: Variant = _catalog_field(cat, "blightblade", "flags")
 	if typeof(flags_v) == TYPE_DICTIONARY:
 		flags = flags_v
-	failed += _check("catalog_art_false_until_pixel", bool(flags.get("art", true)) == false)
+	failed += _check("catalog_art_true", bool(flags.get("art", false)) == true)
 	var run: Dictionary = _load_json("res://data/runtime.json")
 	failed += _check("runtime_live", (run.get("items", []) as Array).has("blightblade"))
 	var sfx: Dictionary = _load_json("res://data/sfx-map.json")
 	var lookup: Dictionary = sfx.get("lookup", {}).get("card_id", {}).get("blightblade", {})
 	failed += _check("sfx_lookup_use", str(lookup.get("use", "")) == "item.use.blightblade")
-	failed += _check("sfx_lookup_hit", str(lookup.get("hit", "")) == "item.hit.blightblade")
+	failed += _check("sfx_lookup_hit", str(lookup.get("hit", "")) == "item.hit.blightblade_venom")
 	failed += _check("sfx_cue_use", sfx.get("cues", {}).has("item.use.blightblade"))
-	failed += _check("sfx_cue_hit", sfx.get("cues", {}).has("item.hit.blightblade"))
-	## Ensure Use path never wires Poison status cues for this card.
+	failed += _check("sfx_cue_hit", sfx.get("cues", {}).has("item.hit.blightblade_venom"))
+	failed += _check(
+		"sfx_hit_file",
+		str((sfx.get("cues", {}).get("item.hit.blightblade_venom", {}) as Dictionary).get("files", [])).find(
+			"item_hit_blightblade_venom"
+		) >= 0
+	)
+	## Cue files must be Blightblade stems — never a Poison status stream.
+	var use_files: Array = (sfx.get("cues", {}).get("item.use.blightblade", {}) as Dictionary).get("files", [])
+	var hit_files: Array = (sfx.get("cues", {}).get("item.hit.blightblade_venom", {}) as Dictionary).get("files", [])
 	failed += _check(
 		"no_poison_status_on_use_cue",
-		str(sfx.get("cues", {}).get("item.use.blightblade", {})).find("status.poison") < 0
+		str(use_files) == str(["item_use_blightblade"])
+	)
+	failed += _check(
+		"no_poison_status_on_hit_cue",
+		str(hit_files) == str(["item_hit_blightblade_venom"])
 	)
 	if failed == 0:
 		print("  ok  contracts")
 	return failed
+
+
+func _assets() -> int:
+	var failed := 0
+	failed += _check("icon_png", FileAccess.file_exists("res://assets/dungeon/items/blightblade.png"))
+	failed += _check(
+		"flourish_f0",
+		FileAccess.file_exists("res://assets/dungeon/anim/items/blightblade_flourish_f0.png")
+	)
+	failed += _check(
+		"slash_fx_f0",
+		FileAccess.file_exists("res://assets/dungeon/fx/items/blightblade/blightblade_slash_fx_f0.png")
+	)
+	failed += _check(
+		"venom_flare_f0",
+		FileAccess.file_exists("res://assets/dungeon/fx/items/blightblade/blightblade_venom_flare_f0.png")
+	)
+	failed += _check(
+		"slash_portrait_f0",
+		FileAccess.file_exists("res://assets/dungeon/anim/slash/blightblade_slash_f0.png")
+	)
+	failed += _check("sfx_use_ogg", FileAccess.file_exists("res://assets/audio/item_use_blightblade.ogg"))
+	failed += _check(
+		"sfx_venom_ogg",
+		FileAccess.file_exists("res://assets/audio/item_hit_blightblade_venom.ogg")
+	)
+	## Runtime loaders must resolve strike + venom stems when art is booted.
+	var main: Node = lib.main
+	if main == null or main.art == null:
+		failed += _fail("assets: main.art missing")
+	else:
+		var strike: Array = main.art.item_strike_frames("blightblade")
+		failed += _check("strike_frames_ge5", strike.size() >= 5)
+		var flourish: Array = main.art.fx_frames("blightblade_flourish")
+		failed += _check("flourish_frames_ge5", flourish.size() >= 5)
+		var venom: Array = main.art.fx_frames("blightblade_venom_flare")
+		failed += _check("venom_frames_ge5", venom.size() >= 5)
+		var icon: Texture2D = main.art.item_tex("blightblade")
+		failed += _check("item_tex_loaded", icon != null)
+	if failed == 0:
+		print("  ok  assets")
+	return failed
+
+
+func _venom_layer_gated() -> int:
+	## Call juice directly (strike FX needs a visible combat stage; selftests often skip it).
+	const JUICE_ITEMS := preload("res://scripts/fx/juice_items.gd")
+	var main: Node = lib.main
+	if main == null:
+		return _fail("venom: main missing")
+	var recorder := {"cues": []}
+	var probe := _SfxProbe.new(recorder)
+	var real_sfx = main.sfx
+	main.sfx = probe
+	await JUICE_ITEMS.blightblade_strike(main, Vector2(100, 100), main.art, 0, Vector2(40, 140))
+	var zero_cues: Array = (recorder["cues"] as Array).duplicate()
+	recorder["cues"].clear()
+	await JUICE_ITEMS.blightblade_strike(main, Vector2(100, 100), main.art, 3, Vector2(40, 140))
+	var bonus_cues: Array = (recorder["cues"] as Array).duplicate()
+	main.sfx = real_sfx
+	if zero_cues.has("item.hit.blightblade_venom"):
+		return _fail("venom: 0 Poison must not play venom layer, got %s" % str(zero_cues))
+	if not bonus_cues.has("item.hit.blightblade_venom"):
+		return _fail("venom: Poison bonus must play venom layer, got %s" % str(bonus_cues))
+	for bad in ["status.poison_apply", "status.poison_tick", "status.poison_clear"]:
+		if zero_cues.has(bad) or bonus_cues.has(bad):
+			return _fail("venom: must never fire Poison status cues, got zero=%s bonus=%s" % [str(zero_cues), str(bonus_cues)])
+	print("  ok  venom_layer_gated")
+	return 0
+
+
+class _SfxProbe extends RefCounted:
+	var box: Dictionary
+
+	func _init(recorder: Dictionary) -> void:
+		box = recorder
+
+	func play_event(cue: StringName) -> void:
+		(box["cues"] as Array).append(String(cue))
 
 
 func _zero_poison_attack_1() -> int:
@@ -114,6 +233,11 @@ func _zero_poison_attack_1() -> int:
 		return _fail("zero: hotbar n want 1, got %s" % str(view.get("n")))
 	if not bool(view.get("can_use", false)):
 		return _fail("zero: can_use must be true at 0 Poison")
+	## Source contract: venom flare/SFX only when bonus > 0 — 0 Poison skips them.
+	var juice := FileAccess.get_file_as_string("res://scripts/fx/juice_items.gd")
+	var body := _blightblade_juice_body(juice)
+	if body.find("if bonus > 0:") < 0:
+		return _fail("zero: venom must be gated on bonus > 0")
 	var uid: int = int(_find(main, "blightblade").get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(uid)):
 		return _fail("zero: use stuck")
@@ -142,6 +266,10 @@ func _poison_bonus_unchanged() -> int:
 	var rule: Dictionary = main._item_rule(_find(main, "blightblade"))
 	if str(rule.get("equation", "")).find("Poison") < 0:
 		return _fail("bonus: inspect equation should mention Poison, got %s" % str(rule.get("equation")))
+	## Strike path must pass aimed Poison into juice so venom layer can fire.
+	var strike_body := _func_body(FileAccess.get_file_as_string("res://scripts/main.gd"), "_play_item_strike_fx")
+	if strike_body.find("blightblade_strike") < 0 or strike_body.find("poison_bonus") < 0:
+		return _fail("bonus: strike fx must pass poison_bonus into blightblade_strike")
 	var uid: int = int(_find(main, "blightblade").get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(uid)):
 		return _fail("bonus: use stuck")
@@ -193,6 +321,17 @@ func _bodyguard_uses_aimed_poison() -> int:
 		return _fail("bg: Blightblade should discard after Use")
 	print("  ok  bodyguard_uses_aimed_poison")
 	return 0
+
+
+func _blightblade_juice_body(juice: String) -> String:
+	var needle := "func blightblade_strike"
+	var i := juice.find(needle)
+	if i < 0:
+		return ""
+	var next := juice.find("\nstatic func ", i + 1)
+	if next < 0:
+		return juice.substr(i)
+	return juice.substr(i, next - i)
 
 
 func _lock_hp(main: Node, index: int, hp_n: int) -> void:

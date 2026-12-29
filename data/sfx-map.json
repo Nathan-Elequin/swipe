@@ -653,7 +653,7 @@
       },
       "blightblade": {
         "use": "item.use.blightblade",
-        "hit": "item.hit.blightblade"
+        "hit": "item.hit.blightblade_venom"
       },
       "glass_cannon": {
         "use": "item.use.glass_cannon",
@@ -9568,20 +9568,20 @@
       "priority": 2,
       "doc": "Blightblade Use. Pixel: item_use_blightblade. Do not share Poison apply SFX — Poison is unchanged."
     },
-    "item.hit.blightblade": {
+    "item.hit.blightblade_venom": {
       "files": [
-        "item_hit_blightblade"
+        "item_hit_blightblade_venom"
       ],
       "bus": "SFX",
-      "db": -3,
+      "db": -2,
       "pitch": [
-        0.97,
-        1.03
+        0.96,
+        1.04
       ],
       "cooldown_ms": 40,
       "max_voices": 2,
       "priority": 2,
-      "doc": "Optional venom hit layer when Poison bonus > 0. Pixel: item_hit_blightblade. Never fire status.poison_* — Poison does not change."
+      "doc": "Venom hit layer when Poison bonus > 0. Pixel: item_hit_blightblade_venom. Never fire status.poison_* — Poison does not change."
     },
     "item.use.blight_flight": {
       "files": [

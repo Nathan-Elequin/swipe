@@ -41417,6 +41417,23 @@ func _play_item_strike_fx(it: Dictionary) -> void:
 			combat_stage.take_hit(miss_frac >= 0.45)
 		_shake_screen_amt(5.0 + miss_frac * 4.0)
 		return
+	if cid == "blightblade":
+		## Poison bonus is read-only (aimed/facing). Venom flare/SFX only when bonus > 0.
+		var poison_bonus: int = 0
+		if facing_index >= 0 and facing_index < wheel.size():
+			poison_bonus = _poison_of(wheel[facing_index])
+		var from: Vector2 = center + Vector2(-110.0, 36.0)
+		var uid: int = int(it.get("uid", -1))
+		if hotbar_box != null:
+			for c in hotbar_box.get_children():
+				if _control_uid(c) == uid:
+					from = c.get_global_rect().get_center()
+					break
+		await JUICE_ITEMS.blightblade_strike(self, center, art, poison_bonus, from)
+		if combat_stage != null:
+			combat_stage.take_hit(poison_bonus >= 3)
+		_shake_screen_amt(5.0 + float(mini(poison_bonus, 6)) * 0.6)
+		return
 	if cid == "iron_chain":
 		## Latch spark plays after resolve when Keep fires (see atk_exact_keep).
 		await JUICE_ITEMS.iron_chain_whip(self, center, art, false)
