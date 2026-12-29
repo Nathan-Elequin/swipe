@@ -6478,7 +6478,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
+			"ability": "Choose any Monster to gain +3 Attack. Then Block equal to the lowest Attack Monster.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -6543,7 +6543,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
+			"review_note": "Rewrite text to be: Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
 			"status": "todo",
 			"tier": 2,
 			"type": "I"
