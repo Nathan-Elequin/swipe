@@ -1689,6 +1689,7 @@ func _load_textures() -> void:
 		"helmet": _tex("res://assets/icons/layers.svg"),
 		"da_boot": _tex("res://assets/icons/footprints.svg"),
 		"bloody_gauntlets": _tex("res://assets/icons/droplet.svg"),
+		"blightblade": _tex("res://assets/icons/droplet.svg"),
 		"bracers": _tex("res://assets/icons/link.svg"),
 		"left_bracer": _tex("res://assets/icons/link.svg"),
 		"knucklers": _tex("res://assets/icons/hammer.svg"),
