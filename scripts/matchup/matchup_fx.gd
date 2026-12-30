@@ -429,28 +429,31 @@ func hover(view: Control, on: bool) -> void:
 	tw.tween_property(visual, "scale", target, HOVER_S)
 
 
-func resolve(winner: Control, loser: Control, counter: Control) -> void:
+func resolve(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
 	## Winner slam + loser slides off + +1 token flies to counter. Always returns. ≤ ~0.48s.
+	## close=true → gentler scales, softer cues (Close win).
 	if not is_instance_valid(self):
 		return
-	sfx("pick")
+	sfx("tick" if close else "pick")
 	var reduce := JuiceUi.reduce_motion_enabled(self)
 	if reduce:
-		_resolve_instant(winner, loser, counter)
+		_resolve_instant(winner, loser, counter, close)
 		return
 
 	var w_vis := _visual_of(winner)
 	var l_vis := _visual_of(loser)
 	_ensure_overlay()
 
-	## Winner slam (scale only — layout safe).
+	## Winner slam (scale only — layout safe). Close win is a softer nod.
+	var peak: float = 1.05 if close else 1.12
+	var dip: float = 0.98 if close else 0.96
 	if w_vis != null and is_instance_valid(w_vis):
 		_ensure_pivot(w_vis)
 		var slam := JuiceUi.process_tween(self)
 		if slam != null:
-			slam.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			slam.tween_property(w_vis, "scale", Vector2.ONE * 1.12, 0.10)
-			slam.tween_property(w_vis, "scale", Vector2.ONE * 0.96, 0.08)
+			slam.set_trans(Tween.TRANS_SINE if close else Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			slam.tween_property(w_vis, "scale", Vector2.ONE * peak, 0.10)
+			slam.tween_property(w_vis, "scale", Vector2.ONE * dip, 0.08)
 			slam.tween_property(w_vis, "scale", Vector2.ONE, 0.10)
 
 	## Loser: lift to overlay, slide + fade (does not disturb container).
@@ -458,18 +461,31 @@ func resolve(winner: Control, loser: Control, counter: Control) -> void:
 	if l_vis != null and is_instance_valid(l_vis):
 		loser_proxy = _lift_to_overlay(l_vis)
 		if loser_proxy != null:
-			sfx("whoosh")
+			if not close:
+				sfx("whoosh")
 			var slide := JuiceUi.process_tween(self)
 			if slide != null:
 				var dir: float = 1.0 if _rng.randf() > 0.5 else -1.0
-				var end_pos: Vector2 = loser_proxy.global_position + Vector2(dir * 420.0, 48.0)
-				SmoothMotion.travel(slide.tween_property(loser_proxy, "global_position", end_pos, 0.36))
-				slide.parallel().tween_property(loser_proxy, "modulate:a", 0.0, 0.34)
-				slide.parallel().tween_property(loser_proxy, "rotation_degrees", dir * 12.0, 0.36)
+				var travel: float = 220.0 if close else 420.0
+				var end_pos: Vector2 = loser_proxy.global_position + Vector2(dir * travel, 28.0 if close else 48.0)
+				var slide_s: float = 0.28 if close else 0.36
+				SmoothMotion.travel(slide.tween_property(loser_proxy, "global_position", end_pos, slide_s))
+				slide.parallel().tween_property(loser_proxy, "modulate:a", 0.0, slide_s - 0.02)
+				slide.parallel().tween_property(loser_proxy, "rotation_degrees", dir * (6.0 if close else 12.0), slide_s)
 
-	## +1 token flies to counter.
+	## +1 / soft token flies to counter.
 	var token := _spawn_point_token(winner)
-	if token != null and counter != null and is_instance_valid(counter):
+	if token != null and close:
+		## Quieter Close win stamp — no whoosh, just a soft tick at the end.
+		if counter != null and is_instance_valid(counter) and "text" in counter:
+			counter.text = "~"
+		await _wait_s(0.22)
+		if is_instance_valid(token):
+			sfx("tick")
+			if counter != null and is_instance_valid(counter):
+				_pulse_counter(counter)
+			token.queue_free()
+	elif token != null and counter != null and is_instance_valid(counter):
 		sfx("whoosh")
 		var end := _center_global(counter)
 		var fly := JuiceUi.process_tween(self)
@@ -496,14 +512,15 @@ func resolve(winner: Control, loser: Control, counter: Control) -> void:
 			sfx("tick")
 			token.queue_free()
 	else:
-		await _wait_s(0.36)
+		await _wait_s(0.28 if close else 0.36)
 
 	if loser_proxy != null and is_instance_valid(loser_proxy):
 		loser_proxy.queue_free()
 	if loser != null and is_instance_valid(loser):
 		loser.modulate.a = 0.0
 		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sfx("drop")
+	if not close:
+		sfx("drop")
 
 
 func celebrate(host: Control) -> void:
@@ -971,7 +988,7 @@ func _center_global(c: Control) -> Vector2:
 	return r.position + r.size * 0.5
 
 
-func _resolve_instant(winner: Control, loser: Control, counter: Control) -> void:
+func _resolve_instant(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
 	if winner != null and is_instance_valid(winner):
 		var wv := _visual_of(winner)
 		if wv:
@@ -979,6 +996,8 @@ func _resolve_instant(winner: Control, loser: Control, counter: Control) -> void
 	if loser != null and is_instance_valid(loser):
 		loser.modulate.a = 0.0
 		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if counter != null and is_instance_valid(counter) and "text" in counter:
+		counter.text = "~" if close else "+1"
 	sfx("tick")
 	_pulse_counter(counter)
 

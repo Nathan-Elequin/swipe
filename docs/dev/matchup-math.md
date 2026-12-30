@@ -114,3 +114,14 @@ Totals: **92** items, **87** monsters.
 Quick mode stays fixed at **10** rounds, random group each round, info-max pair
 score (under-compared + close rating), no repeats, random left/right. It does
 not use `full_budget`.
+
+## Close wins (soft outcomes)
+
+Holding **Shift** records a **Close win**: the winner only just edged out the
+loser. Optional Pick field `close: true` (missing = false).
+
+In the Bradley–Terry fit (engine end-of-run and Worker community ratings) a
+close win counts as outcome **0.75** for the winner and **0.25** for the loser
+instead of 1.0 / 0.0. Mid-run online Elo uses the same soft target so pairing
+stays consistent. **Win and game counts stay integers** — a close pick still
+adds one win for the winner and one game for each side.

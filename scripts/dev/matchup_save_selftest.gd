@@ -220,6 +220,8 @@ func _run() -> void:
 	_check("explainer has no tier", copy.to_lower().find("tier") < 0)
 	_check("explainer has no Enemy", copy.find("Enemy") < 0)
 	_check("explainer mentions ranking", copy.to_lower().find("ranking") >= 0)
+	_check("explainer mentions Close win", copy.find("Close win") >= 0)
+	_check("explainer mentions Shift", copy.find("Shift") >= 0)
 
 	Save.clear("item", 1)
 	Save.clear("item", 2)
