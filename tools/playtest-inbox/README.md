@@ -9,6 +9,7 @@ submissions stay in D1 and do not open GitHub Issues.
   (requires the private FEEDBACK_ADMIN_TOKEN Worker secret; the game's shared token cannot read it)
 - Player stats: https://swipe-playtest-inbox.vaelequin.workers.dev/dashboard/telemetry.html
 - Rankings: https://swipe-playtest-inbox.vaelequin.workers.dev/dashboard/tier-lists.html
+- Matchups: https://swipe-playtest-inbox.vaelequin.workers.dev/dashboard/matchups.html
 - Player board: https://swipe-playtest-inbox.vaelequin.workers.dev/dashboard/board.html
 
 After changing a dashboard in playtest/, run node tools/playtest-inbox/build-dashboards.js
@@ -165,6 +166,32 @@ After `wrangler d1 create swipe-tier-lists`, put the database id in `wrangler.to
 npx wrangler d1 execute swipe-tier-lists --file=schema.sql --remote
 npx wrangler deploy
 ```
+
+## Matchups (forced-choice community ratings)
+
+The game posts batches of picks and full ranking boards. Editor/F5 Sends are marked test and stay out of Community.
+
+- `POST` `{ kind: "matchups", source, build, player, picks: [Pick] }` → `{ ok: true }`
+- `POST` `{ kind: "matchup_board", source, build, player, session, card_kind, card_tier, seeded, rows }` → `{ ok: true }`
+- `GET ?view=matchups&card_kind=item&card_tier=1` → Community (or `{}` when there is no live data)
+- `GET ?view=matchups` → private aggregate dashboard JSON (all live cohorts)
+
+Storage lives in `matchup_picks` and `matchup_boards` (created idempotently by the Worker; also listed in `schema.sql`). Same `(session, round)` pick or same board `session` updates in place.
+
+### Deploy / migration (do not skip)
+
+From `tools/playtest-inbox` on a machine logged into Cloudflare:
+
+1. Apply additive tables (safe to re-run):  
+   `npx wrangler d1 execute swipe-tier-lists --file=schema.sql --remote`
+2. Rebuild dashboards if you edited `playtest/matchups.html`:  
+   `node build-dashboards.js`
+3. Deploy the Worker:  
+   `npx wrangler deploy`
+4. Smoke: open `/dashboard/matchups.html`, or  
+   `curl -H "X-Swipe-Playtest: $TOKEN" "https://swipe-playtest-inbox.vaelequin.workers.dev/?view=matchups&card_kind=item&card_tier=1"`
+
+This folder's agents do **not** run the deploy; someone with wrangler credentials does steps 1–3 after merge.
 
 ---
 

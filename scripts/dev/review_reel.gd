@@ -61,6 +61,8 @@ const DOMINO_BEAT_PLAYLIST_PATH := "res://scripts/dev/review_reel_domino_beat_pl
 const SMOOTH_EASING_PLAYLIST_PATH := "res://scripts/dev/review_reel_smooth_easing_playlist.gd"
 ## 3 Laws of the Wheel — one rules-drawer stop, appended last on Ctrl+F9.
 const LAWS_PLAYLIST_PATH := "res://scripts/dev/review_reel_laws_playlist.gd"
+## Matchup Mode shell — one stop after Laws when present.
+const MATCHUP_PLAYLIST_PATH := "res://scripts/dev/review_reel_matchup_playlist.gd"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const NODE_NAME := "ReviewReel"
 const BACKUP_DIR := "user://_review_reel_backup"
@@ -2998,6 +3000,7 @@ func _load_stops() -> Array:
 		_append_playlist_if_present(out, DOMINO_BEAT_PLAYLIST_PATH)
 		_append_playlist_if_present(out, SMOOTH_EASING_PLAYLIST_PATH)
 		_append_playlist_if_present(out, LAWS_PLAYLIST_PATH)
+		_append_playlist_if_present(out, MATCHUP_PLAYLIST_PATH)
 	return out
 
 

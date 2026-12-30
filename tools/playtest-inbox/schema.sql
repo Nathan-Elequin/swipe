@@ -57,3 +57,39 @@ CREATE TABLE IF NOT EXISTS feedback_submissions (
 );
 
 CREATE TABLE IF NOT EXISTS telemetry_event_ids (event_id TEXT PRIMARY KEY);
+
+CREATE TABLE IF NOT EXISTS matchup_picks (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	received_at TEXT NOT NULL,
+	session TEXT NOT NULL,
+	round INTEGER NOT NULL,
+	kind TEXT NOT NULL,
+	card_group INTEGER NOT NULL,
+	winner TEXT NOT NULL,
+	loser TEXT NOT NULL,
+	mode TEXT NOT NULL,
+	ms INTEGER,
+	source TEXT,
+	build TEXT,
+	player TEXT,
+	is_test INTEGER NOT NULL DEFAULT 0,
+	UNIQUE(session, round)
+);
+
+CREATE INDEX IF NOT EXISTS matchup_picks_cohort ON matchup_picks (kind, card_group, is_test);
+
+CREATE TABLE IF NOT EXISTS matchup_boards (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	received_at TEXT NOT NULL,
+	session TEXT NOT NULL UNIQUE,
+	kind TEXT NOT NULL,
+	card_tier INTEGER NOT NULL,
+	seeded TEXT,
+	rows_json TEXT NOT NULL,
+	source TEXT,
+	build TEXT,
+	player TEXT,
+	is_test INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS matchup_boards_cohort ON matchup_boards (kind, card_tier, is_test);
