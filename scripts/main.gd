@@ -1309,6 +1309,7 @@ var _recap_ctx: Dictionary = {}
 var playtest_hub
 var playtest_feedback
 var playtest_tier
+var matchup_mode
 var playtest_inbox
 var playtest_telemetry
 var playtest_commitment
@@ -2981,6 +2982,10 @@ func _build_dev_panel() -> void:
 	dev_enter = _pill("Play", Color("3a3220"), Color("e8c36a"), _dev_enter)
 	dev_enter.custom_minimum_size = Vector2(0, 48)
 	play_row.add_child(dev_enter)
+	var matchup_btn := _pill("Matchup", Color("243028"), Color("8dcb8d"), _open_matchup_mode)
+	matchup_btn.custom_minimum_size = Vector2(0, 48)
+	matchup_btn.tooltip_text = "Matchup mode (Ctrl+Shift+M)"
+	play_row.add_child(matchup_btn)
 	var clear_setup := _pill("Clear", Color("3a2420"), Color("c47a5c"), _dev_clear_setup)
 	clear_setup.custom_minimum_size = Vector2(0, 48)
 	play_row.add_child(clear_setup)
@@ -16081,6 +16086,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			print("dev_chrome ", "on" if on else "off")
 			get_viewport().set_input_as_handled()
 			return
+		## Dev Matchup Mode: Ctrl+Shift+M (authoring / editor). Also on Developer Test.
+		if _authoring() and key.keycode == KEY_M and key.ctrl_pressed and key.shift_pressed \
+				and not key.alt_pressed:
+			_open_matchup_mode()
+			get_viewport().set_input_as_handled()
+			return
 		## Editor-only commitment debug (DevChrome on): Ctrl+Shift+1/2/3 set tier;
 		## Ctrl+Shift+4 resets tier (re-show picker); Ctrl+Shift+8/9/0 force milestones.
 		if OS.has_feature("editor") and DevChrome.on() and key.ctrl_pressed and key.shift_pressed \
@@ -17297,6 +17308,41 @@ func _open_playtest_tier() -> void:
 	if playtest_feedback:
 		playtest_feedback.visible = false
 	playtest_tier.open_list(items_by_id, monsters_by_id, art, _buckets_revealed)
+
+
+## Matchup Mode (dev). Loads scripts/matchup/matchup_mode.gd by path so sibling
+## modules can land later without blocking this shell.
+func _ensure_matchup_mode() -> void:
+	if matchup_mode != null and is_instance_valid(matchup_mode):
+		return
+	const PATH := "res://scripts/matchup/matchup_mode.gd"
+	if not ResourceLoader.exists(PATH):
+		push_warning("Matchup Mode script missing: %s" % PATH)
+		return
+	var scr: Script = load(PATH) as Script
+	if scr == null:
+		return
+	matchup_mode = scr.new()
+	add_child(matchup_mode)
+	if matchup_mode.has_signal("closed"):
+		matchup_mode.closed.connect(_on_matchup_mode_closed)
+
+
+func _open_matchup_mode() -> void:
+	_ensure_matchup_mode()
+	if matchup_mode == null:
+		return
+	if matchup_mode.has_method("open_mode"):
+		matchup_mode.open_mode(items_by_id, monsters_by_id, art)
+
+
+## Ctrl+F9 review stop: open Matchup Mode on the current catalog.
+func matchup_mode_review_open() -> void:
+	_open_matchup_mode()
+
+
+func _on_matchup_mode_closed() -> void:
+	pass
 
 
 func _on_playtest_tier_closed() -> void:

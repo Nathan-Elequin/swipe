@@ -1,0 +1,1331 @@
+extends Control
+## Matchup Mode shell — menu + pick flow + results/board host.
+## Sibling modules load at runtime; built-in fallbacks keep the flow playable alone.
+
+signal closed
+
+const CATALOG_PATH := "res://scripts/matchup/matchup_catalog.gd"
+const ENGINE_PATH := "res://scripts/matchup/matchup_engine.gd"
+const DATA_PATH := "res://scripts/matchup/matchup_data.gd"
+const FX_PATH := "res://scripts/matchup/matchup_fx.gd"
+const RESULTS_PATH := "res://scripts/matchup/matchup_results.gd"
+const BOARD_PATH := "res://scripts/matchup/matchup_board.gd"
+const COPY_PATH := "res://scripts/player_copy.gd"
+
+const PROMPT := "On its own, which is generally stronger in most games?"
+const DOUBLE_CLICK_MS := 280
+const BOARD_DEBOUNCE_S := 0.65
+const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
+
+var _items: Dictionary = {}
+var _mons: Dictionary = {}
+var _art = null
+var _copy = null
+
+var _catalog = null
+var _engine = null
+var _data: Node = null
+var _fx: Node = null
+var _results: Control = null
+var _board: Control = null
+
+var _kind: String = "item"
+var _mode: String = "" ## "quick" | "full"
+var _group: int = 1
+var _pair: Dictionary = {}
+var _pick_ms: int = 0
+var _busy: bool = false
+var _last_pick_ms: int = -99999
+var _seeded_rows: Dictionary = {}
+var _board_open: bool = false
+
+var _layer_menu: Control
+var _layer_play: Control
+var _layer_host: Control
+var _prompt_lab: Label
+var _progress_lab: Label
+var _left_slot: Control
+var _right_slot: Control
+var _left_view: Control
+var _right_view: Control
+var _emblem: Control
+var _point_lab: Label
+var _menu_body: VBoxContainer
+var _board_debounce: Timer
+var _backdrop: Control
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 140
+	visible = false
+	name = "matchup_mode"
+	add_to_group("key_modal")
+	_build_shell()
+	set_process_unhandled_input(true)
+
+
+func open_mode(items_by_id: Dictionary, monsters_by_id: Dictionary, art) -> void:
+	_items = items_by_id if items_by_id != null else {}
+	_mons = monsters_by_id if monsters_by_id != null else {}
+	_art = art
+	_busy = false
+	_board_open = false
+	_mode = ""
+	_pair = {}
+	_seeded_rows = _empty_rows()
+	_ensure_modules()
+	if _catalog != null and _catalog.has_method("setup"):
+		_catalog.setup(_items, _mons, _art)
+	_show_menu_root()
+	visible = true
+	move_to_front()
+
+
+## Ctrl+F9 / tests: open Items → Quick 10 straight into a run when the menu is up.
+func review_open_quick_items() -> void:
+	if not visible:
+		return
+	_start_run("item", "quick", 0)
+
+
+func _ensure_modules() -> void:
+	if _copy == null and ResourceLoader.exists(COPY_PATH):
+		_copy = load(COPY_PATH)
+	if _catalog == null:
+		_catalog = _load_ref(CATALOG_PATH)
+	if _engine == null:
+		_engine = _load_ref(ENGINE_PATH)
+	if _data == null:
+		_data = _make_data()
+		if _data.get_parent() == null:
+			add_child(_data)
+	if _fx == null:
+		_fx = _make_fx()
+		if _fx.get_parent() == null:
+			add_child(_fx)
+	if _results == null:
+		_results = _make_results()
+		if _results.get_parent() == null:
+			_layer_host.add_child(_results)
+		if _results.has_signal("play_again") and not _results.play_again.is_connected(_on_play_again):
+			_results.play_again.connect(_on_play_again)
+		if _results.has_signal("back") and not _results.back.is_connected(_on_results_back):
+			_results.back.connect(_on_results_back)
+	if _board == null:
+		_board = _make_board()
+		if _board.get_parent() == null:
+			_layer_host.add_child(_board)
+		if _board.has_signal("board_changed") and not _board.board_changed.is_connected(_on_board_changed):
+			_board.board_changed.connect(_on_board_changed)
+		if _board.has_signal("finished") and not _board.finished.is_connected(_on_board_finished):
+			_board.finished.connect(_on_board_finished)
+		if _board.has_signal("back") and not _board.back.is_connected(_on_board_back):
+			_board.back.connect(_on_board_back)
+
+
+func _load_ref(path: String):
+	if not ResourceLoader.exists(path):
+		return null
+	var scr: Script = load(path) as Script
+	if scr == null:
+		return null
+	return scr.new()
+
+
+func _make_data() -> Node:
+	if ResourceLoader.exists(DATA_PATH):
+		var scr: Script = load(DATA_PATH) as Script
+		if scr != null:
+			var n: Node = scr.new()
+			n.name = "matchup_data"
+			return n
+	var fb := _FallbackData.new()
+	fb.name = "matchup_data_fallback"
+	return fb
+
+
+func _make_fx() -> Node:
+	if ResourceLoader.exists(FX_PATH):
+		var scr: Script = load(FX_PATH) as Script
+		if scr != null:
+			var n: Node = scr.new()
+			n.name = "matchup_fx"
+			return n
+	var fb := _FallbackFx.new()
+	fb.name = "matchup_fx_fallback"
+	return fb
+
+
+func _make_results() -> Control:
+	if ResourceLoader.exists(RESULTS_PATH):
+		var scr: Script = load(RESULTS_PATH) as Script
+		if scr != null:
+			var c: Control = scr.new()
+			c.name = "matchup_results"
+			c.visible = false
+			return c
+	var fb := _FallbackResults.new()
+	fb.name = "matchup_results_fallback"
+	fb.visible = false
+	return fb
+
+
+func _make_board() -> Control:
+	if ResourceLoader.exists(BOARD_PATH):
+		var scr: Script = load(BOARD_PATH) as Script
+		if scr != null:
+			var c: Control = scr.new()
+			c.name = "matchup_board"
+			c.visible = false
+			return c
+	var fb := _FallbackBoard.new()
+	fb.name = "matchup_board_fallback"
+	fb.visible = false
+	return fb
+
+
+func _build_shell() -> void:
+	_backdrop = ColorRect.new()
+	_backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_backdrop.color = Color("100e0cf2")
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_backdrop)
+
+	_layer_menu = Control.new()
+	_layer_menu.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_layer_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_layer_menu)
+
+	var menu_center := CenterContainer.new()
+	menu_center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_layer_menu.add_child(menu_center)
+	var menu_panel := PanelContainer.new()
+	menu_panel.custom_minimum_size = Vector2(520, 360)
+	_style_panel(menu_panel)
+	menu_center.add_child(menu_panel)
+	_menu_body = VBoxContainer.new()
+	_menu_body.add_theme_constant_override("separation", 12)
+	menu_panel.add_child(_menu_body)
+
+	_layer_play = Control.new()
+	_layer_play.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_layer_play.visible = false
+	_layer_play.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_layer_play)
+
+	var play_col := VBoxContainer.new()
+	play_col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	play_col.offset_left = 48
+	play_col.offset_right = -48
+	play_col.offset_top = 36
+	play_col.offset_bottom = -36
+	play_col.add_theme_constant_override("separation", 16)
+	_layer_play.add_child(play_col)
+
+	_progress_lab = Label.new()
+	_progress_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_progress_lab.add_theme_font_size_override("font_size", 18)
+	_progress_lab.add_theme_color_override("font_color", Color("c4a574"))
+	play_col.add_child(_progress_lab)
+
+	_prompt_lab = Label.new()
+	_prompt_lab.text = PROMPT
+	_prompt_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_lab.add_theme_font_size_override("font_size", 26)
+	_prompt_lab.add_theme_color_override("font_color", Color("e8c36a"))
+	_prompt_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_prompt_lab.add_theme_constant_override("outline_size", 3)
+	play_col.add_child(_prompt_lab)
+
+	var arena := HBoxContainer.new()
+	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	arena.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arena.alignment = BoxContainer.ALIGNMENT_CENTER
+	arena.add_theme_constant_override("separation", 28)
+	play_col.add_child(arena)
+
+	_left_slot = _card_slot(true)
+	_right_slot = _card_slot(false)
+	arena.add_child(_left_slot)
+	_emblem = Control.new()
+	_emblem.custom_minimum_size = Vector2(72, 72)
+	arena.add_child(_emblem)
+	arena.add_child(_right_slot)
+
+	_point_lab = Label.new()
+	_point_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_point_lab.add_theme_font_size_override("font_size", 20)
+	_point_lab.add_theme_color_override("font_color", Color("8dcb8d"))
+	_point_lab.text = ""
+	play_col.add_child(_point_lab)
+
+	var leave_row := HBoxContainer.new()
+	leave_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	play_col.add_child(leave_row)
+	leave_row.add_child(_mk_btn("Leave (Esc)", false, _leave))
+
+	_layer_host = Control.new()
+	_layer_host.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_layer_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_layer_host)
+
+	_board_debounce = Timer.new()
+	_board_debounce.one_shot = true
+	_board_debounce.wait_time = BOARD_DEBOUNCE_S
+	_board_debounce.timeout.connect(_flush_board_send)
+	add_child(_board_debounce)
+
+
+func _card_slot(is_left: bool) -> Control:
+	var slot := PanelContainer.new()
+	slot.custom_minimum_size = Vector2(280, 360)
+	slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_style_panel(slot)
+	slot.gui_input.connect(_on_slot_gui.bind(is_left))
+	slot.mouse_entered.connect(func() -> void: _hover_slot(is_left, true))
+	slot.mouse_exited.connect(func() -> void: _hover_slot(is_left, false))
+	slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var hold := MarginContainer.new()
+	hold.add_theme_constant_override("margin_left", 12)
+	hold.add_theme_constant_override("margin_right", 12)
+	hold.add_theme_constant_override("margin_top", 12)
+	hold.add_theme_constant_override("margin_bottom", 12)
+	slot.add_child(hold)
+	var body := VBoxContainer.new()
+	body.name = "Body"
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	hold.add_child(body)
+	return slot
+
+
+func _show_menu_root() -> void:
+	_hide_overlays()
+	_layer_play.visible = false
+	_layer_menu.visible = true
+	_clear_menu()
+	_menu_title("Matchup")
+	_menu_blurb("Which card is generally stronger? Forced pick — no ties.")
+	_menu_btn("Items", true, func() -> void: _show_menu_kind("item"))
+	_menu_btn("Monsters", true, func() -> void: _show_menu_kind("monster"))
+	_menu_btn("Close", false, _leave)
+
+
+func _show_menu_kind(kind: String) -> void:
+	_kind = kind
+	_clear_menu()
+	var title: String = "Items" if kind == "item" else "Monsters"
+	_menu_title(title)
+	_menu_blurb("Quick run mixes all three groups. Full run ranks one group.")
+	_menu_btn("Quick 10", true, func() -> void: _start_run(kind, "quick", 0))
+	for g in [1, 2, 3]:
+		var ids: Array = _ids_for(kind, g)
+		var n: int = ids.size()
+		var budget: int = _full_budget(n)
+		var gname: String = _group_name(kind, g)
+		var label: String = "Full — %s (%d matchups)" % [gname, budget]
+		_menu_btn(label, true, func() -> void: _start_run(kind, "full", g))
+	_menu_btn("Back", false, _show_menu_root)
+
+
+func _start_run(kind: String, mode: String, group: int) -> void:
+	_kind = kind
+	_mode = mode
+	_group = group
+	_busy = false
+	_point_lab.text = ""
+	_seeded_rows = _empty_rows()
+	_hide_overlays()
+	_layer_menu.visible = false
+	_layer_play.visible = true
+	_apply_backdrop()
+	if mode == "quick":
+		_engine_start_quick(kind)
+	else:
+		_engine_start_full(kind, group)
+	_pick_ms = Time.get_ticks_msec()
+	_show_next_pair()
+
+
+func _engine_start_quick(kind: String) -> void:
+	var pool := {1: _ids_for(kind, 1), 2: _ids_for(kind, 2), 3: _ids_for(kind, 3)}
+	var community := {}
+	for g in [1, 2, 3]:
+		community[g] = _cached_community(kind, g)
+	if _engine != null and _engine.has_method("start_quick"):
+		_engine.start_quick(kind, pool, 10, community, 0)
+		return
+	_fb_engine_start_quick(kind, pool, 10)
+
+
+func _engine_start_full(kind: String, group: int) -> void:
+	var ids: Array = _ids_for(kind, group)
+	var community: Dictionary = _cached_community(kind, group)
+	if _engine != null and _engine.has_method("start_full"):
+		_engine.start_full(kind, group, ids, community, 0)
+		return
+	_fb_engine_start_full(kind, group, ids)
+
+
+func _show_next_pair() -> void:
+	if _engine_done():
+		_finish_run()
+		return
+	_pair = _engine_next_pair()
+	if _pair.is_empty():
+		_finish_run()
+		return
+	_busy = false
+	_pick_ms = Time.get_ticks_msec()
+	var round_n: int = int(_pair.get("round", 1))
+	var total_n: int = int(_pair.get("total", 10))
+	_progress_lab.text = "Round %d / %d" % [round_n, total_n]
+	_prompt_lab.text = PROMPT
+	_paint_pair()
+	_run_pop_in()
+
+
+func _paint_pair() -> void:
+	_clear_slot(_left_slot)
+	_clear_slot(_right_slot)
+	var left_id: String = str(_pair.get("left", ""))
+	var right_id: String = str(_pair.get("right", ""))
+	var left_card: Dictionary = _card(_kind, left_id)
+	var right_card: Dictionary = _card(_kind, right_id)
+	_left_view = _fx_card_view(left_card, false)
+	_right_view = _fx_card_view(right_card, false)
+	_slot_body(_left_slot).add_child(_left_view)
+	_slot_body(_right_slot).add_child(_right_view)
+	for c in _emblem.get_children():
+		c.queue_free()
+	var emb: Control = _fx_vs_emblem()
+	_emblem.add_child(emb)
+
+
+func _run_pop_in() -> void:
+	if _fx != null and _fx.has_method("pop_in"):
+		_fx.pop_in(_left_view, _right_view, _emblem.get_child(0) if _emblem.get_child_count() > 0 else _emblem)
+	if _fx != null and _fx.has_method("sfx"):
+		_fx.sfx("pop")
+
+
+func _finish_run() -> void:
+	_layer_play.visible = false
+	if _mode == "quick":
+		_open_results()
+	else:
+		_seeded_rows = _engine_rows()
+		_open_board(_seeded_rows)
+
+
+func _open_results() -> void:
+	_hide_overlays()
+	var picks: Array = _engine_picks()
+	var community_by_group := {}
+	for g in [1, 2, 3]:
+		community_by_group[g] = _cached_community(_kind, g)
+	if _results != null and _results.has_method("show_results"):
+		_results.show_results(_kind, picks, _catalog, community_by_group, _fx)
+	_results.visible = true
+	_results.move_to_front()
+	if _fx != null and _fx.has_method("sfx"):
+		_fx.sfx("done")
+
+
+func _open_board(rows: Dictionary) -> void:
+	_hide_overlays()
+	_board_open = true
+	if _board != null and _board.has_method("open_board"):
+		_board.open_board(_kind, _group, rows.duplicate(true), _catalog, _fx)
+	_board.visible = true
+	_board.move_to_front()
+	_schedule_board_send()
+
+
+func _on_play_again() -> void:
+	_hide_overlays()
+	_show_menu_kind(_kind)
+
+
+func _on_results_back() -> void:
+	_hide_overlays()
+	_show_menu_root()
+
+
+func _on_board_changed(rows: Dictionary) -> void:
+	_schedule_board_send()
+
+
+func _on_board_finished(rows: Dictionary) -> void:
+	_flush_board_send()
+	_data_flush()
+	_board_open = false
+	_hide_overlays()
+	_show_menu_root()
+
+
+func _on_board_back() -> void:
+	_flush_board_send()
+	_data_flush()
+	_board_open = false
+	_hide_overlays()
+	_show_menu_root()
+
+
+func _schedule_board_send() -> void:
+	if not _board_open:
+		return
+	_board_debounce.start(BOARD_DEBOUNCE_S)
+
+
+func _flush_board_send() -> void:
+	if not _board_open or _data == null:
+		return
+	var final_rows: Dictionary = _board_rows()
+	var session: String = _engine_session()
+	if _data.has_method("send_board"):
+		_data.send_board(_kind, _group, session, _seeded_rows.duplicate(true), final_rows.duplicate(true))
+
+
+func _leave() -> void:
+	if _board_open:
+		_flush_board_send()
+	_data_flush()
+	_board_open = false
+	_busy = false
+	_hide_overlays()
+	_layer_play.visible = false
+	_layer_menu.visible = false
+	visible = false
+	closed.emit()
+
+
+func _data_flush() -> void:
+	if _data != null and _data.has_method("flush"):
+		_data.flush()
+
+
+func _hide_overlays() -> void:
+	if _results != null:
+		_results.visible = false
+	if _board != null:
+		_board.visible = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if key.keycode == KEY_ESCAPE:
+			_leave()
+			get_viewport().set_input_as_handled()
+			return
+		if _layer_play.visible and not _busy and not _pair.is_empty():
+			if key.keycode == KEY_LEFT or key.keycode == KEY_A:
+				_try_pick(true)
+				get_viewport().set_input_as_handled()
+				return
+			if key.keycode == KEY_RIGHT or key.keycode == KEY_D:
+				_try_pick(false)
+				get_viewport().set_input_as_handled()
+				return
+
+
+func _on_slot_gui(event: InputEvent, is_left: bool) -> void:
+	if not _layer_play.visible or _busy or _pair.is_empty():
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			## Ignore double-clicks — second click within the window is dropped.
+			if mb.double_click:
+				return
+			var now: int = Time.get_ticks_msec()
+			if now - _last_pick_ms < DOUBLE_CLICK_MS:
+				return
+			_try_pick(is_left)
+
+
+func _try_pick(left_wins: bool) -> void:
+	if _busy or _pair.is_empty():
+		return
+	_busy = true
+	_last_pick_ms = Time.get_ticks_msec()
+	var winner: String = str(_pair.get("left" if left_wins else "right", ""))
+	var loser: String = str(_pair.get("right" if left_wins else "left", ""))
+	var ms: int = maxi(0, Time.get_ticks_msec() - _pick_ms)
+	var win_view: Control = _left_view if left_wins else _right_view
+	var lose_view: Control = _right_view if left_wins else _left_view
+	if _fx != null and _fx.has_method("sfx"):
+		_fx.sfx("pick")
+	if _fx != null and _fx.has_method("resolve"):
+		await _fx.resolve(win_view, lose_view, _point_lab)
+	else:
+		_point_lab.text = "+1"
+		await get_tree().create_timer(0.2).timeout
+	var pick: Dictionary = _engine_record(winner, ms)
+	if pick.is_empty():
+		pick = {
+			"winner": winner,
+			"loser": loser,
+			"kind": _kind,
+			"group": int(_pair.get("group", _group)),
+			"mode": _mode,
+			"round": int(_pair.get("round", 1)),
+			"ms": ms,
+			"session": _engine_session(),
+		}
+	if _data != null and _data.has_method("queue_pick"):
+		_data.queue_pick(pick)
+	_point_lab.text = ""
+	_show_next_pair()
+
+
+func _hover_slot(is_left: bool, on: bool) -> void:
+	var view: Control = _left_view if is_left else _right_view
+	if view == null:
+		return
+	if _fx != null and _fx.has_method("hover"):
+		_fx.hover(view, on)
+	elif on:
+		view.modulate = Color(1.08, 1.05, 0.95, 1.0)
+	else:
+		view.modulate = Color.WHITE
+
+
+func _apply_backdrop() -> void:
+	if _fx != null and _fx.has_method("backdrop"):
+		var bg: Control = _fx.backdrop()
+		if bg != null:
+			## Replace plain fill with FX table when available.
+			if _backdrop.get_child_count() == 0 or not (_backdrop.get_child(0) is ColorRect and _backdrop is ColorRect):
+				pass
+			for c in get_children():
+				if c == _backdrop:
+					continue
+			## Keep shell ColorRect; child FX backdrop sits under cards.
+			if bg.get_parent() != null:
+				bg.get_parent().remove_child(bg)
+			bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if _backdrop.get_child_count() == 0:
+				_backdrop.add_child(bg)
+			elif _backdrop is ColorRect:
+				(_backdrop as ColorRect).color = Color("100e0c00")
+				if _backdrop.get_child_count() == 0:
+					_backdrop.add_child(bg)
+
+
+## --- catalog / engine / data wrappers ---
+
+func _ids_for(kind: String, group: int) -> Array:
+	var cards: Array = _cards(kind, group)
+	var ids: Array = []
+	for c in cards:
+		if typeof(c) == TYPE_DICTIONARY:
+			var id: String = str(c.get("id", ""))
+			if id != "":
+				ids.append(id)
+	return ids
+
+
+func _cards(kind: String, group: int) -> Array:
+	if _catalog != null and _catalog.has_method("cards"):
+		return _catalog.cards(kind, group)
+	return _fb_cards(kind, group)
+
+
+func _card(kind: String, id: String) -> Dictionary:
+	if _catalog != null and _catalog.has_method("card"):
+		return _catalog.card(kind, id)
+	return _fb_card(kind, id)
+
+
+func _group_name(kind: String, group: int) -> String:
+	if _catalog != null and _catalog.has_method("group_name"):
+		return str(_catalog.group_name(kind, group))
+	return _fb_group_name(kind, group)
+
+
+func _full_budget(n: int) -> int:
+	if _engine != null and _engine.has_method("full_budget"):
+		return int(_engine.full_budget(n))
+	return _fb_full_budget(n)
+
+
+func _engine_next_pair() -> Dictionary:
+	if _engine != null and _engine.has_method("next_pair"):
+		var p = _engine.next_pair()
+		return p if typeof(p) == TYPE_DICTIONARY else {}
+	return _fb_next_pair()
+
+
+func _engine_record(winner: String, ms: int) -> Dictionary:
+	if _engine != null and _engine.has_method("record"):
+		var p = _engine.record(winner, ms)
+		return p if typeof(p) == TYPE_DICTIONARY else {}
+	return _fb_record(winner, ms)
+
+
+func _engine_done() -> bool:
+	if _engine != null and _engine.has_method("is_done"):
+		return bool(_engine.is_done())
+	return _fb_done()
+
+
+func _engine_picks() -> Array:
+	if _engine != null and _engine.has_method("picks"):
+		return _engine.picks()
+	return _fb_picks()
+
+
+func _engine_rows() -> Dictionary:
+	if _engine != null and _engine.has_method("rows"):
+		var r = _engine.rows()
+		return r if typeof(r) == TYPE_DICTIONARY else _empty_rows()
+	return _fb_rows()
+
+
+func _engine_session() -> String:
+	if _engine != null and _engine.has_method("session"):
+		return str(_engine.session())
+	return _fb_session
+
+
+func _cached_community(kind: String, group: int) -> Dictionary:
+	if _data != null and _data.has_method("cached_community"):
+		var c = _data.cached_community(kind, group)
+		return c if typeof(c) == TYPE_DICTIONARY else {}
+	return {}
+
+
+func _board_rows() -> Dictionary:
+	if _board != null and _board.has_method("current_rows"):
+		var r = _board.current_rows()
+		return r if typeof(r) == TYPE_DICTIONARY else _empty_rows()
+	return _empty_rows()
+
+
+func _fx_card_view(card: Dictionary, compact: bool) -> Control:
+	if _fx != null and _fx.has_method("card_view"):
+		return _fx.card_view(card, compact)
+	return _FallbackFx.static_card_view(card, compact)
+
+
+func _fx_vs_emblem() -> Control:
+	if _fx != null and _fx.has_method("vs_emblem"):
+		return _fx.vs_emblem()
+	return _FallbackFx.static_vs_emblem()
+
+
+## --- fallback catalog ---
+
+func _fb_cards(kind: String, group: int) -> Array:
+	var src: Dictionary = _items if kind == "item" else _mons
+	var out: Array = []
+	for id in src.keys():
+		var raw = src[id]
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var card: Dictionary = raw
+		var st: String = str(card.get("status", "live"))
+		if st == "hold" or st == "retired":
+			continue
+		if int(card.get("tier", 1)) != group:
+			continue
+		out.append(_fb_card(kind, str(id)))
+	out.sort_custom(func(a, b): return str(a.get("name", "")) < str(b.get("name", "")))
+	return out
+
+
+func _fb_card(kind: String, id: String) -> Dictionary:
+	var src: Dictionary = _items if kind == "item" else _mons
+	var raw: Dictionary = src.get(id, {})
+	var tex: Texture2D = null
+	if _art != null:
+		if kind == "item" and _art.has_method("item_tex"):
+			tex = _art.item_tex(id)
+		elif kind == "monster" and _art.has_method("monster_still"):
+			tex = _art.monster_still(id)
+	var stats := ""
+	if kind == "monster":
+		stats = "%s/%s" % [str(raw.get("hp_base", raw.get("hp", "?"))), str(raw.get("atk_base", raw.get("atk", "?")))]
+	return {
+		"id": id,
+		"kind": kind,
+		"group": int(raw.get("tier", 1)),
+		"name": str(raw.get("name", id)),
+		"text": str(raw.get("ability", "")),
+		"stats": stats,
+		"tex": tex,
+	}
+
+
+func _fb_group_name(kind: String, group: int) -> String:
+	if _copy != null and _copy.has_method("rank_name"):
+		return str(_copy.rank_name(group, kind))
+	if kind == "item":
+		return ["", "Common", "Uncommon", "Rare"][clampi(group, 1, 3)]
+	return ["", "Minion", "Elite", "Boss"][clampi(group, 1, 3)]
+
+
+## --- fallback engine (simple sequential pairs) ---
+
+var _fb_kind: String = "item"
+var _fb_mode: String = "quick"
+var _fb_group: int = 1
+var _fb_queue: Array = []
+var _fb_index: int = 0
+var _fb_picks_arr: Array = []
+var _fb_wins: Dictionary = {}
+var _fb_session: String = ""
+var _fb_total: int = 10
+
+
+func _fb_full_budget(n: int) -> int:
+	if n <= 1:
+		return 0
+	return maxi(6, n + int(n / 2))
+
+
+func _fb_engine_start_quick(kind: String, pool: Dictionary, rounds: int) -> void:
+	_fb_kind = kind
+	_fb_mode = "quick"
+	_fb_group = 0
+	_fb_picks_arr.clear()
+	_fb_wins.clear()
+	_fb_session = "fb-%d" % Time.get_ticks_msec()
+	_fb_queue.clear()
+	_fb_index = 0
+	_fb_total = rounds
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for r in range(1, rounds + 1):
+		var g: int = int([1, 2, 3][rng.randi() % 3])
+		var ids: Array = pool.get(g, [])
+		if ids.size() < 2:
+			for alt in [1, 2, 3]:
+				ids = pool.get(alt, [])
+				if ids.size() >= 2:
+					g = alt
+					break
+		if ids.size() < 2:
+			continue
+		var a: String = str(ids[rng.randi() % ids.size()])
+		var b: String = str(ids[rng.randi() % ids.size()])
+		var guard := 0
+		while b == a and guard < 12:
+			b = str(ids[rng.randi() % ids.size()])
+			guard += 1
+		if a == b:
+			continue
+		_fb_queue.append({"left": a, "right": b, "group": g, "round": r, "total": rounds})
+
+
+func _fb_engine_start_full(kind: String, group: int, ids: Array) -> void:
+	_fb_kind = kind
+	_fb_mode = "full"
+	_fb_group = group
+	_fb_picks_arr.clear()
+	_fb_wins.clear()
+	_fb_session = "fb-%d" % Time.get_ticks_msec()
+	_fb_queue.clear()
+	_fb_index = 0
+	var budget: int = _fb_full_budget(ids.size())
+	_fb_total = budget
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var list: Array = ids.duplicate()
+	if list.size() < 2:
+		return
+	for r in range(1, budget + 1):
+		var a: String = str(list[rng.randi() % list.size()])
+		var b: String = str(list[rng.randi() % list.size()])
+		var guard := 0
+		while b == a and guard < 12:
+			b = str(list[rng.randi() % list.size()])
+			guard += 1
+		if a == b:
+			continue
+		_fb_queue.append({"left": a, "right": b, "group": group, "round": r, "total": budget})
+
+
+func _fb_next_pair() -> Dictionary:
+	if _fb_index >= _fb_queue.size():
+		return {}
+	var p: Dictionary = _fb_queue[_fb_index]
+	return p
+
+
+func _fb_record(winner: String, ms: int) -> Dictionary:
+	if _fb_index >= _fb_queue.size():
+		return {}
+	var p: Dictionary = _fb_queue[_fb_index]
+	_fb_index += 1
+	var loser: String = str(p.get("right" if str(p.get("left", "")) == winner else "left", ""))
+	if str(p.get("left", "")) != winner and str(p.get("right", "")) != winner:
+		winner = str(p.get("left", ""))
+		loser = str(p.get("right", ""))
+	_fb_wins[winner] = int(_fb_wins.get(winner, 0)) + 1
+	var pick := {
+		"winner": winner,
+		"loser": loser,
+		"kind": _fb_kind,
+		"group": int(p.get("group", _fb_group)),
+		"mode": _fb_mode,
+		"round": int(p.get("round", _fb_index)),
+		"ms": ms,
+		"session": _fb_session,
+	}
+	_fb_picks_arr.append(pick)
+	return pick
+
+
+func _fb_done() -> bool:
+	return _fb_index >= _fb_queue.size()
+
+
+func _fb_picks() -> Array:
+	return _fb_picks_arr.duplicate(true)
+
+
+func _fb_rows() -> Dictionary:
+	var ranked: Array = _fb_wins.keys()
+	ranked.sort_custom(func(a, b): return int(_fb_wins.get(a, 0)) > int(_fb_wins.get(b, 0)))
+	## Also include losers with 0 wins so the board is seeded.
+	var seen: Dictionary = {}
+	for id in ranked:
+		seen[id] = true
+	for p in _fb_picks_arr:
+		for key in ["winner", "loser"]:
+			var id2: String = str(p.get(key, ""))
+			if id2 != "" and not seen.has(id2):
+				ranked.append(id2)
+				seen[id2] = true
+	var rows := _empty_rows()
+	var labels: Array = ["S", "A", "B", "C", "D", "F"]
+	if ranked.is_empty():
+		return rows
+	var bucket: int = maxi(1, int(ceil(float(ranked.size()) / float(labels.size()))))
+	for i in ranked.size():
+		var row: String = labels[mini(labels.size() - 1, int(i / bucket))]
+		rows[row].append(ranked[i])
+	return rows
+
+
+func _empty_rows() -> Dictionary:
+	var rows := {}
+	for r in ROWS:
+		rows[r] = []
+	return rows
+
+
+## --- menu helpers ---
+
+func _clear_menu() -> void:
+	for c in _menu_body.get_children():
+		c.queue_free()
+
+
+func _menu_title(text: String) -> void:
+	var lab := Label.new()
+	lab.text = text
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 28)
+	lab.add_theme_color_override("font_color", Color("e8c36a"))
+	_menu_body.add_child(lab)
+
+
+func _menu_blurb(text: String) -> void:
+	var lab := Label.new()
+	lab.text = text
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.add_theme_font_size_override("font_size", 15)
+	lab.add_theme_color_override("font_color", Color("d8cbb8"))
+	_menu_body.add_child(lab)
+
+
+func _menu_btn(text: String, primary: bool, cb: Callable) -> void:
+	_menu_body.add_child(_mk_btn(text, primary, cb))
+
+
+func _mk_btn(text: String, primary: bool, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 44)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if _fx != null and _fx.has_method("style_button"):
+		_fx.style_button(b, primary)
+	else:
+		_FallbackFx.static_style_button(b, primary)
+	b.pressed.connect(cb)
+	return b
+
+
+func _style_panel(p: Control) -> void:
+	if _fx != null and _fx.has_method("style_panel"):
+		_fx.style_panel(p)
+	else:
+		_FallbackFx.static_style_panel(p)
+
+
+func _slot_body(slot: Control) -> Control:
+	var hold: Node = slot.get_child(0)
+	return hold.get_child(0)
+
+
+func _clear_slot(slot: Control) -> void:
+	var body := _slot_body(slot)
+	for c in body.get_children():
+		body.remove_child(c)
+		c.queue_free()
+
+
+## --- fallback modules ---
+
+class _FallbackData extends Node:
+	signal community_ready(kind: String, group: int, community: Dictionary)
+	signal sent(ok: bool)
+	var _q: Array = []
+
+	func queue_pick(pick: Dictionary) -> void:
+		_q.append(pick)
+
+	func flush() -> void:
+		_q.clear()
+		sent.emit(true)
+
+	func send_board(_kind: String, _group: int, _session: String, _seeded: Dictionary, _final: Dictionary) -> void:
+		sent.emit(true)
+
+	func fetch_community(kind: String, group: int) -> void:
+		community_ready.emit(kind, group, {})
+
+	func cached_community(_kind: String, _group: int) -> Dictionary:
+		return {}
+
+
+class _FallbackFx extends Node:
+	func backdrop() -> Control:
+		var c := ColorRect.new()
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		c.color = Color("2a1c12")
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return c
+
+	func card_view(card: Dictionary, compact: bool = false) -> Control:
+		return static_card_view(card, compact)
+
+	func vs_emblem() -> Control:
+		return static_vs_emblem()
+
+	func pop_in(left: Control, right: Control, emblem: Control) -> void:
+		var nodes: Array[Control] = []
+		if left != null:
+			nodes.append(left)
+		if right != null:
+			nodes.append(right)
+		if emblem != null:
+			nodes.append(emblem)
+		for n in nodes:
+			n.pivot_offset = n.size * 0.5
+			n.scale = Vector2(0.85, 0.85)
+			n.modulate.a = 0.0
+			var tw: Tween = n.create_tween()
+			tw.tween_property(n, "modulate:a", 1.0, 0.12)
+			tw.parallel().tween_property(n, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await get_tree().create_timer(0.18).timeout
+
+	func hover(view: Control, on: bool) -> void:
+		if view == null:
+			return
+		view.modulate = Color(1.08, 1.05, 0.95, 1.0) if on else Color.WHITE
+
+	func resolve(winner: Control, loser: Control, counter: Control) -> void:
+		if counter != null:
+			counter.text = "+1"
+		if winner != null:
+			var tw: Tween = winner.create_tween()
+			tw.tween_property(winner, "scale", Vector2(1.08, 1.08), 0.08)
+			tw.tween_property(winner, "scale", Vector2.ONE, 0.1)
+		if loser != null:
+			var tw2: Tween = loser.create_tween()
+			tw2.tween_property(loser, "modulate:a", 0.35, 0.15)
+		await get_tree().create_timer(0.22).timeout
+
+	func celebrate(_host: Control) -> void:
+		pass
+
+	func sfx(_name: String) -> void:
+		pass
+
+	func style_button(b: Button, primary: bool = false) -> void:
+		static_style_button(b, primary)
+
+	func style_panel(p: Control) -> void:
+		static_style_panel(p)
+
+	static func static_card_view(card: Dictionary, compact: bool = false) -> Control:
+		var col := VBoxContainer.new()
+		col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 8)
+		var tex: Texture2D = card.get("tex", null) as Texture2D
+		if tex != null:
+			var icon := TextureRect.new()
+			icon.texture = tex
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.custom_minimum_size = Vector2(96, 96) if not compact else Vector2(48, 48)
+			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			col.add_child(icon)
+		var name_l := Label.new()
+		name_l.text = str(card.get("name", "?"))
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_l.add_theme_font_size_override("font_size", 20 if not compact else 14)
+		name_l.add_theme_color_override("font_color", Color("ead9b5"))
+		col.add_child(name_l)
+		var stats := str(card.get("stats", ""))
+		if stats != "":
+			var st := Label.new()
+			st.text = stats
+			st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			st.add_theme_font_size_override("font_size", 16)
+			st.add_theme_color_override("font_color", Color("c4a574"))
+			col.add_child(st)
+		var body := Label.new()
+		body.text = str(card.get("text", ""))
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.add_theme_font_size_override("font_size", 14 if not compact else 12)
+		body.add_theme_color_override("font_color", Color("d8cbb8"))
+		col.add_child(body)
+		return col
+
+	static func static_vs_emblem() -> Control:
+		var lab := Label.new()
+		lab.text = "VS"
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lab.custom_minimum_size = Vector2(72, 72)
+		lab.add_theme_font_size_override("font_size", 28)
+		lab.add_theme_color_override("font_color", Color("e8c36a"))
+		return lab
+
+	static func static_style_button(b: Button, primary: bool = false) -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("3a3220") if primary else Color("241c18")
+		sb.border_color = Color("e8c36a") if primary else Color("6a5f52")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 8
+		sb.content_margin_bottom = 8
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("pressed", sb)
+		b.add_theme_color_override("font_color", Color("e8c36a") if primary else Color("d8cbb8"))
+		b.add_theme_font_size_override("font_size", 18)
+
+	static func static_style_panel(p: Control) -> void:
+		if not (p is PanelContainer):
+			return
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1c1814")
+		sb.border_color = Color("c4a574")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		sb.content_margin_left = 18
+		sb.content_margin_right = 18
+		sb.content_margin_top = 16
+		sb.content_margin_bottom = 16
+		(p as PanelContainer).add_theme_stylebox_override("panel", sb)
+
+
+class _FallbackResults extends Control:
+	signal play_again
+	signal back
+
+	var _body: VBoxContainer
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		var dim := ColorRect.new()
+		dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		dim.color = Color("100e0cf0")
+		add_child(dim)
+		var center := CenterContainer.new()
+		center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		add_child(center)
+		var pan := PanelContainer.new()
+		pan.custom_minimum_size = Vector2(560, 420)
+		_FallbackFx.static_style_panel(pan)
+		center.add_child(pan)
+		_body = VBoxContainer.new()
+		_body.add_theme_constant_override("separation", 10)
+		pan.add_child(_body)
+
+	func show_results(kind: String, picks: Array, _catalog, community_by_group: Dictionary, _fx) -> void:
+		for c in _body.get_children():
+			c.queue_free()
+		var title := Label.new()
+		title.text = "Your winners"
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.add_theme_font_size_override("font_size", 24)
+		title.add_theme_color_override("font_color", Color("e8c36a"))
+		_body.add_child(title)
+		var wins := {}
+		for p in picks:
+			if typeof(p) != TYPE_DICTIONARY:
+				continue
+			var w: String = str(p.get("winner", ""))
+			if w == "":
+				continue
+			wins[w] = int(wins.get(w, 0)) + 1
+		var ranked: Array = wins.keys()
+		ranked.sort_custom(func(a, b): return int(wins[a]) > int(wins[b]))
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(0, 220)
+		_body.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		for id in ranked:
+			var lab := Label.new()
+			lab.text = "%s  ×%d" % [id, int(wins[id])]
+			lab.add_theme_color_override("font_color", Color("d8cbb8"))
+			list.add_child(lab)
+		if ranked.is_empty():
+			var empty := Label.new()
+			empty.text = "No picks yet."
+			empty.add_theme_color_override("font_color", Color("8a8178"))
+			list.add_child(empty)
+		var community_n := 0
+		for g in community_by_group.keys():
+			var c = community_by_group[g]
+			if typeof(c) == TYPE_DICTIONARY:
+				community_n += int(c.get("total_picks", 0))
+		var note := Label.new()
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if community_n <= 0:
+			note.text = "Not enough community data yet to compare."
+		else:
+			note.text = "Community picks on file: %d" % community_n
+		note.add_theme_color_override("font_color", Color("c4a574"))
+		_body.add_child(note)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 12)
+		_body.add_child(row)
+		var again := Button.new()
+		again.text = "Play again"
+		_FallbackFx.static_style_button(again, true)
+		again.pressed.connect(func() -> void: play_again.emit())
+		row.add_child(again)
+		var back_b := Button.new()
+		back_b.text = "Back"
+		_FallbackFx.static_style_button(back_b, false)
+		back_b.pressed.connect(func() -> void: back.emit())
+		row.add_child(back_b)
+
+	func update_community(_group: int, _community: Dictionary) -> void:
+		pass
+
+
+class _FallbackBoard extends Control:
+	signal board_changed(rows: Dictionary)
+	signal finished(rows: Dictionary)
+	signal back
+
+	var _rows: Dictionary = {}
+	var _kind: String = "item"
+	var _group: int = 1
+	var _body: VBoxContainer
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		var dim := ColorRect.new()
+		dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		dim.color = Color("100e0cf0")
+		add_child(dim)
+		var margin := MarginContainer.new()
+		margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		margin.add_theme_constant_override("margin_left", 24)
+		margin.add_theme_constant_override("margin_right", 24)
+		margin.add_theme_constant_override("margin_top", 20)
+		margin.add_theme_constant_override("margin_bottom", 20)
+		add_child(margin)
+		_body = VBoxContainer.new()
+		_body.add_theme_constant_override("separation", 10)
+		margin.add_child(_body)
+
+	func open_board(kind: String, group: int, rows: Dictionary, _catalog, _fx) -> void:
+		_kind = kind
+		_group = group
+		_rows = rows.duplicate(true)
+		_rebuild()
+
+	func current_rows() -> Dictionary:
+		return _rows.duplicate(true)
+
+	func _rebuild() -> void:
+		for c in _body.get_children():
+			c.queue_free()
+		var title := Label.new()
+		title.text = "Ranking board"
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.add_theme_font_size_override("font_size", 24)
+		title.add_theme_color_override("font_color", Color("e8c36a"))
+		_body.add_child(title)
+		var blurb := Label.new()
+		blurb.text = "Drag is simplified here — use Finish when the order looks right."
+		blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		blurb.add_theme_color_override("font_color", Color("d8cbb8"))
+		_body.add_child(blurb)
+		var board := HBoxContainer.new()
+		board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		board.add_theme_constant_override("separation", 8)
+		_body.add_child(board)
+		for row_id in ["S", "A", "B", "C", "D", "F"]:
+			var col := VBoxContainer.new()
+			col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			col.custom_minimum_size = Vector2(90, 200)
+			var head := Label.new()
+			head.text = row_id
+			head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			head.add_theme_color_override("font_color", Color("e8c36a"))
+			col.add_child(head)
+			var ids: Array = _rows.get(row_id, [])
+			for raw in ids:
+				var lab := Label.new()
+				lab.text = str(raw)
+				lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				lab.add_theme_font_size_override("font_size", 12)
+				lab.add_theme_color_override("font_color", Color("d8cbb8"))
+				col.add_child(lab)
+			board.add_child(col)
+		var actions := HBoxContainer.new()
+		actions.alignment = BoxContainer.ALIGNMENT_CENTER
+		actions.add_theme_constant_override("separation", 12)
+		_body.add_child(actions)
+		var fin := Button.new()
+		fin.text = "Finish"
+		_FallbackFx.static_style_button(fin, true)
+		fin.pressed.connect(func() -> void: finished.emit(current_rows()))
+		actions.add_child(fin)
+		var back_b := Button.new()
+		back_b.text = "Back"
+		_FallbackFx.static_style_button(back_b, false)
+		back_b.pressed.connect(func() -> void: back.emit())
+		actions.add_child(back_b)
+		board_changed.emit(current_rows())
