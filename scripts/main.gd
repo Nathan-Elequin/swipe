@@ -23591,7 +23591,7 @@ func _gain_token_item(id: String) -> void:
 
 func _item_has_keep(it: Dictionary) -> bool:
 	var id: String = str(it.get("card_id", ""))
-	if id == "throwing_knife" or id == "iron_chain" or id == "boomerang" or id == "venom_veins":
+	if id == "throwing_knife" or id == "iron_chain" or id == "boomerang" or id == "venom_veins" or id == "nebula":
 		return true
 	var kind: String = str(_ops_of(it).get("kind", ""))
 	if kind == "heal_swap_keep":
@@ -29348,8 +29348,9 @@ func _use_nebula(it: Dictionary) -> void:
 	others = _nebula_other_uids(neb_uid)
 	if others.is_empty():
 		it["spent"] = true
+		it["keep_after"] = true
 		await _count_item_use()
-		_toss_item(neb_uid, false)
+		await _leave_after_item_use(it, true)
 		_undo_finish_item()
 		_refresh()
 		return
@@ -29381,8 +29382,9 @@ func _use_nebula(it: Dictionary) -> void:
 	it = _find_item(neb_uid)
 	if not it.is_empty() and not bool(it.get("spent", false)):
 		it["spent"] = true
+		it["keep_after"] = true
 		await _count_item_use()
-		_toss_item(neb_uid, false)
+		await _leave_after_item_use(it, true)
 	_sort_hotbar()
 	_undo_finish_item()
 	_refresh()
@@ -45118,7 +45120,7 @@ func _face_rows(it: Dictionary, view: Dictionary, depth: int = 0) -> Array:
 		"hex":
 			return [[_fg("skull", n)]]
 		"nebula":
-			return [[_fg("icon", "", "purple", "", "", "silence"), _fg("icon", "", "", "", "", "discard")]]
+			return [[_fg("icon", "", "purple", "", "", "silence"), _fg("icon", "", "", "", "", "discard"), _fg("icon", "", "", "", "", "retain")]]
 		"ballistic_vest":
 			return [[_fg("icon", "", "", "", "", "spin"), _fg("icon", "", "", "", "", "draw")]]
 		"ouroboros":
@@ -48067,7 +48069,7 @@ func _item_rule(it: Dictionary) -> Dictionary:
 			out["body"] = str(it.get("ability", ""))
 		"nebula":
 			out["value"] = _value_bb("Silence", "", var_c)
-			out["equation"] = "Then randomly Discard 1 and Swap another"
+			out["equation"] = "Then randomly Discard 1 and Swap another. Keep"
 			out["body"] = str(it.get("ability", ""))
 			if fighting and not bool(view.get("can_use", false)):
 				out["warn"] = "Can't — no other Item to Discard."

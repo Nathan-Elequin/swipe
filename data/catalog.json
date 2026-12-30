@@ -6592,26 +6592,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "Silence your Enemy, then randomly Discard 1 Item and Swap another.",
+			"ability": "Silence your Enemy, then randomly Discard 1 Item and Swap another. Keep.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "utility",
 			"count": 1,
-			"defined": "Click during a fight. Used up. Silence the facing Enemy for the rest of the dungeon. Then randomly Discard 1 other hotbar card (Frozen, tokens, curses, Smoke, Keep, On Spin cards all legal). Then randomly Swap a different remaining card same-rarity. Grey if the hand is only Nebula. One other card: discard it, skip Swap. Animate slowly.",
-			"exceptions": "Unlike Quiet Bell, Nebula still consumes its charge and proceeds to Swap even if the facing Enemy has no unique ability or is already Silenced. Nebula cannot Swap itself. If 0 other eligible swappable items exist, skip Swap cleanly.",
-			"explainer": "Silence. Then randomly Discard 1 other Item and Swap another.",
+			"defined": "Click during a fight. Silence the facing Enemy for the rest of the dungeon. Then randomly Discard 1 other hotbar card (Frozen, tokens, curses, Smoke, Keep, On Spin cards all legal). Then randomly Swap a different remaining card same-rarity. Always Keep (spent this fight, still in your hand for later fights, same as Lantern). Grey if the hand is only Nebula. One other card: discard it, skip Swap. Animate slowly.",
+			"exceptions": "Unlike Quiet Bell, Nebula still consumes its charge and proceeds to Swap even if the facing Enemy has no unique ability or is already Silenced. Nebula cannot Swap itself. If 0 other eligible swappable items exist, skip Swap cleanly. Soup pays 1 pip like other Keep items.",
+			"explainer": "Silence. Then randomly Discard 1 other Item and Swap another. Keep.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Used up. Silence the facing Enemy for the rest of the dungeon. Then randomly Discard 1 other hotbar card (Frozen, tokens, curses, Smoke, Keep, On Spin cards all legal). Then randomly Swap a different remaining card same-rarity. Grey if the hand is only Nebula. One other card: discard it, skip Swap. Animate slowly.",
+			"flow": "Click during a fight. Silence the facing Enemy for the rest of the dungeon. Then randomly Discard 1 other hotbar card (Frozen, tokens, curses, Smoke, Keep, On Spin cards all legal). Then randomly Swap a different remaining card same-rarity. Always Keep (spent this fight, still in your hand for later fights, same as Lantern). Grey if the hand is only Nebula. One other card: discard it, skip Swap. Animate slowly.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "nebula",
-			"locked_at": "2026-12-25",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6635,10 +6635,10 @@
 				"review",
 				"pool"
 			],
-			"log_hint": "Silence, then random Discard and Swap",
+			"log_hint": "Silence, then random Discard and Swap. Keep.",
 			"mode_pool": "all",
 			"name": "Nebula",
-			"notes": "Pool 4 Rare Utility. On Use, not On Spin.",
+			"notes": "Pool 4 Rare Utility. On Use, not On Spin. Always Keep after Use.",
 			"ops": {
 				"kind": "nebula"
 			},

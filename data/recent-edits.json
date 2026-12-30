@@ -147,6 +147,10 @@
 			"note": "Wave 2 Batch C"
 		},
 		"item:napalm": 1792420000,
+		"item:nebula": {
+			"at": "2026-12-29",
+			"note": "Keep after Use"
+		},
 		"item:net": 1792230000,
 		"item:ofuda": 1797610500,
 		"item:orb": 1796849442,

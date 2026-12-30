@@ -1105,7 +1105,7 @@
 		},
 		{
 			"card": "nebula",
-			"todo": "On Use: Silence facing, randomly Discard 1 other hotbar card, then randomly Swap another remaining same-rarity. Grey if only Nebula. One other: discard, skip Swap."
+			"todo": "On Use: Silence facing, randomly Discard 1 other hotbar card, then randomly Swap another remaining same-rarity. Keep (spent this fight). Grey if only Nebula. One other: discard, skip Swap."
 		},
 		{
 			"card": "ouroboros_band",

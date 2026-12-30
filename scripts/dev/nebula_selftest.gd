@@ -1,5 +1,5 @@
 extends SceneTree
-## Nebula (id nebula): On Use — Silence facing, randomly Discard 1 other, Swap another.
+## Nebula (id nebula): On Use — Silence facing, randomly Discard 1 other, Swap another. Keep.
 ## Grey if the hand is only Nebula. One other card: discard it, skip Swap.
 ##
 ## Run: godot --headless --path . --script res://scripts/dev/nebula_selftest.gd
@@ -8,7 +8,7 @@ extends SceneTree
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const OK_MARK := "NEBULA_OK"
 const FAIL_MARK := "NEBULA_FAIL"
-const ABILITY := "Silence your Enemy, then randomly Discard 1 Item and Swap another."
+const ABILITY := "Silence your Enemy, then randomly Discard 1 Item and Swap another. Keep."
 
 var lib
 var main: Node
@@ -62,6 +62,7 @@ func _initialize() -> void:
 	code = maxi(code, await _grey_when_alone())
 	code = maxi(code, await _silence_and_discard_one())
 	code = maxi(code, await _skips_swap_when_one_other())
+	code = maxi(code, await _keeps_after_use())
 	code = maxi(code, await _on_spin_does_not_fire())
 	if code != 0:
 		print(FAIL_MARK)
@@ -119,8 +120,13 @@ func _silence_and_discard_one() -> int:
 		return _fail("use: stuck")
 	if not _is_silenced_facing():
 		return _fail("use: facing should be Silenced")
-	if not main._find_item(uid).is_empty() and not bool(main._find_item(uid).get("spent", false)):
-		return _fail("use: Nebula should be spent")
+	var after: Dictionary = main._find_item(uid)
+	if after.is_empty():
+		return _fail("use: Nebula should Keep")
+	if not bool(after.get("spent", false)):
+		return _fail("use: Nebula should be spent this fight")
+	if not bool(after.get("keep_after", false)):
+		return _fail("use: Nebula keep_after")
 	if not _hand("shield").is_empty():
 		return _fail("use: the other Item should be Discarded")
 	return _ok("silence_and_discard_one")
@@ -146,6 +152,22 @@ func _skips_swap_when_one_other() -> int:
 		if str(it.get("card_id", "")) != "nebula" and not before_ids.has(str(it.get("card_id", ""))):
 			return _fail("one_other: should not Swap when only one other")
 	return _ok("skips_swap_when_one_other")
+
+
+func _keeps_after_use() -> int:
+	if not lib.stage(["goblin", "wizard"], "goblin", ["nebula", "shield", "net"]):
+		return _fail("keep: stage")
+	lib.set_face(4, 1)
+	var neb: Dictionary = _hand("nebula")
+	var uid: int = int(neb.get("uid", -1))
+	if not await lib.run(func() -> void: await main._use_nebula(neb)):
+		return _fail("keep: stuck")
+	var after: Dictionary = main._find_item(uid)
+	if after.is_empty() or str(after.get("card_id", "")) != "nebula":
+		return _fail("keep: still in hotbar")
+	if not main._item_has_keep(after):
+		return _fail("keep: _item_has_keep")
+	return _ok("keeps_after_use")
 
 
 func _on_spin_does_not_fire() -> int:

@@ -5605,7 +5605,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "On the next [2] Spins, Silence your Monster and choose an Item to Swap.",
+			"ability": "Silence your Enemy, then randomly Discard 1 Item and Swap another. Keep.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5613,12 +5613,12 @@
 			"card_color": "utility",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Unplayable. On the next [2] Spins (after Poison, Hex, and Big Boulder, before Monster on-Spin), Silence your Monster for the rest of the dungeon and Swap 1 other Item for one of the same rarity. Discards itself after firing twice.",
-			"flow": "Triggers only on real Spins (_on_spin). Insert after Poison, Hex, and Big Boulder auto-kills, before enemy on-Spin. Decrement nebula_n (start 2). Silence facing via _mark_silenced (always spend charge). Mandatory Swap of 1 other eligible same-tier item (Chaos Stone mechanics); skip Swap if none. At 0, Discard like Hex. Frozen: skip and keep charge. Two copies: leftmost only.",
+			"explainer": "Silence. Then randomly Discard 1 other Item and Swap another. Keep.",
+			"flow": "Click during a fight. Silence the facing Enemy for the rest of the dungeon. Then randomly Discard 1 other hotbar card (Frozen, tokens, curses, Smoke, Keep, On Spin cards all legal). Then randomly Swap a different remaining card same-rarity. Always Keep (spent this fight, still in your hand for later fights, same as Lantern). Grey if the hand is only Nebula. One other card: discard it, skip Swap. Animate slowly.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "nebula",
-			"locked_at": "2026-12-25",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -5642,10 +5642,10 @@
 				"review",
 				"pool"
 			],
-			"log_hint": "Silence then Swap, twice",
+			"log_hint": "Silence, then random Discard and Swap. Keep.",
 			"mode_pool": "all",
 			"name": "Nebula",
-			"notes": "Pool 4 Rare Utility. Passive countdown [2]->[1] on hotbar like Hex. Pixel art wired 2026-12-25.",
+			"notes": "Pool 4 Rare Utility. On Use, not On Spin. Always Keep after Use. Pixel art wired 2026-12-25.",
 			"ops": {
 				"kind": "nebula"
 			},
