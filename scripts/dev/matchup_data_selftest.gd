@@ -109,7 +109,7 @@ func run() -> void:
 	restored.queue_free()
 
 	_next_code = 201
-	_next_body = "{\"ok\":true}"
+	_next_body = "{\"ok\":true,\"stored\":2,\"is_test\":true}"
 	_sent_ok.clear()
 	data._retry_wait = false
 	data.flush()
@@ -119,15 +119,34 @@ func run() -> void:
 	check(not FileAccess.file_exists(data.PENDING_PATH), "pending file cleared after success")
 	check(_sent_ok.size() == 1 and _sent_ok[0] == true, "sent(true) on success")
 
+	## Old-worker GitHub-shaped 201 must not clear the queue as success — and must not retry.
+	data.queue_pick(pick_a)
+	_next_code = 201
+	_next_body = "{\"ok\":true,\"number\":99,\"html_url\":\"https://example.test/99\"}"
+	_sent_ok.clear()
+	_posts.clear()
+	data.flush()
+	await process_frame
+	await process_frame
+	check(_posts.size() == 1, "github-shaped ack was POSTed once")
+	check(data._pick_queue.is_empty() and data._inflight_picks.is_empty(), "github-shaped ack drops without retry")
+	check(_sent_ok.size() == 1 and _sent_ok[0] == false, "sent(false) on github-shaped ack")
+
+	## Batch cap matches matchups.js PICK_BATCH_MAX (40).
+	check(int(data.BATCH) == 40, "BATCH == 40")
+
 	## Board send.
 	_posts.clear()
 	_sent_ok.clear()
+	_next_code = 201
+	_next_body = "{\"ok\":true}"
 	var seeded := {"S": ["boot"], "A": [], "B": ["net"], "C": [], "D": [], "F": []}
 	var final_rows := {"S": ["boot"], "A": ["net"], "B": [], "C": [], "D": [], "F": []}
 	data.send_board("item", 1, "sess-board", seeded, final_rows)
 	await process_frame
 	await process_frame
 	check(_posts.size() == 1, "board POSTed")
+	check(_sent_ok.size() == 1 and _sent_ok[0] == true, "board sent(true)")
 	if _posts.size() > 0:
 		var b2: Dictionary = _posts[0]["body"]
 		check(str(b2.get("kind", "")) == "matchup_board", "board kind")

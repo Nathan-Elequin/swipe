@@ -1,6 +1,6 @@
 # Matchup Mode art
 
-Pixel art pre-scaled for a 1680x1040 viewport. Use **Nearest** texture filtering, lossless compression, and no mipmaps.
+Pixel art pre-scaled for a 1680x1040 viewport. Use **Nearest** texture filtering, lossless compression, and no mipmaps. FX (`scripts/matchup/matchup_fx.gd`) loads these only when present.
 
 | File | Size | Notes |
 |---|---|---|

@@ -22,21 +22,22 @@ func _initialize() -> void:
 	mode = scr.new()
 	root.add_child(mode)
 	await process_frame
+	## Real catalog filters with BucketRules.counts_for_mill — need pool ≥ 1.
 	var items := {
-		"net": {"id": "net", "name": "Net", "ability": "Defeat a Minion.", "tier": 1, "status": "live"},
-		"shield": {"id": "shield", "name": "Shield", "ability": "Gain 3 Block.", "tier": 1, "status": "live"},
-		"sai": {"id": "sai", "name": "Sai", "ability": "ATK 2.", "tier": 2, "status": "live"},
-		"cleaver": {"id": "cleaver", "name": "Cleaver", "ability": "ATK 4.", "tier": 2, "status": "live"},
-		"helmet": {"id": "helmet", "name": "Helmet", "ability": "Gain 5 Block.", "tier": 3, "status": "live"},
-		"sledgehammer": {"id": "sledgehammer", "name": "Sledgehammer", "ability": "ATK 6.", "tier": 3, "status": "live"},
+		"net": {"id": "net", "name": "Net", "ability": "Defeat a Minion.", "tier": 1, "status": "live", "pool": 1, "mode_pool": "all"},
+		"shield": {"id": "shield", "name": "Shield", "ability": "Gain 3 Block.", "tier": 1, "status": "live", "pool": 1, "mode_pool": "all"},
+		"sai": {"id": "sai", "name": "Sai", "ability": "ATK 2.", "tier": 2, "status": "live", "pool": 1, "mode_pool": "all"},
+		"cleaver": {"id": "cleaver", "name": "Cleaver", "ability": "ATK 4.", "tier": 2, "status": "live", "pool": 1, "mode_pool": "all"},
+		"helmet": {"id": "helmet", "name": "Helmet", "ability": "Gain 5 Block.", "tier": 3, "status": "live", "pool": 1, "mode_pool": "all"},
+		"sledgehammer": {"id": "sledgehammer", "name": "Sledgehammer", "ability": "ATK 6.", "tier": 3, "status": "live", "pool": 1, "mode_pool": "all"},
 	}
 	var mons := {
-		"goblin": {"id": "goblin", "name": "Goblin", "ability": "Trap.", "tier": 1, "status": "live", "hp_base": 2, "atk_base": 1},
-		"bandit": {"id": "bandit", "name": "Bandit", "ability": "Hits hard.", "tier": 1, "status": "live", "hp_base": 3, "atk_base": 2},
-		"skeleton": {"id": "skeleton", "name": "Skeleton", "ability": "Bones.", "tier": 2, "status": "live", "hp_base": 4, "atk_base": 2},
-		"wizard": {"id": "wizard", "name": "Wizard", "ability": "Magic.", "tier": 2, "status": "live", "hp_base": 3, "atk_base": 3},
-		"golem": {"id": "golem", "name": "Golem", "ability": "Stone.", "tier": 3, "status": "live", "hp_base": 8, "atk_base": 3},
-		"ogre": {"id": "ogre", "name": "Ogre", "ability": "Smash.", "tier": 3, "status": "live", "hp_base": 7, "atk_base": 4},
+		"goblin": {"id": "goblin", "name": "Goblin", "ability": "Trap.", "tier": 1, "status": "live", "pool": 1, "mode_pool": "all", "hp_base": 2, "atk_base": 1},
+		"bandit": {"id": "bandit", "name": "Bandit", "ability": "Hits hard.", "tier": 1, "status": "live", "pool": 1, "mode_pool": "all", "hp_base": 3, "atk_base": 2},
+		"skeleton": {"id": "skeleton", "name": "Skeleton", "ability": "Bones.", "tier": 2, "status": "live", "pool": 1, "mode_pool": "all", "hp_base": 4, "atk_base": 2},
+		"wizard": {"id": "wizard", "name": "Wizard", "ability": "Magic.", "tier": 2, "status": "live", "pool": 1, "mode_pool": "all", "hp_base": 3, "atk_base": 3},
+		"golem": {"id": "golem", "name": "Golem", "ability": "Stone.", "tier": 3, "status": "live", "pool": 1, "mode_pool": "all", "hp_base": 8, "atk_base": 3},
+		"ogre": {"id": "ogre", "name": "Ogre", "ability": "Smash.", "tier": 3, "status": "live", "pool": 1, "mode_pool": "all", "hp_base": 7, "atk_base": 4},
 	}
 	mode.open_mode(items, mons, null)
 	await process_frame

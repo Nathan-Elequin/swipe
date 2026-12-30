@@ -624,6 +624,20 @@ export default {
       return json(result, 200, request);
     }
 
+    // Reserved API kinds must never fall through into GitHub Issues / feedback.
+    // If a handler above is missing or returns early without answering, reject here.
+    const RESERVED_KINDS = new Set([
+      "telemetry",
+      "ranks",
+      "tier_import",
+      "tier_discard",
+      "matchups",
+      "matchup_board",
+    ]);
+    if (RESERVED_KINDS.has(kind)) {
+      return json({ error: "kind", detail: "unhandled reserved kind" }, 400, request);
+    }
+
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
       return json({ error: "json" }, 400, request);
     }

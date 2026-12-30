@@ -79,6 +79,7 @@ func open_mode(items_by_id: Dictionary, monsters_by_id: Dictionary, art) -> void
 	_ensure_modules()
 	if _catalog != null and _catalog.has_method("setup"):
 		_catalog.setup(_items, _mons, _art)
+	_prefetch_community()
 	_show_menu_root()
 	visible = true
 	move_to_front()
@@ -89,6 +90,27 @@ func review_open_quick_items() -> void:
 	if not visible:
 		return
 	_start_run("item", "quick", 0)
+
+
+## Which sibling scripts are live (not shell fallbacks). For integration selftests.
+func modules_report() -> Dictionary:
+	return {
+		"catalog": _script_is(CATALOG_PATH, _catalog),
+		"engine": _script_is(ENGINE_PATH, _engine),
+		"data": _script_is(DATA_PATH, _data),
+		"fx": _script_is(FX_PATH, _fx),
+		"results": _script_is(RESULTS_PATH, _results),
+		"board": _script_is(BOARD_PATH, _board),
+	}
+
+
+func _script_is(path: String, node) -> bool:
+	if node == null:
+		return false
+	var scr: Script = node.get_script() as Script
+	if scr == null:
+		return false
+	return str(scr.resource_path) == path
 
 
 func _ensure_modules() -> void:
@@ -102,6 +124,8 @@ func _ensure_modules() -> void:
 		_data = _make_data()
 		if _data.get_parent() == null:
 			add_child(_data)
+		if _data.has_signal("community_ready") and not _data.community_ready.is_connected(_on_community_ready):
+			_data.community_ready.connect(_on_community_ready)
 	if _fx == null:
 		_fx = _make_fx()
 		if _fx.get_parent() == null:
@@ -124,6 +148,21 @@ func _ensure_modules() -> void:
 			_board.finished.connect(_on_board_finished)
 		if _board.has_signal("back") and not _board.back.is_connected(_on_board_back):
 			_board.back.connect(_on_board_back)
+
+
+func _prefetch_community() -> void:
+	if _data == null or not _data.has_method("fetch_community"):
+		return
+	for kind in ["item", "monster"]:
+		for g in [1, 2, 3]:
+			_data.fetch_community(str(kind), int(g))
+
+
+func _on_community_ready(kind: String, group: int, community: Dictionary) -> void:
+	if str(kind) != _kind:
+		return
+	if _results != null and _results.visible and _results.has_method("update_community"):
+		_results.update_community(int(group), community)
 
 
 func _load_ref(path: String):
@@ -352,10 +391,12 @@ func _start_run(kind: String, mode: String, group: int) -> void:
 
 
 func _engine_start_quick(kind: String) -> void:
-	var pool := {1: _ids_for(kind, 1), 2: _ids_for(kind, 2), 3: _ids_for(kind, 3)}
-	var community := {}
+	## Engine looks up groups with int keys — keep them typed as int, never "1".
+	var pool: Dictionary = {}
+	var community: Dictionary = {}
 	for g in [1, 2, 3]:
-		community[g] = _cached_community(kind, g)
+		pool[int(g)] = _ids_for(kind, int(g))
+		community[int(g)] = _cached_community(kind, int(g))
 	if _engine != null and _engine.has_method("start_quick"):
 		_engine.start_quick(kind, pool, 10, community, 0)
 		return
@@ -363,30 +404,33 @@ func _engine_start_quick(kind: String) -> void:
 
 
 func _engine_start_full(kind: String, group: int) -> void:
-	var ids: Array = _ids_for(kind, group)
-	var community: Dictionary = _cached_community(kind, group)
+	var ids: Array = _ids_for(kind, int(group))
+	var community: Dictionary = _cached_community(kind, int(group))
 	if _engine != null and _engine.has_method("start_full"):
-		_engine.start_full(kind, group, ids, community, 0)
+		_engine.start_full(kind, int(group), ids, community, 0)
 		return
-	_fb_engine_start_full(kind, group, ids)
+	_fb_engine_start_full(kind, int(group), ids)
 
 
 func _show_next_pair() -> void:
 	if _engine_done():
+		_busy = false
 		_finish_run()
 		return
 	_pair = _engine_next_pair()
 	if _pair.is_empty():
+		_busy = false
 		_finish_run()
 		return
-	_busy = false
+	## Stay busy through paint + awaited pop_in so clicks cannot interrupt FX mid-flight.
+	_busy = true
 	_pick_ms = Time.get_ticks_msec()
 	var round_n: int = int(_pair.get("round", 1))
 	var total_n: int = int(_pair.get("total", 10))
 	_progress_lab.text = "Round %d / %d" % [round_n, total_n]
 	_prompt_lab.text = PROMPT
 	_paint_pair()
-	_run_pop_in()
+	await _run_pop_in()
 
 
 func _paint_pair() -> void:
@@ -398,6 +442,9 @@ func _paint_pair() -> void:
 	var right_card: Dictionary = _card(_kind, right_id)
 	_left_view = _fx_card_view(left_card, false)
 	_right_view = _fx_card_view(right_card, false)
+	## FX card_view uses MOUSE_FILTER_STOP — wire picks on the views so clicks register.
+	_wire_card_pick(_left_view, true)
+	_wire_card_pick(_right_view, false)
 	_slot_body(_left_slot).add_child(_left_view)
 	_slot_body(_right_slot).add_child(_right_view)
 	for c in _emblem.get_children():
@@ -406,11 +453,24 @@ func _paint_pair() -> void:
 	_emblem.add_child(emb)
 
 
+func _wire_card_pick(view: Control, is_left: bool) -> void:
+	## Fresh views each paint — always connect. STOP so picks hit the FX card, not only the slot.
+	if view == null or not is_instance_valid(view):
+		return
+	view.mouse_filter = Control.MOUSE_FILTER_STOP
+	view.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	view.gui_input.connect(_on_slot_gui.bind(is_left))
+	view.mouse_entered.connect(func() -> void: _hover_slot(is_left, true))
+	view.mouse_exited.connect(func() -> void: _hover_slot(is_left, false))
+
+
 func _run_pop_in() -> void:
-	if _fx != null and _fx.has_method("pop_in"):
-		_fx.pop_in(_left_view, _right_view, _emblem.get_child(0) if _emblem.get_child_count() > 0 else _emblem)
-	if _fx != null and _fx.has_method("sfx"):
+	## Headless / Reduce Motion: skip juicy pop so selftests stay snappy. Awaited path always returns.
+	if not _skip_fx_waits() and _fx != null and _fx.has_method("pop_in"):
+		await _fx.pop_in(_left_view, _right_view, _emblem.get_child(0) if _emblem.get_child_count() > 0 else _emblem)
+	elif _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("pop")
+	_busy = false
 
 
 func _finish_run() -> void:
@@ -425,9 +485,10 @@ func _finish_run() -> void:
 func _open_results() -> void:
 	_hide_overlays()
 	var picks: Array = _engine_picks()
-	var community_by_group := {}
+	## Int keys so results.update_community / crowd lookup match contract group:int.
+	var community_by_group: Dictionary = {}
 	for g in [1, 2, 3]:
-		community_by_group[g] = _cached_community(_kind, g)
+		community_by_group[int(g)] = _cached_community(_kind, int(g))
 	if _results != null and _results.has_method("show_results"):
 		_results.show_results(_kind, picks, _catalog, community_by_group, _fx)
 	_results.visible = true
@@ -563,11 +624,15 @@ func _try_pick(left_wins: bool) -> void:
 	var lose_view: Control = _right_view if left_wins else _left_view
 	if _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("pick")
-	if _fx != null and _fx.has_method("resolve"):
-		await _fx.resolve(win_view, lose_view, _point_lab)
+	## Headless / Reduce Motion: skip juicy resolve so selftests and web-safe paths stay snappy.
+	if not _skip_fx_waits():
+		if _fx != null and _fx.has_method("resolve"):
+			await _fx.resolve(win_view, lose_view, _point_lab)
+		else:
+			_point_lab.text = "+1"
+			await get_tree().create_timer(0.2).timeout
 	else:
 		_point_lab.text = "+1"
-		await get_tree().create_timer(0.2).timeout
 	var pick: Dictionary = _engine_record(winner, ms)
 	if pick.is_empty():
 		pick = {
@@ -583,6 +648,30 @@ func _try_pick(left_wins: bool) -> void:
 	if _data != null and _data.has_method("queue_pick"):
 		_data.queue_pick(pick)
 	_point_lab.text = ""
+	_show_next_pair()
+
+
+func _skip_fx_waits() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return true
+	if ResourceLoader.exists("res://scripts/fx/juice_ui.gd"):
+		var juice = load("res://scripts/fx/juice_ui.gd")
+		if juice != null and juice.has_method("reduce_motion_enabled"):
+			return bool(juice.reduce_motion_enabled(self))
+	return false
+
+
+## Integration / headless: resolve the current pair without click FX.
+func test_resolve_left() -> void:
+	if _pair.is_empty() or _busy:
+		return
+	_busy = true
+	var winner: String = str(_pair.get("left", ""))
+	var ms: int = maxi(0, Time.get_ticks_msec() - _pick_ms)
+	var pick: Dictionary = _engine_record(winner, ms)
+	if not pick.is_empty() and _data != null and _data.has_method("queue_pick"):
+		_data.queue_pick(pick)
+	_busy = false
 	_show_next_pair()
 
 
@@ -653,8 +742,11 @@ func _group_name(kind: String, group: int) -> String:
 
 
 func _full_budget(n: int) -> int:
-	if _engine != null and _engine.has_method("full_budget"):
-		return int(_engine.full_budget(n))
+	## full_budget is static on the engine script — call via the Script resource.
+	if ResourceLoader.exists(ENGINE_PATH):
+		var Eng = load(ENGINE_PATH)
+		if Eng != null:
+			return int(Eng.full_budget(n))
 	return _fb_full_budget(n)
 
 
@@ -1026,6 +1118,8 @@ class _FallbackFx extends Node:
 		return static_vs_emblem()
 
 	func pop_in(left: Control, right: Control, emblem: Control) -> void:
+		if DisplayServer.get_name() == "headless":
+			return
 		var nodes: Array[Control] = []
 		if left != null:
 			nodes.append(left)
@@ -1050,6 +1144,8 @@ class _FallbackFx extends Node:
 	func resolve(winner: Control, loser: Control, counter: Control) -> void:
 		if counter != null:
 			counter.text = "+1"
+		if DisplayServer.get_name() == "headless":
+			return
 		if winner != null:
 			var tw: Tween = winner.create_tween()
 			tw.tween_property(winner, "scale", Vector2(1.08, 1.08), 0.08)

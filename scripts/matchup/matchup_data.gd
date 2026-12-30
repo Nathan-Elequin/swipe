@@ -12,7 +12,8 @@ const ANON_PATH := "user://playtest_anon.json"
 const PENDING_PATH := "user://matchup_pending.json"
 const WEB_PENDING_PREFIX := "swipe_mu_pending:"
 const FLUSH_SEC := 12.0
-const BATCH := 25
+## Must stay ≤ tools/playtest-inbox/matchups.js PICK_BATCH_MAX (40).
+const BATCH := 40
 const QUEUE_CAP := 500
 
 ## Injected by selftests. When set, every HTTP call goes through this instead of the network.
@@ -343,6 +344,8 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 		return
 
 	if not success:
+		## 400 / 413 = permanent reject (bad pick, oversize batch, unknown kind).
+		## Drop the inflight work — do not retry forever or open GitHub Issues by spamming.
 		if code != 400 and code != 413:
 			if job == "picks":
 				_requeue_picks()
@@ -356,12 +359,40 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 		_kick()
 		return
 
+	## Live Worker may still be an older build that treats matchups as feedback and
+	## returns a GitHub issue payload ({ok, number, html_url}). That is not success —
+	## drop without retry so play keeps going and we do not open more Issues.
+	if not _accept_matchup_response(job, body):
+		_inflight_picks = []
+		_inflight_board = {}
+		_save_pending()
+		sent.emit(false)
+		_kick()
+		return
+
 	_retry_wait = false
 	_inflight_picks = []
 	_inflight_board = {}
 	_save_pending()
 	sent.emit(true)
 	_kick()
+
+
+func _accept_matchup_response(job: String, body: PackedByteArray) -> bool:
+	if job != "picks" and job != "board":
+		return true
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+	if not bool(d.get("ok", false)):
+		return false
+	## GitHub issue mirror shape — never treat as a matchup store ack.
+	if d.has("number") or d.has("html_url"):
+		return false
+	if job == "picks" and not d.has("stored"):
+		return false
+	return true
 
 
 func _clear_job_state(job: String) -> void:

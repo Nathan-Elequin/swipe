@@ -250,6 +250,16 @@ test("rejects oversized pick batches and bad fields", async () => {
   assert.equal(tooMany.status, 400);
   assert.equal(tooMany.data.error, "batch");
 
+  const atCap = await call(db, "POST", "", {
+    kind: "matchups",
+    source: "export",
+    picks: Array.from({ length: 40 }, (_, i) => ({
+      winner: "a", loser: "b", kind: "item", group: 1, mode: "quick", round: i + 1, ms: 1, session: `cap-${i}`,
+    })),
+  });
+  assert.equal(atCap.status, 201, JSON.stringify(atCap.data));
+  assert.equal(atCap.data.stored, 40);
+
   const bad = await call(db, "POST", "", {
     kind: "matchups",
     source: "export",
@@ -257,6 +267,50 @@ test("rejects oversized pick batches and bad fields", async () => {
   });
   assert.equal(bad.status, 400);
   assert.equal(bad.data.error, "pick");
+});
+
+test("reserved API kinds never become GitHub Issues", async () => {
+  const db = fakeMatchupDb();
+  let githubHits = 0;
+  const env = {
+    PLAYTEST_TOKEN: TOKEN,
+    TIER_DB: db,
+    GITHUB_TOKEN: "ghs_test",
+    GITHUB_REPO: "Nathan-Elequin/swipe",
+  };
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    githubHits += 1;
+    return new Response(JSON.stringify({ number: 99, html_url: "https://x/99" }), { status: 201 });
+  };
+  try {
+    // Reserved matchup kinds must 400 from their handlers (or the fallthrough guard)
+    // and never call GitHub — even when the payload is invalid.
+    const empty = await worker.fetch(
+      new Request(URL_BASE, {
+        method: "POST",
+        headers: { "X-Swipe-Playtest": TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "matchups", source: "export", picks: [] }),
+      }),
+      env
+    );
+    assert.equal(empty.status, 400);
+    assert.equal((await empty.json()).error, "picks");
+    assert.equal(githubHits, 0);
+
+    const boardBad = await worker.fetch(
+      new Request(URL_BASE, {
+        method: "POST",
+        headers: { "X-Swipe-Playtest": TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "matchup_board", source: "export", session: "" }),
+      }),
+      env
+    );
+    assert.equal(boardBad.status, 400);
+    assert.equal(githubHits, 0);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
 
 test("dashboard aggregate lists only live cohorts", async () => {
