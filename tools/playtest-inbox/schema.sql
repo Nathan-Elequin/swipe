@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS matchup_picks (
 	build TEXT,
 	player TEXT,
 	is_test INTEGER NOT NULL DEFAULT 0,
+	close INTEGER NOT NULL DEFAULT 0,
 	UNIQUE(session, round)
 );
 

@@ -518,6 +518,14 @@ func _winner_row(pick: Dictionary, round_i: int, total: int) -> Control:
 	beat.add_theme_color_override("font_color", Color("f4ede3"))
 	col.add_child(beat)
 
+	if bool(pick.get("close", false)):
+		var close_lab := Label.new()
+		close_lab.text = COPY.text("matchup.results.close_mark", "Close win")
+		close_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		close_lab.add_theme_font_size_override("font_size", 13)
+		close_lab.add_theme_color_override("font_color", Color("7ec8d4"))
+		col.add_child(close_lab)
+
 	var gname := Label.new()
 	gname.text = _group_label(group)
 	gname.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

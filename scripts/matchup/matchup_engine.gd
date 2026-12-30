@@ -114,7 +114,9 @@ func next_pair() -> Dictionary:
 	return pair.duplicate(true)
 
 
-func record(winner: String, ms: int) -> Dictionary:
+## Record a pick. Optional close=true → soft 0.75/0.25 outcome for BT + mid-run Elo
+## (wins/games stay integer). Missing close on old saves reads as a normal win.
+func record(winner: String, ms: int, close: bool = false) -> Dictionary:
 	if _pending.is_empty():
 		return {}
 	var left: String = str(_pending.get("left", ""))
@@ -124,9 +126,11 @@ func record(winner: String, ms: int) -> Dictionary:
 		return {}
 	var loser: String = right if w == left else left
 	var g: int = int(_pending.get("group", _group))
-	_apply_result(w, loser)
+	var is_close: bool = bool(close)
+	_apply_result(w, loser, is_close)
 	_mark_seen(left, right)
-	_results.append({"w": w, "l": loser})
+	var y: float = 0.75 if is_close else 1.0
+	_results.append({"w": w, "l": loser, "y": y})
 	if _mode == "full":
 		_uf_union(left, right)
 	var pick := {
@@ -139,6 +143,8 @@ func record(winner: String, ms: int) -> Dictionary:
 		"ms": maxi(0, ms),
 		"session": _session,
 	}
+	if is_close:
+		pick["close"] = true
 	_picks.append(pick)
 	_round += 1
 	_pending = {}
@@ -230,15 +236,20 @@ func resume_full(
 		if winner != left and winner != right:
 			return false
 		var ms: int = int(saved.get("ms", 0))
-		var recorded: Dictionary = record(winner, ms)
+		var was_close: bool = bool(saved.get("close", false))
+		var recorded: Dictionary = record(winner, ms, was_close)
 		if recorded.is_empty():
 			return false
-		## Preserve the whole saved Pick dictionary (future fields like close).
+		## Preserve the whole saved Pick dictionary (close and any extras).
 		var keep: Dictionary = saved.duplicate(true)
 		keep["session"] = _session
 		keep["kind"] = _kind
 		keep["mode"] = "full"
 		keep["group"] = int(keep.get("group", _group))
+		if was_close:
+			keep["close"] = true
+		elif keep.has("close") and not bool(keep.get("close", false)):
+			keep.erase("close")
 		_picks[_picks.size() - 1] = keep
 	if is_done():
 		return saved_pending.is_empty()
@@ -494,15 +505,24 @@ func _make_pair(a: String, b: String, group: int) -> Dictionary:
 	}
 
 
-func _apply_result(winner: String, loser: String) -> void:
+func _apply_result(winner: String, loser: String, close: bool = false) -> void:
+	## Mid-run Elo uses the same soft target as end-of-run BT (0.75 close / 1.0 normal).
+	var yw: float = 0.75 if close else 1.0
+	var yl: float = 1.0 - yw
 	var rw: float = float(_ratings.get(winner, ELO_START))
 	var rl: float = float(_ratings.get(loser, ELO_START))
 	var expected: float = 1.0 / (1.0 + pow(10.0, (rl - rw) / 400.0))
-	_ratings[winner] = rw + ELO_K * (1.0 - expected)
-	_ratings[loser] = rl + ELO_K * (0.0 - (1.0 - expected))
+	_ratings[winner] = rw + ELO_K * (yw - expected)
+	_ratings[loser] = rl + ELO_K * (yl - (1.0 - expected))
 	_games[winner] = int(_games.get(winner, 0)) + 1
 	_games[loser] = int(_games.get(loser, 0)) + 1
+	## Win/game counts stay integers — a close pick still counts as one win.
 	_wins[winner] = int(_wins.get(winner, 0)) + 1
+
+
+## Online / mid-run rating for tests and pairing diagnostics.
+func rating_of(id: String) -> float:
+	return float(_ratings.get(str(id), ELO_START))
 
 
 func _mark_seen(a: String, b: String) -> void:
@@ -566,8 +586,9 @@ func _bradley_terry(ids: Array) -> Dictionary:
 			var diff: float = float(s[w]) - float(s[l])
 			## sigmoid(diff) = P(w beats l)
 			var p: float = 1.0 / (1.0 + exp(clampf(-diff, -60.0, 60.0)))
-			## Observed was a win for w → target 1.
-			var err: float = 1.0 - p
+			## Soft target: 1.0 normal win, 0.75 close win (see matchup-math.md).
+			var y: float = float(row.get("y", 1.0))
+			var err: float = y - p
 			grad[w] = float(grad[w]) + err
 			grad[l] = float(grad[l]) - err
 		for id5 in ids:

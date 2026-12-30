@@ -9,6 +9,7 @@ import {
   insertMatchups,
   insertMatchupBoard,
   communityView,
+  pickOutcome,
 } from "./matchups.js";
 
 const TOKEN = "test-token";
@@ -24,16 +25,17 @@ function fakeMatchupDb() {
     bind: (...next) => statement(sql, next),
     async run() {
       if (/^\s*CREATE /i.test(sql)) return { meta: {} };
+      if (/^\s*ALTER TABLE matchup_picks ADD COLUMN close/i.test(sql)) return { meta: {} };
       if (/INSERT INTO matchup_picks/i.test(sql)) {
         const [
           received_at, session, round, kind, card_group, winner, loser, mode, ms,
-          source, build, player, is_test,
+          source, build, player, is_test, close = 0,
         ] = args;
         const existing = picks.find((p) => p.session === session && p.round === round);
         if (existing && /ON CONFLICT/i.test(sql)) {
           Object.assign(existing, {
             received_at, session, round, kind, card_group, winner, loser, mode, ms,
-            source, build, player, is_test,
+            source, build, player, is_test, close: close ? 1 : 0,
           });
           return { meta: { changes: 1, last_row_id: existing.id } };
         }
@@ -41,7 +43,7 @@ function fakeMatchupDb() {
         pickId += 1;
         picks.push({
           id: pickId, received_at, session, round, kind, card_group, winner, loser,
-          mode, ms, source, build, player, is_test,
+          mode, ms, source, build, player, is_test, close: close ? 1 : 0,
         });
         return { meta: { last_row_id: pickId, changes: 1 } };
       }
@@ -67,12 +69,27 @@ function fakeMatchupDb() {
       throw new Error("fake db: unexpected statement: " + sql.slice(0, 120));
     },
     async all() {
+      if (/PRAGMA table_info\(matchup_picks\)/i.test(sql)) {
+        return {
+          results: [
+            { name: "id" }, { name: "received_at" }, { name: "session" }, { name: "round" },
+            { name: "kind" }, { name: "card_group" }, { name: "winner" }, { name: "loser" },
+            { name: "mode" }, { name: "ms" }, { name: "source" }, { name: "build" },
+            { name: "player" }, { name: "is_test" }, { name: "close" },
+          ],
+        };
+      }
       if (/FROM matchup_picks\s+WHERE kind = \? AND card_group = \? AND is_test = 0/i.test(sql)) {
         const [kind, group] = args;
         return {
           results: picks
             .filter((p) => p.kind === kind && p.card_group === group && !p.is_test)
-            .sort((a, b) => a.id - b.id),
+            .sort((a, b) => a.id - b.id)
+            .map((p) => ({
+              winner: p.winner,
+              loser: p.loser,
+              close: p.close ? 1 : 0,
+            })),
         };
       }
       if (/COUNT\(\*\) AS n FROM matchup_picks WHERE is_test = 0/i.test(sql)) {
@@ -122,6 +139,30 @@ test("bradley-terry ranks a clear favorite higher", () => {
   ]);
   assert.ok(ratings.a > ratings.b);
   assert.ok(ratings.b > ratings.c);
+});
+
+
+test("close win outcome is 0.75 and moves ratings less than a normal win", () => {
+  assert.equal(pickOutcome({}), 1.0);
+  assert.equal(pickOutcome({ close: true }), 0.75);
+  assert.equal(pickOutcome({ close: 0 }), 1.0);
+  const normal = bradleyTerryRatings([{ winner: "a", loser: "b" }]);
+  const close = bradleyTerryRatings([{ winner: "a", loser: "b", close: true }]);
+  assert.ok(normal.a > close.a, "close win should boost winner less");
+  assert.ok(Math.abs(normal.a - normal.b) > Math.abs(close.a - close.b));
+});
+
+test("old picks without close still fit; close keeps integer win counts", () => {
+  const community = buildCommunity("item", 1, [
+    { winner: "net", loser: "shield" },
+    { winner: "shield", loser: "da_boot", close: 1 },
+  ]);
+  assert.equal(community.total_picks, 2);
+  assert.equal(community.cards.net.wins, 1);
+  assert.equal(community.cards.shield.wins, 1);
+  assert.equal(community.cards.shield.games, 2);
+  assert.ok(Number.isInteger(community.cards.net.wins));
+  assert.ok(Number.isInteger(community.cards.shield.games));
 });
 
 test("community shape matches the contract", () => {
@@ -174,6 +215,46 @@ test("POST matchups stores picks and GET returns community", async () => {
   const dash = await call(db, "GET", "?view=matchups");
   assert.equal(dash.status, 200);
   assert.equal(dash.data.matchup_api, true, "dashboard GET stamps matchup_api");
+});
+
+
+test("POST accepts close flag; omitted close stays a normal win", async () => {
+  const db = fakeMatchupDb();
+  const post = await call(db, "POST", "", {
+    kind: "matchups",
+    source: "export",
+    picks: [
+      {
+        winner: "net",
+        loser: "shield",
+        kind: "item",
+        group: 1,
+        mode: "quick",
+        round: 1,
+        ms: 400,
+        session: "close-s",
+        close: true,
+      },
+      {
+        winner: "shield",
+        loser: "da_boot",
+        kind: "item",
+        group: 1,
+        mode: "quick",
+        round: 2,
+        ms: 400,
+        session: "close-s",
+      },
+    ],
+  });
+  assert.equal(post.status, 201, JSON.stringify(post.data));
+  assert.equal(db.picks.length, 2);
+  assert.equal(db.picks[0].close, 1);
+  assert.equal(db.picks[1].close || 0, 0);
+  const get = await call(db, "GET", "?view=matchups&card_kind=item&card_tier=1");
+  assert.equal(get.status, 200);
+  assert.equal(get.data.total_picks, 2);
+  assert.ok(Number.isInteger(get.data.cards.net.wins));
 });
 
 test("editor/test picks are excluded from community", async () => {

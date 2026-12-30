@@ -14,10 +14,18 @@ const SAVE_PATH := "res://scripts/matchup/matchup_save.gd"
 const COPY_PATH := "res://scripts/player_copy.gd"
 
 const PROMPT := "On its own, which is generally stronger in most games?"
+const FORCE_NOTE := "No ties or skips — picking one teaches the ranking most. Unsure? Hold Shift for a Close win."
+const CLOSE_HINT := "Hold Shift: Close win (it only just edges out the other one)"
 const DOUBLE_CLICK_MS := 280
 const BOARD_DEBOUNCE_S := 0.65
 const TOAST_S := 1.35
 const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
+## Cool teal veil while Shift arms a Close win.
+const CLOSE_TINT := Color(0.35, 0.72, 0.78, 0.22)
+const CLOSE_HINT_IDLE := Color("1a2830e8")
+const CLOSE_HINT_LIT := Color("2a4a52f0")
+const CLOSE_HINT_BORDER_IDLE := Color("4a6a72")
+const CLOSE_HINT_BORDER_LIT := Color("7ec8d4")
 
 var _items: Dictionary = {}
 var _mons: Dictionary = {}
@@ -45,12 +53,16 @@ var _popup_open: bool = false
 var _confirm_reset: bool = false
 var _run_seed: int = 0
 var _resuming: bool = false
+var _shift_held: bool = false
+var _hover_left: bool = false
+var _hover_right: bool = false
 
 var _layer_menu: Control
 var _layer_play: Control
 var _layer_host: Control
 var _layer_popup: Control
 var _prompt_lab: Label
+var _force_note_lab: Label
 var _progress_wrap: Control
 var _progress_bar: ProgressBar
 var _progress_lab: Label
@@ -70,6 +82,12 @@ var _menu_body: VBoxContainer
 var _board_debounce: Timer
 var _backdrop: Control
 var _toast_timer: Timer
+var _close_veil: ColorRect
+var _close_hint: PanelContainer
+var _close_hint_lab: Label
+var _close_hint_sb: StyleBoxFlat
+var _left_close_tag: Label
+var _right_close_tag: Label
 
 
 func _ready() -> void:
@@ -98,6 +116,7 @@ func open_mode(items_by_id: Dictionary, monsters_by_id: Dictionary, art) -> void
 	_mode = ""
 	_pair = {}
 	_seeded_rows = _empty_rows()
+	_clear_shift_arm()
 	_ensure_modules()
 	if _catalog != null and _catalog.has_method("setup"):
 		_catalog.setup(_items, _mons, _art)
@@ -108,6 +127,8 @@ func open_mode(items_by_id: Dictionary, monsters_by_id: Dictionary, art) -> void
 	_show_menu_root()
 	visible = true
 	move_to_front()
+	## Sync if Shift was already down when the mode opened.
+	_set_shift_held(Input.is_key_pressed(KEY_SHIFT))
 
 
 ## Ctrl+F9 / tests: open Items → Quick 10 straight into a run when the menu is up.
@@ -321,6 +342,17 @@ func _build_shell() -> void:
 	_prompt_lab.custom_minimum_size = Vector2(720, 0)
 	prompt_plate.add_child(_prompt_lab)
 
+	## Brief forced-choice line (quick runs have no explainer pop-up).
+	_force_note_lab = Label.new()
+	_force_note_lab.name = "ForceNote"
+	_force_note_lab.text = FORCE_NOTE
+	_force_note_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_force_note_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_force_note_lab.add_theme_font_size_override("font_size", 13)
+	_force_note_lab.add_theme_color_override("font_color", Color("b8a890"))
+	_force_note_lab.custom_minimum_size = Vector2(760, 0)
+	play_col.add_child(_force_note_lab)
+
 	## Cards + VS sit as one content-sized group, centered in the leftover play area.
 	var arena_host := CenterContainer.new()
 	arena_host.name = "ArenaHost"
@@ -350,13 +382,28 @@ func _build_shell() -> void:
 	_point_lab.text = ""
 	play_col.add_child(_point_lab)
 
-	## One visible control — the button itself is the Esc hint (no duplicate label).
+	## Close-win hint (left) + Esc leave (right) — kept apart so they never overlap cards.
 	_esc_hint = null
 	var leave_row := HBoxContainer.new()
+	leave_row.name = "BottomChrome"
 	leave_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	leave_row.add_theme_constant_override("separation", 18)
 	play_col.add_child(leave_row)
+	_close_hint = _build_close_hint()
+	leave_row.add_child(_close_hint)
 	_leave_btn = _mk_btn("Esc: Save & quit", false, func() -> void: _save_and_quit_run())
 	leave_row.add_child(_leave_btn)
+
+	## Teal veil sits above the table, under cards — toggled while Shift is held.
+	_close_veil = ColorRect.new()
+	_close_veil.name = "CloseVeil"
+	_close_veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_close_veil.color = CLOSE_TINT
+	_close_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_close_veil.visible = false
+	_close_veil.z_index = 1
+	_layer_play.add_child(_close_veil)
+	_layer_play.move_child(_close_veil, 0)
 
 	_layer_host = Control.new()
 	_layer_host.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -450,6 +497,32 @@ func _style_progress_bar(bar: ProgressBar) -> void:
 	fill.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fill)
+
+
+func _build_close_hint() -> PanelContainer:
+	var pan := PanelContainer.new()
+	pan.name = "CloseHint"
+	pan.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pan.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_close_hint_sb = StyleBoxFlat.new()
+	_close_hint_sb.bg_color = CLOSE_HINT_IDLE
+	_close_hint_sb.border_color = CLOSE_HINT_BORDER_IDLE
+	_close_hint_sb.set_border_width_all(2)
+	_close_hint_sb.set_corner_radius_all(8)
+	_close_hint_sb.content_margin_left = 14
+	_close_hint_sb.content_margin_right = 14
+	_close_hint_sb.content_margin_top = 8
+	_close_hint_sb.content_margin_bottom = 8
+	pan.add_theme_stylebox_override("panel", _close_hint_sb)
+	_close_hint_lab = Label.new()
+	_close_hint_lab.text = CLOSE_HINT
+	_close_hint_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_close_hint_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_close_hint_lab.add_theme_font_size_override("font_size", 13)
+	_close_hint_lab.add_theme_color_override("font_color", Color("a8c8d0"))
+	_close_hint_lab.custom_minimum_size = Vector2(420, 0)
+	pan.add_child(_close_hint_lab)
+	return pan
 
 
 func _build_explainer_popup() -> void:
@@ -715,6 +788,10 @@ func _show_next_pair() -> void:
 func _paint_pair() -> void:
 	_clear_slot(_left_slot)
 	_clear_slot(_right_slot)
+	_hover_left = false
+	_hover_right = false
+	_left_close_tag = null
+	_right_close_tag = null
 	var left_id: String = str(_pair.get("left", ""))
 	var right_id: String = str(_pair.get("right", ""))
 	var left_card: Dictionary = _card(_kind, left_id)
@@ -724,12 +801,15 @@ func _paint_pair() -> void:
 	## FX card_view uses MOUSE_FILTER_STOP — wire picks on the views so clicks register.
 	_wire_card_pick(_left_view, true)
 	_wire_card_pick(_right_view, false)
+	_attach_close_tag(_left_view, true)
+	_attach_close_tag(_right_view, false)
 	_slot_body(_left_slot).add_child(_left_view)
 	_slot_body(_right_slot).add_child(_right_view)
 	for c in _emblem.get_children():
 		c.queue_free()
 	var emb: Control = _fx_vs_emblem()
 	_emblem.add_child(emb)
+	_refresh_close_visuals()
 	## Same height, tops aligned — wait one frame so content mins settle.
 	call_deferred("_equalize_pair_cards")
 
@@ -745,6 +825,83 @@ func _wire_card_pick(view: Control, is_left: bool) -> void:
 	view.mouse_exited.connect(func() -> void: _hover_slot(is_left, false))
 
 
+func _attach_close_tag(view: Control, is_left: bool) -> void:
+	if view == null or not is_instance_valid(view):
+		return
+	var tag := Label.new()
+	tag.name = "CloseWinTag"
+	tag.text = "Close win"
+	tag.visible = false
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_font_size_override("font_size", 15)
+	tag.add_theme_color_override("font_color", Color("d8f4f8"))
+	tag.add_theme_color_override("font_outline_color", Color("0c282c"))
+	tag.add_theme_constant_override("outline_size", 4)
+	tag.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
+	tag.offset_top = 8
+	tag.offset_bottom = 32
+	tag.offset_left = -70
+	tag.offset_right = 70
+	tag.z_index = 8
+	view.add_child(tag)
+	if is_left:
+		_left_close_tag = tag
+	else:
+		_right_close_tag = tag
+
+
+func _set_shift_held(on: bool) -> void:
+	var next: bool = bool(on)
+	if _shift_held == next:
+		if next:
+			_refresh_close_visuals()
+		return
+	_shift_held = next
+	_refresh_close_visuals()
+	## After releasing Shift, restore normal hover scale on the card under the mouse.
+	if not _shift_held:
+		if _hover_left and _left_view != null and is_instance_valid(_left_view):
+			if _fx != null and _fx.has_method("hover"):
+				_fx.hover(_left_view, true)
+		elif _hover_right and _right_view != null and is_instance_valid(_right_view):
+			if _fx != null and _fx.has_method("hover"):
+				_fx.hover(_right_view, true)
+
+
+func _clear_shift_arm() -> void:
+	_shift_held = false
+	_hover_left = false
+	_hover_right = false
+	_refresh_close_visuals()
+
+
+func _refresh_close_visuals() -> void:
+	if _close_veil != null:
+		_close_veil.visible = _shift_held and _layer_play != null and _layer_play.visible
+	if _close_hint_sb != null:
+		_close_hint_sb.bg_color = CLOSE_HINT_LIT if _shift_held else CLOSE_HINT_IDLE
+		_close_hint_sb.border_color = CLOSE_HINT_BORDER_LIT if _shift_held else CLOSE_HINT_BORDER_IDLE
+	if _close_hint_lab != null:
+		_close_hint_lab.add_theme_color_override(
+			"font_color",
+			Color("e8f8fc") if _shift_held else Color("a8c8d0")
+		)
+	## Soft teal wash on the cards themselves while Shift is armed.
+	if _left_view != null and is_instance_valid(_left_view) and not _busy:
+		_left_view.modulate = Color(0.82, 1.05, 1.08, 1.0) if _shift_held else Color.WHITE
+	if _right_view != null and is_instance_valid(_right_view) and not _busy:
+		_right_view.modulate = Color(0.82, 1.05, 1.08, 1.0) if _shift_held else Color.WHITE
+	_refresh_close_tags()
+
+
+func _refresh_close_tags() -> void:
+	if _left_close_tag != null and is_instance_valid(_left_close_tag):
+		_left_close_tag.visible = _shift_held and _hover_left and _layer_play.visible
+	if _right_close_tag != null and is_instance_valid(_right_close_tag):
+		_right_close_tag.visible = _shift_held and _hover_right and _layer_play.visible
+
+
 func _run_pop_in() -> void:
 	## Headless / Reduce Motion: skip juicy pop so selftests stay snappy. Awaited path always returns.
 	if not _skip_fx_waits() and _fx != null and _fx.has_method("pop_in"):
@@ -756,6 +913,7 @@ func _run_pop_in() -> void:
 
 func _finish_run() -> void:
 	_hide_popup()
+	_clear_shift_arm()
 	_layer_play.visible = false
 	if _mode == "full":
 		_clear_run_save(_kind, _group)
@@ -843,6 +1001,7 @@ func _leave() -> void:
 	_board_open = false
 	_busy = false
 	_popup_open = false
+	_clear_shift_arm()
 	_hide_popup()
 	_hide_overlays()
 	_layer_play.visible = false
@@ -908,15 +1067,42 @@ func _hide_overlays() -> void:
 		_board.visible = false
 
 
+func _notification(what: int) -> void:
+	## Clear Close-win arming when the window blurs or the app loses focus.
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_clear_shift_arm()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED:
+		if not visible:
+			_clear_shift_arm()
+
+
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	## Track Shift in _input (capture at click time uses _shift_held).
+	if event is InputEventKey:
+		var key_shift := event as InputEventKey
+		if key_shift.keycode == KEY_SHIFT or key_shift.physical_keycode == KEY_SHIFT:
+			_set_shift_held(key_shift.pressed)
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_ESCAPE:
 			_handle_escape()
 			get_viewport().set_input_as_handled()
 			return
+		## Keyboard picks must live in _input — Main eats A/D/arrows before _unhandled_input.
+		if _popup_open:
+			get_viewport().set_input_as_handled()
+			return
+		if _layer_play.visible and not _busy and not _pair.is_empty():
+			if key.keycode == KEY_LEFT or key.keycode == KEY_A:
+				_try_pick(true)
+				get_viewport().set_input_as_handled()
+				return
+			if key.keycode == KEY_RIGHT or key.keycode == KEY_D:
+				_try_pick(false)
+				get_viewport().set_input_as_handled()
+				return
 	if event.is_action_pressed("ui_cancel"):
 		_handle_escape()
 		get_viewport().set_input_as_handled()
@@ -926,6 +1112,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	## Safety net if something bypasses _input (Esc / leftover pick keys).
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_ESCAPE:
@@ -968,6 +1155,8 @@ func _on_slot_gui(event: InputEvent, is_left: bool) -> void:
 func _try_pick(left_wins: bool) -> void:
 	if _busy or _pair.is_empty() or _popup_open:
 		return
+	## Capture Shift at the click/key moment — release afterward must not flip the result.
+	var close_pick: bool = _shift_held
 	_busy = true
 	_last_pick_ms = Time.get_ticks_msec()
 	var winner: String = str(_pair.get("left" if left_wins else "right", ""))
@@ -975,18 +1164,18 @@ func _try_pick(left_wins: bool) -> void:
 	var ms: int = maxi(0, Time.get_ticks_msec() - _pick_ms)
 	var win_view: Control = _left_view if left_wins else _right_view
 	var lose_view: Control = _right_view if left_wins else _left_view
-	if _fx != null and _fx.has_method("sfx"):
+	if not close_pick and _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("pick")
 	## Headless / Reduce Motion: skip juicy resolve so selftests and web-safe paths stay snappy.
 	if not _skip_fx_waits():
 		if _fx != null and _fx.has_method("resolve"):
-			await _fx.resolve(win_view, lose_view, _point_lab)
+			await _fx.resolve(win_view, lose_view, _point_lab, close_pick)
 		else:
-			_point_lab.text = "+1"
+			_point_lab.text = "+1" if not close_pick else "~"
 			await get_tree().create_timer(0.2).timeout
 	else:
-		_point_lab.text = "+1"
-	var pick: Dictionary = _engine_record(winner, ms)
+		_point_lab.text = "+1" if not close_pick else "~"
+	var pick: Dictionary = _engine_record(winner, ms, close_pick)
 	if pick.is_empty():
 		pick = {
 			"winner": winner,
@@ -998,6 +1187,8 @@ func _try_pick(left_wins: bool) -> void:
 			"ms": ms,
 			"session": _engine_session(),
 		}
+		if close_pick:
+			pick["close"] = true
 	if _data != null and _data.has_method("queue_pick"):
 		_data.queue_pick(pick)
 	## Save after every full-run pick (pair slot cleared until next offer).
@@ -1018,13 +1209,13 @@ func _skip_fx_waits() -> bool:
 
 
 ## Integration / headless: resolve the current pair without click FX.
-func test_resolve_left() -> void:
+func test_resolve_left(close: bool = false) -> void:
 	if _pair.is_empty() or _busy or _popup_open:
 		return
 	_busy = true
 	var winner: String = str(_pair.get("left", ""))
 	var ms: int = maxi(0, Time.get_ticks_msec() - _pick_ms)
-	var pick: Dictionary = _engine_record(winner, ms)
+	var pick: Dictionary = _engine_record(winner, ms, close)
 	if not pick.is_empty() and _data != null and _data.has_method("queue_pick"):
 		_data.queue_pick(pick)
 	if _mode == "full":
@@ -1039,16 +1230,34 @@ func test_dismiss_popup() -> void:
 		_on_popup_continue()
 
 
+## Shots / selftests: arm or clear Close win without a real Shift key.
+func test_set_shift_held(on: bool) -> void:
+	_set_shift_held(on)
+
+
+## Shots: pretend the mouse is over the left or right card.
+func test_set_hover(is_left: bool, on: bool) -> void:
+	_hover_slot(is_left, on)
+
+
 func _hover_slot(is_left: bool, on: bool) -> void:
+	if is_left:
+		_hover_left = on
+	else:
+		_hover_right = on
 	var view: Control = _left_view if is_left else _right_view
 	if view == null:
 		return
-	if _fx != null and _fx.has_method("hover"):
+	## While Shift is armed, keep the teal wash; otherwise normal hover.
+	if _shift_held:
+		_refresh_close_visuals()
+	elif _fx != null and _fx.has_method("hover"):
 		_fx.hover(view, on)
 	elif on:
 		view.modulate = Color(1.08, 1.05, 0.95, 1.0)
 	else:
 		view.modulate = Color.WHITE
+	_refresh_close_tags()
 
 
 func _apply_backdrop() -> void:
@@ -1138,11 +1347,11 @@ func _engine_next_pair() -> Dictionary:
 	return _fb_next_pair()
 
 
-func _engine_record(winner: String, ms: int) -> Dictionary:
+func _engine_record(winner: String, ms: int, close: bool = false) -> Dictionary:
 	if _engine != null and _engine.has_method("record"):
-		var p = _engine.record(winner, ms)
+		var p = _engine.record(winner, ms, close)
 		return p if typeof(p) == TYPE_DICTIONARY else {}
-	return _fb_record(winner, ms)
+	return _fb_record(winner, ms, close)
 
 
 func _engine_done() -> bool:
@@ -1350,7 +1559,7 @@ func _fb_next_pair() -> Dictionary:
 	return p
 
 
-func _fb_record(winner: String, ms: int) -> Dictionary:
+func _fb_record(winner: String, ms: int, close: bool = false) -> Dictionary:
 	if _fb_index >= _fb_queue.size():
 		return {}
 	var p: Dictionary = _fb_queue[_fb_index]
@@ -1370,6 +1579,8 @@ func _fb_record(winner: String, ms: int) -> Dictionary:
 		"ms": ms,
 		"session": _fb_session,
 	}
+	if close:
+		pick["close"] = true
 	_fb_picks_arr.append(pick)
 	return pick
 
@@ -1558,7 +1769,7 @@ func _fill_explainer_progress() -> void:
 
 func _explainer_copy(resuming: bool) -> String:
 	var lead: String = "Welcome back." if resuming else "This run is a few dozen matchups — you can spread them out."
-	return "%s\n\nEach card faces about three others. Winners tend to meet winners. When you finish, the game weighs every result together and gives extra credit for beating strong cards, then builds your ranking automatically. You can drag cards around afterward to fix anything.\n\nLeave anytime with Esc — your progress is saved." % lead
+	return "%s\n\nEach card faces about three others. When you finish, the game weighs every result and builds your ranking — you can drag cards afterward.\n\nNo ties or skips: picking one side gives the most useful info. Not sure? Hold Shift for a Close win.\n\nLeave anytime with Esc — your progress is saved." % lead
 
 
 func _on_popup_continue() -> void:
@@ -1722,19 +1933,20 @@ class _FallbackFx extends Node:
 			return
 		view.modulate = Color(1.08, 1.05, 0.95, 1.0) if on else Color.WHITE
 
-	func resolve(winner: Control, loser: Control, counter: Control) -> void:
+	func resolve(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
 		if counter != null:
-			counter.text = "+1"
+			counter.text = "~" if close else "+1"
 		if DisplayServer.get_name() == "headless":
 			return
 		if winner != null:
 			var tw: Tween = winner.create_tween()
-			tw.tween_property(winner, "scale", Vector2(1.08, 1.08), 0.08)
+			var peak: float = 1.04 if close else 1.08
+			tw.tween_property(winner, "scale", Vector2(peak, peak), 0.08)
 			tw.tween_property(winner, "scale", Vector2.ONE, 0.1)
 		if loser != null:
 			var tw2: Tween = loser.create_tween()
 			tw2.tween_property(loser, "modulate:a", 0.35, 0.15)
-		await get_tree().create_timer(0.22).timeout
+		await get_tree().create_timer(0.18 if close else 0.22).timeout
 
 	func celebrate(_host: Control) -> void:
 		pass
