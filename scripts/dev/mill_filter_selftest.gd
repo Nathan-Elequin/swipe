@@ -14,6 +14,7 @@ func _init() -> void:
 	code = maxi(code, _check_default_on(f))
 	code = maxi(code, _check_cutoff(f, F))
 	code = maxi(code, _check_refill(f))
+	code = maxi(code, _check_ranked_object_stamps(f))
 	quit(code)
 
 
@@ -90,4 +91,23 @@ func _check_refill(f: RefCounted) -> int:
 		push_error("mill_filter_selftest: should not refill a rank that is still on")
 		return 1
 	print("mill_filter_selftest: refill ok")
+	return 0
+
+
+func _check_ranked_object_stamps(f: RefCounted) -> int:
+	## Live recent-edits.json mixes unix numbers and {at:...} objects.
+	## Opening the mill filter used to crash on int(Dictionary).
+	var monsters := {
+		"admirer": {"id": "admirer", "status": "live", "tier": 1},
+		"brick": {"id": "brick", "status": "live", "tier": 1},
+	}
+	var items := {
+		"blightblade": {"id": "blightblade", "status": "live", "tier": 1, "card_color": "atk"},
+		"shield": {"id": "shield", "status": "live", "tier": 1, "card_color": "blk"},
+	}
+	var ids: PackedStringArray = f.live_ids("monster", monsters, items)
+	if ids.size() < 1:
+		push_error("mill_filter_selftest: ranked object stamps returned no monsters")
+		return 1
+	print("mill_filter_selftest: ranked object stamps ok (%s)" % ids.size())
 	return 0

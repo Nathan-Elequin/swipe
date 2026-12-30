@@ -79,7 +79,14 @@ static func ranked(monsters_by_id: Dictionary, items_by_id: Dictionary) -> Array
 	var cards: Variant = ledger.get("cards", {})
 	if typeof(cards) == TYPE_DICTIONARY:
 		for key in (cards as Dictionary).keys():
-			at[str(key)] = int((cards as Dictionary)[key])
+			var raw: Variant = (cards as Dictionary)[key]
+			var stamp_key: String = _ledger_key(str(key), raw)
+			if stamp_key == "":
+				continue
+			var unix: int = _unix_from_stamp(raw)
+			if unix <= 0:
+				continue
+			at[stamp_key] = maxi(int(at.get(stamp_key, 0)), unix)
 	_apply_locked(at, "monster", monsters_by_id)
 	_apply_locked(at, "item", items_by_id)
 	_apply_paper_fights(at, monsters_by_id, items_by_id)
@@ -91,6 +98,47 @@ static func ranked(monsters_by_id: Dictionary, items_by_id: Dictionary) -> Array
 		rows.append({"kind": str(bits[0]), "id": str(bits[1]), "at": int(at[key])})
 	rows.sort_custom(_newer)
 	return rows
+
+
+## Ledger values are unix numbers, ISO/day strings, or {at, kind, id} objects.
+static func _ledger_key(key: String, raw: Variant) -> String:
+	var bits: PackedStringArray = key.split(":", true, 1)
+	if bits.size() == 2 and str(bits[0]) != "" and str(bits[1]) != "":
+		return "%s:%s" % [str(bits[0]), str(bits[1])]
+	if typeof(raw) == TYPE_DICTIONARY:
+		var kind: String = str((raw as Dictionary).get("kind", "")).strip_edges()
+		var cid: String = str((raw as Dictionary).get("id", "")).strip_edges()
+		if cid == "":
+			cid = key.strip_edges()
+		if kind != "" and cid != "":
+			return "%s:%s" % [kind, cid]
+	return ""
+
+
+static func _unix_from_stamp(raw: Variant) -> int:
+	var t: int = typeof(raw)
+	if t == TYPE_INT:
+		return int(raw)
+	if t == TYPE_FLOAT:
+		return int(raw)
+	if t == TYPE_STRING:
+		return _unix_from_text(str(raw))
+	if t == TYPE_DICTIONARY:
+		return _unix_from_stamp((raw as Dictionary).get("at", 0))
+	return 0
+
+
+static func _unix_from_text(text: String) -> int:
+	var s: String = text.strip_edges()
+	if s == "":
+		return 0
+	if s.is_valid_int():
+		return int(s)
+	if s.is_valid_float():
+		return int(s.to_float())
+	if s.length() >= 10 and s.substr(4, 1) == "-" and s.substr(7, 1) == "-":
+		return _unix_from_day(s.substr(0, 10))
+	return 0
 
 
 static func _newer(a: Dictionary, b: Dictionary) -> bool:
