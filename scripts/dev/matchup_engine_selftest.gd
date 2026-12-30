@@ -1,0 +1,214 @@
+extends SceneTree
+## Headless: matchup_engine quick/full pairing, budget, rows, noisy sim smoke.
+## Run: godot --headless --path . --script res://scripts/dev/matchup_engine_selftest.gd
+
+const ENG_PATH := "res://scripts/matchup/matchup_engine.gd"
+const CAT_PATH := "res://scripts/matchup/matchup_catalog.gd"
+const CATALOG_JSON := "res://data/catalog.json"
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var failed := false
+	if not ResourceLoader.exists(ENG_PATH):
+		push_error("missing matchup_engine.gd")
+		quit(1)
+		return
+	var Eng = load(ENG_PATH)
+	failed = _check("budget_0", Eng.full_budget(0) == 0) or failed
+	failed = _check("budget_1", Eng.full_budget(1) == 0) or failed
+	failed = _check("budget_2", Eng.full_budget(2) == 1) or failed
+	failed = _check("budget_3", Eng.full_budget(3) == 3) or failed
+	failed = _check("budget_4", Eng.full_budget(4) == 3) or failed
+	failed = _check("budget_34", Eng.full_budget(34) == 33) or failed
+	failed = _check("budget_39", Eng.full_budget(39) == 38) or failed
+	failed = _check("budget_19", Eng.full_budget(19) == 18) or failed
+
+	var eng = Eng.new()
+	## Quick: 10 rounds, no repeats, both sides flip across seeds.
+	var pool := {
+		1: ["a1", "a2", "a3", "a4"],
+		2: ["b1", "b2", "b3", "b4"],
+		3: ["c1", "c2", "c3", "c4"],
+	}
+	eng.start_quick("item", pool, 10, {}, 7)
+	var seen_pairs: Dictionary = {}
+	var left_first := 0
+	var rounds := 0
+	while not eng.is_done():
+		var pair: Dictionary = eng.next_pair()
+		if pair.is_empty():
+			break
+		rounds += 1
+		var key := _key(str(pair.left), str(pair.right))
+		failed = _check("quick_no_repeat_%s" % key, not seen_pairs.has(key)) or failed
+		seen_pairs[key] = true
+		if str(pair.left) < str(pair.right):
+			left_first += 1
+		## Always pick left.
+		var pick: Dictionary = eng.record(str(pair.left), 12)
+		failed = _check("quick_pick_mode", str(pick.get("mode", "")) == "quick") or failed
+		failed = _check("quick_pick_session", str(pick.get("session", "")) == eng.session()) or failed
+	failed = _check("quick_rounds", rounds == 10) or failed
+	failed = _check("quick_done", eng.is_done()) or failed
+	failed = _check("quick_picks", eng.picks().size() == 10) or failed
+
+	## Full Swiss: every id appears, graph connected, row keys present.
+	var ids: Array = []
+	for i in range(12):
+		ids.append("x%02d" % i)
+	eng.start_full("monster", 2, ids, {}, 99)
+	var first: Dictionary = eng.next_pair()
+	failed = _check("full_total_field", int(first.get("total", -1)) == Eng.full_budget(ids.size())) or failed
+	failed = _check("full_round1", int(first.get("round", -1)) == 1) or failed
+	## Restart so the walk owns every pair from a clean pending state.
+	eng.start_full("monster", 2, ids, {}, 99)
+	var degree: Dictionary = {}
+	for id in ids:
+		degree[id] = 0
+	var edges: Array = []
+	while not eng.is_done():
+		var p2: Dictionary = eng.next_pair()
+		if p2.is_empty():
+			break
+		failed = _check("full_group", int(p2.get("group", 0)) == 2) or failed
+		## Deterministic: prefer the lexicographically larger id.
+		var w: String = str(p2.left)
+		if str(p2.right) > w:
+			w = str(p2.right)
+		eng.record(w, 5)
+		degree[str(p2.left)] = int(degree[str(p2.left)]) + 1
+		degree[str(p2.right)] = int(degree[str(p2.right)]) + 1
+		edges.append([str(p2.left), str(p2.right)])
+	failed = _check("full_pick_count", eng.picks().size() == Eng.full_budget(12)) or failed
+	var unseen := 0
+	for id2 in ids:
+		if int(degree[id2]) <= 0:
+			unseen += 1
+	failed = _check("full_all_seen", unseen == 0) or failed
+	failed = _check("full_connected", _connected(ids, edges)) or failed
+	var rows: Dictionary = eng.rows()
+	for r in ["S", "A", "B", "C", "D", "F"]:
+		failed = _check("row_%s" % r, rows.has(r)) or failed
+	var placed := 0
+	for r2 in rows.keys():
+		placed += (rows[r2] as Array).size()
+	failed = _check("rows_cover", placed == 12) or failed
+
+	## Noisy synthetic player on a real group size — smoke that budget finishes.
+	failed = _sim_smoke(Eng, failed) or failed
+
+	## Catalog counts still match engine expectations for live Rare items.
+	if ResourceLoader.exists(CAT_PATH):
+		var Cat = load(CAT_PATH)
+		var cat = Cat.new()
+		var items: Dictionary = {}
+		var monsters: Dictionary = {}
+		_load_catalog(items, monsters)
+		cat.setup(items, monsters, null)
+		var rare: Array = []
+		for c in cat.cards("item", 3):
+			rare.append(str(c.get("id", "")))
+		failed = _check("rare_n", rare.size() == 19) or failed
+		failed = _check("rare_budget", Eng.full_budget(rare.size()) == 18) or failed
+
+	if failed:
+		push_error("matchup_engine self-test failed")
+		quit(1)
+	else:
+		print("MATCHUP_ENGINE_OK")
+		quit(0)
+
+
+func _sim_smoke(Eng, failed: bool) -> bool:
+	var eng = Eng.new()
+	var ids: Array = []
+	for i in range(22):
+		ids.append("s%02d" % i)
+	## Latent strength = index (higher id suffix stronger).
+	eng.start_full("item", 1, ids, {}, 123)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 123
+	while not eng.is_done():
+		var pair: Dictionary = eng.next_pair()
+		if pair.is_empty():
+			break
+		var a: String = str(pair.left)
+		var b: String = str(pair.right)
+		var sa := float(a.substr(1))
+		var sb := float(b.substr(1))
+		var p_a := 1.0 / (1.0 + exp(-(sa - sb) / 3.5))
+		var winner: String = a if rng.randf() < p_a else b
+		eng.record(winner, 1)
+	failed = _check("sim_budget", eng.picks().size() == Eng.full_budget(22)) or failed
+	var rows: Dictionary = eng.rows()
+	## Strongest ids should tend toward S — soft check: best latent in S/A/B.
+	var top: String = "s21"
+	var row_of := ""
+	for r in ["S", "A", "B", "C", "D", "F"]:
+		if (rows[r] as Array).has(top):
+			row_of = r
+			break
+	failed = _check("sim_top_high", row_of == "S" or row_of == "A" or row_of == "B") or failed
+	return failed
+
+
+func _connected(ids: Array, edges: Array) -> bool:
+	var parent: Dictionary = {}
+	for id in ids:
+		parent[str(id)] = str(id)
+	for e in edges:
+		var a: String = str(e[0])
+		var b: String = str(e[1])
+		var ra := _find(parent, a)
+		var rb := _find(parent, b)
+		if ra != rb:
+			parent[rb] = ra
+	var root := ""
+	for id2 in ids:
+		var r: String = _find(parent, str(id2))
+		if root == "":
+			root = r
+		elif r != root:
+			return false
+	return true
+
+
+func _find(parent: Dictionary, id: String) -> String:
+	var r: String = str(parent.get(id, id))
+	if r != id:
+		r = _find(parent, r)
+		parent[id] = r
+	return r
+
+
+func _key(a: String, b: String) -> String:
+	if a < b:
+		return "%s|%s" % [a, b]
+	return "%s|%s" % [b, a]
+
+
+func _load_catalog(items: Dictionary, monsters: Dictionary) -> void:
+	var f := FileAccess.open(CATALOG_JSON, FileAccess.READ)
+	if f == null:
+		return
+	var data: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	for it in (data as Dictionary).get("items", []):
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("id", "")) != "":
+			items[str(it["id"])] = it
+	for m in (data as Dictionary).get("monsters", []):
+		if typeof(m) == TYPE_DICTIONARY and str(m.get("id", "")) != "":
+			monsters[str(m["id"])] = m
+
+
+func _check(name: String, ok: bool) -> bool:
+	print("CASE %s ok=%s" % [name, ok])
+	if not ok:
+		push_error("CASE failed: %s" % name)
+	return not ok
