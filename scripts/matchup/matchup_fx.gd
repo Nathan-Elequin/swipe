@@ -190,8 +190,10 @@ func card_chip(
 
 func _full_card(card: Dictionary) -> Control:
 	## One framed PanelContainer sized to its content (no tall empty expand region).
-	const FULL_W := 480.0
-	const ART_PX := 200.0
+	## Monsters get a slightly taller art stage + keyword-painted body for readability.
+	var is_mon: bool = str(card.get("kind", "")).to_lower().begins_with("mon")
+	const FULL_W := 440.0
+	var art_px: float = 220.0 if is_mon else 180.0
 	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
 	var title_col: Color = CREAM if light_on_dark else INK
 	var body_col: Color = Color("f0e6d8") if light_on_dark else INK_SOFT
@@ -206,7 +208,7 @@ func _full_card(card: Dictionary) -> Control:
 	## Shrink to content — pair equalize sets a shared height after both cards exist.
 	shell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	shell.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	shell.clip_contents = true
+	shell.clip_contents = false
 	shell.add_theme_stylebox_override("panel", _card_frame_style(false))
 	shell.set_meta("matchup_card_id", str(card.get("id", "")))
 	shell.set_meta("matchup_compact", false)
@@ -220,12 +222,12 @@ func _full_card(card: Dictionary) -> Control:
 
 	var art_box := CenterContainer.new()
 	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_box.custom_minimum_size = Vector2(ART_PX, ART_PX)
+	art_box.custom_minimum_size = Vector2(art_px, art_px)
 	col.add_child(art_box)
 
 	var art := TextureRect.new()
 	art.name = "Art"
-	art.custom_minimum_size = Vector2(ART_PX, ART_PX)
+	art.custom_minimum_size = Vector2(art_px, art_px)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -239,7 +241,7 @@ func _full_card(card: Dictionary) -> Control:
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_l.max_lines_visible = 2
-	name_l.add_theme_font_size_override("font_size", 30)
+	name_l.add_theme_font_size_override("font_size", 28 if is_mon else 26)
 	if ResourceLoader.exists(TITLE_FONT):
 		name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
 	name_l.add_theme_color_override("font_color", title_col)
@@ -252,7 +254,7 @@ func _full_card(card: Dictionary) -> Control:
 	if rarity_s == "":
 		var g: int = clampi(int(card.get("group", 0)), 0, 3)
 		if g > 0:
-			if str(card.get("kind", "")) == "monster":
+			if is_mon:
 				rarity_s = ["", "Minion", "Elite", "Boss"][g]
 			else:
 				rarity_s = ["", "Common", "Uncommon", "Rare"][g]
@@ -289,9 +291,9 @@ func _full_card(card: Dictionary) -> Control:
 		body.fit_content = true
 		body.scroll_active = false
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.custom_minimum_size = Vector2(FULL_W - 96.0, 0)
+		body.custom_minimum_size = Vector2(FULL_W - 72.0, 0)
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		body.add_theme_font_size_override("normal_font_size", maxi(22, LEG.FLOOR_CARD_RULES + 4))
+		body.add_theme_font_size_override("normal_font_size", maxi(20, LEG.FLOOR_CARD_RULES + 2))
 		body.add_theme_color_override("default_color", body_col)
 		body.add_theme_constant_override("line_separation", 4)
 		body.text = UxStyle.paint(ability, true)
@@ -300,7 +302,7 @@ func _full_card(card: Dictionary) -> Control:
 	## Keep ability inside the frame padding (above the 9-slice edge).
 	var pad := Control.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.custom_minimum_size = Vector2(0, 18)
+	pad.custom_minimum_size = Vector2(0, 14)
 	col.add_child(pad)
 
 	shell.set_meta("matchup_base_scale", Vector2.ONE)
@@ -309,6 +311,7 @@ func _full_card(card: Dictionary) -> Control:
 
 
 ## Stretch both pick cards to the taller content height so tops stay aligned.
+## Keeps each card's own width (Pick 2 relic slabs stay ~210px; FX cards stay wide).
 func equalize_pair(left: Control, right: Control) -> void:
 	if left == null or right == null or not is_instance_valid(left) or not is_instance_valid(right):
 		return
@@ -318,8 +321,19 @@ func equalize_pair(left: Control, right: Control) -> void:
 	h = maxf(h, maxf(left.size.y, right.size.y))
 	if h < 8.0:
 		return
-	left.custom_minimum_size = Vector2(maxf(left.custom_minimum_size.x, 480.0), h)
-	right.custom_minimum_size = Vector2(maxf(right.custom_minimum_size.x, 480.0), h)
+	var lw: float = left.custom_minimum_size.x
+	var rw: float = right.custom_minimum_size.x
+	if lw < 8.0:
+		lw = left.get_combined_minimum_size().x
+	if rw < 8.0:
+		rw = right.get_combined_minimum_size().x
+	## Floor only for the old wide FX plates — never stretch a narrow Pick 2 card.
+	if lw >= 400.0:
+		lw = maxf(lw, 420.0)
+	if rw >= 400.0:
+		rw = maxf(rw, 420.0)
+	left.custom_minimum_size = Vector2(lw, h)
+	right.custom_minimum_size = Vector2(rw, h)
 
 
 func vs_emblem() -> Control:
@@ -412,14 +426,20 @@ func hover(view: Control, on: bool) -> void:
 		return
 	_kill_meta_tween(view, "matchup_hover_tw")
 	_ensure_pivot(visual)
+	## Honor uniform Pick-2 scale so hover lift does not collapse a 1.28× card to 1.0.
+	var base_s: Vector2 = Vector2.ONE
+	if visual.has_meta("matchup_content_scale"):
+		base_s = visual.get_meta("matchup_content_scale")
+	elif view.has_meta("matchup_content_scale"):
+		base_s = view.get_meta("matchup_content_scale")
+	var target: Vector2 = base_s * (HOVER_SCALE if on else 1.0)
 	if JuiceUi.reduce_motion_enabled(self):
-		visual.scale = Vector2.ONE * (HOVER_SCALE if on else 1.0)
+		visual.scale = target
 		if on:
 			sfx("hover")
 		return
 	if on:
 		sfx("hover")
-	var target := Vector2.ONE * (HOVER_SCALE if on else 1.0)
 	var tw := JuiceUi.process_tween(self)
 	if tw == null:
 		visual.scale = target
@@ -842,6 +862,14 @@ func _kill_meta_tween(host: Object, key: String) -> void:
 	host.set_meta(key, null)
 
 
+func _content_scale_of(host: Control, visual: Control) -> Vector2:
+	if visual != null and visual.has_meta("matchup_content_scale"):
+		return visual.get_meta("matchup_content_scale")
+	if host != null and host.has_meta("matchup_content_scale"):
+		return host.get_meta("matchup_content_scale")
+	return Vector2.ONE
+
+
 func _snap_in(c: Control) -> void:
 	if c == null or not is_instance_valid(c):
 		return
@@ -849,7 +877,7 @@ func _snap_in(c: Control) -> void:
 	if visual == null:
 		return
 	visual.modulate.a = 1.0
-	visual.scale = Vector2.ONE
+	visual.scale = _content_scale_of(c, visual)
 	c.modulate.a = 1.0
 
 
@@ -860,15 +888,16 @@ func _prep_pop(c: Control, tw: Tween, delay: float) -> void:
 	if visual == null:
 		return
 	_ensure_pivot(visual)
-	visual.scale = Vector2.ONE * 0.55
+	var base_s: Vector2 = _content_scale_of(c, visual)
+	visual.scale = base_s * 0.55
 	visual.modulate.a = 0.0
 	## Slight lift via position on the Visual (shell keeps layout).
 	visual.position = Vector2(0, -28)
-	var up := tw.tween_property(visual, "scale", Vector2.ONE * 1.08, POP_IN_S * 0.55)
+	var up := tw.tween_property(visual, "scale", base_s * 1.08, POP_IN_S * 0.55)
 	up.set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(visual, "modulate:a", 1.0, POP_IN_S * 0.35).set_delay(delay)
 	tw.tween_property(visual, "position", Vector2.ZERO, POP_IN_S * 0.55).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(visual, "scale", Vector2.ONE, POP_IN_S * 0.35).set_delay(delay + POP_IN_S * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(visual, "scale", base_s, POP_IN_S * 0.35).set_delay(delay + POP_IN_S * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 
 func _finish_pop(c: Control) -> void:
@@ -877,7 +906,7 @@ func _finish_pop(c: Control) -> void:
 	var visual := _visual_of(c)
 	if visual == null:
 		return
-	visual.scale = Vector2.ONE
+	visual.scale = _content_scale_of(c, visual)
 	visual.modulate.a = 1.0
 	visual.position = Vector2.ZERO
 
@@ -992,7 +1021,7 @@ func _resolve_instant(winner: Control, loser: Control, counter: Control, close: 
 	if winner != null and is_instance_valid(winner):
 		var wv := _visual_of(winner)
 		if wv:
-			wv.scale = Vector2.ONE
+			wv.scale = _content_scale_of(winner, wv)
 	if loser != null and is_instance_valid(loser):
 		loser.modulate.a = 0.0
 		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE

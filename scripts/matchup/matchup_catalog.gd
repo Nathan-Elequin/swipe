@@ -4,7 +4,7 @@ extends RefCounted
 ## mode-only). No class_name; shell loads this with ResourceLoader / load().
 
 const COPY := preload("res://scripts/player_copy.gd")
-const BUCKET := preload("res://scripts/bucket_rules.gd")
+## Prefer class_name statics — Godot 4.8 does not expose them on a bare Script preload.
 
 var _items: Dictionary = {}
 var _monsters: Dictionary = {}
@@ -75,11 +75,11 @@ func _include(raw: Variant, group: int) -> bool:
 	## Contract: exclude todo (picker already drops hold/retired via counts_for_mill).
 	if st == "todo" or st == "hold" or st == "retired":
 		return false
-	if not BUCKET.counts_for_mill(d):
+	if not BucketRules.counts_for_mill(d):
 		return false
-	var b: int = BUCKET.of_card(d)
+	var b: int = BucketRules.of_card(d)
 	## Picker: tokens (b < 0) hidden. All buckets 1..MAX for matchup.
-	if b < 1 or b > int(BUCKET.MAX_BUCKET):
+	if b < 1 or b > int(BucketRules.MAX_BUCKET):
 		return false
 	return _tier_of(d) == group
 

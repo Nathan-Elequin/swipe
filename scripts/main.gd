@@ -17326,14 +17326,160 @@ func _ensure_matchup_mode() -> void:
 	add_child(matchup_mode)
 	if matchup_mode.has_signal("closed"):
 		matchup_mode.closed.connect(_on_matchup_mode_closed)
+	if matchup_mode.has_method("set_card_factory"):
+		matchup_mode.set_card_factory(Callable(self, "_matchup_card_factory"))
 
 
 func _open_matchup_mode() -> void:
 	_ensure_matchup_mode()
 	if matchup_mode == null:
 		return
+	if matchup_mode.has_method("set_card_factory"):
+		matchup_mode.set_card_factory(Callable(self, "_matchup_card_factory"))
 	if matchup_mode.has_method("open_mode"):
-		matchup_mode.open_mode(items_by_id, monsters_by_id, art)
+		matchup_mode.open_mode(items_by_id, monsters_by_id, art, Callable(self, "_matchup_card_factory"))
+
+
+## Matchup Mode: reuse the live Pick 2 draft card (items) / richer monster plate.
+## Must not fire draft/combat — listeners are stripped; matchup wires picks itself.
+func _matchup_card_factory(kind: String, card: Dictionary) -> Control:
+	if typeof(card) != TYPE_DICTIONARY or card.is_empty():
+		return null
+	var k: String = str(kind).strip_edges().to_lower()
+	if k == "item" or k == "items":
+		return _matchup_make_item_card(card)
+	if k == "monster" or k == "monsters":
+		return _matchup_make_monster_card(card)
+	return null
+
+
+func _matchup_make_item_card(card: Dictionary) -> Control:
+	var id: String = str(card.get("id", ""))
+	if id == "":
+		return null
+	var src: Dictionary = items_by_id.get(id, {}) if typeof(items_by_id.get(id, {})) == TYPE_DICTIONARY else {}
+	var it: Dictionary = src.duplicate(true) if not src.is_empty() else {
+		"card_id": id,
+		"name": str(card.get("name", id)),
+		"ability": str(card.get("text", "")),
+		"tier": int(card.get("group", 1)),
+	}
+	it["card_id"] = id
+	if int(it.get("uid", 0)) == 0:
+		it["uid"] = 900000 + abs(id.hash()) % 90000
+	var view: Control = _delve_draft_card(it)
+	_matchup_sanitize_card(view)
+	return view
+
+
+func _matchup_make_monster_card(card: Dictionary) -> Control:
+	## Richer monster plate using live art + catalog text. Matchup FX is the fallback.
+	var id: String = str(card.get("id", ""))
+	if id == "":
+		return null
+	var src: Dictionary = monsters_by_id.get(id, {}) if typeof(monsters_by_id.get(id, {})) == TYPE_DICTIONARY else {}
+	var name_s: String = str(card.get("name", src.get("name", id)))
+	var ability: String = str(card.get("text", src.get("ability", ""))).strip_edges()
+	var stats: String = str(card.get("stats", ""))
+	var rarity: String = str(card.get("rarity", ""))
+	var group: int = clampi(int(card.get("group", src.get("tier", 1))), 1, 3)
+	var tex: Texture2D = null
+	if art != null and art.has_method("monster_still"):
+		tex = art.monster_still(id)
+	if tex == null and card.get("tex") is Texture2D:
+		tex = card.get("tex") as Texture2D
+	var shell := PanelContainer.new()
+	shell.name = "MatchupMonster_%s" % id
+	shell.mouse_filter = Control.MOUSE_FILTER_STOP
+	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shell.custom_minimum_size = Vector2(360, 0)
+	shell.clip_contents = false
+	var metal: Color = _tier_metal(group) if has_method("_tier_metal") else Color("c08050")
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1a1410f5")
+	sb.border_color = metal
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	shell.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.add_child(col)
+	var art_box := CenterContainer.new()
+	art_box.custom_minimum_size = Vector2(200, 200)
+	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(art_box)
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(200, 200)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if tex != null:
+		tr.texture = tex
+	art_box.add_child(tr)
+	var title := Label.new()
+	title.text = _title_case(name_s) if has_method("_title_case") else name_s
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("f0e6d8"))
+	title.add_theme_color_override("font_outline_color", Color("100e0c"))
+	title.add_theme_constant_override("outline_size", 3)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(title)
+	if rarity != "":
+		var rare := Label.new()
+		rare.text = rarity
+		rare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rare.add_theme_font_size_override("font_size", 16)
+		rare.add_theme_color_override("font_color", metal)
+		rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(rare)
+	if stats != "":
+		var st := Label.new()
+		st.text = stats
+		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		st.add_theme_font_size_override("font_size", 18)
+		st.add_theme_color_override("font_color", Color("e8c36a"))
+		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(st)
+	if ability != "":
+		var body := RichTextLabel.new()
+		body.bbcode_enabled = true
+		body.fit_content = true
+		body.scroll_active = false
+		body.custom_minimum_size = Vector2(320, 0)
+		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_theme_font_size_override("normal_font_size", 18)
+		body.add_theme_color_override("default_color", Color("f0e6d8"))
+		if has_method("_paint_explainer"):
+			body.text = _paint_explainer(ability)
+		else:
+			body.text = ability
+		col.add_child(body)
+	_matchup_sanitize_card(shell)
+	return shell
+
+
+func _matchup_sanitize_card(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	for sig_name in ["hovered", "unhovered", "edit_wanted", "picked", "passed_swipe", "mode_option_picked"]:
+		if not card.has_signal(sig_name):
+			continue
+		for conn in card.get_signal_connection_list(sig_name):
+			var callable: Callable = conn.get("callable", Callable())
+			if callable.is_valid():
+				card.disconnect(sig_name, callable)
+	if card.has_method("set_pass_swipe"):
+		card.set_pass_swipe(false)
+	## Keep Pick button (matches Pick 2 look); matchup reconnects `picked`.
 
 
 ## Ctrl+F9 review stop: open Matchup Mode on the current catalog.

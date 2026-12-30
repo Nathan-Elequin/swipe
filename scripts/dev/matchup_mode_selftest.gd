@@ -45,12 +45,30 @@ func _initialize() -> void:
 	_check("menu layer up", mode._layer_menu.visible)
 	_check("has closed signal", mode.has_signal("closed"))
 	_check("open_mode method", mode.has_method("open_mode"))
+	_check("set_card_factory method", mode.has_method("set_card_factory"))
+
+	## Top menu builds kind tiles (not a plain Items button list alone).
+	mode._show_menu_root()
+	await process_frame
+	_check("top menu has children", mode._menu_body.get_child_count() >= 3)
+
+	## Group menu builds three panels + secondary Quick 10.
+	mode._show_menu_kind("item")
+	await process_frame
+	_check("group menu has children", mode._menu_body.get_child_count() >= 3)
+	_check("group menu has no tier word", _menu_text(mode).to_lower().find("tier") < 0)
+	_check("group menu says Common", _menu_text(mode).find("Common") >= 0)
+
+	mode._show_menu_kind("monster")
+	await process_frame
+	_check("monster menu says Monster chrome", _menu_text(mode).to_lower().find("enemy") < 0)
+	_check("monster menu says Minion", _menu_text(mode).find("Minion") >= 0)
 
 	## Full budget label uses group size.
 	var budget: int = mode._full_budget(2)
 	_check("full budget for 2 cards > 0", budget > 0)
 
-	## Start a quick run and take one pick (left).
+	## Fallback cards still paint when no factory is set.
 	mode._start_run("item", "quick", 0)
 	await process_frame
 	_check("play layer up", mode._layer_play.visible)
@@ -84,6 +102,22 @@ func _initialize() -> void:
 	_check("group name is Common-ish", gname.to_lower().find("tier") < 0)
 
 	_done()
+
+
+func _menu_text(mode) -> String:
+	var bits: PackedStringArray = []
+	for c in mode._menu_body.get_children():
+		_collect_labels(c, bits)
+	return " ".join(bits)
+
+
+func _collect_labels(n: Node, bits: PackedStringArray) -> void:
+	if n is Label:
+		bits.append((n as Label).text)
+	if n is Button:
+		bits.append((n as Button).text)
+	for c in n.get_children():
+		_collect_labels(c, bits)
 
 
 func _check(what: String, ok: bool) -> void:
