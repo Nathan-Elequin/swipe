@@ -1,5 +1,5 @@
 extends SceneTree
-## Flare Gun — pick any monster, Flee, Spin lands on them (Wave 2, no Draw); cancel/invalid = no consume.
+## Flare Gun — pick any monster, Flee, Spin lands on them, Draw 1; cancel/invalid = no consume.
 ## Run: godot --headless --path . --script res://scripts/dev/ballchain_flee_spin_draw_selftest.gd
 ## Source + catalog contracts (no main.tscn boot). Mirrors tip_smoke §16 + consume rules.
 
@@ -41,9 +41,8 @@ func _contracts() -> bool:
 	) or failed
 	failed = _check(
 		failed,
-		"pending_draw_not_armed_on_apply",
-		_apply_block_contains(src, "_chain_flee_draw_pending = false")
-		and src.find("_chain_flee_draw_pending = true") < 0
+		"pending_draw_armed_on_apply",
+		_apply_block_contains(src, "_chain_flee_draw_pending = true")
 	) or failed
 	failed = _check(
 		failed,
@@ -80,7 +79,7 @@ func _contracts() -> bool:
 	failed = _check(failed, "catalog_ability_flee", ability.find("Flee") >= 0) or failed
 	failed = _check(failed, "catalog_ability_spin", ability.find("spin") >= 0) or failed
 	failed = _check(failed, "catalog_ability_no_neighbor", ability.find("Neighbor") < 0) or failed
-	failed = _check(failed, "catalog_ability_no_draw", ability.find("Draw a Card") < 0) or failed
+	failed = _check(failed, "catalog_ability_draw", ability.find("Draw 1 Item") >= 0) or failed
 	failed = _check(
 		failed,
 		"catalog_flow_full_hand",

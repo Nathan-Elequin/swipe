@@ -1,0 +1,29 @@
+---
+description: Unlock line Save on pools.html is live Grandpa's Will order. Read it every chat; Nathan does not need to ping after Save.
+alwaysApply: true
+---
+
+# Will desk (unlock line)
+
+Nathan edits the numbered unlock line in `design/pools.html` (Unlock line tab), served at `http://127.0.0.1:8767/pools.html`. Save unlock line writes the files the game already reads. He does **not** need to tell chat after Save.
+
+## Files Save writes
+
+- `data/will-order.json` — numbered packets (one item + one monster), starter_count, area checkpoints, bank, ghosts
+- `data/will-desk-last-save.json` — timestamp of that Save
+
+Card Ability, Shift, and the gold box still save through the same page into `data/content-board.json` / `data/catalog.json` (existing pools Save).
+
+## Every chat in this repo
+
+1. Read `data/will-desk-last-save.json` if it exists. If `saved_at` is new, treat that Save as a finished unlock-line edit.
+2. Treat current `data/will-order.json` as live. Inspect packets, starter_count, checkpoints, and bank. Implement or respect that sequence; do not invent a different drip unless he asked.
+3. Gold boxes on cards still come from `content-board.json` `review_note` (content-board.mdc). Slot comments are not a second channel.
+4. After a line Save, F5 still has the old order until he **stops Play and presses F5**.
+5. Packets 1 through `starter_count` are Verdant Hollow: all open after the tutorial. Later packets are Grandpa's Will notches. `checkpoints` open areas as map dressing, not as mill membership.
+
+## Do not
+
+- Do not skip this file because the message is about a bug, art, or a different card.
+- Do not ask him to ping chat after Save.
+- Do not put "Tier" in player-facing copy when talking about ranks on this board.

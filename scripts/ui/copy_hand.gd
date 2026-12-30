@@ -3,25 +3,33 @@ extends Node
 ## Mac) put the monsters on the wheel and the items in hand on the clipboard as text, for
 ## asking a friend "what would you do here?". The words come from scripts/hand_text.gd.
 ## Shows only while a fight is on screen, never in the tutorial.
+## F5 / playtest chrome also shows "Copy debug log" to the left of that tag.
 
 signal copied(text: String)
+signal debug_copied(text: String)
 
 const HAND_TEXT := preload("res://scripts/hand_text.gd")
+const DEBUG_DUMP := preload("res://scripts/debug_dump.gd")
 const POSTCARD := preload("res://scripts/ui/postcard_card.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const COPIED_MS := 1500
 
 var main
 var button: Button
+var debug_button: Button
 var _want: bool = false
+var _debug_want: bool = false
 var _slot: int = -1
 var _copied_until: int = 0
+var _debug_copied_until: int = 0
 
 
 ## `p_button` is made by main.gd (its pill look) with copy_now as its press.
-func setup(p_main, p_button: Button) -> void:
+## `p_debug` is F5/playtest-only; pass null in release.
+func setup(p_main, p_button: Button, p_debug: Button = null) -> void:
 	main = p_main
 	button = p_button
+	debug_button = p_debug
 	name = "CopyHand"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	button.name = "CopyHandTag"
@@ -32,6 +40,17 @@ func setup(p_main, p_button: Button) -> void:
 	button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	button.visible = false
 	button.text = COPY.text("hand.copy.button", "Copy my hand")
+	if debug_button != null:
+		debug_button.name = "CopyDebugLogTag"
+		debug_button.process_mode = Node.PROCESS_MODE_ALWAYS
+		debug_button.z_index = 120
+		debug_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		debug_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		debug_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		debug_button.visible = false
+		debug_button.text = "Copy debug log"
+		if not debug_button.pressed.is_connected(copy_debug_now):
+			debug_button.pressed.connect(copy_debug_now)
 
 
 ## True while a fight is on screen and nothing covers it.
@@ -87,6 +106,34 @@ func copy_now() -> void:
 	copied.emit(text)
 
 
+func debug_wanted() -> bool:
+	if main == null or not PlaytestFlag.chrome():
+		return false
+	if debug_button == null:
+		return false
+	var ph: String = str(main.phase)
+	if ph == "fighting" or ph == "slaying" or ph == "ready" or ph == "spinning":
+		return true
+	if main.key_play != null and main.key_play.fight.on_board():
+		return true
+	return false
+
+
+func copy_debug_now() -> void:
+	if main == null or not PlaytestFlag.chrome():
+		return
+	var text: String = ""
+	if main.has_method("debug_dump_text"):
+		text = str(main.debug_dump_text())
+	else:
+		text = DEBUG_DUMP.compose({})
+	POSTCARD.put_on_clipboard(text)
+	if debug_button != null:
+		debug_button.text = "Copied!"
+		_debug_copied_until = Time.get_ticks_msec() + COPIED_MS
+	debug_copied.emit(text)
+
+
 func _process(_delta: float) -> void:
 	if button == null:
 		return
@@ -95,9 +142,17 @@ func _process(_delta: float) -> void:
 	if want != _want:
 		_want = want
 		button.visible = want
+	var d_want: bool = debug_wanted()
+	if debug_button != null and d_want != _debug_want:
+		_debug_want = d_want
+		debug_button.visible = d_want
 	if _copied_until > 0 and Time.get_ticks_msec() >= _copied_until:
 		_copied_until = 0
 		button.text = COPY.text("hand.copy.button", "Copy my hand")
+	if _debug_copied_until > 0 and Time.get_ticks_msec() >= _debug_copied_until:
+		_debug_copied_until = 0
+		if debug_button != null:
+			debug_button.text = "Copy debug log"
 	## Stack over Feedback when it is showing, like the cabin's corner tags.
 	var fab = main.get("playtest_fab")
 	var slot: int = 1 if fab != null and (fab as Control).visible else 0
@@ -107,6 +162,12 @@ func _process(_delta: float) -> void:
 		button.offset_right = -16
 		button.offset_top = -64 - 56 * slot
 		button.offset_bottom = -16 - 56 * slot
+		if debug_button != null:
+			## Sit to the left of Copy my hand, same row.
+			debug_button.offset_left = -424
+			debug_button.offset_right = -216
+			debug_button.offset_top = -64 - 56 * slot
+			debug_button.offset_bottom = -16 - 56 * slot
 
 
 func _input(event: InputEvent) -> void:

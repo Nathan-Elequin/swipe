@@ -192,8 +192,8 @@ func _check_tier_a_items() -> bool:
 		failed = _check(
 			failed,
 			"exhaustion HP beat before moves",
-			exh.find("await _bleed(2)") >= 0
-			and exh.find("await _bleed(2)") < exh.find("moves_left += 1")
+			exh.find("await _bleed(1)") >= 0
+			and exh.find("await _bleed(1)") < exh.find("moves_left += 1")
 		) or failed
 		failed = _check(
 			failed,

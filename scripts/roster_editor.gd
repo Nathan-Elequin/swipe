@@ -43,8 +43,8 @@ const GROUP_LABEL := {
 const COL_ITEM := [
 	{"key": "art", "label": "", "sub": "", "help": "Portrait. Click to select the row. Right-click opens the deep card sheet.", "w": 48.0, "kind": "art", "group": "identity"},
 	{"key": "name", "label": "Name", "sub": "on the card", "help": "The name printed on the card.", "w": 140.0, "kind": "line", "group": "identity"},
-	{"key": "ability", "label": "Player text", "sub": "sentence on the card", "help": "The sentence the player reads.", "w": 240.0, "kind": "area", "group": "copy"},
-	{"key": "explainer", "label": "Shift Text", "sub": "hold Shift", "help": "The short formula that appears when you hold Shift.", "w": 180.0, "kind": "area", "group": "copy"},
+	{"key": "ability", "label": "Player text", "sub": "hover / hotbar", "help": "The sentence the player reads on hover and on the hotbar.", "w": 240.0, "kind": "area", "group": "copy"},
+	{"key": "explainer", "label": "Long ability", "sub": "draft cards", "help": "Shown only on the large soup and pick-two draft cards. Hover uses Ability.", "w": 180.0, "kind": "area", "group": "copy"},
 	{"key": "log_hint", "label": "Log hover", "sub": "on the name in the fight log", "help": "Under 6 words. Shown when the mouse is on this item's name in the fight log.", "w": 180.0, "kind": "area", "group": "copy"},
 	{"key": "card_color", "label": "Card color", "sub": "hand tint", "help": "atk / blk / heal / defeat / utility / chaos / smoke / egg, or blank for auto.", "w": 100.0, "kind": "line", "group": "copy"},
 	{"key": "review", "label": "Review", "sub": "rough → finished", "help": "rough = first pass. refined = mechanics changed after your notes. polish = art, copy, dialogue. finished = done. change = needs a pass.", "w": 108.0, "kind": "pick", "opts": ["rough", "refined", "polish", "finished", "change"], "group": "review"},

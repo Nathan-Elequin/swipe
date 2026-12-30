@@ -241,6 +241,7 @@ const ITEM_PNG := {
 	"ofuda": "res://assets/dungeon/items/ofuda.png",
 	"steel_drum": "res://assets/dungeon/items/steel_drum.png",
 	"fan_knives": "res://assets/dungeon/items/fan_knives.png",
+	"ballistic_knives": "res://assets/dungeon/items/fan_knives.png",
 	"measuring_tape": "res://assets/dungeon/items/measuring_tape.png",
 	"last_match": "res://assets/dungeon/items/last_match.png",
 	"mute_stone": "res://assets/dungeon/items/mute_stone.png",

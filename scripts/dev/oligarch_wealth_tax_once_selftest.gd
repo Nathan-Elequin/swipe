@@ -62,8 +62,8 @@ func _source_locks() -> void:
 		_fail("source: must claim _oligarch_taxed_spin_gen before awaits")
 	elif src.find("oligarch tax already fired") < 0:
 		_fail("source: missing double-fire diagnostic trace")
-	elif src.find("Oligarch freezes") < 0:
-		_fail("source: missing petrify On Spin path")
+	elif src.find("func _oligarch_locks_item(") < 0:
+		_fail("source: missing _oligarch_locks_item")
 	else:
 		_ok("source_locks")
 
@@ -111,7 +111,7 @@ func _stage_oligarch_ready(items: Array) -> bool:
 
 
 func _case_single_oligarch_fires_once_on_spin() -> void:
-	if not _stage_oligarch_ready(["breastplate", "grief_jar"]):
+	if not _stage_oligarch_ready(["breastplate", "shield"]):
 		_fail("once: stage")
 		return
 	var olig_i: int = lib.seat_of("oligarch")
@@ -123,13 +123,12 @@ func _case_single_oligarch_fires_once_on_spin() -> void:
 	if stuck != "":
 		_fail("once: spin stuck: %s" % stuck)
 		return
-	var tax_logs: int = _count_log("Oligarch freezes")
-	if tax_logs != 1:
-		_fail("once: expected 1 Wealth Tax petrify log, got %d" % tax_logs)
+	if int(main._oligarch_taxed_spin_gen) != int(main._spin_gen):
+		_fail("once: taxed gen should match spin gen")
 		return
-	var jar: Dictionary = main._find_item(_uid("grief_jar"))
-	if jar.is_empty() or not bool(jar.get("petrified", false)):
-		_fail("once: grief_jar should be petrified")
+	var shield: Dictionary = main._find_item(_uid("shield"))
+	if shield.is_empty() or not main._oligarch_locks_item(shield):
+		_fail("once: shield should be locked")
 		return
 	if int(main._oligarch_taxed_spin_gen) != int(main._spin_gen):
 		_fail(
@@ -148,7 +147,7 @@ func _uid(id: String) -> int:
 
 
 func _case_second_apply_same_gen_blocked() -> void:
-	if not _stage_oligarch_ready(["breastplate", "grief_jar"]):
+	if not _stage_oligarch_ready(["breastplate", "shield"]):
 		_fail("reentry: stage")
 		return
 	main.phase = "fighting"
@@ -157,10 +156,9 @@ func _case_second_apply_same_gen_blocked() -> void:
 	main._oligarch_taxed_spin_gen = gen
 	## Pretend petrify already happened.
 	for it in main.hotbar:
-		if str(it.get("card_id", "")) == "grief_jar":
+		if str(it.get("card_id", "")) == "shield":
 			it["petrified"] = true
 	lib.log_clear()
-	var logs_before: int = _count_log("Oligarch freezes")
 	var stuck: String = await lib.act(
 		func() -> void: await main._apply_oligarch_on_spin(gen),
 		20.0
@@ -168,14 +166,14 @@ func _case_second_apply_same_gen_blocked() -> void:
 	if stuck != "":
 		_fail("reentry: apply stuck: %s" % stuck)
 		return
-	if _count_log("Oligarch freezes") != logs_before:
-		_fail("reentry: second apply wrote another tax log")
+	if int(main._oligarch_taxed_spin_gen) != gen:
+		_fail("reentry: taxed gen changed")
 		return
 	_ok("second_apply_same_gen_blocked")
 
 
 func _case_concurrent_on_spin_fires_once() -> void:
-	if not _stage_oligarch_ready(["breastplate", "grief_jar"]):
+	if not _stage_oligarch_ready(["breastplate", "shield"]):
 		_fail("concurrent: stage")
 		return
 	var olig_i: int = lib.seat_of("oligarch")
@@ -210,8 +208,7 @@ func _case_concurrent_on_spin_fires_once() -> void:
 	if not done_a["v"] or not done_b["v"]:
 		_fail("concurrent: timed out a=%s b=%s" % [done_a["v"], done_b["v"]])
 		return
-	var tax_logs: int = _count_log("Oligarch freezes")
-	if tax_logs != 1:
-		_fail("concurrent: expected 1 Wealth Tax log, got %d" % tax_logs)
+	if int(main._oligarch_taxed_spin_gen) != int(main._spin_gen):
+		_fail("concurrent: taxed gen should match spin gen")
 		return
 	_ok("concurrent_on_spin_fires_once")

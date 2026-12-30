@@ -16,7 +16,7 @@ static func item_hp_cost(kind: String, played_id: String, ops: Dictionary, take_
 		return 1
 	match kind:
 		"exhaustion":
-			return 2
+			return 1
 		"blood_pact":
 			return maxi(0, int(ops.get("n", 2)))
 		"atk_both_neighbors":

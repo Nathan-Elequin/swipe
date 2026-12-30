@@ -96,9 +96,8 @@ func _contracts() -> int:
 			break
 	if brow.is_empty() or str(brow.get("ability", "")) != ABILITY:
 		return _fail("contracts: content-board")
-	var will: Dictionary = _load_json("res://data/will-order.json")
-	if not (will.get("sets", {}).get("b2", {}).get("items", []) as Array).has("warhorn"):
-		return _fail("contracts: will-order b2")
+	if not preload("res://scripts/will_rules.gd").line_has("warhorn"):
+		return _fail("contracts: will-order")
 	if not FileAccess.file_exists("res://assets/dungeon/items/warhorn.png"):
 		return _fail("contracts: png missing")
 	var dung := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")

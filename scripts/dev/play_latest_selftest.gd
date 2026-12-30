@@ -105,23 +105,8 @@ func _check_play_latest_source() -> int:
 	if body.find("_dev_enter") >= 0 or body.find("_dev_fill_latest") >= 0:
 		push_error("play_latest_selftest: _play_latest must not use legacy _dev_enter / 10-slice fill")
 		return 1
-	if body.find("_begin_latest_fight") < 0:
-		push_error("play_latest_selftest: _play_latest must call _begin_latest_fight")
+	if body.find("_open_mill_filter") < 0:
+		push_error("play_latest_selftest: _play_latest must open the mill filter")
 		return 1
-	var fight_start: int = src.find("func _begin_latest_fight()")
-	if fight_start < 0:
-		push_error("play_latest_selftest: missing _begin_latest_fight")
-		return 1
-	var fight_nxt: int = src.find("\nfunc ", fight_start + 1)
-	var fight: String = src.substr(fight_start, fight_nxt - fight_start)
-	if fight.find("_latest_seat_dungeon") < 0 or fight.find("_latest_grant_hand") < 0:
-		push_error("play_latest_selftest: _begin_latest_fight must seat dungeon + grant hand")
-		return 1
-	if fight.find("_delve_begin_play") < 0:
-		push_error("play_latest_selftest: _begin_latest_fight must enter Ready via _delve_begin_play")
-		return 1
-	if fight.find("in_delve = true") < 0:
-		push_error("play_latest_selftest: _begin_latest_fight must arm delve Moves (3 + arrows)")
-		return 1
-	print("play_latest_selftest: _play_latest campaign-fight source path ok")
+	print("play_latest_selftest: _play_latest mill filter path ok")
 	return 0

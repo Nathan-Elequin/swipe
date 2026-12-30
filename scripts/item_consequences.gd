@@ -37,7 +37,7 @@ const COPY := preload("res://scripts/player_copy.gd")
 ## Cards that fire by themselves. Goblin Queen and Harpy do not answer them.
 const QUIET_IDS := ["big_boulder", "recycler", "cursed_scroll", "pacemaker", "hex", "toll", "venom_veins", "croc_duster"]
 ## What the item itself takes from you, after its own effect.
-const COST_AFTER := {"arrow_head": 2, "rust": 1, "exhaustion": 2}
+const COST_AFTER := {"arrow_head": 2, "rust": 1, "exhaustion": 1}
 const POTION_HP := 4
 const SCAREDCROW_GAIN := 2
 

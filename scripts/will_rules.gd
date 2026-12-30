@@ -6,10 +6,10 @@ extends RefCounted
 ##
 ## While "on" is false nothing in the game reads this and the cabinets work as before.
 ##
-## The first set (Verdant Hollow) is always open. The later sets come out one at a time,
-## Minions with Commons first, then Elites with Uncommons, then Bosses with Rares. Every
-## notch shows at least one item and one monster of the same rank; when a rank has more of
-## one kind than the other, the extras ride along instead of coming out alone.
+## The numbered line in will-order.json is the order cards come out. Packets 1 through
+## starter_count are Verdant Hollow and are all open after the tutorial. Each later packet
+## is one Will notch: one item and one monster. Area gold seals are checkpoints on that
+## line, not mill membership.
 
 const ORDER_PATH := "res://data/will-order.json"
 ## A notch never shows more than this many items, or this many monsters.
@@ -137,13 +137,64 @@ static func _home(rules: Dictionary, will: Dictionary, id: String, rank: int, ho
 
 ## --- The notches. ---
 
-static func read_order(path: String = ORDER_PATH) -> Dictionary:
+static func read_doc(path: String = ORDER_PATH) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(parsed) != TYPE_DICTIONARY or typeof(parsed.get("sets", null)) != TYPE_DICTIONARY:
-		return {}
-	return parsed["sets"]
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+## Sets keyed by area, for older callers. Built from packets + checkpoints when the
+## file is a numbered line.
+static func read_order(path: String = ORDER_PATH) -> Dictionary:
+	var doc: Dictionary = read_doc(path)
+	if typeof(doc.get("sets", null)) == TYPE_DICTIONARY and typeof(doc.get("packets", null)) != TYPE_ARRAY:
+		return doc["sets"]
+	return _sets_from_line(doc)
+
+
+static func line_has(id: String, path: String = ORDER_PATH) -> bool:
+	if id == "":
+		return false
+	var doc: Dictionary = read_doc(path)
+	for raw in doc.get("packets", []):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		if str(raw.get("item", "")) == id or str(raw.get("monster", "")) == id:
+			return true
+	var sets: Variant = doc.get("sets", {})
+	if typeof(sets) == TYPE_DICTIONARY:
+		for pool in sets:
+			var row: Variant = sets[pool]
+			if typeof(row) != TYPE_DICTIONARY:
+				continue
+			if (row.get("items", []) as Array).has(id) or (row.get("monsters", []) as Array).has(id):
+				return true
+	return false
+
+
+static func _sets_from_line(doc: Dictionary) -> Dictionary:
+	var out := {}
+	var starter: int = int(doc.get("starter_count", 0))
+	var packets: Array = doc.get("packets", [])
+	var marks := {}
+	for raw in doc.get("checkpoints", []):
+		if typeof(raw) == TYPE_DICTIONARY:
+			marks[int(raw.get("n", 0))] = str(raw.get("opens", ""))
+	var area := "b2"
+	for raw in packets:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var n: int = int(raw.get("n", 0))
+		if n <= starter:
+			continue
+		if marks.has(n) and str(marks[n]) != "":
+			area = str(marks[n])
+		if not out.has(area):
+			out[area] = {"items": [], "monsters": []}
+		_add(out[area]["items"], str(raw.get("item", "")))
+		_add(out[area]["monsters"], str(raw.get("monster", "")))
+	return out
 
 
 ## Every notch, in order. `cards` holds the cards that can really be dealt, as
@@ -151,6 +202,9 @@ static func read_order(path: String = ORDER_PATH) -> Dictionary:
 ##   {"pool", "rank", "cost", "at", "items": [ids], "monsters": [ids], "opens"}
 ## "at" is the points total that reaches it; "opens" is an area id on a gold notch.
 static func schedule(rules: Dictionary, order: Dictionary, cards: Array) -> Array:
+	var doc: Dictionary = read_doc()
+	if typeof(doc.get("packets", null)) == TYPE_ARRAY:
+		return _schedule_line(rules, doc, cards)
 	var out: Array = []
 	var at := 0
 	for raw in settings(rules).get("sets", []):
@@ -174,6 +228,119 @@ static func schedule(rules: Dictionary, order: Dictionary, cards: Array) -> Arra
 		if not rows.is_empty():
 			rows[clampi(int(s.get("opens_at", 1)), 1, rows.size()) - 1]["opens"] = pool
 		out.append_array(rows)
+	return out
+
+
+## Numbered line: one item and one monster per Will notch. Starter packets stay open
+## without costing points. Missing live mill cards are paired onto the end so a new
+## card is never left out.
+static func _schedule_line(rules: Dictionary, doc: Dictionary, cards: Array) -> Array:
+	var live := {}
+	for c in cards:
+		live[str(c.get("kind", "")) + ":" + str(c.get("id", ""))] = c
+	var starter: int = int(doc.get("starter_count", 0))
+	var used := {}
+	var rows: Array = []
+	for raw in doc.get("packets", []):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var n: int = int(raw.get("n", 0))
+		var item := str(raw.get("item", ""))
+		var monster := str(raw.get("monster", ""))
+		if item != "":
+			used["item:" + item] = true
+		if monster != "":
+			used["monster:" + monster] = true
+		if n <= starter:
+			continue
+		if item == "" or monster == "" or not live.has("item:" + item) or not live.has("monster:" + monster):
+			continue
+		var ir: int = int(live["item:" + item].get("rank", 1))
+		var mr: int = int(live["monster:" + monster].get("rank", 1))
+		rows.append({
+			"pool": "b2",
+			"rank": ir,
+			"items": [item],
+			"monsters": [monster],
+			"opens": "",
+			"mismatch": ir != mr,
+			"n": n,
+		})
+	for raw_b in doc.get("bank", []):
+		if typeof(raw_b) == TYPE_DICTIONARY:
+			used[str(raw_b.get("kind", "")) + ":" + str(raw_b.get("id", ""))] = true
+	for raw_g in doc.get("ghosts", []):
+		if typeof(raw_g) == TYPE_DICTIONARY:
+			used[str(raw_g.get("kind", "")) + ":" + str(raw_g.get("id", ""))] = true
+	var leftover_i: Array = []
+	var leftover_m: Array = []
+	for c in cards:
+		var key := str(c.get("kind", "")) + ":" + str(c.get("id", ""))
+		if used.has(key):
+			continue
+		if str(c.get("kind", "")) == "item":
+			leftover_i.append(c)
+		elif str(c.get("kind", "")) == "monster":
+			leftover_m.append(c)
+	var extra_n: int = int(doc.get("packets", []).size())
+	while leftover_i.size() > 0 and leftover_m.size() > 0:
+		extra_n += 1
+		var it: Dictionary = leftover_i.pop_front()
+		var mo: Dictionary = leftover_m.pop_front()
+		var ir2: int = int(it.get("rank", 1))
+		var mr2: int = int(mo.get("rank", 1))
+		rows.append({
+			"pool": "b2",
+			"rank": ir2,
+			"items": [str(it.get("id", ""))],
+			"monsters": [str(mo.get("id", ""))],
+			"opens": "",
+			"mismatch": ir2 != mr2,
+			"n": extra_n,
+		})
+	if not rows.is_empty():
+		while leftover_i.size() > 0:
+			(rows[rows.size() - 1]["items"] as Array).append(str(leftover_i.pop_front().get("id", "")))
+		while leftover_m.size() > 0:
+			(rows[rows.size() - 1]["monsters"] as Array).append(str(leftover_m.pop_front().get("id", "")))
+	var marks := {}
+	for raw_c in doc.get("checkpoints", []):
+		if typeof(raw_c) == TYPE_DICTIONARY:
+			marks[int(raw_c.get("n", 0))] = str(raw_c.get("opens", ""))
+	var area := "b2"
+	for row in rows:
+		var n: int = int(row.get("n", 0))
+		if marks.has(n) and str(marks[n]) != "":
+			area = str(marks[n])
+			row["opens"] = area
+		row["pool"] = area
+	var by_area := {}
+	for row in rows:
+		var p: String = str(row.get("pool", "b2"))
+		if not by_area.has(p):
+			by_area[p] = []
+		by_area[p].append(row)
+	var out: Array = []
+	for raw_s in settings(rules).get("sets", []):
+		var pool: String = str(raw_s.get("pool", ""))
+		for row in by_area.get(pool, []):
+			out.append(row)
+	if out.is_empty():
+		return out
+	var budget := 0
+	var first := 1
+	var saw_first := false
+	for raw_s in settings(rules).get("sets", []):
+		budget += int(raw_s.get("points", 0))
+		if not saw_first:
+			first = int(raw_s.get("first", 1))
+			saw_first = true
+	var costs: Array = rising(out.size(), budget, first)
+	var at := 0
+	for i in out.size():
+		at += int(costs[i])
+		out[i]["cost"] = int(costs[i])
+		out[i]["at"] = at
 	return out
 
 
@@ -363,7 +530,20 @@ static func progress(will: Dictionary, plan: Array) -> float:
 ## --- What is open. ---
 
 ## A card of a trickled set is open once revealed; the opening set always is.
+## On the numbered line, starter packets are always open and later packets wait
+## for a watched notch, even if the catalog still has an old pool number.
 static func card_open(rules: Dictionary, will: Dictionary, id: String, pool: String) -> bool:
+	var doc: Dictionary = read_doc()
+	if typeof(doc.get("packets", null)) == TYPE_ARRAY:
+		var starter: int = int(doc.get("starter_count", 0))
+		for raw in doc.get("packets", []):
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			if str(raw.get("item", "")) != id and str(raw.get("monster", "")) != id:
+				continue
+			if int(raw.get("n", 0)) <= starter:
+				return true
+			return (will.get("revealed", []) as Array).has(id)
 	return not _is_trickled(rules, pool) or (will.get("revealed", []) as Array).has(id)
 
 

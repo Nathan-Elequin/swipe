@@ -436,7 +436,7 @@ func setup(audio) -> void:
 		_editor_row.add_theme_constant_override("separation", 10)
 		_editor_row.visible = false
 		add_child(_editor_row)
-		_editor_row.add_child(_btn("Play Latest", Color("3a3220"), Color("e8c36a"), _pick.bind("latest"), 160))
+		_editor_row.add_child(_btn("Mill filter", Color("3a3220"), Color("e8c36a"), _pick.bind("latest"), 160))
 		_editor_row.add_child(_btn("Developer Test", Color("1c1814"), Color("8a8178"), _pick.bind("dev"), 180))
 		_editor_row.add_child(_btn("Roster", Color("3a2820"), Color("c4a574"), _on_roster, 110))
 		_editor_row.add_child(_btn("Script", Color("3a2820"), Color("c4a574"), _on_script, 110))

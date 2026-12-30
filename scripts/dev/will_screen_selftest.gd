@@ -73,6 +73,11 @@ func _initialize() -> void:
 	_check("unlocks page is the 2-panel split", main.will_card.page_kind() == "unlocks" and not main.will_card._banner.visible)
 	_check("both halves or slots are built", main.will_card._slots.size() >= 1 and main.will_card._row.get_child_count() >= 1)
 	_check("the foot names unlock progress", main.will_card.foot_text().contains("Unlock") or main.will_card.foot_text().contains(" of "))
+	main.will_card.skip_to(main.will_card._slots.size())
+	for s in main.will_card._slots:
+		s.pointed.emit(s, true)
+	await process_frame
+	_check("hovering unlock cards does not open the inspect plate", main.fly_tip == null or not main.fly_tip.visible)
 	main.will_card.close_card()
 	_check("watched once", await _until(func() -> bool: return int(main._campaign.state.will.shown) == 1 and not main._will_showing()))
 	_check("the bar starts again", main.will_strip.share_shown() < 0.05)

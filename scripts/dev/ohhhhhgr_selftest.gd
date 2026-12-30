@@ -117,9 +117,7 @@ func _catalog_contracts() -> bool:
 			break
 	bad = _check("board_row", not brow.is_empty()) or bad
 	bad = _check("board_ability", str(brow.get("ability", "")) == ABILITY) or bad
-	var wo: Dictionary = _load_json("res://data/will-order.json")
-	var b5: Array = ((wo.get("sets", {}) as Dictionary).get("b5", {}) as Dictionary).get("monsters", [])
-	bad = _check("will_order_b5", b5.has("ohhhhhgr")) or bad
+	bad = _check("will_order", preload("res://scripts/will_rules.gd").line_has("ohhhhhgr")) or bad
 	var main: Node = lib.main
 	var live: Dictionary = main.monsters_by_id.get("ohhhhhgr", {})
 	bad = _check("monsters_by_id", not live.is_empty()) or bad

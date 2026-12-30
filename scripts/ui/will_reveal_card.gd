@@ -30,7 +30,6 @@ const BURST := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 const CHEST_SHUT := "res://assets/dungeon/home/props/trunk.png"
 const SKULL := "res://assets/icons/skull.svg"
 const LEGIBLE := preload("res://scripts/ui/text_legibility.gd")
-const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
 
 const VIEW := Vector2(1680, 1040)
 ## The real item card, a little larger than in a fight; the monster card larger still.
@@ -87,7 +86,6 @@ var _busy: bool = false
 ## Bumped whenever the sequence is cut short, so a step in flight stops touching things.
 var _step_gen: int = 0
 var _tweens: Array = []
-var _tab_on: bool = false
 ## How many times the chest has brought cards out since the page opened.
 var summons: int = 0
 ## The game's sound node (main sets it): the bar's ticks use the game's own Will cues.
@@ -323,7 +321,6 @@ func _play_page(page: Dictionary, still: bool, cue: Callable, mine: int, later: 
 	_bar.visible = not gold_page
 	_chest.visible = not gold_page and not _page_cards.is_empty()
 	_prompt.visible = false
-	_tab_off()
 	card_unhovered.emit()
 	if gold_page:
 		_title.text = COPY.fill("will.reveal.area", {"area": str(_area.get("name", ""))}, "{area} is open!")
@@ -478,9 +475,6 @@ func _step() -> void:
 	_flipped += 1
 	_busy = false
 	_sync_prompt()
-	## The pointer is usually still on the card that was just clicked: explain it at once.
-	if s.pointed_at():
-		_on_slot_pointed(s, true)
 
 
 func _pair_slots(p: int) -> Array:
@@ -545,7 +539,6 @@ func _summon_pair(p: int, gen: int, mine: int) -> void:
 func _settle_pair(p: int, gen: int, mine: int) -> void:
 	if p < 0:
 		return
-	_tab_off()
 	card_unhovered.emit()
 	var group: Array = _pair_slots(p)
 	_sfx.cue("settle")
@@ -784,7 +777,6 @@ func close_card() -> void:
 	_want_next = true
 	_step_gen += 1
 	_busy = false
-	_tab_off()
 	if _prompt != null:
 		_prompt.visible = false
 	if visible:
@@ -801,20 +793,7 @@ func _input(event: InputEvent) -> void:
 	if not visible or _closing or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	get_viewport().set_input_as_handled()
-	if event.keycode == KEY_TAB:
-		## Read the card on the table without a mouse: the monster first, then the item.
-		var target: Slot = null
-		for s in _slots:
-			if s.flipped and not s.chipped and s.visible and (target == null or s.kind == "monster"):
-				target = s
-		if not _tab_on and target != null:
-			## The game's own keyboard pointer: every hover check follows it.
-			_tab_on = true
-			KEY_POINTER.at = target.get_global_rect().get_center()
-			card_hovered.emit("Foe" if target.kind == "monster" else "Item", target.card_id, target)
-		else:
-			_tab_off()
-	elif event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_cancel"):
 		if revealing():
 			_finish_reveal()
 		else:
@@ -823,25 +802,11 @@ func _input(event: InputEvent) -> void:
 		_hurry_or_close()
 
 
-## Stop reading by keyboard: the pointer goes back to the mouse.
-func _tab_off() -> void:
-	if not _tab_on:
+func _on_slot_pointed(_s: Slot, on: bool) -> void:
+	if not is_open() or not on:
 		return
-	_tab_on = false
-	KEY_POINTER.at = KEY_POINTER.NONE
-	card_unhovered.emit()
-
-
-func _on_slot_pointed(s: Slot, on: bool) -> void:
-	if not is_open():
-		return
-	if not on:
-		card_unhovered.emit()
-		return
+	## Hover still ticks. The face already has the words, so no fight inspect plate.
 	_sfx.cue("hover")
-	## A card back keeps its secret: only a card that is face up explains itself.
-	if s.flipped and s.card_id != "":
-		card_hovered.emit("Foe" if s.kind == "monster" else "Item", s.card_id, s)
 
 
 func _on_slot_pressed(s: Slot) -> void:

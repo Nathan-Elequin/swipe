@@ -46,8 +46,8 @@ func _run() -> void:
 	var olig := _fn_body(src, "func _apply_oligarch_on_spin")
 	failed = _check(
 		failed,
-		"oligarch on spin petrifies (no force-use)",
-		olig.find("Oligarch freezes") >= 0
+		"oligarch on spin claims once (no force-use)",
+		olig.find("_oligarch_taxed_spin_gen = _spin_gen") >= 0
 		and olig.find("await _use_item(") < 0
 	) or failed
 

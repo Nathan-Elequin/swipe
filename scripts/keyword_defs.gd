@@ -12,7 +12,7 @@ static var _mtime: int = -1
 static func ids() -> PackedStringArray:
 	return PackedStringArray([
 		"any", "eject", "enter", "across", "bear_trap", "move", "flee", "defeated", "marked",
-		"poison", "spin", "on_spin", "spin_me", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay",
+		"poison", "spin", "on_spin", "spin_me", "always", "swap", "loaded", "unplayable", "rust", "exhaustion", "bounty", "decay", "ballistic_knives",
 		"gaze", "freeze", "curse", "shroud", "silence", "toll", "hex",
 		"neighbor", "keep", "attack", "block",
 		"bag", "marble", "draw", "transform", "lifelink", "thorns", "overkill", "fully_blocking",
@@ -30,6 +30,7 @@ const WORDS := {
 	"enter": ["enter", "enters", "entered", "entering"],
 	"across": ["across"],
 	"bear_trap": ["bear trap", "bear traps"],
+	"ballistic_knives": ["ballistic knives", "ballistic knifes"],
 	"move": ["move", "moves", "movement"],
 	"flee": ["flee", "flees", "fled", "fleeing"],
 	"defeated": ["defeat", "defeats", "defeated", "defeating"],

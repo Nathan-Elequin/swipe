@@ -13,7 +13,7 @@ func _init() -> void:
 	_check("plain Attack costs nothing", R.self_hp_cost("sword", "atk", {"n": 3}) == 0)
 	_check("Arrow Head costs 2", R.self_hp_cost("arrow_head", "atk", {"n": 6}) == 2)
 	_check("Rust costs 1", R.self_hp_cost("rust", "blk", {"n": 2}) == 1)
-	_check("Exhaustion costs 2", R.self_hp_cost("exhaustion", "exhaustion", {}) == 2)
+	_check("Exhaustion costs 1", R.self_hp_cost("exhaustion", "exhaustion", {}) == 1)
 	_check("Blood Pact costs its number", R.self_hp_cost("blood_pact", "blood_pact", {"n": 2}) == 2)
 	_check("Lucky Nickel's bad side counts", R.self_hp_cost("lucky_nickel", "blk_coin_keep", {"lo": 2, "hi": 6, "hp": 2}) == 2)
 	_check("Ofuda costs its bleed", R.self_hp_cost("ofuda", "atk_both_neighbors", {"n": 2, "bleed": 1}) == 1)
@@ -35,10 +35,10 @@ func _init() -> void:
 		{"uid": 2, "id": "sword", "kind": "atk", "ops": {"n": 3}},
 		{"uid": 3, "id": "exhaustion", "kind": "exhaustion", "ops": {}},
 	]
-	_check("at 2 HP only the free item is left", _safe(hand, 2, false) == [2])
+	_check("at 2 HP Arrow Head is out", _safe(hand, 2, false) == [2, 3])
 	_check("at 3 HP all three are fine", _safe(hand, 3, false) == [1, 2, 3])
 	var all_bad := [hand[0], hand[2]]
-	_check("all lethal: Oligarch picks none", _safe(all_bad, 2, false).is_empty())
+	_check("all lethal: Oligarch picks none", _safe(all_bad, 1, false).is_empty())
 	_check("Toll at 1: Oligarch picks none", _safe(hand, 6, true).is_empty())
 
 	if failed:

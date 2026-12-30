@@ -54,10 +54,8 @@ func _source_locks() -> void:
 		_fail("source: missing _oligarch_upgrade_pick")
 	elif src.find("kind\": \"oligarch_upgrade\"") < 0 and src.find('kind": "oligarch_upgrade"') < 0 and src.find("oligarch_upgrade") < 0:
 		_fail("source: missing oligarch_upgrade kind")
-	elif src.find("Oligarch freezes") < 0:
-		_fail("source: missing petrify log")
-	elif src.find("petrify_source\"] = \"oligarch\"") < 0 and src.find('petrify_source"] = "oligarch"') < 0:
-		_fail("source: missing petrify_source oligarch")
+	elif src.find("func _oligarch_locks_item(") < 0:
+		_fail("source: missing _oligarch_locks_item")
 	else:
 		_ok("source_locks")
 	var cat: String = FileAccess.get_file_as_string("res://data/catalog.json")
@@ -288,13 +286,13 @@ func _case_spin_rare_plus_lower() -> void:
 		_fail("spin_rare: stuck %s" % stuck)
 		return
 	var rare: Dictionary = _item_by_uid(_uid("breastplate"))
-	if rare.is_empty() or bool(rare.get("petrified", false)):
+	if rare.is_empty() or main._oligarch_locks_item(rare):
 		_fail("spin_rare: Rare should stay free")
 		return
 	for id in ["crossbow", "shield", "helmet"]:
 		var it: Dictionary = _item_by_uid(_uid(id))
-		if it.is_empty() or not bool(it.get("petrified", false)):
-			_fail("spin_rare: %s should be petrified" % id)
+		if it.is_empty() or not main._oligarch_locks_item(it):
+			_fail("spin_rare: %s should be locked" % id)
 			return
 	_ok("spin_rare_plus_lower")
 
@@ -312,13 +310,13 @@ func _case_spin_three_rares() -> void:
 		return
 	for id in ["breastplate", "stone_wall", "echo_bell"]:
 		var it: Dictionary = _item_by_uid(_uid(id))
-		if it.is_empty() or bool(it.get("petrified", false)):
+		if it.is_empty() or main._oligarch_locks_item(it):
 			_fail("spin_3r: Rare %s should stay free" % id)
 			return
 	for id in ["crossbow", "shield"]:
 		var it2: Dictionary = _item_by_uid(_uid(id))
-		if it2.is_empty() or not bool(it2.get("petrified", false)):
-			_fail("spin_3r: %s should be petrified" % id)
+		if it2.is_empty() or not main._oligarch_locks_item(it2):
+			_fail("spin_3r: %s should be locked" % id)
 			return
 	_ok("spin_three_rares")
 
@@ -345,18 +343,18 @@ func _case_spin_passive_rare() -> void:
 		_fail("spin_passive: stuck %s" % stuck)
 		return
 	pot = _item_by_uid(_uid("healing_potion"))
-	if pot.is_empty() or bool(pot.get("petrified", false)):
-		_fail("spin_passive: Revival Potion must stay unpetrified")
+	if pot.is_empty() or main._oligarch_locks_item(pot):
+		_fail("spin_passive: Revival Potion must not lock (not clickable)")
 		return
 	for id in ["crossbow", "fangs"]:
 		var it: Dictionary = _item_by_uid(_uid(id))
-		if it.is_empty() or bool(it.get("petrified", false)):
+		if it.is_empty() or main._oligarch_locks_item(it):
 			_fail("spin_passive: Uncommon %s should stay free" % id)
 			return
 	for id in ["shield", "helmet"]:
 		var it2: Dictionary = _item_by_uid(_uid(id))
-		if it2.is_empty() or not bool(it2.get("petrified", false)):
-			_fail("spin_passive: Common %s should be petrified" % id)
+		if it2.is_empty() or not main._oligarch_locks_item(it2):
+			_fail("spin_passive: Common %s should be locked" % id)
 			return
 	_ok("spin_passive_rare")
 
@@ -390,73 +388,44 @@ func _case_spin_scary_mask() -> void:
 		return
 	mask = _item_by_uid(_uid("scary_mask"))
 	xb = _item_by_uid(_uid("crossbow"))
-	if mask.is_empty() or bool(mask.get("petrified", false)):
+	if mask.is_empty() or main._oligarch_locks_item(mask):
 		_fail("spin_mask: Scary Mask should stay free (tier >= highest playable)")
 		return
-	if xb.is_empty() or bool(xb.get("petrified", false)):
+	if xb.is_empty() or main._oligarch_locks_item(xb):
 		_fail("spin_mask: playable Uncommon should stay free")
 		return
 	for id in ["shield", "helmet"]:
 		var it: Dictionary = _item_by_uid(_uid(id))
-		if it.is_empty() or not bool(it.get("petrified", false)):
-			_fail("spin_mask: Common %s should be petrified" % id)
+		if it.is_empty() or not main._oligarch_locks_item(it):
+			_fail("spin_mask: Common %s should be locked" % id)
 			return
 	_ok("spin_scary_mask")
 
 
 func _case_spin_spend_rare_keeps_petrify() -> void:
-	## After petrify, spending the Rare mid-fight does not free lower tiers.
-	## Next Spin clears and re-evaluates.
+	## Spending the Rare drops highest clickable to Uncommon immediately.
 	if not _stage_fighting(["breastplate", "crossbow", "shield"]):
 		_fail("spend: stage")
 		return
 	main.hp = 10
 	main._refresh()
-	var stuck: String = await _apply_tax()
-	if stuck != "":
-		_fail("spend: tax stuck %s" % stuck)
-		return
 	var xb: Dictionary = _item_by_uid(_uid("crossbow"))
 	var shield: Dictionary = _item_by_uid(_uid("shield"))
-	if xb.is_empty() or not bool(xb.get("petrified", false)):
-		_fail("spend: crossbow should start petrified")
+	if xb.is_empty() or not main._oligarch_locks_item(xb):
+		_fail("spend: crossbow should start locked")
 		return
-	if shield.is_empty() or not bool(shield.get("petrified", false)):
-		_fail("spend: shield should start petrified")
+	if shield.is_empty() or not main._oligarch_locks_item(shield):
+		_fail("spend: shield should start locked")
 		return
-	## Spend the Rare (discard / mark spent) without clearing petrify.
-	var rare_uid: int = _uid("breastplate")
-	var rare: Dictionary = _item_by_uid(rare_uid)
+	var rare: Dictionary = _item_by_uid(_uid("breastplate"))
 	rare["spent"] = true
 	main._refresh()
 	xb = _item_by_uid(_uid("crossbow"))
 	shield = _item_by_uid(_uid("shield"))
-	if not bool(xb.get("petrified", false)) or not bool(shield.get("petrified", false)):
-		_fail("spend: lower tiers freed mid-fight")
+	if xb.is_empty() or main._oligarch_locks_item(xb):
+		_fail("spend: Uncommon should unlock after Rare spent")
 		return
-	## Next Spin clear, then re-tax with only Uncommon+Common playable.
-	await main._clear_petrify()
-	xb = _item_by_uid(_uid("crossbow"))
-	shield = _item_by_uid(_uid("shield"))
-	if bool(xb.get("petrified", false)) or bool(shield.get("petrified", false)):
-		_fail("spend: _clear_petrify did not free items")
+	if shield.is_empty() or not main._oligarch_locks_item(shield):
+		_fail("spend: Common should stay locked under Uncommon")
 		return
-	## Remove spent Rare so highest playable is Uncommon.
-	for i in range(main.hotbar.size() - 1, -1, -1):
-		if int(main.hotbar[i].get("uid", -1)) == rare_uid:
-			main.hotbar.remove_at(i)
-			break
-	main._refresh()
-	stuck = await _apply_tax()
-	if stuck != "":
-		_fail("spend: re-tax stuck %s" % stuck)
-		return
-	xb = _item_by_uid(_uid("crossbow"))
-	shield = _item_by_uid(_uid("shield"))
-	if xb.is_empty() or bool(xb.get("petrified", false)):
-		_fail("spend: Uncommon should stay free on re-eval")
-		return
-	if shield.is_empty() or not bool(shield.get("petrified", false)):
-		_fail("spend: Common should petrify on re-eval")
-		return
-	_ok("spin_spend_rare_keeps_petrify")
+	_ok("spin_spend_rare_unlocks_uncommon")

@@ -9,11 +9,15 @@
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: #141210; color: #f3efe6; font: 14px/1.35 system-ui, sans-serif; }
+  .desk { flex: 1; min-height: 0; display: none; }
+  .desk.on { display: flex; align-items: stretch; }
+  .desk-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   header { flex: none; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 12px; background: #100e0c; border-bottom: 1px solid #3a322c; }
   h1 { font-size: 18px; margin: 0; font-weight: 650; }
   button, select, input, textarea { font: inherit; color: inherit; background: #2a2420; border: 1px solid #5a4e44; border-radius: 4px; }
   button { padding: 6px 10px; cursor: pointer; }
   button:hover { border-color: #ffd84a; }
+  button:disabled { opacity: 0.45; cursor: default; }
   #status { flex: 1; min-width: 220px; color: #d9d0c4; }
   .keys { width: 100%; color: #b7aa9c; font-size: 12px; }
   .board { flex: 1; min-height: 0; display: flex; gap: 12px; align-items: stretch; padding: 8px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; }
@@ -54,17 +58,101 @@
   .bank h2 { margin: 0 0 10px; font-size: 16px; text-align: center; }
   .bank-empty { margin: 24px 0; text-align: center; color: #b7aa9c; }
   .bank .row { flex-wrap: wrap; justify-content: flex-start; }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button.on { border-color: #ffd84a; background: #3a3228; }
+  body.chart .keys { display: none; }
+  .desk.chart { flex-direction: column; }
+  .desk.chart .desk-main { min-height: 0; }
+  #line, #tutorial { flex: 1; min-height: 0; display: none; flex-direction: column; overflow: hidden; padding: 0; }
+  #line.on, #tutorial.on { display: flex; }
+  #biome-hops { flex: none; display: flex; gap: 8px; padding: 8px 12px 0; }
+  #biome-hops button { flex: 1; height: 46px; font-size: 15px; font-weight: 700; border: 0; color: #f3efe6; cursor: pointer; border-radius: 8px; }
+  #biome-hops button:hover { filter: brightness(1.12); }
+  #line-bank { flex: none; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 64px; margin: 4px 12px 0; padding: 8px 10px; border-radius: 12px; background: #100e0cd9; border: 1px solid #5a4e44; box-shadow: 0 10px 28px #00000088; transform: translateY(10px); }
+  #line-bank.drop { border-color: #ffd84a; background: #1c1810ee; }
+  #line-bank h2 { margin: 0 8px 0 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #ffd84a; }
+  #line-bank .hint, #line-bank .name, #line-bank .badge { display: none; }
+  #line-bank .tile { width: 72px; min-height: 76px; margin: 0; }
+  #line-bank .tile img { width: 52px; height: 52px; }
+  .numberline { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; grid-auto-flow: row; overflow: hidden; padding: 12px 8px 10px; gap: 8px 0; }
+  .col { display: flex; flex-direction: column; position: relative; min-width: 0; }
+  .col.b1 { background: #1a3d24; }
+  .col.b2 { background: #1a4454; }
+  .col.b3 { background: #322e3e; }
+  .col.b4 { background: #4a2a16; }
+  .col.b5 { background: #16121f; }
+  .col.divider { box-shadow: inset 3px 0 0 #f3efe6cc; }
+  .col.mismatch { box-shadow: inset 0 0 0 2px #ff2a2a; }
+  .col.hole { background-image: repeating-linear-gradient(-45deg, transparent, transparent 6px, #00000033 6px, #00000033 7px); }
+  .col.focus { outline: 2px solid #ffd84a; outline-offset: -2px; z-index: 2; }
+  .bars { flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; padding: 10px 10px 0; }
+  .stack { width: 86%; max-width: 92px; display: flex; flex-direction: column; border-radius: 10px 10px 0 0; overflow: hidden; border: 5px solid #6a4a28; }
+  .stack.t1 { height: 46%; border-color: #8a6230; }
+  .stack.t2 { height: 72%; border-color: #9aa4b4; }
+  .stack.t3 { height: 100%; border-color: #e0b43a; }
+  .stack.t1 .bar.monster { background: #6a4a28; }
+  .stack.t2 .bar.monster { background: #7a8494; }
+  .stack.t3 .bar.monster { background: #c9a227; }
+  .bar { flex: 1; min-height: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .bar.empty { background: transparent; box-shadow: inset 0 0 0 1px #f3efe655; }
+  .bar img { width: 56px; height: 56px; image-rendering: pixelated; object-fit: contain; pointer-events: none; }
+  .bar.focus { outline: 2px solid #ffd84a; outline-offset: -2px; }
+  .tick { flex: none; height: 22px; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; color: #f3efe6; font-variant-numeric: tabular-nums; border-top: 1px solid #f3efe688; }
+  #todo-flag { position: fixed; right: 18px; bottom: 18px; z-index: 22; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #ffd84a; color: #100e0c; font: 800 16px/40px system-ui, sans-serif; box-shadow: 0 6px 18px #0008; display: none; }
+  body.chart #todo-flag { display: block; }
+  #todo-flag:hover { filter: brightness(1.08); }
+  #todo-pop { position: fixed; right: 18px; bottom: 66px; z-index: 22; width: 300px; max-height: min(70vh, 420px); overflow: auto; display: none; padding: 12px 14px 14px; background: #100e0cf2; border: 1px solid #ffd84a; border-radius: 12px; color: #f3efe6; font-size: 13px; }
+  #todo-pop.on { display: block; }
+  #todo-pop h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: #ffd84a; }
+  #todo-pop ul { margin: 0 0 10px; padding: 0 0 0 18px; }
+  #todo-pop li { margin: 0 0 4px; }
+  #todo-pop .ok { color: #3ddc6a; }
+  #digit-hud { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); z-index: 50; pointer-events: none; min-width: 120px; padding: 8px 22px; border-radius: 10px; background: #100e0ce6; border: 2px solid #ffd84a; color: #ffd84a; font: 800 56px/1 system-ui, sans-serif; letter-spacing: 0.08em; text-align: center; opacity: 0; }
+  #digit-hud.on { opacity: 1; }
+  #digit-hud .sub { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: #d9d0c4; }
+  .ribbon { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 10px; }
+  .ribbon i { display: block; width: 10px; height: 18px; border-radius: 2px; }
+  .ribbon i.mismatch { outline: 1px solid #ff2a2a; }
+  .packet { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid #3a322c; border-radius: 8px; margin-bottom: 6px; background: #1c1815; }
+  .packet.starter { background: #182018; }
+  .packet.mismatch { border-color: #c44; }
+  .packet.focus { outline: 2px solid #ffd84a; }
+  .packet .num { width: 36px; font-weight: 800; color: #ffd84a; text-align: right; }
+  .packet .pair { display: flex; gap: 8px; align-items: center; }
+  .packet .meta { color: #b7aa9c; font-size: 12px; min-width: 140px; }
+  .packet .seal { color: #ffd84a; font-size: 12px; }
+  .tutorial-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .tutorial-grid .packet { width: auto; }
+  .ghosts { margin-top: 0; }
 </style>
 </head>
 <body>
 <header>
   <h1>Monster and item pools</h1>
+  <div class="tabs">
+    <button type="button" id="tab-buckets" class="on">Buckets</button>
+    <button type="button" id="tab-line">Unlock line</button>
+    <button type="button" id="tab-tutorial">After tutorial</button>
+  </div>
   <button type="button" id="save-pools">Save pools into the card files</button>
+  <button type="button" id="undo-line">Undo</button>
+  <button type="button" id="save-line">Save unlock line</button>
+  <button type="button" id="propose-line">Fill a first sequence</button>
   <button type="button" id="reload">Reload</button>
   <div id="status">Loading…</div>
-  <div class="keys">Gold on top, then silver, then bronze in one row. Inside a row, left to right is Finished, Polished, Refined, New, Change. Scroll sideways to the next pyramid. Scroll down inside a pyramid if it is taller than the window. Hover a card, then 1–5 moves it. Hover a card and press 0 to set it aside in the bank. Hold Control to see the bank, hover a card there, then 1–5 puts it back. Left and Right change pools. Up and Down jump between items and monsters. N R P F C set New, Refined, Polished, Finished, Change. Finished is green. Change is red. Space opens a monster. Right-click edits. Enter saves the editor. Escape closes it without saving. This page re-reads the card files every couple of seconds.</div>
+  <div class="keys">Buckets: gold on top, then silver, then bronze. Hover a card, then 1–5 moves its pyramid. 0 banks it. Unlock line: hover an item or monster and type a slot (17). Whoever was in that slot goes to the bank on the right — it does not swap. Hover a card and tap B (or 0), or drag it onto the bank. Hover a bank card and type a slot, or drag it onto a hole. Hover the packet number (not a tile) and type to move the whole pair. The big number on screen is what you are typing; it commits when it disappears. Right-click still edits Ability and the gold box.</div>
 </header>
 <div class="board" id="board"></div>
+<div class="desk" id="desk">
+  <div class="desk-main">
+    <aside id="line-bank"></aside>
+    <div id="line"></div>
+    <div id="tutorial"></div>
+  </div>
+</div>
+<button type="button" id="todo-flag" title="Distribution to-do">!</button>
+<div id="todo-pop"></div>
+<div id="digit-hud"><span id="digit-num"></span><span class="sub" id="digit-sub"></span></div>
 <div class="bank" id="bank"></div>
 <div class="tip" id="tip"></div>
 <div class="editor-back" id="editor-back">
@@ -102,6 +190,17 @@ let saveTimer = 0;
 let splitMode = "";
 let ctrlHeld = false;
 const BANK_KEY = "swipe-pools-bank";
+let view = "buckets";
+let willDoc = null;
+let willDirty = false;
+let lineHistory = [];
+let lineStart = 1;
+let lineCols = 12;
+let lineWheelAcc = 0;
+let lineFocus = 1;
+let lineTarget = { type: "packet", n: 1 };
+let digitBuf = "";
+let digitTimer = 0;
 
 const statusEl = document.getElementById("status");
 const boardEl = document.getElementById("board");
@@ -339,7 +438,583 @@ function mixLine(cards, kind) {
   }
   return line;
 }
+function checkpointOf(n) {
+  const marks = (willDoc && willDoc.checkpoints) || [];
+  const hit = marks.find(c => Number(c.n) === n);
+  return hit ? hit.opens : "";
+}
+function packetList() {
+  return (willDoc && Array.isArray(willDoc.packets)) ? willDoc.packets : [];
+}
+function starterCount() {
+  return Number(willDoc && willDoc.starter_count) || 0;
+}
+function rankOf(kind, id) {
+  const c = findCard(kind, id);
+  return c ? tierOf(c) : 0;
+}
+function packetMismatch(p) {
+  const ir = rankOf("item", p.item);
+  const mr = rankOf("monster", p.monster);
+  return ir && mr && ir !== mr;
+}
+function typeColor(card) {
+  const f = family(card);
+  if (f === "Attack") return "#8b2a2a";
+  if (f === "Defense") return "#2a5a78";
+  if (f === "Cheese") return "#5a3a78";
+  return "#8a7a2a";
+}
+const BIOMES = [
+  { id: "b1", name: "Verdant Hollow", button: "#2f7a42" },
+  { id: "b2", name: "Crystal Cavern", button: "#3d9bb3" },
+  { id: "b3", name: "Ashen Crypt", button: "#7a738c" },
+  { id: "b4", name: "Cinder Forge", button: "#d2652e" },
+  { id: "b5", name: "Shadow Abyss", button: "#5a3d8a" }
+];
+function biomeOf(n) {
+  let id = "b1";
+  const marks = ((willDoc && willDoc.checkpoints) || []).slice().sort((a, b) => Number(a.n) - Number(b.n));
+  for (const m of marks) {
+    if (Number(n) >= Number(m.n)) id = m.opens;
+  }
+  return id;
+}
+function biomeStarts() {
+  const out = { b1: 1 };
+  for (const m of (willDoc && willDoc.checkpoints) || []) out[m.opens] = Number(m.n);
+  return out;
+}
+function setView(next) {
+  view = next;
+  document.body.classList.toggle("chart", next !== "buckets");
+  document.getElementById("tab-buckets").classList.toggle("on", next === "buckets");
+  document.getElementById("tab-line").classList.toggle("on", next === "line");
+  document.getElementById("tab-tutorial").classList.toggle("on", next === "tutorial");
+  boardEl.style.display = next === "buckets" ? "flex" : "none";
+  document.getElementById("desk").classList.toggle("on", next !== "buckets");
+  document.getElementById("desk").classList.toggle("chart", next !== "buckets");
+  document.getElementById("line").classList.toggle("on", next === "line");
+  document.getElementById("tutorial").classList.toggle("on", next === "tutorial");
+  render();
+}
+function renumberPackets() {
+  packetList().forEach((p, i) => { p.n = i + 1; });
+}
+function cloneLine() {
+  return JSON.parse(JSON.stringify({
+    packets: willDoc.packets,
+    bank: willDoc.bank,
+    starter_count: willDoc.starter_count,
+    checkpoints: willDoc.checkpoints,
+    ghosts: willDoc.ghosts
+  }));
+}
+function syncUndoBtn() {
+  const btn = document.getElementById("undo-line");
+  if (btn) btn.disabled = !lineHistory.length;
+}
+function pushLineHistory() {
+  if (!willDoc) return;
+  lineHistory.push(cloneLine());
+  if (lineHistory.length > 80) lineHistory.shift();
+  syncUndoBtn();
+}
+function undoLine() {
+  const prev = lineHistory.pop();
+  syncUndoBtn();
+  if (!prev || !willDoc) return;
+  willDoc.packets = prev.packets;
+  willDoc.bank = prev.bank;
+  willDoc.starter_count = prev.starter_count;
+  willDoc.checkpoints = prev.checkpoints;
+  willDoc.ghosts = prev.ghosts;
+  willDirty = true;
+  render();
+  statusEl.textContent = "Undid the last unlock-line change.";
+}
+function movePacketTo(fromN, toN) {
+  const list = packetList();
+  const from = list.findIndex(p => Number(p.n) === fromN);
+  if (from < 0) return;
+  let to = Math.max(1, Math.min(list.length, Number(toN) || 1)) - 1;
+  if (from === to) return;
+  pushLineHistory();
+  const [row] = list.splice(from, 1);
+  list.splice(to, 0, row);
+  renumberPackets();
+  lineFocus = to + 1;
+  willDirty = true;
+  render();
+  statusEl.textContent = "Packet is now " + lineFocus + ". Save unlock line to write Grandpa's Will.";
+}
+function ensureLineBank() {
+  if (!willDoc.bank) willDoc.bank = [];
+  return willDoc.bank;
+}
+function takeFromLineBank(kind, id) {
+  const bank = ensureLineBank();
+  const i = bank.findIndex(b => b.kind === kind && b.id === id);
+  if (i >= 0) bank.splice(i, 1);
+}
+function kickToLineBank(kind, id) {
+  if (!id) return;
+  const bank = ensureLineBank();
+  if (!bank.some(b => b.kind === kind && b.id === id)) bank.push({ kind, id });
+}
+function bankCard(kind, id) {
+  if (!id) return;
+  const key = kind === "item" ? "item" : "monster";
+  const src = packetList().find(p => p[key] === id);
+  if (!src) return;
+  pushLineHistory();
+  src[key] = "";
+  takeFromLineBank(kind, id);
+  kickToLineBank(kind, id);
+  willDirty = true;
+  render();
+  const card = findCard(kind, id);
+  statusEl.textContent = ((card && card.name) || id) + " is in the bank. Hover it and type a slot, or drag it.";
+}
+function bankHoveredCard() {
+  if (!lineTarget || lineTarget.type !== "card") return;
+  bankCard(lineTarget.kind, lineTarget.id);
+}
+function placeCardOnPacket(kind, id, n, swap) {
+  const list = packetList();
+  const dest = list.find(p => Number(p.n) === n);
+  if (!dest) {
+    statusEl.textContent = "There is no slot " + n + ".";
+    return;
+  }
+  const key = kind === "item" ? "item" : "monster";
+  const prev = dest[key];
+  if (prev === id) return;
+  pushLineHistory();
+  const src = list.find(p => p[key] === id);
+  takeFromLineBank(kind, id);
+  if (swap && src && prev) {
+    src[key] = prev;
+    dest[key] = id;
+  } else {
+    if (src) src[key] = "";
+    if (prev) kickToLineBank(kind, prev);
+    dest[key] = id;
+  }
+  willDirty = true;
+  lineFocus = n;
+  lineTarget = { type: "card", kind, id };
+  render();
+  const moved = findCard(kind, id);
+  const other = prev ? findCard(kind, prev) : null;
+  let msg = ((moved && moved.name) || id) + " is in " + n + ".";
+  if (swap && src && other) msg += " Swapped with " + (other.name || prev) + ".";
+  else if (other) msg += " " + (other.name || prev) + " went to the bank.";
+  if (packetMismatch(dest)) msg += " Rank mismatch — the pair is flagged.";
+  statusEl.textContent = msg + " Save unlock line when you are done.";
+}
+function wireCardDrop(el, kind, n) {
+  el.addEventListener("dragover", ev => ev.preventDefault());
+  el.addEventListener("drop", ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const data = ev.dataTransfer.getData("text/card");
+    if (!data || data.indexOf(":") < 0) return;
+    const cut = data.indexOf(":");
+    const dragKind = data.slice(0, cut);
+    const id = data.slice(cut + 1);
+    if (kind && dragKind !== kind) {
+      statusEl.textContent = "That slot is for " + kind + "s.";
+      return;
+    }
+    placeCardOnPacket(dragKind, id, n, true);
+  });
+}
+function barEl(kind, p, card) {
+  const el = document.createElement("div");
+  const rank = card ? tierOf(card) : 0;
+  el.className = "bar " + kind + (card ? " t" + rank : " empty");
+  el.dataset.kind = kind;
+  if (card) {
+    el.dataset.id = card.id;
+    if (kind === "item") el.style.background = typeColor(card);
+    const url = artUrl(card);
+    if (url) {
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = url;
+      img.onerror = () => img.remove();
+      el.appendChild(img);
+    }
+    el.addEventListener("mouseenter", (e) => {
+      focus = { kind: card.kind, id: card.id };
+      lineTarget = { type: "card", kind: card.kind, id: card.id };
+      for (const t of document.querySelectorAll(".bar.focus, .tile.focus")) t.classList.remove("focus");
+      el.classList.add("focus");
+      showTip(card, e);
+    });
+    el.addEventListener("mousemove", (e) => showTip(card, e));
+    el.addEventListener("mouseleave", () => tipEl.classList.remove("on"));
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      focus = { kind: card.kind, id: card.id };
+      openEditor(card);
+    });
+    el.draggable = true;
+    el.addEventListener("dragstart", ev => {
+      ev.dataTransfer.setData("text/card", card.kind + ":" + card.id);
+      ev.stopPropagation();
+    });
+  }
+  wireCardDrop(el, kind, Number(p.n));
+  return el;
+}
+function packetRank(p) {
+  const ir = rankOf("item", p.item);
+  const mr = rankOf("monster", p.monster);
+  if (ir && mr && ir === mr) return ir;
+  return mr || ir || 1;
+}
+function colEl(p) {
+  const n = Number(p.n);
+  const biome = biomeOf(n);
+  const rank = packetRank(p);
+  const wrap = document.createElement("div");
+  wrap.className = "col " + biome
+    + ((checkpointOf(n) || n === 1) ? " divider" : "")
+    + (packetMismatch(p) ? " mismatch" : "")
+    + ((!p.item || !p.monster) ? " hole" : "")
+    + (n === lineFocus ? " focus" : "");
+  wrap.dataset.n = String(n);
+  wrap.dataset.biome = biome;
+  wrap.draggable = true;
+  const bars = document.createElement("div");
+  bars.className = "bars";
+  const stack = document.createElement("div");
+  stack.className = "stack t" + rank;
+  stack.appendChild(barEl("monster", p, findCard("monster", p.monster)));
+  stack.appendChild(barEl("item", p, findCard("item", p.item)));
+  bars.appendChild(stack);
+  wrap.appendChild(bars);
+  const tick = document.createElement("div");
+  tick.className = "tick";
+  tick.textContent = String(n);
+  wrap.appendChild(tick);
+  wrap.addEventListener("mouseover", (e) => {
+    if (e.target.closest(".bar")) return;
+    lineFocus = n;
+    lineTarget = { type: "packet", n };
+  });
+  wrap.addEventListener("click", (e) => {
+    if (e.target.closest(".bar")) return;
+    lineFocus = n;
+    lineTarget = { type: "packet", n };
+    render();
+  });
+  wrap.addEventListener("dragstart", ev => {
+    ev.dataTransfer.setData("text/packet", String(n));
+  });
+  wrap.addEventListener("dragover", ev => ev.preventDefault());
+  wrap.addEventListener("drop", ev => {
+    ev.preventDefault();
+    const card = ev.dataTransfer.getData("text/card");
+    if (card && card.indexOf(":") > 0) {
+      const cut = card.indexOf(":");
+      placeCardOnPacket(card.slice(0, cut), card.slice(cut + 1), n, true);
+      return;
+    }
+    const from = Number(ev.dataTransfer.getData("text/packet"));
+    if (from) movePacketTo(from, n);
+  });
+  return wrap;
+}
+function biomeHopsEl() {
+  const row = document.createElement("div");
+  row.id = "biome-hops";
+  const starts = biomeStarts();
+  for (const b of BIOMES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = b.name;
+    btn.style.background = b.button;
+    btn.onclick = () => jumpBiome(b.id, starts[b.id] || 1);
+    row.appendChild(btn);
+  }
+  return row;
+}
+function clampLineStart(total) {
+  const vis = Math.min(total, Math.max(2, lineCols * 2));
+  const maxStart = Math.max(1, total - vis + 1);
+  lineStart = Math.max(1, Math.min(lineStart, maxStart));
+}
+function ensureFocusVisible() {
+  const vis = Math.max(2, lineCols * 2);
+  if (lineFocus < lineStart) lineStart = lineFocus;
+  else if (lineFocus > lineStart + vis - 1) lineStart = lineFocus - vis + 1;
+}
+function jumpBiome(id, n) {
+  lineStart = Number(n) || 1;
+  lineFocus = lineStart;
+  lineTarget = { type: "packet", n: lineFocus };
+  render();
+}
+const COL_W = 96;
+function renderNumberLine(host, packets, hops) {
+  host.innerHTML = "";
+  if (!willDoc) return;
+  if (hops) host.appendChild(biomeHopsEl());
+  const chart = document.createElement("div");
+  chart.className = "numberline";
+  lineCols = Math.max(6, Math.floor((host.clientWidth || document.getElementById("desk").clientWidth || 1200) / COL_W));
+  clampLineStart(packets.length);
+  const vis = lineCols * 2;
+  const slice = packets.filter(p => Number(p.n) >= lineStart).slice(0, vis);
+  chart.style.gridTemplateColumns = "repeat(" + lineCols + ", 1fr)";
+  for (const p of slice) chart.appendChild(colEl(p));
+  host.appendChild(chart);
+  syncUndoBtn();
+}
+function packetEl(p, compact) {
+  const wrap = document.createElement("div");
+  wrap.className = "packet" + (Number(p.n) <= starterCount() ? " starter" : "") + (packetMismatch(p) ? " mismatch" : "") + ((!p.item || !p.monster) ? " hole" : "") + (Number(p.n) === lineFocus ? " focus" : "");
+  wrap.dataset.n = String(p.n);
+  wrap.draggable = !compact;
+  const num = document.createElement("div");
+  num.className = "num";
+  num.textContent = String(p.n);
+  wrap.appendChild(num);
+  const pair = document.createElement("div");
+  pair.className = "pair";
+  const item = findCard("item", p.item);
+  const monster = findCard("monster", p.monster);
+  pair.appendChild(slotEl("item", p, item));
+  pair.appendChild(slotEl("monster", p, monster));
+  wrap.appendChild(pair);
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const ir = rankOf("item", p.item);
+  const mr = rankOf("monster", p.monster);
+  const fam = item ? family(item) : "";
+  meta.textContent = (Number(p.n) <= starterCount() ? "After tutorial · " : "") + "Item " + (ir ? "T" + ir : "?") + " " + fam + " · Monster " + (mr ? "T" + mr : "?");
+  wrap.appendChild(meta);
+  const seal = checkpointOf(p.n);
+  if (seal) {
+    const s = document.createElement("div");
+    s.className = "seal";
+    s.textContent = "Opens " + ({ b2: "Crystal Cavern", b3: "Ashen Crypt", b4: "Cinder Forge", b5: "Shadow Abyss" }[seal] || seal);
+    wrap.appendChild(s);
+  }
+  wrap.addEventListener("mouseover", (e) => {
+    if (e.target.closest(".tile")) return;
+    lineFocus = Number(p.n);
+    lineTarget = { type: "packet", n: Number(p.n) };
+  });
+  wrap.addEventListener("click", (e) => {
+    if (e.target.closest(".tile")) return;
+    lineFocus = Number(p.n);
+    lineTarget = { type: "packet", n: Number(p.n) };
+    render();
+  });
+  if (!compact) {
+    wrap.addEventListener("dragstart", ev => {
+      ev.dataTransfer.setData("text/packet", String(p.n));
+    });
+    wrap.addEventListener("dragover", ev => ev.preventDefault());
+    wrap.addEventListener("drop", ev => {
+      ev.preventDefault();
+      const card = ev.dataTransfer.getData("text/card");
+      if (card && card.indexOf(":") > 0) {
+        const cut = card.indexOf(":");
+        placeCardOnPacket(card.slice(0, cut), card.slice(cut + 1), Number(p.n));
+        return;
+      }
+      const from = Number(ev.dataTransfer.getData("text/packet"));
+      if (from) movePacketTo(from, p.n);
+    });
+  }
+  return wrap;
+}
+function renderRibbon(host, packets) {
+  const rib = document.createElement("div");
+  rib.className = "ribbon";
+  rib.title = "Each tick is one unlock. Color is the item type. Height-ish border is monster rank.";
+  for (const p of packets) {
+    const item = findCard("item", p.item);
+    const i = document.createElement("i");
+    i.style.background = item ? typeColor(item) : "#444";
+    i.style.height = (10 + rankOf("monster", p.monster) * 6) + "px";
+    if (packetMismatch(p)) i.className = "mismatch";
+    i.title = p.n + " " + (item ? item.name : p.item);
+    rib.appendChild(i);
+  }
+  host.appendChild(rib);
+}
+function millLive() {
+  const out = { item: [], monster: [] };
+  if (!boardDoc) return out;
+  const ghosts = new Set(((willDoc && willDoc.ghosts) || []).map(g => g.kind + ":" + g.id));
+  ghosts.add("item:bracers");
+  for (const kind of ["item", "monster"]) {
+    for (const c of boardDoc[kind === "item" ? "items" : "monsters"] || []) {
+      if (String(c.status || "live") === "hold" || String(c.status || "live") === "retired") continue;
+      const pool = Number(c.pool != null ? c.pool : poolOf.get(kind + ":" + c.id));
+      if (!(pool >= 1) || ghosts.has(kind + ":" + c.id)) continue;
+      out[kind].push(c);
+    }
+  }
+  return out;
+}
+function mixTodo() {
+  const mill = millLive();
+  const nI = [0, 0, 0, 0];
+  const nM = [0, 0, 0, 0];
+  for (const c of mill.item) nI[tierOf(c)]++;
+  for (const c of mill.monster) nM[tierOf(c)]++;
+  const itemName = { 1: "Common items", 2: "Uncommon items", 3: "Rare items" };
+  const monName = { 1: "Minions", 2: "Elites", 3: "Bosses" };
+  const add = [];
+  for (const r of [1, 2, 3]) {
+    if (nI[r] < nM[r]) add.push("Add " + (nM[r] - nI[r]) + " " + itemName[r]);
+    if (nM[r] < nI[r]) add.push("Add " + (nI[r] - nM[r]) + " " + monName[r]);
+  }
+  const p1 = Math.min(nI[1], nM[1]);
+  const p2 = Math.min(nI[2], nM[2]);
+  const p3 = Math.min(nI[3], nM[3]);
+  const want3 = Math.floor(Math.min(p1, p2) / 2);
+  const retier = [];
+  if (p3 > want3 && want3 >= 0) {
+    const extra = p3 - want3;
+    if (extra > 0) retier.push(extra + " extra Rare pairs vs a 2–2–1 drip. Buff that many Commons/Uncommons, or retier that many Rares down.");
+  }
+  if (nM[1] > nI[1]) retier.push("Or retier " + (nM[1] - nI[1]) + " Minions up to Elite to soak leftover Uncommons.");
+  if (nI[2] > nM[2]) retier.push("Or retier " + (nI[2] - nM[2]) + " Uncommon items down to Common to soak leftover Minions.");
+  const holes = packetList().filter(p => !p.item || !p.monster).length;
+  const mismatch = packetList().filter(p => packetMismatch(p)).length;
+  return { add, retier, holes, mismatch, nI, nM };
+}
+function renderTodo() {
+  const flag = document.getElementById("todo-flag");
+  const pop = document.getElementById("todo-pop");
+  if (!flag || !pop) return;
+  const t = mixTodo();
+  const n = t.add.length + (t.holes ? 1 : 0) + (t.mismatch ? 1 : 0);
+  flag.textContent = n ? String(n) : "✓";
+  flag.title = n ? n + " distribution notes" : "Ranks match";
+  let html = "<h3>Line to-do</h3>";
+  html += "<div>Commons " + t.nI[1] + " / Minions " + t.nM[1] + "<br>Uncommons " + t.nI[2] + " / Elites " + t.nM[2] + "<br>Rares " + t.nI[3] + " / Bosses " + t.nM[3] + "</div>";
+  if (t.add.length) {
+    html += "<h3>Add (same-rank pairs)</h3><ul>" + t.add.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+  } else {
+    html += "<p class=\"ok\">Every rank already has a matching partner count.</p>";
+  }
+  if (t.retier.length) {
+    html += "<h3>Or retier</h3><ul>" + t.retier.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+  }
+  if (t.mismatch) html += "<p>" + t.mismatch + " ticks are mixed rank (red).</p>";
+  if (t.holes) html += "<p>" + t.holes + " ticks are missing a partner (dashed).</p>";
+  pop.innerHTML = html;
+}
+function renderLine() {
+  renderNumberLine(document.getElementById("line"), packetList(), true);
+  renderTodo();
+}
+function renderTutorial() {
+  const n = starterCount();
+  const packets = packetList().filter(p => Number(p.n) <= n);
+  renderNumberLine(document.getElementById("tutorial"), packets, false);
+}
+async function saveWillLine() {
+  if (!willDoc) return;
+  renumberPackets();
+  try {
+    const res = await fetch("/api/save-will-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(willDoc)
+    });
+    if (!res.ok) throw new Error("save failed");
+    willDirty = false;
+    statusEl.textContent = "Saved the unlock line. Grandpa's Will in F5 will use this after you stop Play and press F5.";
+  } catch (err) {
+    statusEl.textContent = "Could not save the unlock line. Is the pools server still running?";
+  }
+}
+async function proposeWillLine() {
+  try {
+    const res = await fetch("/api/propose-will-line", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "propose failed");
+    pushLineHistory();
+    willDoc = data.order;
+    willDirty = false;
+    render();
+    statusEl.textContent = "Filled a first sequence. Look it over, then Save unlock line if you want this file.";
+  } catch (err) {
+    statusEl.textContent = "Could not fill a sequence.";
+  }
+}
+function showDigitHud() {
+  const hud = document.getElementById("digit-hud");
+  const num = document.getElementById("digit-num");
+  const sub = document.getElementById("digit-sub");
+  if (!digitBuf) {
+    hud.classList.remove("on");
+    num.textContent = "";
+    sub.textContent = "";
+    return;
+  }
+  num.textContent = digitBuf;
+  if (lineTarget && lineTarget.type === "card") {
+    const card = findCard(lineTarget.kind, lineTarget.id);
+    sub.textContent = ((card && card.name) || lineTarget.id) + (digitBuf === "0" ? " → bank" : " → slot " + digitBuf);
+  } else {
+    sub.textContent = digitBuf === "0" ? "" : "move pair " + ((lineTarget && lineTarget.n) || lineFocus);
+  }
+  hud.classList.add("on");
+}
+function clearDigits() {
+  digitBuf = "";
+  clearTimeout(digitTimer);
+  showDigitHud();
+}
+function commitDigits() {
+  if (!digitBuf) return;
+  const n = Number(digitBuf);
+  clearDigits();
+  if (n === 0) {
+    bankHoveredCard();
+    return;
+  }
+  if (lineTarget && lineTarget.type === "card" && lineTarget.kind && lineTarget.id) {
+    placeCardOnPacket(lineTarget.kind, lineTarget.id, n);
+    return;
+  }
+  const from = (lineTarget && lineTarget.type === "packet" && lineTarget.n) ? lineTarget.n : lineFocus;
+  movePacketTo(from, n);
+}
+function renderLineBank() {
+  const host = document.getElementById("line-bank");
+  host.innerHTML = "";
+  const h = document.createElement("h2");
+  h.textContent = "Bank";
+  host.appendChild(h);
+  const bank = (willDoc && willDoc.bank) || [];
+  for (const b of bank) {
+    const c = findCard(b.kind, b.id);
+    if (c) host.appendChild(tileEl(c));
+  }
+  for (const g of (willDoc && willDoc.ghosts) || []) {
+    const c = findCard(g.kind, g.id);
+    if (c) {
+      const t = tileEl(c);
+      t.style.opacity = "0.45";
+      host.appendChild(t);
+    }
+  }
+}
 function render() {
+  if (view === "line") { renderLine(); renderLineBank(); return; }
+  if (view === "tutorial") { renderTutorial(); renderLineBank(); return; }
   boardEl.innerHTML = "";
   const pools = ["1", "2", "3", "4", "5", "aside"];
   for (const pool of pools) {
@@ -439,6 +1114,7 @@ function tileEl(card) {
   el.appendChild(name);
   el.addEventListener("mouseenter", (e) => {
     focus = { kind: card.kind, id: card.id };
+    lineTarget = { type: "card", kind: card.kind, id: card.id };
     for (const t of document.querySelectorAll(".tile.focus")) t.classList.remove("focus");
     el.classList.add("focus");
     showTip(card, e);
@@ -455,6 +1131,11 @@ function tileEl(card) {
     for (const t of document.querySelectorAll(".tile.focus")) t.classList.remove("focus");
     el.classList.add("focus");
   });
+  el.draggable = true;
+  el.addEventListener("dragstart", ev => {
+    ev.dataTransfer.setData("text/card", card.kind + ":" + card.id);
+    ev.stopPropagation();
+  });
   return el;
 }
 function showTip(card, e) {
@@ -470,7 +1151,7 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 }
 function findTile(kind, id) {
-  for (const el of document.querySelectorAll(".tile")) {
+  for (const el of document.querySelectorAll(".tile, .bar")) {
     if (el.dataset.kind === kind && el.dataset.id === id) return el;
   }
   return null;
@@ -664,8 +1345,8 @@ function openEditor(card) {
     html += field("Log hover", '<input name="log_hint" value="' + escapeHtml(card.log_hint || "") + '">');
     html += field("Shift reminder", '<textarea name="reminder">' + escapeHtml(card.reminder || "") + "</textarea>");
   } else {
-    html += field("Ability", '<textarea name="ability">' + escapeHtml(card.ability || "") + "</textarea>");
-    html += field("Shift text", '<textarea name="explainer">' + escapeHtml(card.explainer || "") + "</textarea>");
+    html += field("Ability (shown on hover)", '<textarea name="ability">' + escapeHtml(card.ability || "") + "</textarea>");
+    html += field("Long ability (shown on draft cards)", '<textarea name="explainer">' + escapeHtml(card.explainer || "") + "</textarea>");
     html += field("Log hover", '<input name="log_hint" value="' + escapeHtml(card.log_hint || "") + '">');
   }
   html += field("Card color", '<select name="card_color">' + options(COLORS, card.card_color || "auto") + "</select>");
@@ -732,6 +1413,60 @@ editorForm.addEventListener("submit", (e) => {
   closeEditor(true);
 });
 window.addEventListener("keydown", (e) => {
+  if (view !== "buckets" && !editorDraft) {
+    const tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if ((e.key === "z" || e.key === "Z") && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
+      e.preventDefault();
+      undoLine();
+      return;
+    }
+    if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      saveWillLine();
+      return;
+    }
+    if ((e.key === "b" || e.key === "B") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      clearDigits();
+      bankHoveredCard();
+      return;
+    }
+    if (e.key === "Escape" && digitBuf) {
+      e.preventDefault();
+      clearDigits();
+      statusEl.textContent = "Cleared the typed number.";
+      return;
+    }
+    if (e.key >= "0" && e.key <= "9" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      digitBuf += e.key;
+      clearTimeout(digitTimer);
+      digitTimer = setTimeout(commitDigits, 550);
+      showDigitHud();
+      return;
+    }
+    if (e.key === "Enter" && digitBuf) {
+      e.preventDefault();
+      clearTimeout(digitTimer);
+      commitDigits();
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      e.preventDefault();
+      lineFocus = Math.min(packetList().length, lineFocus + 1);
+      ensureFocusVisible();
+      render();
+      return;
+    }
+    if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      lineFocus = Math.max(1, lineFocus - 1);
+      ensureFocusVisible();
+      render();
+      return;
+    }
+  }
   if (editorDraft) {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -785,27 +1520,107 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("blur", hideBank);
 document.getElementById("save-pools").onclick = savePools;
+document.getElementById("undo-line").onclick = undoLine;
+document.getElementById("save-line").onclick = saveWillLine;
+document.getElementById("propose-line").onclick = proposeWillLine;
+document.getElementById("tab-buckets").onclick = () => setView("buckets");
+document.getElementById("tab-line").onclick = () => setView("line");
+document.getElementById("tab-tutorial").onclick = () => setView("tutorial");
 document.getElementById("reload").onclick = () => load(true);
+document.getElementById("todo-flag").onclick = () => {
+  document.getElementById("todo-pop").classList.toggle("on");
+  renderTodo();
+};
+function panNumberLine(dx) {
+  lineWheelAcc += dx;
+  let stepped = 0;
+  while (lineWheelAcc >= 48) { stepped += 1; lineWheelAcc -= 48; }
+  while (lineWheelAcc <= -48) { stepped -= 1; lineWheelAcc += 48; }
+  if (!stepped) return;
+  lineStart += stepped;
+  render();
+}
+let lineResizeTimer = 0;
+window.addEventListener("resize", () => {
+  if (view === "buckets") return;
+  clearTimeout(lineResizeTimer);
+  lineResizeTimer = setTimeout(() => render(), 80);
+});
+for (const id of ["line", "tutorial"]) {
+  document.getElementById(id).addEventListener("wheel", (e) => {
+    if (view === "buckets") return;
+    if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    panNumberLine(e.deltaY);
+  }, { passive: false });
+}
+(function wireLineBankDrop() {
+  const host = document.getElementById("line-bank");
+  host.addEventListener("dragover", ev => {
+    ev.preventDefault();
+    host.classList.add("drop");
+  });
+  host.addEventListener("dragleave", ev => {
+    if (ev.target === host) host.classList.remove("drop");
+  });
+  host.addEventListener("drop", ev => {
+    ev.preventDefault();
+    host.classList.remove("drop");
+    const data = ev.dataTransfer.getData("text/card");
+    if (data && data.indexOf(":") > 0) {
+      const cut = data.indexOf(":");
+      bankCard(data.slice(0, cut), data.slice(cut + 1));
+      return;
+    }
+    const from = Number(ev.dataTransfer.getData("text/packet"));
+    if (!from) return;
+    const p = packetList().find(row => Number(row.n) === from);
+    if (!p) return;
+    if (p.item) bankCard("item", p.item);
+    if (p.monster) bankCard("monster", p.monster);
+  });
+})();
+function overlayCatalog(board, catalog) {
+  if (!board || !catalog) return;
+  const keys = ["name", "ability", "explainer", "call_name", "reminder", "log_hint", "tier", "atk_base", "hp_base", "atk_formula", "hp_formula", "card_color"];
+  for (const kind of ["items", "monsters"]) {
+    const src = {};
+    for (const c of catalog[kind] || []) if (c && c.id) src[c.id] = c;
+    for (const c of board[kind] || []) {
+      const o = src[c.id];
+      if (!o) continue;
+      for (const k of keys) {
+        if (o[k] !== undefined) c[k] = o[k];
+      }
+    }
+  }
+}
 function cardStamp(doc) {
   const pack = (list) => (list || []).map(c => [c.id, c.name, c.ability, c.explainer, c.call_name, c.tier, c.hp, c.atk, c.hp_base, c.atk_base, c.pool, c.review, c.status, c.card_color, c.mode_pool]);
   return JSON.stringify([pack(doc.items), pack(doc.monsters)]);
 }
 let seenStamp = "";
 let seenArt = "";
+let seenOrder = "";
 async function load(manual) {
   if (manual) statusEl.textContent = "Loading…";
-  const [board, catalog, arts] = await Promise.all([
+  const [board, catalog, arts, order] = await Promise.all([
     fetch("/data/content-board.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("board " + r.status); return r.json(); }),
     fetch("/data/catalog.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("catalog " + r.status); return r.json(); }),
-    fetch("/data/buckets-art.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("art " + r.status); return r.json(); })
+    fetch("/data/buckets-art.json", { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("art " + r.status); return r.json(); }),
+    fetch("/data/will-order.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null)
   ]);
+  overlayCatalog(board, catalog);
+  if (!willDirty && order && Array.isArray(order.packets)) willDoc = order;
   const stamp = cardStamp(board);
   const artStamp = JSON.stringify(arts || {});
+  const orderStamp = JSON.stringify(order && order.packets);
   const first = !boardDoc;
-  if (!first && !manual && stamp === seenStamp && artStamp === seenArt) return;
+  if (!first && !manual && stamp === seenStamp && artStamp === seenArt && orderStamp === seenOrder) return;
   const kept = new Map(poolOf);
   seenStamp = stamp;
   seenArt = artStamp;
+  seenOrder = orderStamp;
   boardDoc = board;
   catalogDoc = catalog;
   art = arts || { items: {}, monsters: {} };

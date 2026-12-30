@@ -5424,7 +5424,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Choose any Monster to gain +3 Attack. Then Block equal to the lowest Attack Monster.",
+			"ability": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5468,23 +5468,14 @@
 			"ops": {
 				"kind": "warhorn"
 			},
-			"pending_fields": {
-				"explainer": {
-					"from": "Pick any living Monster on the wheel to gain +3 Attack for the rest of the dungeon, then gain Block equal to the lowest Attack among living Monsters on the wheel.",
-					"to": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster."
-				},
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
+			"pending_fields": {},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "Rewrite text to be: Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 2
 		},
 		{
@@ -5768,6 +5759,106 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 3
+		},
+		{
+			"ability": "On Spin, Gain 1 Fan Knives",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "utility",
+			"count": 1,
+			"defined": "Unplayable. Every real Spin including Flee: Gain 1 Ballistic Knives token into the hotbar (Fan Knives hit: pick 3, Attack 1 each). Token: 0 soup pips, not Will. Cannot be Frozen (unplayable On Spin). Full hand uses the normal discard pick.",
+			"exceptions": "Pool 3 Rare prize. Grants Ballistic Knives tokens.",
+			"explainer": "On Spin, Gain 1 Fan Knives. Unplayable.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Unplayable. Every real Spin including Flee: Gain 1 Ballistic Knives token into the hotbar (Fan Knives hit: pick 3, Attack 1 each). Token: 0 soup pips, not Will. Cannot be Frozen (unplayable On Spin). Full hand uses the normal discard pick.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "ballistic_knife_vest",
+			"locked_at": "2026-12-29",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
+			],
+			"log_hint": "On Spin: Gain 1 Fan Knives",
+			"mode_pool": "all",
+			"name": "Ballistic Knife Vest",
+			"notes": "Pool 3 Rare prize. Grants Ballistic Knives tokens.",
+			"ops": {
+				"kind": "ballistic_vest"
+			},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "todo",
+			"tier": 3,
+			"type": "I"
+		},
+		{
+			"ability": "Select 3 Monsters. Attack 1 to each.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "",
+			"card_color": "token",
+			"count": 1,
+			"defined": "Token. Same hit as mill Fan Knives. Created only by Ballistic Knife Vest. Drops at dungeon end, 0 soup pips, not a Curse. Black plate.",
+			"exceptions": "",
+			"explainer": "Select 3. Attack 1 each, in that order.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"grant_only": true,
+				"hide": true
+			},
+			"flow": "Token. Same hit as mill Fan Knives. Created only by Ballistic Knife Vest. Drops at dungeon end, 0 soup pips, not a Curse. Black plate.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "ballistic_knives",
+			"log_hint": "Token Fan Knives",
+			"mode_pool": "all",
+			"name": "Fan Knives",
+			"notes": "Grant-only token from Ballistic Knife Vest.",
+			"ops": {
+				"kind": "atk_pick_n",
+				"n": 1,
+				"picks": 3
+			},
+			"poc": false,
+			"pool": -1,
+			"priority": 3,
+			"rarity": "starter",
+			"reminder": "Does not feed the soup pot.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "I"
 		}
 	],
 	"monsters": [

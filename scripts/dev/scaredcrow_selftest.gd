@@ -47,7 +47,7 @@ func _catalog_contracts() -> bool:
 		str(row.get("reminder", "")) == "Use an Item: I Flee, +2 Attack."
 	) or failed
 	failed = _check(failed, "catalog_hp", int(row.get("hp_base", 0)) == 7) or failed
-	failed = _check(failed, "catalog_atk", int(row.get("atk_base", 0)) == 4) or failed
+	failed = _check(failed, "catalog_atk", int(row.get("atk_base", 0)) == 3) or failed
 	failed = _check(failed, "catalog_tier", int(row.get("tier", 0)) == 2) or failed
 	failed = _check(failed, "catalog_pool", int(row.get("pool", 0)) == 3) or failed
 	failed = _check(failed, "catalog_live", str(row.get("status", "")) == "live") or failed

@@ -190,7 +190,7 @@ func show_rule(
 	equation = COPY.apply_names(equation)
 	body = COPY.apply_names(body)
 	warn = COPY.apply_names(warn)
-	# Shift puts the explainer on the item card. Hover shows the ability sentence only.
+	# Hover shows Ability. Long ability lives on soup / pick-two draft cards only.
 	if p_kind == "item":
 		equation = ""
 	last_shown = {

@@ -267,6 +267,14 @@ func _check_progression(rules: Dictionary, catalog: Dictionary, will: Variant, c
 				will_ids[str(id)] = sid
 			for id2 in s.get("monsters", []):
 				will_ids[str(id2)] = sid
+		for raw_p in will.get("packets", []):
+			if typeof(raw_p) != TYPE_DICTIONARY:
+				continue
+			will_ids[str(raw_p.get("item", ""))] = "line"
+			will_ids[str(raw_p.get("monster", ""))] = "line"
+		for raw_b in will.get("bank", []):
+			if typeof(raw_b) == TYPE_DICTIONARY:
+				will_ids[str(raw_b.get("id", ""))] = "bank"
 	var missing: Array[String] = []
 	for card in catalog.get("items", []) + catalog.get("monsters", []):
 		if typeof(card) != TYPE_DICTIONARY or str(card.get("status", "")) != "live":

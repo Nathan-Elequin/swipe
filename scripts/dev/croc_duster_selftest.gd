@@ -123,10 +123,8 @@ func _contracts() -> int:
 			break
 	if brow.is_empty() or str(brow.get("ability", "")) != ABILITY:
 		return _fail("contracts: board ability")
-	var wo: Dictionary = _load_json("res://data/will-order.json")
-	var b3: Array = ((wo.get("sets", {}) as Dictionary).get("b3", {}) as Dictionary).get("items", [])
-	if not b3.has("croc_duster"):
-		return _fail("contracts: will-order b3")
+	if not preload("res://scripts/will_rules.gd").line_has("croc_duster"):
+		return _fail("contracts: will-order")
 	if not ResourceLoader.exists("res://assets/dungeon/items/croc_duster.png"):
 		return _fail("contracts: missing png")
 	var main: Node = lib.main

@@ -246,16 +246,19 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", 'kind == "warhorn"')
 		and _catalog_item_ops_kind("warhorn", "warhorn")
 		and _catalog_item_ability_contains("warhorn", "+3 Attack")
-		and _catalog_item_ability_contains("warhorn", "Block equal to the lowest Attack")
-		and _catalog_item_explainer_contains("warhorn", "Block equal to the lowest Attack")
+		and _catalog_item_ability_contains("warhorn", "their Attack")
+		and _catalog_item_explainer_contains("warhorn", "their Attack")
 		and not _source_contains("res://scripts/main.gd", 'preload("res://scripts/dev/warhorn_selftest.gd")')
 	) or failed
 	failed = _check(
 		failed,
 		"rubber_vest_flee_then_self_atk",
 		_catalog_item_ops_kind("rubber_vest", "rubber_vest")
-		and _catalog_item_ability_contains("rubber_vest", "attacks itself")
-		and _catalog_item_explainer_contains("rubber_vest", "hits itself")
+		and _catalog_item_ability_contains("rubber_vest", "Attacks itself")
+		and (
+			_catalog_item_explainer_contains("rubber_vest", "hits itself")
+			or _catalog_item_explainer_contains("rubber_vest", "Attacks itself")
+		)
 		and _source_contains("res://scripts/main.gd", "var _rubber_vest_due")
 		and _source_func_calls("res://scripts/main.gd", "_unlock_if_fighting", "_grant_rubber_vest_bounce")
 		and _source_func_calls("res://scripts/main.gd", "_grant_rubber_vest_bounce", "_watch_attack")
@@ -347,7 +350,7 @@ func _init() -> void:
 		and _source_contains("res://scripts/main.gd", '_fg("text", n if n != "" else "2")')
 	) or failed
 
-	## 16) Flare Gun: pick any monster → Flee → Spin lands on them; no Draw (Wave 2).
+	## 16) Flare Gun: pick any monster → Flee → Spin lands on them → Draw 1.
 	failed = _check(failed, "runtime_has_flare_gun", _runtime_has_item("flare_gun")) or failed
 	failed = _check(failed, "flare_gun_ops_chain_flee", _catalog_item_ops_kind("flare_gun", "chain_flee")) or failed
 	failed = _check(
@@ -371,7 +374,7 @@ func _init() -> void:
 		"flare_gun_apply_sets_spin_land",
 		_source_contains("res://scripts/main.gd", "func _apply_chain_flee")
 		and _source_contains("res://scripts/main.gd", "_spin_land_uid = _seat_uid_at(index)")
-		and not _source_contains("res://scripts/main.gd", "_chain_flee_draw_pending = true")
+		and _source_contains("res://scripts/main.gd", "_chain_flee_draw_pending = true")
 		and _source_contains("res://scripts/main.gd", "_chain_flee_draw_pending = false")
 	) or failed
 	failed = _check(
@@ -508,6 +511,7 @@ func _init() -> void:
 		and _source_has_func("res://scripts/main.gd", "_lose_player_poison")
 		and _source_func_calls("res://scripts/main.gd", "_chip_hp", "_glass_asp_after_hp_loss")
 		and _source_func_calls("res://scripts/main.gd", "_deal_atk_at", "_glass_asp_after_hp_loss")
+		and _source_func_calls("res://scripts/main.gd", "_napalm_set_monster", "_glass_asp_after_hp_loss")
 		and _source_func_calls("res://scripts/main.gd", "_glass_asp_after_hp_loss", "_lose_player_poison")
 		and _source_func_calls("res://scripts/main.gd", "_glass_asp_after_hp_loss", "_radiate_causal")
 		and not _source_func_calls("res://scripts/main.gd", "_glass_asp_after_hp_loss", "_announce_slice")
@@ -541,6 +545,11 @@ func _init() -> void:
 		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_poison_frog_on_spin")
 		and not _source_func_calls("res://scripts/main.gd", "_pay_facing_poison_then_count_spin", "_apply_plague_doctor_on_spin")
 	) or failed
+	failed = _check(
+		failed,
+		"poison_kill_closes_stack_before_vacate",
+		_poison_kill_closes_stack_before_vacate()
+	) or failed
 
 	## Ouroboros Band — On Spin Infinite mark after Freeze Ray, before enemy on-Spin.
 	failed = _check(failed, "runtime_has_ouroboros_band", _runtime_has_item("ouroboros_band")) or failed
@@ -566,7 +575,7 @@ func _init() -> void:
 		and _source_contains("res://scripts/dungeon_art.gd", '"ouroboros_band": "res://assets/dungeon/items/ouroboros_band.png"')
 	) or failed
 
-	## Nebula — On Spin Silence + Swap after Poison/Hex/Boulder, before enemy on-Spin.
+	## Nebula — On Use Silence, then random Discard + Swap.
 	failed = _check(failed, "runtime_has_nebula", _runtime_has_item("nebula")) or failed
 	failed = _check(
 		failed,
@@ -578,7 +587,7 @@ func _init() -> void:
 		"nebula_ability_silence_swap",
 		_catalog_item_ability_contains("nebula", "Silence")
 		and _catalog_item_ability_contains("nebula", "Swap")
-		and _catalog_item_ability_contains("nebula", "[2]")
+		and _catalog_item_ability_contains("nebula", "Discard")
 	) or failed
 	failed = _check(
 		failed,
@@ -601,8 +610,7 @@ func _init() -> void:
 	failed = _check(
 		failed,
 		"freeze_ray_ability_copy",
-		_catalog_item_ability_contains("freeze_ray", "Freeze half")
-		and _catalog_item_ability_contains("freeze_ray", "Unfreeze all")
+		_catalog_item_ability_contains("freeze_ray", "Freeze")
 		and not _catalog_item_ability_contains("freeze_ray", "ATK")
 	) or failed
 	failed = _check(
@@ -1001,6 +1009,18 @@ func _source_has_method(res_path: String, method: String) -> bool:
 
 func _source_has_func(res_path: String, method: String) -> bool:
 	return _source_has_method(res_path, method)
+
+
+func _poison_kill_closes_stack_before_vacate() -> bool:
+	var src := _read_source("res://scripts/main.gd")
+	var start: int = src.find("var facing_poison_ended")
+	if start < 0:
+		return false
+	var living: int = src.find("if _living_monster_count()", start)
+	var body: String = src.substr(start, living - start if living > start else 900)
+	var end_i: int = body.find("_end_on_spin_stack()")
+	var clr_i: int = body.find("_force_clear_dead_facing()")
+	return end_i >= 0 and clr_i >= 0 and end_i < clr_i
 
 
 func _on_spin_facing_poison_before_player() -> bool:

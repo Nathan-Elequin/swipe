@@ -1895,7 +1895,7 @@ func _fit_showcase_height() -> void:
 	var plate_w: float = RELIC_W if _relic_slab else SHOW_W
 	var plate_h: float = RELIC_H if _relic_slab else SHOW_H
 	var body_w: float = RELIC_BODY_W if _relic_slab else 196.0
-	## Rank pips sit on the bottom edge; leave air so multi-line Shift text never collides.
+	## Rank pips sit on the bottom edge; leave air so multi-line Long ability never collides.
 	var pip_pad: float = 18.0 if _relic_slab else 0.0
 	custom_minimum_size = Vector2(plate_w, plate_h)
 	## RichTextLabel fit_content needs a laid-out width before min height is real.

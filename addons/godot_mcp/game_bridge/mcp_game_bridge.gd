@@ -4,6 +4,10 @@ class_name MCPGameBridge
 const DEFAULT_MAX_WIDTH := 1024
 const Onscreen := preload("onscreen.gd")
 const MeshValidator := preload("mesh_validator.gd")
+# Autoload parses before global class_name registration. Preload so F5 does not
+# die with "Could not find type MCPFrameProfiler in the current scope".
+const MCPFrameProfiler := preload("mcp_frame_profiler.gd")
+const MCPRuntimeStateSampler := preload("mcp_runtime_state_sampler.gd")
 
 # Cap on frames waited for the main scene to appear before announcing ready
 # anyway. The scene is normally added within a frame or two of the bridge

@@ -30,8 +30,8 @@ func _source_contracts() -> bool:
 	var olig := _fn_body(src, "func _apply_oligarch_on_spin")
 	bad = _check(
 		bad,
-		"petrify_not_force_use",
-		olig.find("Oligarch freezes") >= 0
+		"claim_not_force_use",
+		olig.find("_oligarch_taxed_spin_gen = _spin_gen") >= 0
 		and olig.find("await _use_item(") < 0
 	) or bad
 	bad = _check(
@@ -88,18 +88,14 @@ func _case_wealth_tax_petrify_with_queen() -> void:
 	var rare: Dictionary = main._find_item(_uid("breastplate"))
 	var bracer: Dictionary = main._find_item(_uid("left_bracer"))
 	var shield: Dictionary = main._find_item(_uid("shield"))
-	if rare.is_empty() or bool(rare.get("petrified", false)):
+	if rare.is_empty() or main._oligarch_locks_item(rare):
 		_fail(label, "Rare should stay free")
 		return
-	if bracer.is_empty() or not bool(bracer.get("petrified", false)):
-		_fail(label, "Left Bracer (Common) should be petrified")
+	if bracer.is_empty() or not main._oligarch_locks_item(bracer):
+		_fail(label, "Left Bracer (Common) should be locked")
 		return
-	if shield.is_empty() or not bool(shield.get("petrified", false)):
-		_fail(label, "Shield should be petrified")
-		return
-	var plain: String = str(lib.log_text()).to_lower()
-	if plain.find("oligarch freezes") < 0:
-		_fail(label, "combat log missing Oligarch freezes")
+	if shield.is_empty() or not main._oligarch_locks_item(shield):
+		_fail(label, "Shield should be locked")
 		return
 	_pass(label)
 

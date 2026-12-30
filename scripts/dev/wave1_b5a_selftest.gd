@@ -114,7 +114,8 @@ func _rest_room() -> void:
 
 func _will() -> void:
 	var order: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/will-order.json"))
-	_check("Helmet, Bloody Wraps, Medallion first", (order.sets.b2.items as Array).slice(0, 3) == ["helmet", "bloody_gauntlets", "medallion"])
+	_check("unlock line starts with Goblin and Throwing Knife", str((order.packets[0] as Dictionary).get("item", "")) == "throwing_knife" and str((order.packets[0] as Dictionary).get("monster", "")) == "goblin")
+	_check("tutorial packets are numbered together", int(order.get("starter_count", 0)) >= 6)
 	_check("four checkpoints", STRIP.LEGS == 4 and STRIP.legs_done(0.24) == 0 and STRIP.legs_done(0.25) == 1 and STRIP.legs_done(0.99) == 3 and STRIP.legs_done(1.0) == 4)
 	var flip = FLIP.new()
 	root.add_child(flip)
@@ -137,7 +138,7 @@ func _will() -> void:
 	], {}, "cabin", func(_n: String) -> void: pass)
 	await process_frame
 	## Wave 3 batch 3: one page, item and monster side by side, both face down; a click
-	## turns the next one (item first), and the real pop-up does the reading.
+	## turns the next one (item first). Face-up cards print Ability; no fight inspect plate.
 	_check("the cards start face down, item beside monster", card.revealing() and card.page_kind() == "unlocks" and card._slots.size() == 2 and card._slots[0].kind == "item" and card._slots[1].kind == "monster" and card.flipped_count() == 0)
 	card.skip_to(1)
 	_check("then the item is open", card.flipped_count() == 1 and card._slots[0].flipped and not card._slots[1].flipped)
@@ -146,6 +147,11 @@ func _will() -> void:
 	_check("its header", card.title_text().contains("Grandpa's Will") or card.title_text().contains("heirlooms"))
 	card.skip_to(2)
 	_check("then the monster", card.flipped_count() == 2 and card._slots[1].flipped and not card.revealing())
+	var hovered: Array = []
+	card.card_hovered.connect(func(_k: String, id: String, _sl: Control) -> void: hovered.append(id))
+	card._slots[0].pointed.emit(card._slots[0], true)
+	card._slots[1].pointed.emit(card._slots[1], true)
+	_check("hovering a face-up unlock card does not ask for the fight pop-up", hovered.is_empty())
 	card.close_card()
 	card.queue_free()
 

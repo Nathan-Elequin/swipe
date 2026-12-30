@@ -5664,7 +5664,7 @@ func attach_editor(main) -> void:
 		return
 	## Populate for rare debug reparent, but keep hidden in cabin/hall/return.
 	_editor_strip.visible = false
-	for pair in [["Play Latest", "latest"], ["Developer Test", "dev"], ["Roster", "roster"], ["Script", "script"]]:
+	for pair in [["Mill filter", "latest"], ["Developer Test", "dev"], ["Roster", "roster"], ["Script", "script"]]:
 		var b := Button.new()
 		b.text = str(pair[0])
 		b.pressed.connect(func() -> void:

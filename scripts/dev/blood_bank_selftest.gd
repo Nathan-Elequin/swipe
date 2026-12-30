@@ -23,6 +23,7 @@ func _initialize() -> void:
 	main = lib.main
 	failed = _contracts() or failed
 	failed = await _starts_at_zero() or failed
+	failed = await _remembers_hp_lost_before_pickup() or failed
 	failed = await _grows_on_real_hp_loss() or failed
 	failed = await _ignores_zero_loss_and_heal() or failed
 	failed = await _grows_while_frozen() or failed
@@ -72,6 +73,13 @@ func _load_json(path: String) -> Dictionary:
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
+func _set_bank(n: int, it: Dictionary = {}) -> void:
+	main.hp_lost_dungeon = n
+	var row: Dictionary = it if not it.is_empty() else _find()
+	if not row.is_empty():
+		row["blood_bank_n"] = n
+
+
 func _find(cid: String = "blood_bank") -> Dictionary:
 	for it in main.hotbar:
 		if typeof(it) == TYPE_DICTIONARY and str(it.get("card_id", "")) == cid:
@@ -114,9 +122,7 @@ func _contracts() -> bool:
 	bad = _check("board_row", not brow.is_empty()) or bad
 	bad = _check("board_ability", str(brow.get("ability", "")) == ABILITY) or bad
 	bad = _check("board_art_true", bool((brow.get("flags", {}) as Dictionary).get("art", false))) or bad
-	var wo: Dictionary = _load_json("res://data/will-order.json")
-	var b2: Array = ((wo.get("sets", {}) as Dictionary).get("b2", {}) as Dictionary).get("items", [])
-	bad = _check("will_order_b2", b2.has("blood_bank")) or bad
+	bad = _check("will_order", preload("res://scripts/will_rules.gd").line_has("blood_bank")) or bad
 	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
 	bad = _check("item_ops", src.find('"blood_bank": {"kind": "defeat_lost_hp"}') >= 0) or bad
 	bad = _check("helper_blood_bank_n", src.find("func _blood_bank_n(") >= 0) or bad
@@ -156,6 +162,28 @@ func _starts_at_zero() -> bool:
 	return _pass("starts_at_zero")
 
 
+func _remembers_hp_lost_before_pickup() -> bool:
+	## Spiked Flail window: losses earlier in this dungeon count once the card is gained.
+	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["shield"]):
+		return _fail("retro", "could not stage")
+	main.hp = 6
+	main.blk = 0
+	if not await lib.run(func() -> void: await main._note_hp_lost(4, 4)):
+		return _fail("retro", "note_hp_lost stuck")
+	if int(main.hp_lost_dungeon) != 4:
+		return _fail("retro", "dungeon bank should be 4, got %s" % main.hp_lost_dungeon)
+	main._gain_token_item("blood_bank")
+	var it: Dictionary = _find()
+	if it.is_empty():
+		return _fail("retro", "Blood Bank missing after gain")
+	if int(it.get("blood_bank_n", -1)) != 4:
+		return _fail("retro", "pickup should show 4, got %s" % it.get("blood_bank_n"))
+	var view: Dictionary = main._item_view(it)
+	if int(view.get("n", -1)) != 4:
+		return _fail("retro", "view.n should be 4")
+	return _pass("remembers_hp_lost_before_pickup")
+
+
 func _grows_on_real_hp_loss() -> bool:
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["blood_bank"]):
 		return _fail("grow", "could not stage")
@@ -181,7 +209,7 @@ func _ignores_zero_loss_and_heal() -> bool:
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["blood_bank"]):
 		return _fail("ignore", "could not stage")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 4
+	_set_bank(4, it)
 	## Zero hearts lost — no growth.
 	if not await lib.run(func() -> void: await main._note_hp_lost(2, 0)):
 		return _fail("ignore", "note_hp_lost(2,0) stuck")
@@ -202,7 +230,7 @@ func _grows_while_frozen() -> bool:
 		return _fail("frozen", "could not stage")
 	var it: Dictionary = _find()
 	it["petrified"] = true
-	it["blood_bank_n"] = 1
+	_set_bank(1, it)
 	if not main._item_stoned(it):
 		return _fail("frozen", "should be stoned")
 	if not await lib.run(func() -> void: await main._note_hp_lost(2, 2)):
@@ -223,7 +251,7 @@ func _dungeon_reset() -> bool:
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["blood_bank"]):
 		return _fail("reset", "could not stage")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 9
+	_set_bank(9, it)
 	if not await lib.run(func() -> void: main._prep_next_dungeon(false)):
 		return _fail("reset", "prep stuck")
 	it = _find()
@@ -238,7 +266,7 @@ func _greyed_when_enemy_ge_bank() -> bool:
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["blood_bank"]):
 		return _fail("grey", "could not stage")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 3
+	_set_bank(3, it)
 	main.phase = "fighting"
 	## Wizard is 2 HP by default — make facing HP == bank.
 	main.wheel[main.facing_index]["hp"] = 3
@@ -258,7 +286,7 @@ func _defeat_when_enemy_lt_bank() -> bool:
 	if not lib.stage(["wizard", "golem", "wizard", "golem", "wizard", "golem"], "wizard", ["blood_bank"]):
 		return _fail("defeat", "could not stage")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 5
+	_set_bank(5, it)
 	## Wizard 2 HP < 5 bank.
 	main.wheel[main.facing_index]["hp"] = 2
 	main.wheel[main.facing_index]["hp_max"] = 2
@@ -303,7 +331,7 @@ func _immune_blocks_defeat() -> bool:
 	):
 		return _fail("immune", "could not stage Blood Diamond")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 9
+	_set_bank(9, it)
 	main.wheel[main.facing_index]["hp"] = 1
 	main.wheel[main.facing_index]["blood_diamond_immune"] = true
 	main.phase = "fighting"
@@ -328,7 +356,7 @@ func _echo_inherits_bank() -> bool:
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["blood_bank", "echo_bell"]):
 		return _fail("echo", "could not stage")
 	var bank: Dictionary = _find("blood_bank")
-	bank["blood_bank_n"] = 7
+	_set_bank(7, bank)
 	## Discard Blood Bank so Echo can copy it.
 	var bank_uid: int = int(bank.get("uid", -1))
 	if not await lib.run(func() -> void: await main._discard_from_hand(bank_uid)):
@@ -354,7 +382,7 @@ func _infinite_inherits_bank() -> bool:
 	if not lib.stage(["wizard", "golem", "wizard", "golem", "wizard", "golem"], "wizard", ["blood_bank"]):
 		return _fail("infinite", "could not stage")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 4
+	_set_bank(4, it)
 	it["infinite"] = true
 	it["infinite_band_uid"] = 99901
 	## Mint Infinite copy from snapshot (same path as leave-after-use).
@@ -375,9 +403,9 @@ func _undo_restores_bank() -> bool:
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "wizard", ["blood_bank"]):
 		return _fail("undo", "could not stage")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 2
+	_set_bank(2, it)
 	var snap: Dictionary = main._capture_run()
-	it["blood_bank_n"] = 8
+	_set_bank(8, it)
 	main._restore_run(snap)
 	it = _find()
 	if int(it.get("blood_bank_n", -1)) != 2:
@@ -389,7 +417,7 @@ func _homunculus_does_not_scale() -> bool:
 	if not lib.stage(["wizard", "golem", "wizard", "golem", "wizard", "golem"], "wizard", ["blood_bank"]):
 		return _fail("homo", "could not stage")
 	var it: Dictionary = _find()
-	it["blood_bank_n"] = 3
+	_set_bank(3, it)
 	it["homunculus_mult"] = 2
 	## Threshold for can_use must stay 3, not 6.
 	main.wheel[main.facing_index]["hp"] = 3

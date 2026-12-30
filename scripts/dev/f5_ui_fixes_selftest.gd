@@ -225,7 +225,7 @@ func _check_hotbar_and_wheel() -> void:
 	var stuck: String = await lib.settle()
 	_check("a real Spin ends in a fight", stuck == "" and str(main.phase) == "fighting", "stuck=%s phase=%s" % [stuck, main.phase])
 	await _frames(20)
-	## Shift held: the equation shows inside the cards, the bar must not grow.
+	## Old formula overlay on: the bar must not grow.
 	var bar_before: Vector2 = (main.hotbar_panel as Control).size
 	for c in box.get_children():
 		if c.has_method("show_formula"):

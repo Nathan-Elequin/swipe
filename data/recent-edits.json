@@ -70,6 +70,7 @@
 		"item:arrow_head": 1792510000,
 		"item:bag_of_holding": 1792479000,
 		"item:bag_of_marbles": 1792478000,
+		"item:ballistic_knife_vest": 1798584410,
 		"item:big_boulder": 1797620799.56136,
 		"item:big_shard": 1798012800,
 		"item:blight_flight": {
@@ -86,7 +87,7 @@
 		"item:boomerang": 1797048000,
 		"item:breastplate": 1792694529,
 		"item:catapult": 1792976852,
-		"item:chakram": 1796848975,
+		"item:chakram": 1798584634,
 		"item:cleaver": 1797620799.56136,
 		"item:counting_beads": 1798012800,
 		"item:crossbow": 1792035889.34183,
@@ -541,5 +542,5 @@
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
-	"updated": "2026-12-28T04:41:17"
+	"updated": "2026-12-29T22:50:34"
 }

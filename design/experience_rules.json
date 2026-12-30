@@ -74,6 +74,7 @@
   "progression": {
     "will_covers_pools": [2, 3, 4, 5],
     "will_order_file": "data/will-order.json",
+    "will_line": "packets (one item and one monster each); starter_count are open after the tutorial; checkpoints open biomes",
     "campaign_file": "data/campaign.json",
     "every_live_mill_card_in_will_or_starter": true,
     "starter_pools": [1],

@@ -316,7 +316,6 @@ var _magnet_tug_t: float = 0.0
 var _magnet_pull_tex: Array = []
 var _magnet_face_tex: Array = []
 var _magnet_tex_ready: bool = false
-var _scale_note: Dictionary = {}
 var _ability_avoids: Array = []
 var hub_poison: int = 0
 var hub_poison_locked: bool = false
@@ -3029,24 +3028,25 @@ func _seat_tier(i: int) -> int:
 func _seat_sprite_size(i: int) -> Vector2:
 	var native: float = float(seat_native_px_for_tier(_seat_tier(i)))
 	var tex: Texture2D = null
-	var pid := ""
 	if i >= 0 and i < slices.size():
-		pid = str(slices[i].get("card_id", ""))
+		var pid := str(slices[i].get("card_id", ""))
 		var frames: Array = tex_wheel_frames.get(pid, [])
 		if frames.size() > 0:
 			tex = frames[0]
 	if tex == null:
 		tex = _wheel_tex(i)
 	if tex != null:
-		var tw: float = maxf(1.0, float(tex.get_width()))
-		var th: float = maxf(1.0, float(tex.get_height()))
-		# Prefer the shipped seat canvas (48 or 64). Warn if art disagrees with difficulty.
-		if not is_equal_approx(tw, native) or not is_equal_approx(th, native):
-			if pid != "" and not _scale_note.has(pid):
-				_scale_note[pid] = true
-				push_warning("wheel seat %s is %sx%s; difficulty wants %s native" % [pid, tw, th, native])
-		return Vector2(tw, th) * WHEEL_SPRITE_SCALE
+		return _contain_in_seat(tex.get_width(), tex.get_height(), native)
 	return Vector2(native, native) * WHEEL_SPRITE_SCALE
+
+
+## Fit the art inside the seat box on whichever side is tighter. Never stretch.
+static func _contain_in_seat(tex_w: int, tex_h: int, native: float) -> Vector2:
+	var tw: float = maxf(1.0, float(tex_w))
+	var th: float = maxf(1.0, float(tex_h))
+	var box: float = maxf(1.0, native)
+	var s: float = minf(box / tw, box / th) * WHEEL_SPRITE_SCALE
+	return Vector2(tw, th) * s
 
 
 func _call_of_slice(i: int) -> String:
@@ -4180,6 +4180,14 @@ func _draw_slice_contents(font: Font, c: Vector2, radius: float, a0: float, ang:
 	## Junkie (Hoarder) — Sage-Tin aura ring + last-Common copy badge (layout invariant).
 	if bool(s.get("junkie_aura", false)) and str(s.get("card_id", "")) == "junkie":
 		_draw_junkie_seat_chrome(port_pos, plate_r, dim, s)
+		if bool(s.get("junkie_tax_aura", false)):
+			var tax_pulse: float = 0.55 + 0.45 * absf(sin(_glow_t * 7.0))
+			draw_arc(port_pos, plate_r + 16.0 + 4.0 * tax_pulse, 0.0, TAU, 32, Color(0.62, 0.76, 0.56, (0.75 + 0.25 * tax_pulse) * dim), 3.4, true)
+	if bool(s.get("keg_fuse_aura", false)) and str(s.get("card_id", "")) == "powder_keg":
+		var fuse_p: float = 0.45 + 0.55 * absf(sin(_glow_t * 9.0))
+		var fuse_c := Color(0.95, 0.28, 0.12, (0.55 + 0.40 * fuse_p) * dim)
+		draw_arc(port_pos, plate_r + 8.0 + 5.0 * fuse_p, 0.0, TAU, 28, fuse_c, 3.2, true)
+		draw_arc(sp["hp"], 16.0 + 4.0 * fuse_p, 0.0, TAU, 18, fuse_c, 2.4, true)
 	## Wand of Nope temporary seat badge (same footprint as poison drip).
 	if bool(s.get("noped", false)) and not bool(s.get("silenced", false)):
 		_draw_nope_badge(port_pos, plate_r, dim, i, s)

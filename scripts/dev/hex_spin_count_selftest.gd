@@ -22,6 +22,7 @@ func _initialize() -> void:
 	var code := 0
 	code = maxi(code, _source_and_catalog())
 	code = maxi(code, await _poison_kill_ticks_does_not_toss())
+	code = maxi(code, await _poison_kill_vacates_after_stack_close())
 	code = maxi(code, await _hex_at_zero_fires_only_if_alive())
 	code = maxi(code, await _two_hexes_at_zero_one_per_landing())
 	if code != 0:
@@ -47,6 +48,15 @@ func _source_and_catalog() -> int:
 		return _fail("source: poison path must tick spin counters")
 	if pay_body.find("_step_hexs()") >= 0:
 		return _fail("source: poison path must not fire Hex")
+	var spin_i: int = src.find("var facing_poison_ended")
+	if spin_i < 0:
+		return _fail("source: missing facing_poison_ended")
+	var living_i: int = src.find("if _living_monster_count()", spin_i)
+	var spin_body: String = src.substr(spin_i, living_i - spin_i if living_i > spin_i else 900)
+	var end_i: int = spin_body.find("_end_on_spin_stack()")
+	var clr_i: int = spin_body.find("_force_clear_dead_facing()")
+	if end_i < 0 or clr_i < 0 or end_i > clr_i:
+		return _fail("source: facing poison death must close On Spin stack before vacating")
 	var hex_i: int = src.find("func _step_hexs(")
 	var hex_next: int = src.find("\nfunc ", hex_i + 1)
 	var hex_body: String = src.substr(hex_i, hex_next - hex_i if hex_next >= 0 else 400)
@@ -103,6 +113,43 @@ func _poison_kill_ticks_does_not_toss() -> int:
 	if _hand(main, "hex").is_empty():
 		return _fail("poison: Hex tossed while firing was skipped")
 	print("  ok  poison_kill_ticks_does_not_toss")
+	return 0
+
+
+func _poison_kill_vacates_after_stack_close() -> int:
+	if not lib.stage(["wizard", "ogre"], "wizard", []):
+		return _fail("vacate: could not stage")
+	var main: Node = lib.main
+	lib.set_face(1, 1)
+	main._add_monster_poison(main.facing_index, 5, true)
+	main.phase = "fighting"
+	main._on_spin_stack_open = true
+	main._spin_inflight = true
+	var box := {"ended": false}
+	if not await lib.run(func() -> void: box["ended"] = await main._pay_facing_poison_then_count_spin()):
+		return _fail("vacate: pay stuck")
+	if not box["ended"]:
+		var hp_s := "?"
+		var poi_s := "?"
+		if main.facing_index >= 0 and main.facing_index < main.wheel.size():
+			hp_s = str(main.wheel[main.facing_index].get("hp", "?"))
+			poi_s = str(main.wheel[main.facing_index].get("poison", "?"))
+		return _fail("vacate: poison should have ended the landing (facing=%s hp=%s poison=%s)" % [
+			str(main.facing_index), hp_s, poi_s,
+		])
+	if int(main.wheel[main.facing_index].get("hp", 1)) > 0:
+		return _fail("vacate: facing should be at 0 HP after poison")
+	main._end_on_spin_stack()
+	main._spin_inflight = false
+	main._walker_busy = false
+	if not await lib.run(func() -> void: await main._force_clear_dead_facing()):
+		return _fail("vacate: force_clear stuck")
+	var wiz: int = lib.seat_of("wizard")
+	if wiz >= 0 and int(main.wheel[wiz].get("hp", 1)) <= 0:
+		return _fail("vacate: Wizard corpse still on the wheel")
+	if main.phase == "fighting" and str(main.wheel[main.facing_index].get("card_id", "")) == "wizard":
+		return _fail("vacate: still fighting Wizard")
+	print("  ok  poison_kill_vacates_after_stack_close")
 	return 0
 
 

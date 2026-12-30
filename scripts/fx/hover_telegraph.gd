@@ -437,7 +437,7 @@ static func item_links_spec(wheel: Array, hotbar: Array, facing: int, it: Dictio
 	if cid == "cleaver":
 		entries.append({"kind": "cleaver", "hub": true, "label": "repeat if more HP", "color_key": "warn"})
 	if cid == "exhaustion":
-		entries.append({"kind": "exhaustion", "hub": true, "label": "−2 HP / +1", "color_key": "warn"})
+		entries.append({"kind": "exhaustion", "hub": true, "label": "−1 HP / +1", "color_key": "warn"})
 	return {"seats": seats, "entries": entries}
 
 

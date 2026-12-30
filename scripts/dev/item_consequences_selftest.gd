@@ -22,7 +22,7 @@ func _init() -> void:
 	r = R.list(_snap({"hp": 1, "item": _item("rust", "blk"), "blk_gain": 2}))
 	_check("Rust at 1 HP kills", r.verdict == "kills")
 	r = R.list(_snap({"hp": 5, "item": _item("exhaustion", "exhaustion")}))
-	_check("Exhaustion costs 2", _kinds(r) == ["cost"] and int(r.hp) == 3)
+	_check("Exhaustion costs 1", _kinds(r) == ["cost"] and int(r.hp) == 4)
 	r = R.list(_snap({"hp": 1, "item": _item("ofuda", "atk_both_neighbors")}))
 	_check("Ofuda at 1 HP kills before it attacks", r.verdict == "kills" and _kinds(r) == ["cost"])
 	r = R.list(_snap({"hp": 5, "item": _item("napalm", "napalm")}))

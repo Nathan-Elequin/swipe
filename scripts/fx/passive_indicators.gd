@@ -342,6 +342,10 @@ func item_use_triggers(it: Dictionary) -> Array:
 			if not seats.is_empty():
 				out.append({"id": "crystal_warden", "seat": int(seats[0])})
 		return out
+	if _main.has_method("_oligarch_locks_item") and _main._oligarch_locks_item(it):
+		var os := _seats_of("oligarch")
+		if not os.is_empty():
+			out.append({"id": "oligarch", "seat": int(os[0])})
 	var cid := str(it.get("card_id", ""))
 	var counts := _counts_as_use(it)
 	var loud := counts and not QUIET_IDS.has(cid)
@@ -716,6 +720,10 @@ func _draw_item_badges() -> void:
 		for k in trig.size():
 			var t: Dictionary = trig[k]
 			var tex := _tex_of("item_use_badge_%s.png" % str(t.id))
+			if tex == null and str(t.id) == "oligarch":
+				var extra: String = "res://assets/dungeon/extra/oligarch.png"
+				if ResourceLoader.exists(extra):
+					tex = load(extra)
 			if tex == null:
 				continue
 			## Slightly up and to the left of the card, Harpy A placement.

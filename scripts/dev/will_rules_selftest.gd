@@ -19,15 +19,18 @@ func _init() -> void:
 	var plan: Array = W.schedule(rules, order, cards)
 	_check("the Will is switched on", W.is_on(rules))
 
-	## --- Every card once, never alone, same rank together. ---
+	## --- Every Will-line card once; one item and one monster per notch. ---
 	var due := {}
-	for c in cards:
-		if str(c.pool) != "b1":
-			due[str(c.kind) + ":" + str(c.id)] = true
+	var doc: Dictionary = W.read_doc()
+	var starter: int = int(doc.get("starter_count", 0))
+	for raw in doc.get("packets", []):
+		if typeof(raw) != TYPE_DICTIONARY or int(raw.get("n", 0)) <= starter:
+			continue
+		due["item:" + str(raw.get("item", ""))] = true
+		due["monster:" + str(raw.get("monster", ""))] = true
 	var out := {}
 	var bad := ""
 	var last_at := 0
-	var last_key := 0
 	for n in plan:
 		if (n.items as Array).is_empty() or (n.monsters as Array).is_empty():
 			bad = "a kind comes out alone"
@@ -44,13 +47,13 @@ func _init() -> void:
 		if int(n.cost) < 1 or int(n.at) != last_at + int(n.cost):
 			bad = "points do not add up"
 		last_at = int(n.at)
-		var key_now: int = int(str(n.pool).substr(1)) * 10 + int(n.rank)
-		if key_now < last_key:
-			bad = "out of order"
-		last_key = key_now
 	_check("notches: " + bad, bad == "")
 	_check("the very first notch is one item and one monster", (plan[0].items as Array).size() == 1 and (plan[0].monsters as Array).size() == 1)
-	_check("every card to unlock comes out (%d of %d)" % [out.size(), due.size()], out.size() == due.size() and due.size() > 100)
+	var missing_due := false
+	for k in due:
+		if not out.has(k):
+			missing_due = true
+	_check("every card to unlock comes out (%d of %d)" % [out.size(), due.size()], not missing_due and due.size() > 80)
 	var budget := 0
 	for s in W.settings(rules).sets:
 		budget += int(s.points)
@@ -58,9 +61,10 @@ func _init() -> void:
 	_check("the first notch costs what the settings say", int(plan[0].cost) == int(W.settings(rules).sets[0].first))
 	_check("each later area opens once", plan.filter(func(n): return str(n.opens) != "").map(func(n): return str(n.opens)) == ["b2", "b3", "b4", "b5"])
 	_check("the Crystal Cavern opens on the 3rd notch", str(plan[2].opens) == "b2")
-	for i in range(1, plan.size()):
-		if str(plan[i].pool) == str(plan[i - 1].pool) and int(plan[i].cost) + 1 < int(plan[i - 1].cost):
-			_check("costs rise inside a set (notch %d)" % (i + 1), false)
+	if typeof(doc.get("packets", null)) != TYPE_ARRAY:
+		for i in range(1, plan.size()):
+			if str(plan[i].pool) == str(plan[i - 1].pool) and int(plan[i].cost) + 1 < int(plan[i - 1].cost):
+				_check("costs rise inside a set (notch %d)" % (i + 1), false)
 
 	## --- Extras ride along, and a card the order file does not know still comes out. ---
 	_check("6 and 7 make 6 notches", W.notches_for(6, 7, 1) == 6)

@@ -16,9 +16,9 @@ func _init() -> void:
 	failed = _check(failed, "ball_and_chain_removed", _item(cat, "ball_and_chain").is_empty()) or failed
 	var fg: Dictionary = _item(cat, "flare_gun")
 	if not fg.is_empty():
-		failed = _check(failed, "flare_gun_tier_1", int(fg.get("tier", 0)) == 1) or failed
+		failed = _check(failed, "flare_gun_tier_2", int(fg.get("tier", 0)) == 2) or failed
 		failed = _check(failed, "flare_gun_ability_any", str(fg.get("ability", "")).find("any monster") >= 0 or str(fg.get("ability", "")).find("Any monster") >= 0 or str(fg.get("ability", "")).to_lower().find("any monster") >= 0) or failed
-		failed = _check(failed, "flare_gun_no_draw_text", str(fg.get("ability", "")).find("Draw") < 0) or failed
+		failed = _check(failed, "flare_gun_draw_text", str(fg.get("ability", "")).find("Draw") >= 0) or failed
 	failed = _check(failed, "main_ops_flare_gun", main_src.find('"flare_gun": {"kind": "chain_flee"}') >= 0) or failed
 	failed = _check(failed, "main_no_ball_and_chain_ops", main_src.find('"ball_and_chain": {"kind": "chain_flee"}') < 0) or failed
 
@@ -49,7 +49,7 @@ func _init() -> void:
 
 	var mouse: Dictionary = _monster(cat, "mouse")
 	failed = _check(failed, "mouse_atk_1", _atk_base(mouse) == 1) or failed
-	failed = _check(failed, "mouse_hp_5", _hp_base(mouse) == 5) or failed
+	failed = _check(failed, "mouse_hp_1", _hp_base(mouse) == 1) or failed
 	failed = _check(failed, "mouse_scurry_name", str(mouse.get("call_name", "")) == "Scurry") or failed
 	failed = _check(failed, "mouse_scurry_attack_text", str(mouse.get("ability", "")).to_lower().find("attack you") >= 0) or failed
 	failed = _check(failed, "mouse_scurry_uses_player_take", main_src.find("_player_take_atk(mouse_atk") >= 0) or failed

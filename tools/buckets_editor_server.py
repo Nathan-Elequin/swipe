@@ -129,6 +129,12 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/data/catalog.json":
             self._serve_data_file(DATA / "catalog.json")
             return
+        if self.path == "/data/will-order.json":
+            self._serve_data_file(DATA / "will-order.json")
+            return
+        if self.path == "/data/will-desk-last-save.json":
+            self._serve_data_file(DATA / "will-desk-last-save.json")
+            return
         if self.path == "/data/buckets-art.json":
             body = live_art_bytes()
             self.send_response(200)
@@ -203,6 +209,39 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": str(e)})
                 return
             self._send_json(200, {"ok": True})
+            return
+        if self.path == "/api/save-will-order":
+            data = self._read_json_body()
+            if not data:
+                self._send_json(400, {"ok": False, "error": "bad json"})
+                return
+            try:
+                self._write_json_file(DATA / "will-order.json", data)
+                from datetime import datetime, timezone
+                stamp = {
+                    "saved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "files": ["data/will-order.json"],
+                }
+                self._write_json_file(DATA / "will-desk-last-save.json", stamp)
+            except OSError as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            self._send_json(200, {"ok": True, "path": "data/will-order.json"})
+            return
+        if self.path == "/api/propose-will-line":
+            try:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location(
+                    "propose_will_line", ROOT / "tools" / "propose_will_line.py"
+                )
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                doc = mod.propose()
+                self._write_json_file(DATA / "will-order.json", doc)
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
+                return
+            self._send_json(200, {"ok": True, "order": doc})
             return
         self.send_error(404)
 

@@ -284,7 +284,11 @@ def card_snapshot(board: dict) -> list[dict]:
                     "src": "card",
                     "cat": "Cards",
                     "key": "card.%s.%s.explainer" % (kind, cid),
-                    "where": "%s Shift Text (%s)" % (kind, name),
+                    "where": (
+                        "%s Inspect extra (%s)" % (kind, name)
+                        if kind == "monster"
+                        else "%s Long ability (%s)" % (kind, name)
+                    ),
                     "text": str(card.get("explainer", "")),
                     "author_lock": locked,
                 }

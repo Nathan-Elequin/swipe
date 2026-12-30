@@ -148,7 +148,7 @@ func _assert_card_state(main, card: Control, it: Dictionary, lane: String, id: S
 	_checked += 1
 	var tag: String = "%s/%s/%s" % [lane, id, "hover" if hovered else "idle"]
 	_check("%s showcase" % tag, card.has_method("is_showcase") and bool(card.call("is_showcase")))
-	## Option A relic slabs: compact plate + Shift body (not classic 236×400 Ability plate).
+	## Option A relic slabs: compact plate + Long ability (not classic 236×400 Ability plate).
 	if card.has_method("is_relic_slab"):
 		_check("%s relic slab" % tag, bool(card.call("is_relic_slab")))
 	var want_w: float = float(ITEM_CARD.RELIC_W)
@@ -158,15 +158,25 @@ func _assert_card_state(main, card: Control, it: Dictionary, lane: String, id: S
 	_check("%s compact relic width ≤220 (got %.0f)" % [tag, plate.x], plate.x <= 220.0 and plate.x >= want_w - 8.0)
 	var desc: Array = _desc_labels(card)
 	_check("%s one description block (got %d)" % [tag, desc.size()], desc.size() == 1)
+	if not hovered and main.has_method("_item_rule"):
+		var hover: Dictionary = main._item_rule(it)
+		_check("%s hover equation empty" % tag, str(hover.get("equation", "")).strip_edges() == "")
+		var ab: String = str(it.get("ability", "")).strip_edges()
+		var ex: String = str(it.get("explainer", "")).strip_edges()
+		var hover_body: String = str(hover.get("body", "")).strip_edges()
+		if ab != "" and ab != "---":
+			_check("%s hover body nonempty" % tag, hover_body != "")
+		if ex != "" and ex != ab and hover_body.find(ex) >= 0 and ab.find(ex) < 0:
+			_check("%s hover is Ability, not Long ability" % tag, false)
 	## Formula (_eq) must stay hidden on showcase — even after hover inject.
 	var eq: RichTextLabel = _find_eq(card)
 	if eq != null:
 		_check("%s formula hidden" % tag, not eq.visible or eq.text.strip_edges() == "" or eq.text == "[center][/center]")
 	if desc.size() == 1:
 		var body: RichTextLabel = desc[0]
-		## Relic slabs print Shift explainer (fall back to Ability) with keyword chips.
+		## Relic slabs print Long ability (fall back to Ability) with keyword chips.
 		var want: String = str(it.get("explainer", "")).strip_edges()
-		if want == "":
+		if want == "" or (main.has_method("_is_formula_placeholder_explainer") and bool(main.call("_is_formula_placeholder_explainer", want))):
 			want = str(it.get("ability", "")).strip_edges()
 		if want != "":
 			_check("%s body non-empty" % tag, body.get_parsed_text().strip_edges() != "")

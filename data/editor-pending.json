@@ -1,35 +1,6 @@
 {
-	"cards": {
-		"item:warhorn": {
-			"fields": {
-				"explainer": {
-					"from": "Pick any living Monster on the wheel to gain +3 Attack for the rest of the dungeon, then gain Block equal to the lowest Attack among living Monsters on the wheel.",
-					"to": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster."
-				},
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
-			"id": "warhorn",
-			"kind": "item",
-			"name": "Warhorn",
-			"saved_at": "2026-12-27T16:38:24"
-		},
-		"monster:oddjob": {
-			"fields": {
-				"atk_base": {
-					"from": 5,
-					"to": 3
-				}
-			},
-			"id": "oddjob",
-			"kind": "monster",
-			"name": "Oddjob",
-			"saved_at": "2026-12-28T04:41:17"
-		}
-	},
+	"cards": {},
 	"id": "boss-rush-editor-pending",
 	"instructions": "F5 card editor Save writes a row here whenever HP, ATK, Ability, or another official field changes. Chat treats these like gold boxes. After applying, clear that card's row.",
-	"updated": "2026-12-28T04:41:17"
+	"updated": "2026-12-29T23:05:00"
 }

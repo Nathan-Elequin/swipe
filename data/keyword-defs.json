@@ -109,7 +109,7 @@
 	},
 	"exhaustion": {
 		"title": "Exhaustion",
-		"body": "Gain 1 Move, Lose 2 HP, and Keep this",
+		"body": "Gain 1 Move, Lose 1 HP, and Keep this",
 		"player_show": true,
 		"category": "items"
 	},
@@ -244,5 +244,11 @@
 		"body": "Your Block covers a Monster's whole Attack, so it would cost you 0 HP.",
 		"player_show": true,
 		"category": "core"
+	},
+	"ballistic_knives": {
+		"title": "Ballistic Knives",
+		"body": "A token Fan Knives: pick 3 Monsters, Attack 1 each. Does not feed the soup pot.",
+		"player_show": true,
+		"category": "items"
 	}
 }

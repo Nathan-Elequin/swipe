@@ -105,7 +105,7 @@ const DEFAULT_EXPLAINER := {
 	"lurker": "When you Move, Gain 1 Exhaustion",
 	"gelatinous_cube": "When I Enter, I become a special Item you own.",
 	"gelatinous_cube_curse": "Defeat the enemy if it has less HP than this, and replace it with me. On Item use, this Gains +1 Attack and HP. When Discarded or Transformed, gain a copy of this.",
-	"exhaustion": "Gain 1 Move, Lose 2 HP, and Keep this",
+	"exhaustion": "Gain 1 Move, Lose 1 HP, and Keep this",
 	"phantom": "Non-Shrouded Use: Shroud one other item and move it to the end. It stays Shrouded until you use it.",
 	"collector": "Defeat other: Bag at pre-lethal HP. Spin me: discard Bags, deal their value",
 	"oligarch": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
@@ -391,14 +391,14 @@ func _rebuild(card: Dictionary) -> void:
 		stat_n.add_theme_font_size_override("font_size", 13)
 		stat_n.add_theme_color_override("font_color", Color("6b4a10"))
 		_sheet.add_child(stat_n)
-	_add_area(_sheet, "Ability (player-facing, short)", "ability", str(card.get("ability", "")), 90, false)
+	_add_area(_sheet, "Ability (player-facing, shown on hover)", "ability", str(card.get("ability", "")), 90, false)
 	if _kind == "monster":
 		_add_area(_sheet, "Inspect extra (if Ability is empty)", "explainer", _explainer_shown(card), 80, false)
 		_add_line(_sheet, "Call name (subtitle under the title)", "call_name", str(card.get("call_name", LINES.call_of(str(card.get("id", "")), card))))
 		_add_area(_sheet, "Log hover (under 6 words, on the Call name in the fight log)", "log_hint", str(card.get("log_hint", "")), 48, false)
 		_add_area(_sheet, "Shift Text (the formula when holding Shift)", "reminder", str(card.get("reminder", LINES.reminder_of(str(card.get("id", "")), card))), 64, false)
 	else:
-		_add_area(_sheet, "Shift Text (the formula when holding Shift)", "explainer", _explainer_shown(card), 80, false)
+		_add_area(_sheet, "Long ability (shown on draft cards)", "explainer", _explainer_shown(card), 80, false)
 		_add_area(_sheet, "Log hover (under 6 words, on this item in the fight log)", "log_hint", str(card.get("log_hint", "")), 48, false)
 	_add_pick(_sheet, "Card color", "card_color", UX.card_color_id(str(card.get("card_color", ""))), ["auto", "atk", "blk", "heal", "defeat", "utility", "smoke", "chaos", "egg", "token"])
 	_add_area(_sheet, "Function flow / pseudocode (long)", "flow", str(card.get("flow", "")), 160, true)

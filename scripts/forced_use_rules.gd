@@ -19,7 +19,7 @@ static func self_hp_cost(played_id: String, kind: String, ops: Dictionary, facts
 		"rust":
 			return 1
 		"exhaustion":
-			return 2
+			return 1
 		"scary_mask":
 			return 1 if bool(facts.get("scary_lethal", false)) else 0
 	match kind:
@@ -32,7 +32,7 @@ static func self_hp_cost(played_id: String, kind: String, ops: Dictionary, facts
 		"player_flee_keep":
 			return 1
 		"exhaustion":
-			return 2
+			return 1
 	if bool(facts.get("arrow_head", false)):
 		return 2
 	return 0

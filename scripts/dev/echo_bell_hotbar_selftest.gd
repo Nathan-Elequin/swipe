@@ -16,7 +16,7 @@ func _initialize() -> void:
 		return
 	var code := 0
 	code = maxi(code, await _copied_sprite_not_glyphs())
-	code = maxi(code, await _shift_explainer_is_copied_effect())
+	code = maxi(code, await _hover_shows_echo_ability())
 	if code != 0:
 		print("ECHO_BELL_HOTBAR_FAIL")
 		quit(code)
@@ -48,7 +48,7 @@ func _copied_sprite_not_glyphs() -> int:
 	return 0
 
 
-func _shift_explainer_is_copied_effect() -> int:
+func _hover_shows_echo_ability() -> int:
 	if not lib.stage(["golem", "wizard", "golem", "wizard", "golem", "wizard"], "golem", ["echo_bell"]):
 		return _fail("inspect: could not stage")
 	var main: Node = lib.main
@@ -58,13 +58,12 @@ func _shift_explainer_is_copied_effect() -> int:
 	var rule: Dictionary = main._item_rule(bell)
 	if str(rule.get("title", "")).find("Arrow") < 0:
 		return _fail("title: hover should name Arrowhead, got %s" % str(rule.get("title", "")))
-	var body: String = str(rule.get("body", ""))
-	if body.find("6") >= 0 and body.to_lower().find("copy") < 0:
-		return _fail("body: hover must not be Arrowhead's 6 damage line, got %s" % body)
-	var eq: String = str(rule.get("equation", "")).to_lower()
-	if eq.find("attack") < 0 or (eq.find("6") < 0 and eq.find("lose") < 0):
-		return _fail("shift: equation should be Arrowhead's effect, got %s" % str(rule.get("equation", "")))
-	print("  ok  shift_explainer_is_copied_effect")
+	var body: String = str(rule.get("body", "")).to_lower()
+	if body.find("copy") < 0:
+		return _fail("body: hover must be Echo Bell's Ability, got %s" % str(rule.get("body", "")))
+	if str(rule.get("equation", "")).strip_edges() != "":
+		return _fail("equation: hover must not swap in the copied item's Long ability, got %s" % str(rule.get("equation", "")))
+	print("  ok  hover_shows_echo_ability")
 	return 0
 
 

@@ -166,7 +166,7 @@ func _layout_pass() -> bool:
 	var blk_fill: Color = (cards[0] as Control).get("_fill") as Color
 	bad = _check("block_card_ice_blue", blk_fill.b > blk_fill.r and blk_fill.b > 0.25, "fill=%s" % blk_fill) or bad
 
-	## Shift shows the equation inside the card; the card and the bar do not grow.
+	## Turning the old formula overlay on must not grow the card or the bar.
 	for c2 in cards:
 		(c2 as Control).call("show_formula", true)
 	for _n3 in 4:

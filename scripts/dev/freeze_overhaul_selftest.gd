@@ -124,7 +124,7 @@ func _check_player_facing_copy() -> bool:
 			continue
 		var abl: String = str(m.get("ability", ""))
 		bad = _check("%s_ability_no_Petrify" % id, abl.find("Petrif") < 0) or bad
-		if id == "junkie":
+		if id == "junkie" or id == "oligarch":
 			continue
 		bad = _check("%s_ability_Freeze" % id, abl.find("Freeze") >= 0 or abl.find("Frozen") >= 0) or bad
 		if id == "gargoyle":

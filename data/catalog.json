@@ -2092,22 +2092,22 @@
 			"type": "I"
 		},
 		{
-			"ability": "Gain Block equal to the last Block you gained.",
+			"ability": "Gain Block equal to the highest Block you've gained.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "Click during a fight. Gain Block equal to the last Block you gained this dungeon. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up. Counts as an item use.",
+			"defined": "Click during a fight. Gain Block equal to the highest single Block gain this dungeon. A lower gain never overwrites it. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up when it pays.",
 			"exceptions": "Last Block is the amount from the last time you gained Block, not your current Block total.",
-			"explainer": "(Last Block)",
+			"explainer": "(Highest Block gained this dungeon)",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Gain Block equal to the last Block you gained this dungeon. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up. Counts as an item use.",
+			"flow": "Click during a fight. Gain Block equal to the highest single Block gain this dungeon. A lower gain never overwrites it. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up when it pays.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "mirror_shard",
@@ -2129,10 +2129,10 @@
 				"hp_formula",
 				"card_color"
 			],
-			"log_hint": "Copy last Block gained",
+			"log_hint": "Copy highest Block gained this dungeon",
 			"mode_pool": "all",
 			"name": "Mirror Shard",
-			"notes": "Last Block is the amount from the last time you gained Block, not your current Block total.",
+			"notes": "High-water Block this dungeon. Never overwritten by a lower gain.",
 			"ops": {
 				"kind": "blk_last"
 			},
@@ -2749,7 +2749,7 @@
 			"log_hint": "Kill at equal HP",
 			"mode_pool": "all",
 			"name": "Scythe",
-			"notes": "",
+			"notes": "Pool 2 Uncommon Cheese. Equal-HP Any Defeat.",
 			"ops": {
 				"kind": "defeat_double_hp"
 			},
@@ -2761,7 +2761,7 @@
 			"review": "finished",
 			"review_note": "",
 			"status": "live",
-			"tier": 3,
+			"tier": 2,
 			"type": "I"
 		},
 		{
@@ -4152,15 +4152,15 @@
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Per-card counter blood_bank_n starts at 0 when gained and resets to 0 at the start of each new dungeon. Whenever the player loses actual HP (lost > 0), every Blood Bank in hand increments blood_bank_n by lost — including while Frozen. Frozen only blocks playing. On Use: if facing enemy HP < blood_bank_n, standard Defeat & Discard via _begin_slay (Phoenix, Wick, Toll, Blood Diamond Immune, Lich Keep). Homunculus does not scale the threshold or the increment. Copies (Echo Bell / Infinite / Recycler) and Undo preserve blood_bank_n.",
+			"defined": "Dungeon-wide lost-HP bank, same window as Spiked Flail. Starts at 0 each dungeon and counts every actual HP loss this dungeon, including losses before you gained Blood Bank. Frozen only blocks playing. On Use: if facing enemy HP < the bank, Defeat. Homunculus does not scale it.",
 			"exceptions": "2026-12-26 locked Blood Bank. Pixel PNG wired at assets/dungeon/items/blood_bank.png.",
-			"explainer": "Starts at 0. Grows by the HP you lose. Defeat if their HP is less than this number.",
+			"explainer": "Starts at 0 each dungeon. Grows by every HP you lose. Defeat if their HP is less than this number.",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Per-card counter blood_bank_n starts at 0 when gained and resets to 0 at the start of each new dungeon. Whenever the player loses actual HP (lost > 0), every Blood Bank in hand increments blood_bank_n by lost — including while Frozen. Frozen only blocks playing. On Use: if facing enemy HP < blood_bank_n, standard Defeat & Discard via _begin_slay (Phoenix, Wick, Toll, Blood Diamond Immune, Lich Keep). Homunculus does not scale the threshold or the increment. Copies (Echo Bell / Infinite / Recycler) and Undo preserve blood_bank_n.",
+			"flow": "Dungeon-wide lost-HP bank, same window as Spiked Flail. Starts at 0 each dungeon and counts every actual HP loss this dungeon, including losses before you gained Blood Bank. Frozen only blocks playing. On Use: if facing enemy HP < the bank, Defeat. Homunculus does not scale it.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "blood_bank",
@@ -4206,26 +4206,26 @@
 			"usable_when": "enemy_hp < blood_bank_n"
 		},
 		{
-			"ability": "Block 3 if no other playable Item in your hand Blocks. Attack 3 if no other playable Item Attacks. Both can happen.",
+			"ability": "Block equal to all Attack damage you've dealt since your last Spin.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
-			"card_color": "",
+			"card_color": "blk",
 			"count": 1,
-			"defined": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Frozen items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
+			"defined": "Hotbar shows Block 0 after each Spin. Grows by actual Attack HP lost to targets from your Attacks (no overkill leftover; Wrecking Ball leftover that hits you counts; Spiky/Short Fuse do not). Grey at 0. Click spends the card for that Block. Resets to 0 on Spin.",
 			"exceptions": "Tier 2. Circular throwing blade. Needs unique art at assets/dungeon/items/chakram.png.",
-			"explainer": "(Block 3 if no playable Block Items) (Attack 3 if no playable Attack Items)",
+			"explainer": "(Block = Attack damage dealt since last Spin).",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Frozen items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
+			"flow": "Hotbar shows Block 0 after each Spin. Grows by actual Attack HP lost to targets from your Attacks (no overkill leftover; Wrecking Ball leftover that hits you counts; Spiky/Short Fuse do not). Grey at 0. Click spends the card for that Block. Resets to 0 on Spin.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "chakram",
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -4246,14 +4246,22 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Block 3 and/or Attack 3 if the rest of the hand has none",
+			"log_hint": "Block = Attack damage since last Spin",
 			"mode_pool": "all",
 			"name": "Chakram",
 			"notes": "Tier 2. Circular throwing blade. Needs unique art at assets/dungeon/items/chakram.png.",
 			"ops": {
-				"atk": 3,
-				"blk": 3,
 				"kind": "chakram"
+			},
+			"pending_fields": {
+				"ability": {
+					"from": "Block equal to all Attack damage you've dealt since your last Spin",
+					"to": "Block equal to all Attack damage you've dealt since your last Spin."
+				},
+				"explainer": {
+					"from": "(Block = Attack damage dealt since last Spin). Starts at 0.",
+					"to": "(Block = Attack damage dealt since last Spin)."
+				}
 			},
 			"poc": false,
 			"pool": 3,
@@ -5527,7 +5535,7 @@
 			"log_hint": "Attack 3. Repeat if more HP than you",
 			"mode_pool": "all",
 			"name": "Cleaver",
-			"notes": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed.",
+			"notes": "Paper Fight 2026-12-11. Placeholder PNG until PixelLab has generations. Mill slot as placed. Nathan Dec 24 2026: first swing always lands.",
 			"ops": {
 				"cap": 10,
 				"kind": "atk_cleave_until",
@@ -5781,7 +5789,7 @@
 				"picks": 3
 			},
 			"poc": false,
-			"pool": 5,
+			"pool": 2,
 			"priority": 3,
 			"rarity": "uncommon",
 			"reminder": "",
@@ -5792,7 +5800,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Gain 1 Move, Lose 2 HP, and Keep this",
+			"ability": "Gain 1 Move, Lose 1 HP, and Keep this",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5801,16 +5809,16 @@
 			"contradiction_ids": [],
 			"count": 0,
 			"curse": true,
-			"defined": "Token Curse. Click during a fight: Gain 1 Move, Lose 2 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it.",
+			"defined": "Token Curse. Click during a fight: Gain 1 Move, Lose 1 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it.",
 			"exceptions": "Token Curse. Lurker grants it. Paper Fight 2026-12-11. Unique art required.",
-			"explainer": "Gain 1 Move, Lose 2 HP, Keep",
+			"explainer": "Gain 1 Move, Lose 1 HP, Keep",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"grant_only": true,
 				"hide": true
 			},
-			"flow": "Token Curse. Click during a fight: Gain 1 Move, Lose 2 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it.",
+			"flow": "Token Curse. Click during a fight: Gain 1 Move, Lose 1 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "exhaustion",
@@ -5836,7 +5844,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Gain 1 Move, Lose 2 HP, Keep. Curse.",
+			"log_hint": "Gain 1 Move, Lose 1 HP, Keep. Curse.",
 			"mode_pool": "all",
 			"name": "Exhaustion",
 			"notes": "Token Curse. Lurker grants it. Paper Fight 2026-12-11. Unique art required.",
@@ -6003,23 +6011,13 @@
 				"name",
 				"ability",
 				"explainer",
-				"flow",
-				"notes",
-				"ops",
-				"rarity",
 				"tier",
 				"count",
-				"priority",
-				"atk_base",
-				"hp_base",
-				"atk_formula",
-				"hp_formula",
-				"call_name",
-				"reminder",
 				"card_color",
-				"log_hint",
+				"ops",
 				"pool",
-				"review"
+				"rarity",
+				"review_note"
 			],
 			"log_hint": "Flee. −1 HP if lethal. Keep.",
 			"mode_pool": "all",
@@ -6288,7 +6286,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Select any Monster. Flee and spin onto that selected Monster.",
+			"ability": "Select any Monster. Flee and spin onto that selected Monster. Draw 1 Item",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -6297,7 +6295,7 @@
 			"count": 1,
 			"defined": "Click during a fight, then click a living Neighbor of the monster you are facing. The item is used up. The monster you were facing is not Defeated and keeps their current HP. The wheel lands on the Neighbor you clicked. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Neighbor: cannot use. This does not cancel other Flees and does not deal Attack.",
 			"exceptions": "Utility. Tier 1. Pool stays 5. Flee+Spin on a Neighbor, then Draw a Card. Shared draw-card face glyph. Shopping-list hole 02.",
-			"explainer": "Pick any Monster. Flee. The Spin lands on them.",
+			"explainer": "Pick any Monster. Flee. The Spin lands on them. Draw 1 Item.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -6328,18 +6326,12 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Flee a Neighbor. Spin lands. Draw a Card.",
+			"log_hint": "Flee any Monster. Spin lands. Draw 1 Item.",
 			"mode_pool": "all",
 			"name": "Flare Gun",
-			"notes": "Utility. Tier 1. Pool stays 5. Flee+Spin on a Neighbor, then Draw a Card. Shared draw-card face glyph. Shopping-list hole 02.",
+			"notes": "Pool 2 Uncommon Utility. Flee+Spin onto Any, then Draw 1 like Grappling Hook.",
 			"ops": {
 				"kind": "chain_flee"
-			},
-			"pending_fields": {
-				"tier": {
-					"from": 1,
-					"to": 2
-				}
 			},
 			"poc": false,
 			"pool": 2,
@@ -6349,7 +6341,7 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1,
+			"tier": 2,
 			"type": "I"
 		},
 		{
@@ -6414,14 +6406,14 @@
 			"type": "I"
 		},
 		{
-			"ability": "Choose any Monster to gain +3 Attack. Then Block equal to the lowest Attack Monster.",
+			"ability": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "Playable in fighting whenever ≥1 living wheel monster. Opens pending_mark wheel picker (any living seat; facing allowed; dead/empty/bagged excluded). Cancel leaves item unspent. On pick: consume (count+toss), chosen seat warhorn_bonus += 3 (sticky dungeon Attack via _sticky_atk_bonus; survives Spin/Flee while alive; Undo reverts), sync stats, then _gain_blk(min living Attack after buff) + _flush_rust_from_block. 0 Attack → 0 Block.",
+			"defined": "Click during a fight, then click any living Monster. They gain +3 Attack for the rest of this dungeon. Then you gain Block equal to their Attack after that +3. Used up.",
 			"exceptions": "2026-12-25 Nathan locked. Pool 2 Crystal Cavern / Uncommon / tier 2 / Defense (blk). Art from Pixel warhorn-final pack.",
 			"explainer": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
 			"flags": {
@@ -6429,7 +6421,7 @@
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Playable in fighting whenever ≥1 living wheel monster. Opens pending_mark wheel picker (any living seat; facing allowed; dead/empty/bagged excluded). Cancel leaves item unspent. On pick: consume (count+toss), chosen seat warhorn_bonus += 3 (sticky dungeon Attack via _sticky_atk_bonus; survives Spin/Flee while alive; Undo reverts), sync stats, then _gain_blk(min living Attack after buff) + _flush_rust_from_block. 0 Attack → 0 Block.",
+			"flow": "Click during a fight, then click any living Monster. They gain +3 Attack for the rest of this dungeon. Then you gain Block equal to their Attack after that +3. Used up.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "warhorn",
@@ -6456,22 +6448,12 @@
 				"pool",
 				"review_note"
 			],
-			"log_hint": "Pick: +3 Attack, Block = lowest Attack",
+			"log_hint": "Pick: +3 Attack, Block = their Attack",
 			"mode_pool": "all",
 			"name": "Warhorn",
 			"notes": "2026-12-25 Nathan locked. Pool 2 Crystal Cavern / Uncommon / tier 2 / Defense (blk). Art from Pixel warhorn-final pack.",
 			"ops": {
 				"kind": "warhorn"
-			},
-			"pending_fields": {
-				"explainer": {
-					"from": "Pick any living Monster on the wheel to gain +3 Attack for the rest of the dungeon, then gain Block equal to the lowest Attack among living Monsters on the wheel.",
-					"to": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster."
-				},
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
 			},
 			"poc": false,
 			"pool": 2,
@@ -6479,28 +6461,28 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "Rewrite text to be: Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 2,
 			"type": "I"
 		},
 		{
-			"ability": "Flee, then the next Monster you Spin immediately attacks itself.",
+			"ability": "Flee, then the next Monster you Spin Attacks itself.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "defeat",
 			"count": 1,
-			"defined": "Click during a fight. Used up. Flee (same as Flying Saucer / Hammock / Scary Mask / Blight Flight), including solo last monster. Sets a pending flag. After Flee's auto-Spin lands on the next living monster and its normal on-Spin effects resolve (before Take unlocks), that monster immediately attacks itself via the Pocketwatch monster-hits-monster pipeline (_watch_attack(facing, facing) / _watch_hits → _deal_atk_at): multi-hit monsters bounce every swing into themselves; 0 Attack / Goblin / Blood Diamond / Oddjob rules apply; on-hit HP-loss hooks fire; lethal self-kill runs normal Defeat cleanup. If it survives, the fight stays open and Take still works. Bodyguard / Prism redirect apply normally. Locked Nathan 2026-12-25.",
+			"defined": "Click during a fight. Used up. Flee, then the next Spin's Monster Attacks itself through the monster-hits-monster path. On-Attack abilities fire. Damsel's extras (neighbors and Heal 3) all target Damsel. Tyrant still gives an Item then you Flee. Bodyguard/Prism redirect apply.",
 			"exceptions": "Pool 2 Crystal Cavern. Uncommon tier 2 Cheese. Flee then self-Attack bounce. Art from Pixel rubber-vest-final.",
-			"explainer": "Flee. The Monster you land on hits itself with its full Attack (every swing).",
+			"explainer": "Flee. The Monster you land on Attacks itself. On-Attack abilities still fire.",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Click during a fight. Used up. Flee via _flee_spin. Set _rubber_vest_due. After auto-Spin unlock (_unlock_if_fighting → _grant_rubber_vest_bounce), facing monster self-attacks with snap Attack and full hit count through _watch_attack(src, src). Skip nothing Bodyguard/Prism would catch. Solo last monster Flee lands back on it and still self-hits. Surviving leaves Take available.",
+			"flow": "Click during a fight. Used up. Flee, then the next Spin's Monster Attacks itself through the monster-hits-monster path. On-Attack abilities fire. Damsel's extras (neighbors and Heal 3) all target Damsel. Tyrant still gives an Item then you Flee. Bodyguard/Prism redirect apply.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "rubber_vest",
@@ -6546,22 +6528,22 @@
 			"type": "I"
 		},
 		{
-			"ability": "On the next [2] Spins, Silence your Monster and choose an Item to Swap.",
+			"ability": "Silence your Enemy, then randomly Discard 1 Item and Swap another.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "utility",
 			"count": 1,
-			"defined": "Unplayable. On the next [2] Spins (after Poison, Hex, and Big Boulder, before enemy on-Spin), Silence your Enemy for the rest of the dungeon and Swap 1 other Item for one of the same tier. Discards itself after firing twice. Skips completely (keeps charge) if Poison/Hex/Boulder already killed the landed Enemy, on Move, or while Frozen. Still spends a charge on ability-less or already-Silenced enemies. Only one Nebula fires per Spin (leftmost eligible).",
+			"defined": "Click during a fight. Used up. Silence the facing Enemy for the rest of the dungeon. Then randomly Discard 1 other hotbar card (Frozen, tokens, curses, Smoke, Keep, On Spin cards all legal). Then randomly Swap a different remaining card same-rarity. Grey if the hand is only Nebula. One other card: discard it, skip Swap. Animate slowly.",
 			"exceptions": "Unlike Quiet Bell, Nebula still consumes its charge and proceeds to Swap even if the facing Enemy has no unique ability or is already Silenced. Nebula cannot Swap itself. If 0 other eligible swappable items exist, skip Swap cleanly.",
-			"explainer": "Unplayable. On the next [2] Spins (after Poison, Hex, and Big Boulder, before Monster on-Spin), Silence your Monster for the rest of the dungeon and Swap 1 other Item for one of the same rarity. Discards itself after firing twice.",
+			"explainer": "Silence. Then randomly Discard 1 other Item and Swap another.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Triggers only on real Spins (_on_spin). Insert after Poison, Hex, and Big Boulder auto-kills, before enemy on-Spin. Decrement nebula_n (start 2). Silence facing via _mark_silenced (always spend charge). Mandatory Swap of 1 other eligible same-tier item (Chaos Stone mechanics); skip Swap if none. At 0, Discard like Hex. Frozen: skip and keep charge. Two copies: leftmost only.",
+			"flow": "Click during a fight. Used up. Silence the facing Enemy for the rest of the dungeon. Then randomly Discard 1 other hotbar card (Frozen, tokens, curses, Smoke, Keep, On Spin cards all legal). Then randomly Swap a different remaining card same-rarity. Grey if the hand is only Nebula. One other card: discard it, skip Swap. Animate slowly.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "nebula",
@@ -6589,10 +6571,10 @@
 				"review",
 				"pool"
 			],
-			"log_hint": "Silence then Swap, twice",
+			"log_hint": "Silence, then random Discard and Swap",
 			"mode_pool": "all",
 			"name": "Nebula",
-			"notes": "Pool 4 Rare Utility. Passive countdown [2]->[1] on hotbar like Hex. Pixel art wired 2026-12-25.",
+			"notes": "Pool 4 Rare Utility. On Use, not On Spin.",
 			"ops": {
 				"kind": "nebula"
 			},
@@ -6670,22 +6652,22 @@
 			"type": "I"
 		},
 		{
-			"ability": "On Spin, Freeze half your items and gain that much Block. On Use, Unfreeze all your Items.",
+			"ability": "Unfreeze all your Items. On Spin, Freeze 1 Item, Gain that much Block, and increase this by 1.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "On Spin (real Spin only; not Move/Shuriken): after Poison/Hex/Big Boulder auto-kills and before enemy On-Spin (Ice Queen, Crystal Warden, Gargoyle, Oligarch). Skip if no living facing enemy, or if this Freeze Ray is Frozen. Eligible = other non-spent, non-Frozen playable items (exclude always-unplayable passives). n = floor(eligible/2); if n<=0 skip. Randomly Freeze n of them (petrified + petrify_source freeze_ray) and gain n Block via _gain_blk (Twins doubles even Block). Two Freeze Rays: hotbar order; 2nd freezes half of remaining unfrozen eligibles if still unfrozen. Simultaneous multi-beam VFX + item.spin.freeze_ray SFX. On Use (fight only, playable only when >=1 Frozen item in hand): Unfreeze every item (clear petrified, petrify_source, petrify_n, basilisk_stone), Discard self via _toss_item keep=false (Echo/Knucklers/Recycler). Thaw VFX + item.use.freeze_ray. Undo restores via capture/restore.",
+			"defined": "On Spin: Freeze N other eligible Items (never itself; never unplayable passives), gain Block equal to how many actually froze, then N becomes N+1 even if fewer froze. N starts at 1 and resets each dungeon. Use: Unfreeze all Frozen Items, then Discard this. Playable only when something is Frozen.",
 			"exceptions": "Pool 2 Crystal Cavern. Tier 2 Uncommon Defense (card_color blk). Locked Nathan Freeze Ray spec.",
-			"explainer": "On Spin: Freeze half (gain that Block). Use: Unfreeze all.",
+			"explainer": "Use: Unfreeze all. On Spin: Freeze N Items, gain that Block, then N grows by 1.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On Spin (real Spin only; not Move/Shuriken): after Poison/Hex/Big Boulder auto-kills and before enemy On-Spin (Ice Queen, Crystal Warden, Gargoyle, Oligarch). Skip if no living facing enemy, or if this Freeze Ray is Frozen. Eligible = other non-spent, non-Frozen playable items (exclude always-unplayable passives). n = floor(eligible/2); if n<=0 skip. Randomly Freeze n of them (petrified + petrify_source freeze_ray) and gain n Block via _gain_blk (Twins doubles even Block). Two Freeze Rays: hotbar order; 2nd freezes half of remaining unfrozen eligibles if still unfrozen. Simultaneous multi-beam VFX + item.spin.freeze_ray SFX. On Use (fight only, playable only when >=1 Frozen item in hand): Unfreeze every item (clear petrified, petrify_source, petrify_n, basilisk_stone), Discard self via _toss_item keep=false (Echo/Knucklers/Recycler). Thaw VFX + item.use.freeze_ray. Undo restores via capture/restore.",
+			"flow": "On Spin: Freeze N other eligible Items (never itself; never unplayable passives), gain Block equal to how many actually froze, then N becomes N+1 even if fewer froze. N starts at 1 and resets each dungeon. Use: Unfreeze all Frozen Items, then Discard this. Playable only when something is Frozen.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "freeze_ray",
@@ -6711,15 +6693,15 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "On Spin Freeze half for Block; Use Unfreeze all",
+			"log_hint": "On Spin Freeze N for Block; Use Unfreeze all",
 			"mode_pool": "all",
 			"name": "Freeze Ray",
-			"notes": "Pool 2 Crystal Cavern. Tier 2 Uncommon Defense (card_color blk). Locked Nathan Freeze Ray spec.",
+			"notes": "Pool 3. Growing On Spin freeze count. Use spends the card to thaw.",
 			"ops": {
 				"kind": "freeze_ray"
 			},
 			"poc": "",
-			"pool": 2,
+			"pool": 3,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
@@ -6789,6 +6771,106 @@
 			"review_note": "",
 			"status": "live",
 			"tier": 3,
+			"type": "I"
+		},
+		{
+			"ability": "On Spin, Gain 1 Fan Knives",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "utility",
+			"count": 1,
+			"defined": "Unplayable. Every real Spin including Flee: Gain 1 Ballistic Knives token into the hotbar (Fan Knives hit: pick 3, Attack 1 each). Token: 0 soup pips, not Will. Cannot be Frozen (unplayable On Spin). Full hand uses the normal discard pick.",
+			"exceptions": "Pool 3 Rare prize. Grants Ballistic Knives tokens.",
+			"explainer": "On Spin, Gain 1 Fan Knives. Unplayable.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Unplayable. Every real Spin including Flee: Gain 1 Ballistic Knives token into the hotbar (Fan Knives hit: pick 3, Attack 1 each). Token: 0 soup pips, not Will. Cannot be Frozen (unplayable On Spin). Full hand uses the normal discard pick.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "ballistic_knife_vest",
+			"locked_at": "2026-12-29",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
+			],
+			"log_hint": "On Spin: Gain 1 Fan Knives",
+			"mode_pool": "all",
+			"name": "Ballistic Knife Vest",
+			"notes": "Pool 3 Rare prize. Grants Ballistic Knives tokens.",
+			"ops": {
+				"kind": "ballistic_vest"
+			},
+			"poc": false,
+			"pool": 3,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "rough",
+			"review_note": "",
+			"status": "todo",
+			"tier": 3,
+			"type": "I"
+		},
+		{
+			"ability": "Select 3 Monsters. Attack 1 to each.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": false,
+			"call_name": "",
+			"card_color": "token",
+			"count": 1,
+			"defined": "Token. Same hit as mill Fan Knives. Created only by Ballistic Knife Vest. Drops at dungeon end, 0 soup pips, not a Curse. Black plate.",
+			"exceptions": "",
+			"explainer": "Select 3. Attack 1 each, in that order.",
+			"flags": {
+				"art": false,
+				"dev": true,
+				"grant_only": true,
+				"hide": true
+			},
+			"flow": "Token. Same hit as mill Fan Knives. Created only by Ballistic Knife Vest. Drops at dungeon end, 0 soup pips, not a Curse. Black plate.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "ballistic_knives",
+			"log_hint": "Token Fan Knives",
+			"mode_pool": "all",
+			"name": "Fan Knives",
+			"notes": "Grant-only token from Ballistic Knife Vest.",
+			"ops": {
+				"kind": "atk_pick_n",
+				"n": 1,
+				"picks": 3
+			},
+			"poc": false,
+			"pool": -1,
+			"priority": 3,
+			"rarity": "starter",
+			"reminder": "Does not feed the soup pot.",
+			"review": "rough",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
 			"type": "I"
 		}
 	],
@@ -8657,7 +8739,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I am Defeated, my lower-HP Neighbor gains HP up to the other's HP, then the lower-Attack Neighbor gains Attack up to the other's Attack.",
+			"ability": "When I am Defeated, raise my Neighbor's HP and Attack until they are equal.",
 			"atk": {
 				"base": 4
 			},
@@ -8665,7 +8747,7 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Synchronize",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "5 HP and 4 Attack. When I am Defeated (HP to 0, a defeat item, or Block), the two living neighbors match. The lower HP is healed 1 at a time up to the higher, and that max stays. Then the lower Attack is raised 1 at a time up to the higher. One pass on the numbers showing at that moment. Lich and Commander may change them again on the usual refresh. Dire Wolf's Attack then returns to your HP. Slime Boss's Attack then becomes its HP, even if that raises it. If that changes the number, \"Reset due to ability\" shows over that monster. Wick loses 2 HP after this match. Quiet Bell turns this off. Eject, Polymorph, and Flee do not count. If I live, nothing replaces me.",
 			"exceptions": "Quiet Bell turns Synchronize off. Eject, Polymorph, and Flee do not count.",
@@ -8682,7 +8764,7 @@
 			"hp_base": 5,
 			"hp_formula": "",
 			"id": "clockwork_knight",
-			"locked_at": "2026-11-02",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -9345,7 +9427,7 @@
 			"atk_base": 7,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Blockhead",
+			"call_name": "Butterfingers",
 			"card_color": "",
 			"count": 1,
 			"defined": "Only a real Spin onto me. I walk to the closest empty hotbar slot, you Gain a Shield (a fresh extra copy), then the bar re-sorts into the Block group. Grappling Hook and Damsel neighbors do not pay. Quiet Bell turns this off. Hand at 50: skip.",
@@ -9464,7 +9546,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I lose HP, I die. When I die or am Defeated, my Neighbors gain HP equal to my remaining HP.",
+			"ability": "When I lose HP, I die. When I am Defeated, my Neighbors gain HP equal to my remaining HP.",
 			"atk": {
 				"base": 0
 			},
@@ -9472,11 +9554,11 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Noble Death",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "SP-24 (2026-11-04). 6 HP / 0 Attack. I die on any HP loss (including poison ticks) or when I would be Defeated. Attacking does not kill me. On death: each living Neighbor gains HP equal to my remaining HP measured after the loss that killed me (Defeat with HP still up uses the HP I still have). Gain grows max HP like Vampire. Empty seats skipped. Quiet Bell turns this off.",
 			"exceptions": "SP-24. Bucket 6. Wick, Berserker, Victory Flask, Mimic count this Defeat. Mimic does not gift because I already Attacked.",
-			"explainer": "On HP loss or Defeat: I die. Neighbors gain my remaining HP",
+			"explainer": "When I lose HP, I die. Neighbors gain my remaining HP (after the loss).",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -9489,7 +9571,7 @@
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "martyr",
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -9510,7 +9592,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Dies on HP loss or Defeat; Neighbors gain remaining HP",
+			"log_hint": "Dies on HP loss; Neighbors gain remaining HP after the loss",
 			"mode_pool": "all",
 			"name": "Martyr",
 			"notes": "SP-24. Bucket 6. Wick, Berserker, Victory Flask, Mimic count this Defeat. Mimic does not gift because I already Attacked.",
@@ -9519,7 +9601,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "On HP loss or Defeat: I die. Neighbors gain my remaining HP.",
+			"reminder": "When I lose HP, I die. Neighbors gain my remaining HP.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -10818,9 +10900,9 @@
 			},
 			"flow": "On Spin, before the fight: if the player current HP is greater than this unit current HP, this unit loses 2 HP and Flee. Quiet Bell skips Scurry. Paper Fight: what happens if the -2 drops them to 0.",
 			"hp": {
-				"base": 5
+				"base": 1
 			},
-			"hp_base": 5,
+			"hp_base": 1,
 			"hp_formula": "",
 			"id": "mouse",
 			"locked_at": "2026-12-15",
@@ -10989,7 +11071,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, I give 1 Poison to my Neighbors. When any Monster dies to Poison, you gain the Poison they had.",
+			"ability": "On Spin, I apply 2 Poison to my Neighbors. When another Monster dies to Poison, they turn into an exact Copy of me.",
 			"atk": {
 				"base": 3
 			},
@@ -10999,16 +11081,16 @@
 			"call_name": "Spore Outbreak",
 			"card_color": "auto",
 			"count": 1,
-			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 1 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
+			"defined": "On a real Spin, every living unsilenced Fungal Colony gives 2 Poison to its Neighbors. When another monster dies to a Poison tick, if a living unsilenced Colony is on the wheel, that seat becomes a Polymorph-style copy of that Colony (current HP, max HP, Attack minus aura, Poison). Not a Defeat. The Colony itself dying to Poison does not copy. Quiet Bell turns this off.",
 			"designed_with": "Logan",
 			"exceptions": "Pool 3, tier 2. Live 2026-11-04. Cordycepticide was already in main.gd. HP 6 / ATK 3 stay the stub numbers. Myconid sprite is the card art.",
-			"explainer": "On Spin: 1 Poison to Neighbors. If a Monster dies to Poison, you gain that Poison",
+			"explainer": "On Spin: 2 Poison to Neighbors. When another Monster dies to Poison, they become a copy of this Colony (current HP, Attack, and Poison).",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 1 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
+			"flow": "On a real Spin, every living unsilenced Fungal Colony gives 2 Poison to its Neighbors. When another monster dies to a Poison tick, if a living unsilenced Colony is on the wheel, that seat becomes a Polymorph-style copy of that Colony (current HP, max HP, Attack minus aura, Poison). Not a Defeat. The Colony itself dying to Poison does not copy. Quiet Bell turns this off.",
 			"hp": {
 				"base": 6
 			},
@@ -11022,7 +11104,7 @@
 				"call_name",
 				"card_color"
 			],
-			"log_hint": "On Spin: 1 Poison to Neighbors. Poison death: you gain it",
+			"log_hint": "On Spin: 2 Poison to Neighbors. Poison death: copy me",
 			"mode_pool": "all",
 			"name": "Fungal Colony",
 			"notes": "Pool 3, tier 2. Live 2026-11-04. Cordycepticide was already in main.gd. HP 6 / ATK 3 stay the stub numbers. Myconid sprite is the card art.",
@@ -11032,7 +11114,7 @@
 			"pool": 3,
 			"priority": 1,
 			"rarity": "uncommon",
-			"reminder": "",
+			"reminder": "On Spin: 2 Poison to Neighbors. Poison death: they become a Copy of me.",
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
@@ -11219,29 +11301,29 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
+			"ability": "On Spin, I Lose 1 HP. If you are facing me when I am Defeated, I Attack you twice more.",
 			"atk": {
-				"base": 5
+				"base": 2
 			},
-			"atk_base": 5,
+			"atk_base": 2,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Short Fuse",
 			"card_color": "",
 			"count": 1,
-			"defined": "Whenever Powder Keg takes Attack damage (>0 actual Attack HP loss): if not Silenced, Short Fuse fires once. Slash cut-in (accelerates on chain). Deal 1 Attack damage to each living Neighbor (left then right), then 1 Attack damage to itself, then 1 Attack to you (normal Block path). Lethal Attack hits still fire Short Fuse once before death. Self-damage that leaves or reaches 0 HP still counts as Attack damage and re-triggers until HP was already 0 before the self hit. Neighbor Powder Kegs hit by Short Fuse fire their own Short Fuse. Defeat (_begin_slay / instant Defeat) does not trigger. Silence / Quiet Bell / Nope / silenced state disables Short Fuse. Undo restores wheel HP and player HP/Block.",
+			"defined": "4 HP / 2 Attack. Every real Spin while alive and not Silenced: Lose 1 HP. If Defeated while facing you: Attack twice more at current Attack (Take / combat resolve that same land is 1 + 2 = 3). Hex, Poison, Boot, or item slay while facing: only the 2 extra Attacks. Defeat anywhere else on the wheel: no extra Attacks. Aura at 1 HP. Silence turns this off.",
 			"exceptions": "Pool 3 Ashen Crypt Minion. Additive. Design traits + Attack damage reaction. Pixel art wired 2026-12-25.",
-			"explainer": "When Powder Keg takes Attack damage, Short Fuse deals 1 damage to both Neighbors, itself, and you. A lethal Attack hit still fires once. Self-damage keeps chaining until Powder Keg is at 0 HP. Neighbor Powder Kegs chain too. Defeat does not trigger it. Silence stops it. Your Block stops the hit to you.",
+			"explainer": "On every Spin I lose 1 HP. Defeated while you face me: two extra Attacks. Take while that happens is three Attacks total. Dying on another seat does nothing extra. Glows at 1 HP.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Whenever Powder Keg takes Attack damage (>0 actual Attack HP loss): if not Silenced, Short Fuse fires once. Slash cut-in (accelerates on chain). Deal 1 Attack damage to each living Neighbor (left then right), then 1 Attack damage to itself, then 1 Attack to you (normal Block path). Lethal Attack hits still fire Short Fuse once before death. Self-damage that leaves or reaches 0 HP still counts as Attack damage and re-triggers until HP was already 0 before the self hit. Neighbor Powder Kegs hit by Short Fuse fire their own Short Fuse. Defeat (_begin_slay / instant Defeat) does not trigger. Silence / Quiet Bell / Nope / silenced state disables Short Fuse. Undo restores wheel HP and player HP/Block.",
+			"flow": "4 HP / 2 Attack. Every real Spin while alive and not Silenced: Lose 1 HP. If Defeated while facing you: Attack twice more at current Attack (Take / combat resolve that same land is 1 + 2 = 3). Hex, Poison, Boot, or item slay while facing: only the 2 extra Attacks. Defeat anywhere else on the wheel: no extra Attacks. Aura at 1 HP. Silence turns this off.",
 			"hp": {
-				"base": 3
+				"base": 4
 			},
-			"hp_base": 3,
+			"hp_base": 4,
 			"hp_formula": "",
 			"id": "powder_keg",
 			"locked_at": "2026-12-25",
@@ -11266,7 +11348,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Short Fuse: 1 to Neighbors, self, you",
+			"log_hint": "Spin: -1 HP. Facing Defeat: two extra Attacks",
 			"mode_pool": "all",
 			"name": "Powder Keg",
 			"notes": "Pool 3 Ashen Crypt Minion. Additive. Locked 2026-12-25 Nathan. Pixel art pack wired. Short Fuse is Attack damage (re-triggers on self and Neighbor Powder Kegs).",
@@ -11275,7 +11357,7 @@
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "On Attack damage: 1 to Neighbors, self, and you",
+			"reminder": "On Spin: Lose 1 HP. Facing Defeat: Attack twice more.",
 			"review": "finished",
 			"review_note": "",
 			"status": "live",
@@ -11413,13 +11495,13 @@
 		{
 			"ability": "After you Use an Item while facing me, I Flee and gain +2 Attack.",
 			"atk": {
-				"base": 4
+				"base": 3
 			},
-			"atk_base": 4,
+			"atk_base": 3,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Flee The Coop",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
 			"defined": "After a counted Item Use while facing me (not Silenced, HP > 0), I play my slash, gain +2 Attack for good (sticky while I live), then Flee via the leave-and-Spin path. A Use that Defeats me does not trigger. Spin alone does not trigger. If another Flee is already pending from the same Use, only one Spin.",
 			"exceptions": "Pool 3 Ashen Crypt, Elite. Design traits +Count +Flee are matrix marks only. Pixel delivers art separately. Started 2026-12-17.",
@@ -11436,7 +11518,7 @@
 			"hp_base": 7,
 			"hp_formula": "",
 			"id": "scaredcrow",
-			"locked_at": "2026-12-22",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -11538,7 +11620,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
+			"ability": "When I Enter, swap 2 Items for a higher Rarity. You may only Use your highest-Rarity items.",
 			"atk": {
 				"base": 5
 			},
@@ -11546,28 +11628,29 @@
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Wealth Tax",
-			"card_color": "",
+			"card_color": "auto",
 			"count": 1,
-			"defined": "When she enters (setup or later), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not frozen, can_use), find the highest rarity tier; Freeze every unspent, not-already-frozen Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Freeze lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
+			"defined": "When she enters, if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done.",
 			"exceptions": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
-			"explainer": "On entry: swap up to 2 Items for higher rarity. On Spin: Freeze everything but your rarest playable Items.",
+			"explainer": "On entry: swap up to 2 Items for higher rarity. While I live, you may only click-Use items at your highest currently usable rarity. Spent Keep and non-click Rares do not lock lower ranks.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters (setup or later), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not frozen, can_use), find the highest rarity tier; Freeze every unspent, not-already-frozen Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Freeze lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
+			"flow": "When she enters, if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done.",
 			"hp": {
 				"base": 6
 			},
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "oligarch",
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
-				"pool"
+				"pool",
+				"card_color"
 			],
-			"log_hint": "Swaps up to 2 Items on Enter, then Freezes lower-rarity Items On Spin",
+			"log_hint": "Enter: swap 2 up. Only highest clickable rarity is usable",
 			"mode_pool": "all",
 			"name": "Oligarch",
 			"notes": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
@@ -11576,7 +11659,7 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
+			"reminder": "When I Enter, swap 2 Items for a higher Rarity. You may only Use your highest-Rarity items.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
@@ -12237,7 +12320,7 @@
 			"atk_base": 3,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Stubborn",
+			"call_name": "Blockhead",
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
@@ -12490,7 +12573,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, Freeze a random Item. While I'm alive, you may click Frozen Items to permanently turn them into Medium Shards.",
+			"ability": "On Spin, Freeze a random Item. You may click Frozen Items to turn them into Medium Shards.",
 			"atk": {
 				"base": 5
 			},
@@ -12501,15 +12584,15 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (Frozen (source crystal_warden); clears on next Spin on next Spin like other Freeze/Freeze). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
+			"defined": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen hotbar Item and Freeze it. While any living unsilenced Crystal Warden is on the wheel, clicking any Frozen Item morphs that seat into a Medium Shard (keep uid, clear Frozen). Silence disables both halves. Dead Crystal Warden ends the click.",
 			"exceptions": "Pool 4 Cinder Forge Elite. Additive Pool 4 Elite. Pixel art wired 2026-12-25.",
-			"explainer": "On every Spin while I am alive and not Silenced, I Freeze one random Item that is not already Frozen. While I am alive and not Silenced, click any Frozen Item to permanently turn it into a Medium Shard.",
+			"explainer": "On every Spin while I am alive and not Silenced, I Freeze one random Item that is not already Frozen. While I am alive and not Silenced, click any Frozen Item to turn it into a Medium Shard.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen (_item_stoned) hotbar Item and Freeze it (Frozen (source crystal_warden); clears on next Spin on next Spin like other Freeze/Freeze). No-op if hand empty or all Frozen. While any living unsilenced Crystal Warden is on the wheel, clicking a Frozen Item permanently morphs that seat into medium_shard (keep uid, clear Frozen) — including Frozen Curses (Spider Egg, Exhaustion, Blood Pact, etc.). Silence / Bag of Holding disables both On-Spin Freeze and the click claim. Dead Crystal Warden ends the click claim. Undo restores the pre-click item and Frozen state.",
+			"flow": "Every real Spin while alive and not Silenced: pick 1 random non-Frozen hotbar Item and Freeze it. While any living unsilenced Crystal Warden is on the wheel, clicking any Frozen Item morphs that seat into a Medium Shard (keep uid, clear Frozen). Silence disables both halves. Dead Crystal Warden ends the click.",
 			"hp": {
 				"base": 8
 			},
@@ -12556,7 +12639,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, I Gain +2 HP and Attack. When you Lose HP, -3 HP and Attack.",
+			"ability": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack.",
 			"atk": {
 				"base": 3
 			},
@@ -12566,15 +12649,15 @@
 			"call_name": "Fairweather",
 			"card_color": "",
 			"count": 1,
-			"defined": "On every real Spin while I am alive on the wheel and not Silenced: Gain +2 max HP, +2 current HP, and +2 Attack (sticky fairweather_bonus / fairweather_hp_bonus; stacks). Whenever the player actually Loses HP (amount > 0 after Block — fully Blocked 0-damage hits do not count), while I am alive and not Silenced: lose 3 current HP and 3 max HP (can kill me through the normal death flow) and -3 Attack (floors at 0). Silence / Bag of Holding disables both halves but keeps stats already gained or lost. Move is not a Spin. Undo restores my exact HP, max HP, alive state, and Attack.",
+			"defined": "On every real Spin while alive on the wheel and not Silenced: Heal the player 1 (not over max). If that Heal added HP, Gain +2 max HP, +2 current HP, and +2 Attack (sticky). Silence freezes it. Move is not a Spin.",
 			"exceptions": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Stats 3 Attack / 4 HP. Call Fairweather.",
-			"explainer": "On every Spin while she lives and is not Silenced, she Gains +2 HP and +2 Attack. Whenever you Lose HP, she loses 3 HP and 3 Attack (Attack never goes below 0). Silence freezes both halves.",
+			"explainer": "On every Spin while she lives and is not Silenced, she Heals you 1. If that Heal actually adds HP, she Gains +2 HP and +2 Attack.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On every real Spin while I am alive on the wheel and not Silenced: Gain +2 max HP, +2 current HP, and +2 Attack (sticky fairweather_bonus / fairweather_hp_bonus; stacks). Whenever the player actually Loses HP (amount > 0 after Block — fully Blocked 0-damage hits do not count), while I am alive and not Silenced: lose 3 current HP and 3 max HP (can kill me through the normal death flow) and -3 Attack (floors at 0). Silence / Bag of Holding disables both halves but keeps stats already gained or lost. Move is not a Spin. Undo restores my exact HP, max HP, alive state, and Attack.",
+			"flow": "On every real Spin while alive on the wheel and not Silenced: Heal the player 1 (not over max). If that Heal added HP, Gain +2 max HP, +2 current HP, and +2 Attack (sticky). Silence freezes it. Move is not a Spin.",
 			"hp": {
 				"base": 4
 			},
@@ -12603,7 +12686,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Spin: +2 HP and Attack; when you Lose HP: -3 HP and Attack",
+			"log_hint": "Spin: Heal 1; if Heal lands, +2 HP and Attack",
 			"mode_pool": "all",
 			"name": "Fairweather",
 			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Stats 3 Attack / 4 HP. Call Fairweather.",
@@ -12612,7 +12695,7 @@
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
-			"reminder": "On Spin: +2 HP and Attack. When you Lose HP: -3 HP and Attack",
+			"reminder": "On Spin: Heal you 1. If I do: +2 HP and Attack.",
 			"review": "finished",
 			"review_note": "",
 			"status": "live",
@@ -12892,7 +12975,7 @@
 			"atk_base": 8,
 			"atk_formula": "",
 			"author_lock": true,
-			"call_name": "Countdown",
+			"call_name": "Defenestration",
 			"card_color": "",
 			"count": 1,
 			"defined": "Enter: if not silenced, speech Let's see who's smartest, hold through gift + readable beat, _oligarch_deliver_item(abacus). Campaign full hand: append then forced discard. On Spin facing: _highest_hand_blk then _chip_hp; 0 quiet; lethal _begin_slay.",

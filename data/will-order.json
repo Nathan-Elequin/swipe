@@ -1,179 +1,501 @@
 {
-  "notes": "The order Grandpa's Will reveals cards in, set by set (b2 Crystal Cavern to b5 Shadow Abyss). Lower ranks always come first; inside a rank, this order is used. Move ids around freely. A live card missing from here comes last in its rank.",
-  "sets": {
-    "b2": {
-      "items": [
-        "helmet",
-        "bloody_gauntlets",
-        "medallion",
-        "shuriken",
-        "hex",
-        "signpost",
-        "grimoire",
-        "double_axe",
-        "catapult",
-        "rubber_vest",
-        "flying_saucer",
-        "pain_mail",
-        "blood_bank",
-        "blight_flight",
-        "healing_potion",
-        "measuring_tape",
-        "bag_of_marbles",
-        "swift_sneaks",
-        "warhorn"
-      ],
-      "monsters": [
-        "skeleton",
-        "bandit",
-        "hollow",
-        "juggernaut",
-        "shambling_mound",
-        "ice_queen",
-        "snitch",
-        "snowball",
-        "wallflower",
-        "oddjob",
-        "fairweather",
-        "gargoyle",
-        "harpy",
-        "shark",
-        "poison_frog",
-        "quicksand_crab",
-        "spider_queen",
-        "commander",
-        "phoenix_egg",
-        "amalgam"
-      ]
-    },
-    "b3": {
-      "items": [
-        "cursed_scroll",
-        "bola",
-        "double_buckler",
-        "spinning_top",
-        "shardplate",
-        "abacus",
-        "last_match",
-        "ale_flagon",
-        "anchor",
-        "croc_duster",
-        "lucky_nickel",
-        "pacemaker",
-        "chakram",
-        "orb",
-        "wrecking_ball",
-        "big_boulder",
-        "cleaver",
-        "steel_drum",
-        "scary_mask",
-        "lantern",
-        "napalm",
-        "polymorph"
-      ],
-      "monsters": [
-        "beggar",
-        "bodyguard",
-        "fairy",
-        "sandbag",
-        "pincushion",
-        "powder_keg",
-        "admirer",
-        "magneton",
-        "bookworm",
-        "scorpion",
-        "wraith",
-        "cloud_of_daggers",
-        "junkie",
-        "zombie",
-        "druid",
-        "fungal_colony",
-        "scaredcrow",
-        "minotaur",
-        "loner",
-        "leech_league",
-        "damsel_in_distress",
-        "almighty_worm",
-        "death_bell"
-      ]
-    },
-    "b4": {
-      "items": [
-        "knucklers",
-        "spiked_shield",
-        "left_bracer",
-        "blood_chalice",
-        "sling",
-        "crowbar",
-        "mirror_shard",
-        "quiet_bell",
-        "bag_of_holding",
-        "venom_veins",
-        "kiss_of_death",
-        "ofuda",
-        "pocketwatch",
-        "miasma",
-        "homunculus",
-        "ouroboros_band",
-        "nebula"
-      ],
-      "monsters": [
-        "merchant",
-        "martyr",
-        "cultist",
-        "imp",
-        "huntsman",
-        "wick",
-        "cleric",
-        "plague_doctor",
-        "bushido",
-        "oligarch",
-        "glass_asp",
-        "goblin_queen",
-        "lich",
-        "gelatinous_cube",
-        "cowardly_king",
-        "prism",
-        "crystal_warden"
-      ]
-    },
-    "b5": {
-      "items": [
-        "grappling_hook",
-        "iron_chain",
-        "flare_gun",
-        "tesla_coil",
-        "hammock",
-        "wastebasket",
-        "fan_knives",
-        "grief_jar",
-        "longbow",
-        "mute_stone",
-        "recycler",
-        "love_potion",
-        "shrapnel_gun",
-        "echo_bell",
-        "stone_wall",
-        "padlock"
-      ],
-      "monsters": [
-        "barkeep",
-        "hired_hand",
-        "mouse",
-        "magicat",
-        "bounty_hunter",
-        "blood_diamond",
-        "kobold_trapper",
-        "anvil",
-        "rust_bucket",
-        "lurker",
-        "brainiac",
-        "clockwork_knight",
-        "hydra",
-        "ohhhhhgr",
-        "phantom",
-        "collector"
-      ]
-    }
-  }
+	"notes": "Numbered unlock line: each packet is one item and one monster. Packets 1–starter_count are Verdant Hollow (all open after the tutorial). The rest drip through Grandpa's Will on a 2-2-1 stair, leftover ranks mixed through the last 30. checkpoints[].n is a packet number that opens that area as set dressing. Bank holds mill cards with no pair. Ghosts (pair extras, tokens) show on the board but do not take a number.",
+	"starter_count": 14,
+	"checkpoints": [
+		{
+			"n": 17,
+			"opens": "b2"
+		},
+		{
+			"n": 35,
+			"opens": "b3"
+		},
+		{
+			"n": 55,
+			"opens": "b4"
+		},
+		{
+			"n": 75,
+			"opens": "b5"
+		}
+	],
+	"packets": [
+		{
+			"n": 1,
+			"item": "throwing_knife",
+			"monster": "goblin"
+		},
+		{
+			"n": 2,
+			"item": "shield",
+			"monster": "golem"
+		},
+		{
+			"n": 3,
+			"item": "da_boot",
+			"monster": "wizard"
+		},
+		{
+			"n": 4,
+			"item": "net",
+			"monster": "hornet_swarm"
+		},
+		{
+			"n": 5,
+			"item": "smoke_bomb",
+			"monster": "eel"
+		},
+		{
+			"n": 6,
+			"item": "lollipop",
+			"monster": "living_armor"
+		},
+		{
+			"n": 7,
+			"item": "arrow_head",
+			"monster": "berserker"
+		},
+		{
+			"n": 8,
+			"item": "crossbow",
+			"monster": "dire_wolf"
+		},
+		{
+			"n": 9,
+			"item": "fangs",
+			"monster": "mimic"
+		},
+		{
+			"n": 10,
+			"item": "poison_flask",
+			"monster": "needleback"
+		},
+		{
+			"n": 11,
+			"item": "victory_flask",
+			"monster": "ogre"
+		},
+		{
+			"n": 12,
+			"item": "breastplate",
+			"monster": "dragon"
+		},
+		{
+			"n": 13,
+			"item": "glass_cannon",
+			"monster": "slime_boss"
+		},
+		{
+			"n": 14,
+			"item": "sledgehammer",
+			"monster": "vampire"
+		},
+		{
+			"n": 15,
+			"item": "sai",
+			"monster": "bandit"
+		},
+		{
+			"n": 16,
+			"item": "blood_bank",
+			"monster": "gargoyle"
+		},
+		{
+			"n": 17,
+			"item": "helmet",
+			"monster": "fairweather"
+		},
+		{
+			"n": 18,
+			"item": "double_axe",
+			"monster": "harpy"
+		},
+		{
+			"n": 19,
+			"item": "spiked_flail",
+			"monster": "amalgam"
+		},
+		{
+			"n": 20,
+			"item": "hex",
+			"monster": "hollow"
+		},
+		{
+			"n": 21,
+			"item": "flare_gun",
+			"monster": "poison_frog"
+		},
+		{
+			"n": 22,
+			"item": "bloody_gauntlets",
+			"monster": "ice_queen"
+		},
+		{
+			"n": 23,
+			"item": "catapult",
+			"monster": "quicksand_crab"
+		},
+		{
+			"n": 24,
+			"item": "blight_flight",
+			"monster": "commander"
+		},
+		{
+			"n": 25,
+			"item": "medallion",
+			"monster": "juggernaut"
+		},
+		{
+			"n": 26,
+			"item": "flying_saucer",
+			"monster": "shark"
+		},
+		{
+			"n": 27,
+			"item": "mute_stone",
+			"monster": "oddjob"
+		},
+		{
+			"n": 28,
+			"item": "grimoire",
+			"monster": "bookworm"
+		},
+		{
+			"n": 29,
+			"item": "bag_of_marbles",
+			"monster": "phoenix_egg"
+		},
+		{
+			"n": 30,
+			"item": "fan_knives",
+			"monster": "shambling_mound"
+		},
+		{
+			"n": 31,
+			"item": "measuring_tape",
+			"monster": "cloud_of_daggers"
+		},
+		{
+			"n": 32,
+			"item": "signpost",
+			"monster": "skeleton"
+		},
+		{
+			"n": 33,
+			"item": "pain_mail",
+			"monster": "druid"
+		},
+		{
+			"n": 34,
+			"item": "healing_potion",
+			"monster": "spider_queen"
+		},
+		{
+			"n": 35,
+			"item": "spinning_top",
+			"monster": "snitch"
+		},
+		{
+			"n": 36,
+			"item": "big_boulder",
+			"monster": "fungal_colony"
+		},
+		{
+			"n": 37,
+			"item": "shuriken",
+			"monster": "snowball"
+		},
+		{
+			"n": 38,
+			"item": "rubber_vest",
+			"monster": "junkie"
+		},
+		{
+			"n": 39,
+			"item": "napalm",
+			"monster": "almighty_worm"
+		},
+		{
+			"n": 40,
+			"item": "abacus",
+			"monster": "wallflower"
+		},
+		{
+			"n": 41,
+			"item": "warhorn",
+			"monster": "loner"
+		},
+		{
+			"n": 42,
+			"item": "sling",
+			"monster": "admirer"
+		},
+		{
+			"n": 43,
+			"item": "cleaver",
+			"monster": "minotaur"
+		},
+		{
+			"n": 44,
+			"item": "ballistic_knife_vest",
+			"monster": "damsel_in_distress"
+		},
+		{
+			"n": 45,
+			"item": "bola",
+			"monster": "beggar"
+		},
+		{
+			"n": 46,
+			"item": "croc_duster",
+			"monster": "scaredcrow"
+		},
+		{
+			"n": 47,
+			"item": "cursed_scroll",
+			"monster": "bodyguard"
+		},
+		{
+			"n": 48,
+			"item": "ale_flagon",
+			"monster": "wraith"
+		},
+		{
+			"n": 49,
+			"item": "swift_sneaks",
+			"monster": "death_bell"
+		},
+		{
+			"n": 50,
+			"item": "grappling_hook",
+			"monster": "fairy"
+		},
+		{
+			"n": 51,
+			"item": "last_match",
+			"monster": "zombie"
+		},
+		{
+			"n": 52,
+			"item": "boomerang",
+			"monster": "magneton"
+		},
+		{
+			"n": 53,
+			"item": "scary_mask",
+			"monster": "bushido"
+		},
+		{
+			"n": 54,
+			"item": "polymorph",
+			"monster": "leech_league"
+		},
+		{
+			"n": 55,
+			"item": "double_buckler",
+			"monster": "pincushion"
+		},
+		{
+			"n": 56,
+			"item": "anchor",
+			"monster": "cleric"
+		},
+		{
+			"n": 57,
+			"item": "tesla_coil",
+			"monster": "powder_keg"
+		},
+		{
+			"n": 58,
+			"item": "orb",
+			"monster": "crystal_warden"
+		},
+		{
+			"n": 59,
+			"item": "homunculus",
+			"monster": "cowardly_king"
+		},
+		{
+			"n": 60,
+			"item": "crowbar",
+			"monster": "sandbag"
+		},
+		{
+			"n": 61,
+			"item": "steel_drum",
+			"monster": "glass_asp"
+		},
+		{
+			"n": 62,
+			"item": "shardplate",
+			"monster": "scorpion"
+		},
+		{
+			"n": 63,
+			"item": "chakram",
+			"monster": "oligarch"
+		},
+		{
+			"n": 64,
+			"item": "lantern",
+			"monster": "gelatinous_cube"
+		},
+		{
+			"n": 65,
+			"item": "blood_chalice",
+			"monster": "cultist"
+		},
+		{
+			"n": 66,
+			"item": "padlock",
+			"monster": "clockwork_knight"
+		},
+		{
+			"n": 67,
+			"item": "bag_of_holding",
+			"monster": "plague_doctor"
+		},
+		{
+			"n": 68,
+			"item": "nebula",
+			"monster": "collector"
+		},
+		{
+			"n": 69,
+			"item": "knucklers",
+			"monster": "huntsman"
+		},
+		{
+			"n": 70,
+			"item": "wand_of_nope",
+			"monster": "hydra"
+		},
+		{
+			"n": 71,
+			"item": "wrecking_ball",
+			"monster": "wick"
+		},
+		{
+			"n": 72,
+			"item": "pocketwatch",
+			"monster": "goblin_queen"
+		},
+		{
+			"n": 73,
+			"item": "echo_bell",
+			"monster": "ohhhhhgr"
+		},
+		{
+			"n": 74,
+			"item": "left_bracer",
+			"monster": "imp"
+		},
+		{
+			"n": 75,
+			"item": "ouroboros_band",
+			"monster": "phantom"
+		},
+		{
+			"n": 76,
+			"item": "freeze_ray",
+			"monster": "anvil"
+		},
+		{
+			"n": 77,
+			"item": "pacemaker",
+			"monster": "bounty_hunter"
+		},
+		{
+			"n": 78,
+			"item": "spiked_shield",
+			"monster": "martyr"
+		},
+		{
+			"n": 79,
+			"item": "mirror_shard",
+			"monster": "hired_hand"
+		},
+		{
+			"n": 80,
+			"item": "kiss_of_death",
+			"monster": "brainiac"
+		},
+		{
+			"n": 81,
+			"item": "miasma",
+			"monster": "lich"
+		},
+		{
+			"n": 82,
+			"item": "venom_veins",
+			"monster": "magicat"
+		},
+		{
+			"n": 83,
+			"item": "hammock",
+			"monster": "merchant"
+		},
+		{
+			"n": 84,
+			"item": "grief_jar",
+			"monster": "mouse"
+		},
+		{
+			"n": 85,
+			"item": "ofuda",
+			"monster": "kobold_trapper"
+		},
+		{
+			"n": 86,
+			"item": "longbow",
+			"monster": "shadow_puppet"
+		},
+		{
+			"n": 87,
+			"item": "iron_chain",
+			"monster": "barkeep"
+		},
+		{
+			"n": 88,
+			"item": "lucky_nickel",
+			"monster": "lurker"
+		},
+		{
+			"n": 89,
+			"item": "love_potion",
+			"monster": ""
+		},
+		{
+			"n": 90,
+			"item": "stone_wall",
+			"monster": "prism"
+		},
+		{
+			"n": 91,
+			"item": "recycler",
+			"monster": ""
+		},
+		{
+			"n": 92,
+			"item": "wastebasket",
+			"monster": "blood_diamond"
+		},
+		{
+			"n": 93,
+			"item": "shrapnel_gun",
+			"monster": ""
+		},
+		{
+			"n": 94,
+			"item": "quiet_bell",
+			"monster": "rust_bucket"
+		}
+	],
+	"bank": [],
+	"ghosts": [
+		{
+			"kind": "item",
+			"id": "bracers"
+		}
+	]
 }
