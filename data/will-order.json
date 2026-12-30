@@ -491,7 +491,12 @@
 			"monster": "rust_bucket"
 		}
 	],
-	"bank": [],
+	"bank": [
+		{
+			"kind": "item",
+			"id": "blightblade"
+		}
+	],
 	"ghosts": [
 		{
 			"kind": "item",
