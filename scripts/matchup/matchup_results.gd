@@ -237,14 +237,7 @@ func _style_host_panel(panel: PanelContainer) -> void:
 	if _fx != null and _fx.has_method("style_panel"):
 		_fx.style_panel(panel)
 		return
-	var tab_tex := _optional_tex("res://assets/matchup/tab.png")
-	if tab_tex != null:
-		var wb := StyleBoxTexture.new()
-		wb.texture = tab_tex
-		wb.set_content_margin_all(20)
-		panel.add_theme_stylebox_override("panel", wb)
-		panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		return
+	## Host panel stays a wood plate. Tab chrome belongs on the tab buttons only.
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = _WOOD
 	sb.border_color = Color("c4a574")
@@ -262,8 +255,9 @@ func _make_tab(label: String, on_press: Callable) -> Button:
 	b.toggle_mode = true
 	b.text = label
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(160, 44)
-	_dress_button(b, false)
+	## Native tab.png is 192x64; keep height so the 9-slice does not squash.
+	b.custom_minimum_size = Vector2(168, 64)
+	_dress_tab(b)
 	b.pressed.connect(on_press)
 	return b
 
@@ -276,6 +270,43 @@ func _make_action(label: String, primary: bool, on_press: Callable) -> Button:
 	_dress_button(b, primary)
 	b.pressed.connect(on_press)
 	return b
+
+
+## tab.png: 192x64 blank tab, dark interior, 9-slice L/R 20 · T/B 16. Light text. Nearest.
+func _dress_tab(b: Button) -> void:
+	var tab_tex := _optional_tex("res://assets/matchup/tab.png")
+	if tab_tex != null:
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var base := _tab_stylebox(tab_tex)
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var copy := base.duplicate() as StyleBoxTexture
+			b.add_theme_stylebox_override(state, copy)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.add_theme_font_size_override("font_size", 18)
+		## Dark interior → light ink.
+		var light := Color("f0e6d8")
+		b.add_theme_color_override("font_color", light)
+		b.add_theme_color_override("font_hover_color", Color("e8c36a"))
+		b.add_theme_color_override("font_pressed_color", Color("e8c36a"))
+		b.add_theme_color_override("font_focus_color", light)
+		b.add_theme_color_override("font_disabled_color", Color("9a8f7e"))
+		return
+	## No tab art yet — plain / fx fallback.
+	_dress_button(b, false)
+
+
+func _tab_stylebox(tex: Texture2D) -> StyleBoxTexture:
+	var wb := StyleBoxTexture.new()
+	wb.texture = tex
+	wb.texture_margin_left = 20
+	wb.texture_margin_right = 20
+	wb.texture_margin_top = 16
+	wb.texture_margin_bottom = 16
+	wb.content_margin_left = 20
+	wb.content_margin_right = 20
+	wb.content_margin_top = 16
+	wb.content_margin_bottom = 16
+	return wb
 
 
 func _dress_button(b: Button, primary: bool) -> void:

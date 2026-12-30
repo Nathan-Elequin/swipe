@@ -180,13 +180,45 @@ func _run() -> void:
 	## --- pair key alphabetical ---
 	_check("pair key sorted", results._pair_key("net", "boot") == "boot|net")
 
-	## --- no player-facing Tier / ATK ---
+	## --- tab.png is a 9-slice on tab buttons only (not the host panel) ---
 	var src := FileAccess.get_file_as_string(RESULTS_PATH)
+	_check("host panel does not stretch tab.png", src.find("_style_host_panel") >= 0 and not _host_panel_uses_tab(src))
+	_check("dress_tab helper exists", src.find("func _dress_tab") >= 0)
+	_check("tab 9-slice left 20", src.find("texture_margin_left = 20") >= 0)
+	_check("tab 9-slice top 16", src.find("texture_margin_top = 16") >= 0)
+	_check("tab 9-slice right 20", src.find("texture_margin_right = 20") >= 0)
+	_check("tab 9-slice bottom 16", src.find("texture_margin_bottom = 16") >= 0)
+	if ResourceLoader.exists("res://assets/matchup/tab.png"):
+		var tab_sb: StyleBoxTexture = results._tab_stylebox(load("res://assets/matchup/tab.png") as Texture2D)
+		_check("tab stylebox margins L20", is_equal_approx(tab_sb.texture_margin_left, 20.0))
+		_check("tab stylebox margins T16", is_equal_approx(tab_sb.texture_margin_top, 16.0))
+		_check("tab stylebox margins R20", is_equal_approx(tab_sb.texture_margin_right, 20.0))
+		_check("tab stylebox margins B16", is_equal_approx(tab_sb.texture_margin_bottom, 16.0))
+		_check("tab buttons nearest", results._tab_yours.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+		var normal: StyleBox = results._tab_yours.get_theme_stylebox("normal")
+		_check("tab button uses StyleBoxTexture", normal is StyleBoxTexture)
+		var host: PanelContainer = results.get_node("ResultsMargin/ResultsPanel") as PanelContainer
+		var host_sb: StyleBox = host.get_theme_stylebox("panel") if host != null else null
+		_check("host panel is not tab texture", not (host_sb is StyleBoxTexture))
+		var font_c: Color = results._tab_yours.get_theme_color("font_color")
+		_check("tab text is light", font_c.v > 0.7)
+
+	## --- no player-facing Tier / ATK ---
 	_check("no Tier in results copy literals", src.find('Tier') < 0 and src.find('"tier"') < 0)
 	## Internal pick.group / community group ints are fine; ban display word Tier.
 	_check("no ATK player copy", src.find("ATK") < 0 and src.find("atk") < 0)
 
 	_done()
+
+
+func _host_panel_uses_tab(src: String) -> bool:
+	## True if _style_host_panel still loads the tab texture (the bug this fix removes).
+	var i: int = src.find("func _style_host_panel")
+	if i < 0:
+		return true
+	var j: int = src.find("\nfunc ", i + 1)
+	var block: String = src.substr(i, j - i if j > i else src.length() - i)
+	return block.find("assets/matchup/tab.png") >= 0 or block.find("_optional_tex(\"res://assets/matchup/tab") >= 0
 
 
 func _check(name: String, ok: bool) -> void:
