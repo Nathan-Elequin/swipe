@@ -106,6 +106,22 @@ func _run() -> void:
 		_check("normalize de-dupes", (norm.get("S", []) as Array).size() == 2)
 		_check("normalize first-wins", str((norm.get("S", []) as Array)[0]) == "a")
 
+	## Row badge: Label fallback when art missing; never uses row art as a strip StyleBox.
+	if board.has_method("matchup_board_row_badge"):
+		var badge: Control = board.matchup_board_row_badge("S")
+		_check("row badge is Control", badge != null)
+		var is_label := badge is Label
+		var is_tex := badge is TextureRect
+		_check("row badge is Label or square TextureRect", is_label or is_tex)
+		if is_tex:
+			var tr := badge as TextureRect
+			_check("row badge is square", is_equal_approx(tr.custom_minimum_size.x, tr.custom_minimum_size.y))
+			_check("row badge nearest", tr.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+		## Source: do not StyleBoxTexture-stretch row_*.png across the strip.
+		_check("no row_*.png as panel StyleBox", src.find("row_%s.png") < 0 or src.find("Never stretch row_") >= 0 or src.find("never stretch row_") >= 0)
+		## Stronger: the old stretch pattern is gone.
+		_check("row art not applied as StyleBoxTexture to strip", src.find("wb.texture = load(row_tex_path)") < 0)
+
 	## Done / Back with fx null.
 	board._on_done_pressed()
 	_check("finished emitted rows", not _finished_rows.is_empty())

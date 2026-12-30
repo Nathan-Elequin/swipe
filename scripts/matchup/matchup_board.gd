@@ -223,45 +223,30 @@ func _style_board_panel(pan: PanelContainer) -> void:
 func _make_row_strip(row_id: String) -> PanelContainer:
 	var pan := PanelContainer.new()
 	pan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pan.custom_minimum_size = Vector2(0, 108)
-	var row_tex_path := "%srow_%s.png" % [MATCHUP_ART, row_id]
-	if ResourceLoader.exists(row_tex_path):
-		var wb := StyleBoxTexture.new()
-		wb.texture = load(row_tex_path) as Texture2D
-		wb.set_content_margin_all(6)
-		for side in ["texture_margin_left", "texture_margin_right", "texture_margin_top", "texture_margin_bottom"]:
-			wb.set(side, 8)
-		pan.add_theme_stylebox_override("panel", wb)
-		pan.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	else:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = _row_tint(row_id)
-		sb.border_color = Color("c4a57466")
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(6)
-		sb.content_margin_left = 6
-		sb.content_margin_right = 6
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		pan.add_theme_stylebox_override("panel", sb)
+	## Tall enough for a 96×96 square row badge beside chips.
+	pan.custom_minimum_size = Vector2(0, 112)
+	## Always keep the row's own tinted background — never stretch row_*.png across it.
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = _row_tint(row_id)
+	sb.border_color = Color("c4a57466")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	pan.add_theme_stylebox_override("panel", sb)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	pan.add_child(row)
 
-	var lab := Label.new()
-	lab.text = row_id
-	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lab.custom_minimum_size = Vector2(36, 0)
-	lab.add_theme_font_size_override("font_size", 22)
-	lab.add_theme_color_override("font_color", Color("e8c36a"))
-	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-	lab.add_theme_constant_override("outline_size", 2)
-	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(lab)
+	## Pixel row_*.png: square 96×96 label with the letter baked in (not a 9-slice strip).
+	var badge: Control = matchup_board_row_badge(row_id)
+	row.add_child(badge)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -281,6 +266,37 @@ func _make_row_strip(row_id: String) -> PanelContainer:
 	scroll.add_child(flow)
 	_row_hosts[row_id] = flow
 	return pan
+
+
+## Square TextureRect when assets/matchup/row_<id>.png exists; else a letter Label.
+static func matchup_board_row_badge(row_id: String) -> Control:
+	var path := "%srow_%s.png" % [MATCHUP_ART, row_id]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var loaded = load(path)
+		if loaded is Texture2D:
+			tex = loaded
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(96, 96)
+		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return tr
+	var lab := Label.new()
+	lab.text = row_id
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.custom_minimum_size = Vector2(36, 96)
+	lab.add_theme_font_size_override("font_size", 22)
+	lab.add_theme_color_override("font_color", Color("e8c36a"))
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 2)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lab
 
 
 func _row_tint(row_id: String) -> Color:
@@ -334,20 +350,45 @@ func _make_btn(text: String, primary: bool, cb: Callable) -> Button:
 	b.text = text
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.custom_minimum_size = Vector2(160, 44)
-	## Prefer fx styling; else flat cabin button. Parchment planks need imported .ctex.
+	## Prefer fx, then Pixel tab.png (9-slice), else flat cabin button.
 	if _fx != null and _fx.has_method("style_button"):
 		_fx.style_button(b, primary)
-	else:
+	elif not matchup_board_dress_tab_button(b, primary):
 		_matchup_board_flat_button(b, primary)
-		var plank := "res://assets/ui/button/btn_plank_normal.png"
-		if ResourceLoader.exists(plank) and ResourceLoader.exists("res://scripts/ui/parchment_card.gd"):
-			var probe = load(plank)
-			if probe is Texture2D:
-				var parch = load("res://scripts/ui/parchment_card.gd")
-				if parch != null and parch.has_method("dress_button"):
-					parch.dress_button(b, 160, primary, 18)
 	b.pressed.connect(cb)
 	return b
+
+
+## tab.png: blank tab, dark interior → light text. 9-slice L20 T16 R20 B16.
+static func matchup_board_dress_tab_button(b: Button, primary: bool) -> bool:
+	var path := "%stab.png" % MATCHUP_ART
+	if not ResourceLoader.exists(path):
+		return false
+	var loaded = load(path)
+	if not (loaded is Texture2D):
+		return false
+	var tex: Texture2D = loaded
+	var up := StyleBoxTexture.new()
+	up.texture = tex
+	up.texture_margin_left = 20
+	up.texture_margin_top = 16
+	up.texture_margin_right = 20
+	up.texture_margin_bottom = 16
+	up.set_content_margin_all(10)
+	var hover := up.duplicate() as StyleBoxTexture
+	hover.modulate_color = Color(1.08, 1.05, 0.95) if primary else Color(1.04, 1.02, 0.98)
+	var pressed := up.duplicate() as StyleBoxTexture
+	pressed.modulate_color = Color(0.92, 0.9, 0.86)
+	b.add_theme_stylebox_override("normal", up)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", up)
+	b.add_theme_color_override("font_color", Color("f0e6d8"))
+	b.add_theme_color_override("font_hover_color", Color("ffffff"))
+	b.add_theme_color_override("font_pressed_color", Color("e8c36a") if primary else Color("f0e6d8"))
+	b.add_theme_font_size_override("font_size", 18)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return true
 
 
 func _matchup_board_flat_button(b: Button, primary: bool) -> void:
@@ -707,16 +748,36 @@ class MatchupBoardChip extends PanelContainer:
 		custom_minimum_size = Vector2(W, H)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("2a1c14")
-		sb.border_color = Color("c4a574")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-		sb.content_margin_left = 4
-		sb.content_margin_right = 4
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		add_theme_stylebox_override("panel", sb)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		## card_frame.png: 9-slice 30 px all sides, dark interior → light text.
+		const FRAME_PATH := "res://assets/matchup/card_frame.png"
+		var framed := false
+		if ResourceLoader.exists(FRAME_PATH):
+			var loaded = load(FRAME_PATH)
+			if loaded is Texture2D:
+				var wb := StyleBoxTexture.new()
+				wb.texture = loaded as Texture2D
+				wb.texture_margin_left = 30
+				wb.texture_margin_top = 30
+				wb.texture_margin_right = 30
+				wb.texture_margin_bottom = 30
+				wb.content_margin_left = 6
+				wb.content_margin_right = 6
+				wb.content_margin_top = 6
+				wb.content_margin_bottom = 6
+				add_theme_stylebox_override("panel", wb)
+				framed = true
+		if not framed:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("2a1c14")
+			sb.border_color = Color("c4a574")
+			sb.set_border_width_all(2)
+			sb.set_corner_radius_all(6)
+			sb.content_margin_left = 4
+			sb.content_margin_right = 4
+			sb.content_margin_top = 4
+			sb.content_margin_bottom = 4
+			add_theme_stylebox_override("panel", sb)
 		var col := VBoxContainer.new()
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
 		col.add_theme_constant_override("separation", 2)
