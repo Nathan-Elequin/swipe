@@ -14,7 +14,7 @@ const SAVE_PATH := "res://scripts/matchup/matchup_save.gd"
 const COPY_PATH := "res://scripts/player_copy.gd"
 
 const PROMPT := "On its own, which is generally stronger in most games?"
-const FORCE_NOTE := "No ties, no skips — the ranking learns more when you pick a side. Stuck in the middle? Hold Shift for a Close win."
+const FORCE_NOTE := "No ties, no skips. Somebody has to win! Torn? Hold Shift for a Close win."
 const CLOSE_HINT := "Hold Shift: Close win (it only just edges out the other one)"
 const DOUBLE_CLICK_MS := 280
 const BOARD_DEBOUNCE_S := 0.65
@@ -23,12 +23,14 @@ const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const RANK_COLORS_PATH := "res://scripts/ui/rank_colors.gd"
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 ## Cool teal veil while Shift arms a Close win — soft backdrop only, never card contents.
-const CLOSE_TINT := Color(0.35, 0.72, 0.78, 0.14)
+const CLOSE_TINT := Color(0.22, 0.62, 0.70, 0.42)
 const CLOSE_OUTLINE := Color(0.55, 0.90, 0.95, 1.0)
 const CLOSE_HINT_IDLE := Color("1a2830f2")
 const CLOSE_HINT_LIT := Color("2a4a52f5")
 const CLOSE_HINT_BORDER_IDLE := Color("4a6a72")
 const CLOSE_HINT_BORDER_LIT := Color("7ec8d4")
+## Uniform Pick-2 scale so both cards share one height/top on the table.
+const PAIR_CARD_SCALE := 1.62
 ## Hand-picked menu mascots (well-known, visually distinct). Fall back if an id is missing.
 const ITEM_MASCOTS: Dictionary = {1: "shield", 2: "longbow", 3: "sledgehammer"}
 const MONSTER_MASCOTS: Dictionary = {1: "goblin", 2: "ogre", 3: "dragon"}
@@ -316,17 +318,17 @@ func _build_shell() -> void:
 	menu_center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_layer_menu.add_child(menu_center)
 	_menu_panel = PanelContainer.new()
-	_menu_panel.custom_minimum_size = Vector2(820, 520)
+	_menu_panel.custom_minimum_size = Vector2(980, 620)
 	_style_panel(_menu_panel)
 	menu_center.add_child(_menu_panel)
 	var menu_pad := MarginContainer.new()
-	menu_pad.add_theme_constant_override("margin_left", 22)
-	menu_pad.add_theme_constant_override("margin_right", 22)
-	menu_pad.add_theme_constant_override("margin_top", 18)
-	menu_pad.add_theme_constant_override("margin_bottom", 18)
+	menu_pad.add_theme_constant_override("margin_left", 28)
+	menu_pad.add_theme_constant_override("margin_right", 28)
+	menu_pad.add_theme_constant_override("margin_top", 22)
+	menu_pad.add_theme_constant_override("margin_bottom", 22)
 	_menu_panel.add_child(menu_pad)
 	_menu_body = VBoxContainer.new()
-	_menu_body.add_theme_constant_override("separation", 14)
+	_menu_body.add_theme_constant_override("separation", 16)
 	menu_pad.add_child(_menu_body)
 
 	_layer_play = Control.new()
@@ -337,11 +339,11 @@ func _build_shell() -> void:
 
 	var play_col := VBoxContainer.new()
 	play_col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	play_col.offset_left = 48
-	play_col.offset_right = -48
-	play_col.offset_top = 28
-	play_col.offset_bottom = -28
-	play_col.add_theme_constant_override("separation", 14)
+	play_col.offset_left = 40
+	play_col.offset_right = -40
+	play_col.offset_top = 18
+	play_col.offset_bottom = -18
+	play_col.add_theme_constant_override("separation", 10)
 	_layer_play.add_child(play_col)
 
 	_progress_wrap = _build_progress_tracker()
@@ -358,47 +360,20 @@ func _build_shell() -> void:
 	plate_sb.set_corner_radius_all(8)
 	plate_sb.content_margin_left = 22
 	plate_sb.content_margin_right = 22
-	plate_sb.content_margin_top = 10
-	plate_sb.content_margin_bottom = 10
+	plate_sb.content_margin_top = 8
+	plate_sb.content_margin_bottom = 8
 	prompt_plate.add_theme_stylebox_override("panel", plate_sb)
 	play_col.add_child(prompt_plate)
 	_prompt_lab = Label.new()
 	_prompt_lab.text = PROMPT
 	_prompt_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_prompt_lab.add_theme_font_size_override("font_size", 24)
+	_prompt_lab.add_theme_font_size_override("font_size", 22)
 	_prompt_lab.add_theme_color_override("font_color", Color("f0e6d8"))
 	_prompt_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_prompt_lab.add_theme_constant_override("outline_size", 2)
 	_prompt_lab.custom_minimum_size = Vector2(720, 0)
 	prompt_plate.add_child(_prompt_lab)
-
-	## Forced-choice note on a solid plate — readable at ~18px on 1680×1040.
-	_force_note_plate = PanelContainer.new()
-	_force_note_plate.name = "ForceNotePlate"
-	_force_note_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var force_sb := StyleBoxFlat.new()
-	force_sb.bg_color = Color("1a1410f5")
-	force_sb.border_color = Color("8a7050")
-	force_sb.set_border_width_all(2)
-	force_sb.set_corner_radius_all(8)
-	force_sb.content_margin_left = 18
-	force_sb.content_margin_right = 18
-	force_sb.content_margin_top = 8
-	force_sb.content_margin_bottom = 8
-	_force_note_plate.add_theme_stylebox_override("panel", force_sb)
-	play_col.add_child(_force_note_plate)
-	_force_note_lab = Label.new()
-	_force_note_lab.name = "ForceNote"
-	_force_note_lab.text = FORCE_NOTE
-	_force_note_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_force_note_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_force_note_lab.add_theme_font_size_override("font_size", 18)
-	_force_note_lab.add_theme_color_override("font_color", Color("f0e6d8"))
-	_force_note_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_force_note_lab.add_theme_constant_override("outline_size", 2)
-	_force_note_lab.custom_minimum_size = Vector2(780, 0)
-	_force_note_plate.add_child(_force_note_lab)
 
 	## Cards + VS sit as one content-sized group, centered in the leftover play area.
 	var arena_host := CenterContainer.new()
@@ -410,14 +385,14 @@ func _build_shell() -> void:
 	var arena := HBoxContainer.new()
 	arena.name = "Arena"
 	arena.alignment = BoxContainer.ALIGNMENT_CENTER
-	arena.add_theme_constant_override("separation", 36)
+	arena.add_theme_constant_override("separation", 28)
 	arena_host.add_child(arena)
 
 	_left_slot = _card_slot(true)
 	_right_slot = _card_slot(false)
 	arena.add_child(_left_slot)
 	_emblem = CenterContainer.new()
-	_emblem.custom_minimum_size = Vector2(280, 245)
+	_emblem.custom_minimum_size = Vector2(260, 230)
 	_emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	arena.add_child(_emblem)
 	arena.add_child(_right_slot)
@@ -428,6 +403,33 @@ func _build_shell() -> void:
 	_point_lab.add_theme_color_override("font_color", Color("8dcb8d"))
 	_point_lab.text = ""
 	play_col.add_child(_point_lab)
+
+	## Forced-choice note folded into one short line near the bottom chrome.
+	_force_note_plate = PanelContainer.new()
+	_force_note_plate.name = "ForceNotePlate"
+	_force_note_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var force_sb := StyleBoxFlat.new()
+	force_sb.bg_color = Color("1a1410f5")
+	force_sb.border_color = Color("8a7050")
+	force_sb.set_border_width_all(2)
+	force_sb.set_corner_radius_all(8)
+	force_sb.content_margin_left = 16
+	force_sb.content_margin_right = 16
+	force_sb.content_margin_top = 6
+	force_sb.content_margin_bottom = 6
+	_force_note_plate.add_theme_stylebox_override("panel", force_sb)
+	play_col.add_child(_force_note_plate)
+	_force_note_lab = Label.new()
+	_force_note_lab.name = "ForceNote"
+	_force_note_lab.text = FORCE_NOTE
+	_force_note_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_force_note_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_force_note_lab.add_theme_font_size_override("font_size", 18)
+	_force_note_lab.add_theme_color_override("font_color", Color("f0e6d8"))
+	_force_note_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_force_note_lab.add_theme_constant_override("outline_size", 2)
+	_force_note_lab.custom_minimum_size = Vector2(900, 0)
+	_force_note_plate.add_child(_force_note_lab)
 
 	## Close-win hint (left) + Esc leave (right) — kept apart so they never overlap cards.
 	_esc_hint = null
@@ -480,14 +482,14 @@ func _card_slot(is_left: bool) -> Control:
 	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var body := VBoxContainer.new()
+	## Small top margin so the Close-win badge on the plate isn't clipped.
+	slot.add_theme_constant_override("margin_top", 14)
+	var body := Control.new()
 	body.name = "Body"
-	body.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Pick 2 rarity ribbons stick ~24px above the plate — keep the badge clear of them.
-	body.add_theme_constant_override("separation", 52)
+	body.clip_contents = false
 	slot.add_child(body)
 	return slot
 
@@ -504,37 +506,37 @@ func _build_progress_tracker() -> Control:
 	sb.border_color = Color("c4a574")
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 20
-	sb.content_margin_right = 20
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
 	wrap.add_theme_stylebox_override("panel", sb)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	wrap.add_child(col)
+	## One compact row: count · bar · S–F motif (hidden in Quick 10).
+	var row := HBoxContainer.new()
+	row.name = "ProgressRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	wrap.add_child(row)
 	_progress_lab = Label.new()
 	_progress_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_progress_lab.add_theme_font_size_override("font_size", 20)
+	_progress_lab.add_theme_font_size_override("font_size", 18)
 	_progress_lab.add_theme_color_override("font_color", Color("e8c36a"))
 	_progress_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_progress_lab.add_theme_constant_override("outline_size", 2)
 	_progress_lab.text = "0 / 0"
-	col.add_child(_progress_lab)
+	_progress_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_progress_lab)
 	_progress_bar = ProgressBar.new()
-	_progress_bar.custom_minimum_size = Vector2(460, 22)
+	_progress_bar.custom_minimum_size = Vector2(360, 20)
+	_progress_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_progress_bar.show_percentage = false
 	_progress_bar.max_value = 100.0
 	_progress_bar.value = 0.0
+	_progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style_progress_bar(_progress_bar)
-	col.add_child(_progress_bar)
-	_rank_row = _make_sf_motif_row(28.0)
-	col.add_child(_rank_row)
-	var tip := Label.new()
-	tip.text = "Tap for how this works · goal: an S–F ranking"
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.add_theme_font_size_override("font_size", 14)
-	tip.add_theme_color_override("font_color", Color("c8b8a0"))
-	col.add_child(tip)
+	row.add_child(_progress_bar)
+	_rank_row = _make_sf_motif_row(22.0)
+	row.add_child(_rank_row)
 	return wrap
 
 
@@ -707,12 +709,12 @@ func _show_menu_root() -> void:
 	_apply_backdrop()
 	_clear_menu()
 	if _menu_panel != null:
-		_menu_panel.custom_minimum_size = Vector2(820, 480)
+		_menu_panel.custom_minimum_size = Vector2(1000, 560)
 	_menu_title("Matchup")
 	_menu_blurb("Pick which card is stronger. No ties — one has to win.")
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 22)
 	_menu_body.add_child(row)
 	row.add_child(_make_kind_choice_tile(
 		"Items",
@@ -735,7 +737,7 @@ func _show_menu_kind(kind: String) -> void:
 	_confirm_reset = false
 	_clear_menu()
 	if _menu_panel != null:
-		_menu_panel.custom_minimum_size = Vector2(980, 560)
+		_menu_panel.custom_minimum_size = Vector2(1120, 640)
 	var title: String = "Items" if kind == "item" else "Monsters"
 	_menu_title(title)
 	_menu_blurb("Full run ranks one group. Quick 10 mixes all three.")
@@ -925,21 +927,27 @@ func _paint_pair() -> void:
 	var right_badge: Control = _make_close_badge()
 	_left_close_tag = left_badge
 	_right_close_tag = right_badge
+	## Chrome lives on the host Control (not inside ItemCard PanelContainer layout).
 	_left_close_rim = _ensure_close_rim(_left_view)
 	_right_close_rim = _ensure_close_rim(_right_view)
-	## Badge sits above the card so it never overlaps the name.
+	_attach_close_badge(_left_view, left_badge)
+	_attach_close_badge(_right_view, right_badge)
 	var lb := _slot_body(_left_slot)
 	var rb := _slot_body(_right_slot)
-	lb.add_child(left_badge)
 	lb.add_child(_left_view)
-	rb.add_child(right_badge)
 	rb.add_child(_right_view)
+	## Keep both slot bodies the same size so tops align.
+	lb.custom_minimum_size = _left_view.custom_minimum_size
+	rb.custom_minimum_size = _right_view.custom_minimum_size
 	for c in _emblem.get_children():
 		c.queue_free()
 	var emb: Control = _fx_vs_emblem()
 	_emblem.add_child(emb)
 	_refresh_close_visuals()
 	call_deferred("_equalize_pair_cards")
+	## ItemCard fit runs on tree_entered — re-lock shared size after it settles.
+	get_tree().create_timer(0.05).timeout.connect(_equalize_pair_cards, CONNECT_ONE_SHOT)
+	get_tree().create_timer(0.18).timeout.connect(_equalize_pair_cards, CONNECT_ONE_SHOT)
 
 
 func _build_pair_card(card: Dictionary) -> Control:
@@ -953,7 +961,7 @@ func _build_pair_card(card: Dictionary) -> Control:
 	if built == null:
 		built = _fx_card_view(card, false)
 		from_factory = false
-	## Host keeps scale + close rim without clipping the badge above.
+	## Host keeps scale + close rim/badge without clipping.
 	var host := Control.new()
 	host.name = "MatchupCardHost_%s" % str(card.get("id", "card"))
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -962,20 +970,25 @@ func _build_pair_card(card: Dictionary) -> Control:
 	host.set_meta("matchup_visual", built)
 	host.set_meta("matchup_base_scale", Vector2.ONE)
 	host.set_meta("matchup_factory", from_factory)
-	## Pick 2 relic slabs are ~210×300 — scale up uniformly so they read across the table.
-	var scale_mul: float = 1.28 if (_kind == "item" and from_factory) else 1.0
+	## Factory relic slabs (~210×300) and matching monster plates scale up together.
+	var scale_mul: float = PAIR_CARD_SCALE if from_factory else (PAIR_CARD_SCALE if _kind == "monster" else 1.0)
+	if not from_factory and _kind == "item":
+		scale_mul = PAIR_CARD_SCALE
 	var content_scale := Vector2(scale_mul, scale_mul)
 	built.scale = content_scale
 	built.set_meta("matchup_content_scale", content_scale)
 	host.set_meta("matchup_content_scale", content_scale)
-	built.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
+	built.position = Vector2.ZERO
 	host.add_child(built)
-	## Size host after the child reports a real minimum (deferred equalize also helps).
 	var base: Vector2 = built.custom_minimum_size
 	if base.x < 8.0 or base.y < 8.0:
 		base = built.get_combined_minimum_size()
 	if base.x < 8.0:
-		base = Vector2(210.0 if _kind == "item" else 360.0, 300.0)
+		base = Vector2(210.0, 300.0)
+	## Lock both factory and fallback to the Pick-2 relic footprint when possible.
+	if from_factory or base.x <= 240.0:
+		base = Vector2(maxi(base.x, 210.0), maxi(base.y, 300.0))
+		built.custom_minimum_size = base
 	host.custom_minimum_size = Vector2(base.x * scale_mul, base.y * scale_mul)
 	built.set_meta("matchup_pick_target", true)
 	return host
@@ -990,17 +1003,22 @@ func _wire_card_pick(view: Control, is_left: bool) -> void:
 		target = visual as Control
 	target.mouse_filter = Control.MOUSE_FILTER_STOP
 	target.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	## Real ItemCard emits `picked` (Pick button + body click). Fallback FX cards use gui_input.
+	## Real ItemCard / monster plates emit `picked`. Fallback FX cards use gui_input.
+	## User signals (monster PanelContainer) need string connect — `.picked` only works on declared signals.
 	if target.has_signal("picked"):
-		if not target.picked.is_connected(_on_factory_picked.bind(is_left)):
-			target.picked.connect(_on_factory_picked.bind(is_left))
+		var pick_cb: Callable = _on_factory_picked.bind(is_left)
+		if not target.is_connected("picked", pick_cb):
+			target.connect("picked", pick_cb)
 	else:
-		if not target.gui_input.is_connected(_on_slot_gui.bind(is_left)):
-			target.gui_input.connect(_on_slot_gui.bind(is_left))
-	if not target.mouse_entered.is_connected(_on_card_mouse_enter.bind(is_left)):
-		target.mouse_entered.connect(_on_card_mouse_enter.bind(is_left))
-	if not target.mouse_exited.is_connected(_on_card_mouse_exit.bind(is_left)):
-		target.mouse_exited.connect(_on_card_mouse_exit.bind(is_left))
+		var gui_cb: Callable = _on_slot_gui.bind(is_left)
+		if not target.gui_input.is_connected(gui_cb):
+			target.gui_input.connect(gui_cb)
+	var enter_cb: Callable = _on_card_mouse_enter.bind(is_left)
+	if not target.mouse_entered.is_connected(enter_cb):
+		target.mouse_entered.connect(enter_cb)
+	var exit_cb: Callable = _on_card_mouse_exit.bind(is_left)
+	if not target.mouse_exited.is_connected(exit_cb):
+		target.mouse_exited.connect(exit_cb)
 
 
 func _on_factory_picked(is_left: bool) -> void:
@@ -1020,28 +1038,45 @@ func _make_close_badge() -> Control:
 	badge.name = "CloseWinBadge"
 	badge.visible = false
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	badge.custom_minimum_size = Vector2(168, 36)
+	badge.custom_minimum_size = Vector2(148, 30)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("143840f8")
 	sb.border_color = Color("9ae0ec")
 	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
 	badge.add_theme_stylebox_override("panel", sb)
 	var lab := Label.new()
 	lab.text = "Close win"
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lab.add_theme_font_size_override("font_size", 20)
+	lab.add_theme_font_size_override("font_size", 18)
 	lab.add_theme_color_override("font_color", Color("f2fcff"))
 	lab.add_theme_color_override("font_outline_color", Color("061820"))
-	lab.add_theme_constant_override("outline_size", 4)
+	lab.add_theme_constant_override("outline_size", 3)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_child(lab)
 	return badge
+
+
+func _attach_close_badge(host: Control, badge: Control) -> void:
+	if host == null or badge == null:
+		return
+	## Host is sized to the scaled plate — badge sits on the top edge.
+	badge.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	badge.anchor_left = 0.5
+	badge.anchor_right = 0.5
+	badge.anchor_top = 0.0
+	badge.anchor_bottom = 0.0
+	badge.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	badge.offset_left = -74
+	badge.offset_right = 74
+	badge.offset_top = -14
+	badge.offset_bottom = 16
+	badge.z_index = 4
+	host.add_child(badge)
 
 
 func _ensure_close_rim(host: Control) -> Panel:
@@ -1052,17 +1087,19 @@ func _ensure_close_rim(host: Control) -> Panel:
 	rim.visible = false
 	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	rim.offset_left = -8
-	rim.offset_top = -8
-	rim.offset_right = 8
-	rim.offset_bottom = 8
+	## Hug the host (sized to the scaled plate).
+	rim.offset_left = -2
+	rim.offset_top = -2
+	rim.offset_right = 2
+	rim.offset_bottom = 2
+	rim.z_index = 3
 	var sb := StyleBoxFlat.new()
 	## Outline only — never wash the card face.
 	sb.bg_color = Color(0, 0, 0, 0)
 	sb.draw_center = false
 	sb.border_color = CLOSE_OUTLINE
-	sb.set_border_width_all(5)
-	sb.set_corner_radius_all(14)
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(12)
 	rim.add_theme_stylebox_override("panel", sb)
 	host.add_child(rim)
 	host.move_child(rim, 0)
@@ -1509,38 +1546,51 @@ func _equalize_pair_cards() -> void:
 		return
 	if not is_instance_valid(_left_view) or not is_instance_valid(_right_view):
 		return
-	_sync_host_size(_left_view)
-	_sync_host_size(_right_view)
-	## Factory Pick-2 cards keep their own width; only match height.
-	var factory_pair: bool = bool(_left_view.get_meta("matchup_factory", false)) \
-		or bool(_right_view.get_meta("matchup_factory", false))
-	if factory_pair:
-		var h: float = maxf(_left_view.custom_minimum_size.y, _right_view.custom_minimum_size.y)
-		h = maxf(h, maxf(_left_view.size.y, _right_view.size.y))
-		if h >= 8.0:
-			_left_view.custom_minimum_size.y = h
-			_right_view.custom_minimum_size.y = h
+	var lv: Control = _left_view.get_meta("matchup_visual", _left_view) as Control
+	var rv: Control = _right_view.get_meta("matchup_visual", _right_view) as Control
+	if lv == null:
+		lv = _left_view
+	if rv == null:
+		rv = _right_view
+	## Read true laid-out sizes (ItemCard may have grown via _fit_showcase_height).
+	var sc_l: float = PAIR_CARD_SCALE
+	var sc_r: float = PAIR_CARD_SCALE
+	if lv.has_meta("matchup_content_scale"):
+		sc_l = maxf((lv.get_meta("matchup_content_scale") as Vector2).x, 1.0)
+	if rv.has_meta("matchup_content_scale"):
+		sc_r = maxf((rv.get_meta("matchup_content_scale") as Vector2).x, 1.0)
+	var sc: float = maxf(sc_l, sc_r)
+	var lw: float = maxf(lv.custom_minimum_size.x, lv.size.x)
+	var lh: float = maxf(lv.custom_minimum_size.y, lv.size.y)
+	var rw: float = maxf(rv.custom_minimum_size.x, rv.size.x)
+	var rh: float = maxf(rv.custom_minimum_size.y, rv.size.y)
+	var inner_w: float = maxf(lw, rw)
+	var inner_h: float = maxf(lh, rh)
+	inner_w = maxf(inner_w, 210.0)
+	inner_h = maxf(inner_h, 300.0)
+	if inner_w < 8.0 or inner_h < 8.0:
 		return
-	if _fx != null and _fx.has_method("equalize_pair"):
-		## Equalize the inner visual shells when present.
-		var lv: Control = _left_view.get_meta("matchup_visual", _left_view) as Control
-		var rv: Control = _right_view.get_meta("matchup_visual", _right_view) as Control
-		if lv == null:
-			lv = _left_view
-		if rv == null:
-			rv = _right_view
-		_fx.equalize_pair(lv, rv)
-		_sync_host_size(_left_view)
-		_sync_host_size(_right_view)
-		return
-	_left_view.reset_size()
-	_right_view.reset_size()
-	var h2: float = maxf(_left_view.get_combined_minimum_size().y, _right_view.get_combined_minimum_size().y)
-	h2 = maxf(h2, maxf(_left_view.size.y, _right_view.size.y))
-	if h2 < 8.0:
-		return
-	_left_view.custom_minimum_size = Vector2(maxf(_left_view.custom_minimum_size.x, 420.0), h2)
-	_right_view.custom_minimum_size = Vector2(maxf(_right_view.custom_minimum_size.x, 420.0), h2)
+	## Lock both plates to the same unscaled footprint (tops stay aligned).
+	for plate in [lv, rv]:
+		if plate == null or not is_instance_valid(plate):
+			continue
+		plate.custom_minimum_size = Vector2(inner_w, inner_h)
+		plate.size = Vector2(inner_w, inner_h)
+		plate.scale = Vector2(sc, sc)
+		plate.set_meta("matchup_content_scale", Vector2(sc, sc))
+	var shared := Vector2(inner_w * sc, inner_h * sc)
+	_left_view.custom_minimum_size = shared
+	_right_view.custom_minimum_size = shared
+	_left_view.set_meta("matchup_content_scale", Vector2(sc, sc))
+	_right_view.set_meta("matchup_content_scale", Vector2(sc, sc))
+	var lb := _slot_body(_left_slot)
+	var rb := _slot_body(_right_slot)
+	if lb != null:
+		lb.custom_minimum_size = shared
+		lb.size = shared
+	if rb != null:
+		rb.custom_minimum_size = shared
+		rb.size = shared
 
 
 func _sync_host_size(host: Control) -> void:
@@ -1967,9 +2017,12 @@ func _refresh_progress_ui(animate: bool) -> void:
 	var total: int = counts.y
 	var left: int = maxi(0, total - done)
 	if _mode == "full":
-		_progress_lab.text = "%d / %d, %d to go" % [done, total, left]
+		_progress_lab.text = "%d / %d · %d left" % [done, total, left]
 	else:
 		_progress_lab.text = "Round %d / %d" % [mini(done + 1, total), total]
+	## S–F ranking motif is the full-run goal — hide it in Quick 10.
+	if _rank_row != null:
+		_rank_row.visible = _mode == "full"
 	if _progress_bar != null:
 		_progress_bar.max_value = float(total)
 		var target := float(done)
@@ -2034,7 +2087,7 @@ func _explainer_copy(resuming: bool) -> String:
 		lead = "Welcome back."
 	else:
 		lead = "This run is %d matchups — you can spread them out." % total
-	return "%s\n\nEach card faces about three others. Winners meet winners, and beating a strong card counts extra. When you finish, the game weighs every result and builds your ranking — you can drag cards afterward.\n\nNo ties, no skips — the ranking learns more when you pick a side. Stuck in the middle? Hold Shift for a Close win.\n\nLeave anytime with Esc — your progress is saved." % lead
+	return "%s\n\nEach card faces about three others. Winners meet winners, and beating a strong card counts extra. When you finish, the game weighs every result and builds your ranking — you can drag cards afterward.\n\nNo ties, no skips. Somebody has to win! Torn? Hold Shift for a Close win.\n\nLeave anytime with Esc — your progress is saved." % lead
 
 
 func _rebuild_explainer_points(resuming: bool) -> void:
@@ -2047,11 +2100,11 @@ func _rebuild_explainer_points(resuming: bool) -> void:
 	var lead: String = "Welcome back — pick up where you left off." if resuming \
 		else "This run is %d matchups — take them in one sitting or many." % total
 	var rows: Array = [
-		{"icon": "res://assets/matchup/point_token.png", "text": lead},
-		{"icon": "res://assets/matchup/vs_emblem.png", "text": "Each card faces about three others. Winners meet winners, and beating a strong card counts extra."},
+		{"icon": "res://assets/icons/heart_full.png", "text": lead},
+		{"icon": "res://assets/ui/keyword/kw_attack.png", "text": "Each card faces about three others. Winners meet winners, and beating a strong card counts extra."},
 		{"icon": "res://assets/matchup/row_S.png", "text": "When you finish, the game builds your S–F ranking — you can drag cards afterward."},
-		{"icon": "res://assets/matchup/tab.png", "text": "No ties, no skips — the ranking learns more when you pick a side. Stuck? Hold Shift for a Close win (a polite shrug)."},
-		{"icon": "res://assets/matchup/win_burst.png", "text": "Leave anytime with Esc — your progress is saved."},
+		{"icon": "res://assets/ui/keyword/kw_block.png", "text": "No ties, no skips. Somebody has to win! Torn? Hold Shift for a Close win."},
+		{"icon": "res://assets/ui/keyword/kw_keep.png", "text": "Leave anytime with Esc — your progress is saved."},
 	]
 	for row in rows:
 		_popup_points.add_child(_make_explainer_point(str(row.get("icon", "")), str(row.get("text", ""))))
@@ -2061,23 +2114,27 @@ func _rebuild_explainer_points(resuming: bool) -> void:
 
 func _make_explainer_point(icon_path: String, text: String) -> Control:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 14)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(36, 36)
+	icon.custom_minimum_size = Vector2(40, 40)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if icon_path != "" and ResourceLoader.exists(icon_path):
-		icon.texture = load(icon_path) as Texture2D
+		var loaded: Variant = load(icon_path)
+		if loaded is Texture2D:
+			icon.texture = _trimmed_tex(loaded as Texture2D)
 	row.add_child(icon)
 	var lab := Label.new()
 	lab.text = text
 	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lab.add_theme_font_size_override("font_size", 17)
+	lab.add_theme_font_size_override("font_size", 18)
 	lab.add_theme_color_override("font_color", Color("f0e6d8"))
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 2)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(lab)
 	return row
@@ -2200,37 +2257,112 @@ func _mascot_tex(kind: String, group: int) -> Texture2D:
 		return null
 	var c: Dictionary = _card(kind, id)
 	var tex: Variant = c.get("tex", null)
-	return tex as Texture2D if tex is Texture2D else null
+	if tex is Texture2D:
+		return _trimmed_tex(tex as Texture2D)
+	return null
 
 
-func _make_kind_choice_tile(title: String, tex_a: Texture2D, tex_b: Texture2D, cb: Callable) -> Control:
-	var pan := PanelContainer.new()
-	pan.custom_minimum_size = Vector2(300, 220)
-	pan.mouse_filter = Control.MOUSE_FILTER_STOP
-	pan.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var metal: Color = _group_metal(2 if title == "Monsters" else 1)
+## Crop transparent padding so dragons / tall sprites fill the menu tile.
+func _trimmed_tex(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var img: Image = tex.get_image()
+	if img == null or img.get_width() < 2 or img.get_height() < 2:
+		return tex
+	if img.is_compressed():
+		var err: Error = img.decompress()
+		if err != OK:
+			return tex
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var min_x := w
+	var min_y := h
+	var max_x := -1
+	var max_y := -1
+	for y in range(h):
+		for x in range(w):
+			if img.get_pixel(x, y).a > 0.08:
+				min_x = mini(min_x, x)
+				min_y = mini(min_y, y)
+				max_x = maxi(max_x, x)
+				max_y = maxi(max_y, y)
+	if max_x < min_x or max_y < min_y:
+		return tex
+	## Small pad so the crop doesn't kiss the edge.
+	min_x = maxi(0, min_x - 1)
+	min_y = maxi(0, min_y - 1)
+	max_x = mini(w - 1, max_x + 1)
+	max_y = mini(h - 1, max_y + 1)
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex
+	atlas.region = Rect2(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+	return atlas
+
+
+func _warm_panel_style(metal: Color, group: int = 1) -> StyleBoxFlat:
+	## Warm cabin fills. Panel chrome stays wood-gold; rarity color is for titles only
+	## (Common metal reads too orange as a full border).
+	var fill := Color("322418f8")
+	match clampi(group, 1, 3):
+		2:
+			fill = Color("2a3038f8")
+		3:
+			fill = Color("342818f8")
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1c1410f2")
-	sb.border_color = metal
+	sb.bg_color = fill
+	## Soft rarity tint on the border without going full orange on Common.
+	var border: Color = Color("c4a574")
+	if group == 2:
+		border = metal.lerp(Color("c4a574"), 0.35)
+	elif group == 3:
+		border = metal.lerp(Color("c4a574"), 0.25)
+	else:
+		## Common: muted bronze, not copper-orange.
+		border = Color("a89070")
+	sb.border_color = border
 	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(12)
+	sb.set_corner_radius_all(14)
 	sb.content_margin_left = 16
 	sb.content_margin_right = 16
 	sb.content_margin_top = 14
 	sb.content_margin_bottom = 14
-	pan.add_theme_stylebox_override("panel", sb)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
+	return sb
+
+
+func _rarity_title_color(group: int) -> Color:
+	## Real rarity metals for Uncommon/Rare. Common metal (bronze) reads orange on menus —
+	## use parchment cream so Common is not the orange tile.
+	match clampi(group, 1, 3):
+		2:
+			return _group_metal(2) ## silver
+		3:
+			return _group_metal(3) ## gold
+		_:
+			return Color("e8dcc8")
+
+
+func _make_kind_choice_tile(title: String, tex_a: Texture2D, tex_b: Texture2D, cb: Callable) -> Control:
+	var pan := PanelContainer.new()
+	pan.custom_minimum_size = Vector2(400, 300)
+	pan.mouse_filter = Control.MOUSE_FILTER_STOP
+	pan.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var group: int = 2 if title == "Monsters" else 1
+	var metal: Color = _group_metal(group)
+	pan.add_theme_stylebox_override("panel", _warm_panel_style(metal, group))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pan.add_child(col)
 	var art_row := HBoxContainer.new()
 	art_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	art_row.add_theme_constant_override("separation", 12)
+	art_row.add_theme_constant_override("separation", 16)
 	art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(art_row)
 	for tex in [tex_a, tex_b]:
 		var tr := TextureRect.new()
-		tr.custom_minimum_size = Vector2(88, 88)
+		tr.custom_minimum_size = Vector2(140, 140)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -2241,12 +2373,15 @@ func _make_kind_choice_tile(title: String, tex_a: Texture2D, tex_b: Texture2D, c
 	var lab := Label.new()
 	lab.text = title
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lab.add_theme_font_size_override("font_size", 28)
+	lab.add_theme_font_size_override("font_size", 30)
 	lab.add_theme_color_override("font_color", Color("f0e6d8"))
 	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
 	lab.add_theme_constant_override("outline_size", 3)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(lab)
+	var go := _mk_btn("Open", true, cb)
+	go.custom_minimum_size = Vector2(0, 42)
+	col.add_child(go)
 	_hook_menu_tile(pan, cb)
 	return pan
 
@@ -2259,25 +2394,16 @@ func _make_group_panel(kind: String, group: int) -> Control:
 	var save: Dictionary = _valid_save(kind, group, ids)
 	var metal: Color = _group_metal(group)
 	var pan := PanelContainer.new()
-	pan.custom_minimum_size = Vector2(280, 320)
+	pan.custom_minimum_size = Vector2(360, 460)
 	pan.mouse_filter = Control.MOUSE_FILTER_STOP
 	pan.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1c1410f2")
-	sb.border_color = metal
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 12
-	pan.add_theme_stylebox_override("panel", sb)
+	pan.add_theme_stylebox_override("panel", _warm_panel_style(metal, group))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pan.add_child(col)
 	var art := TextureRect.new()
-	art.custom_minimum_size = Vector2(120, 120)
+	art.custom_minimum_size = Vector2(220, 220)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -2289,20 +2415,22 @@ func _make_group_panel(kind: String, group: int) -> Control:
 	var name_l := Label.new()
 	name_l.text = gname
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.add_theme_font_size_override("font_size", 24)
-	name_l.add_theme_color_override("font_color", metal)
+	name_l.add_theme_font_size_override("font_size", 26)
+	name_l.add_theme_color_override("font_color", _rarity_title_color(group))
 	name_l.add_theme_color_override("font_outline_color", Color("100e0c"))
 	name_l.add_theme_constant_override("outline_size", 3)
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(name_l)
 	var count_l := Label.new()
 	count_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	count_l.add_theme_font_size_override("font_size", 15)
-	count_l.add_theme_color_override("font_color", Color("d8cbb8"))
+	count_l.add_theme_font_size_override("font_size", 17)
+	count_l.add_theme_color_override("font_color", Color("f0e6d8"))
+	count_l.add_theme_color_override("font_outline_color", Color("100e0c"))
+	count_l.add_theme_constant_override("outline_size", 2)
 	count_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(count_l)
 	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(0, 16)
+	bar.custom_minimum_size = Vector2(0, 18)
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style_progress_bar(bar)
@@ -2311,27 +2439,22 @@ func _make_group_panel(kind: String, group: int) -> Control:
 	if resume:
 		var done: int = (save.get("picks", []) as Array).size()
 		var total: int = int(save.get("budget", budget))
-		count_l.text = "%d matchups · %d / %d" % [total, done, total]
+		count_l.text = "%d matchups · %d / %d done" % [total, done, total]
 		bar.max_value = float(maxi(total, 1))
 		bar.value = float(done)
 		var cont := _mk_btn("Continue", true, func() -> void: _start_run(kind, "full", group, true))
-		cont.custom_minimum_size = Vector2(0, 40)
+		cont.custom_minimum_size = Vector2(0, 44)
 		col.add_child(cont)
 		var over := _mk_btn("Start over", false, func() -> void: _ask_start_over(kind, group))
-		over.custom_minimum_size = Vector2(0, 32)
+		over.custom_minimum_size = Vector2(0, 34)
 		over.add_theme_font_size_override("font_size", 13)
 		col.add_child(over)
 	else:
 		count_l.text = "%d matchups" % budget
 		bar.max_value = 1.0
 		bar.value = 0.0
-		_hook_menu_tile(pan, func() -> void: _start_run(kind, "full", group, false))
-		var start := Label.new()
-		start.text = "Start"
-		start.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		start.add_theme_font_size_override("font_size", 18)
-		start.add_theme_color_override("font_color", Color("8dcb8d"))
-		start.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var start := _mk_btn("Start", true, func() -> void: _start_run(kind, "full", group, false))
+		start.custom_minimum_size = Vector2(0, 44)
 		col.add_child(start)
 	return pan
 

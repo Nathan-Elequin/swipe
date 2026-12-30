@@ -189,42 +189,97 @@ func card_chip(
 
 
 func _full_card(card: Dictionary) -> Control:
-	## One framed PanelContainer sized to its content (no tall empty expand region).
-	## Monsters get a slightly taller art stage + keyword-painted body for readability.
+	## Headless / no-factory fallback. Matches Pick-2 relic footprint (210×300).
 	var is_mon: bool = str(card.get("kind", "")).to_lower().begins_with("mon")
-	const FULL_W := 440.0
-	var art_px: float = 220.0 if is_mon else 180.0
-	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
-	var title_col: Color = CREAM if light_on_dark else INK
-	var body_col: Color = Color("f0e6d8") if light_on_dark else INK_SOFT
-	var stats_col: Color = GOLD if light_on_dark else Color("6a3a18")
+	const FULL_W := 210.0
+	const FULL_H := 300.0
+	var art_px: float = 96.0
+	var group: int = clampi(int(card.get("group", 1)), 1, 3)
+	var metal: Color = GOLD
+	if ResourceLoader.exists("res://scripts/ui/rank_colors.gd"):
+		var RC = load("res://scripts/ui/rank_colors.gd")
+		if RC != null and RC.has_method("metal"):
+			metal = RC.metal(group)
+	var fill := Color("3a2418")
+	match group:
+		2:
+			fill = Color("2a3038")
+		3:
+			fill = Color("3a2a14")
 
 	var shell := PanelContainer.new()
 	shell.name = "MatchupCard_%s" % str(card.get("id", "card"))
 	shell.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	shell.custom_minimum_size = Vector2(FULL_W, 0)
-	## Shrink to content — pair equalize sets a shared height after both cards exist.
+	shell.custom_minimum_size = Vector2(FULL_W, FULL_H)
 	shell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	shell.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	shell.clip_contents = false
-	shell.add_theme_stylebox_override("panel", _card_frame_style(false))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(fill.r, fill.g, fill.b, 0.96)
+	sb.border_color = metal
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	shell.add_theme_stylebox_override("panel", sb)
 	shell.set_meta("matchup_card_id", str(card.get("id", "")))
 	shell.set_meta("matchup_compact", false)
 	shell.set_meta("matchup_visual", shell)
 
 	var col := VBoxContainer.new()
 	col.name = "Body"
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 6)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shell.add_child(col)
 
+	var rarity_s := str(card.get("rarity", "")).strip_edges()
+	if rarity_s == "":
+		if is_mon:
+			rarity_s = ["", "Minion", "Elite", "Boss"][group]
+		else:
+			rarity_s = ["", "Common", "Uncommon", "Rare"][group]
+	var ribbon := PanelContainer.new()
+	ribbon.custom_minimum_size = Vector2(0, 26)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rsb := StyleBoxFlat.new()
+	rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.22)
+	rsb.border_color = metal
+	rsb.set_border_width_all(2)
+	rsb.set_corner_radius_all(8)
+	ribbon.add_theme_stylebox_override("panel", rsb)
+	var rarity_l := Label.new()
+	rarity_l.text = rarity_s
+	rarity_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rarity_l.add_theme_font_size_override("font_size", 14)
+	rarity_l.add_theme_color_override("font_color", metal.lightened(0.12))
+	rarity_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(rarity_l)
+	col.add_child(ribbon)
+
+	var name_l := Label.new()
+	name_l.name = "Name"
+	name_l.text = str(card.get("name", card.get("id", "")))
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.max_lines_visible = 2
+	name_l.custom_minimum_size = Vector2(186, 36)
+	name_l.add_theme_font_size_override("font_size", 18)
+	if ResourceLoader.exists(TITLE_FONT):
+		name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
+	name_l.add_theme_color_override("font_color", CREAM)
+	name_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.55))
+	name_l.add_theme_constant_override("outline_size", 3)
+	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(name_l)
+
 	var art_box := CenterContainer.new()
 	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_box.custom_minimum_size = Vector2(art_px, art_px)
+	art_box.custom_minimum_size = Vector2(art_px + 8.0, art_px + 8.0)
 	col.add_child(art_box)
-
 	var art := TextureRect.new()
 	art.name = "Art"
 	art.custom_minimum_size = Vector2(art_px, art_px)
@@ -235,51 +290,14 @@ func _full_card(card: Dictionary) -> Control:
 	art.texture = _card_art_tex(card)
 	art_box.add_child(art)
 
-	var name_l := Label.new()
-	name_l.name = "Name"
-	name_l.text = str(card.get("name", card.get("id", "")))
-	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_l.max_lines_visible = 2
-	name_l.add_theme_font_size_override("font_size", 28 if is_mon else 26)
-	if ResourceLoader.exists(TITLE_FONT):
-		name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
-	name_l.add_theme_color_override("font_color", title_col)
-	name_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.55))
-	name_l.add_theme_constant_override("outline_size", 3)
-	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(name_l)
-
-	var rarity_s := str(card.get("rarity", "")).strip_edges()
-	if rarity_s == "":
-		var g: int = clampi(int(card.get("group", 0)), 0, 3)
-		if g > 0:
-			if is_mon:
-				rarity_s = ["", "Minion", "Elite", "Boss"][g]
-			else:
-				rarity_s = ["", "Common", "Uncommon", "Rare"][g]
-	if rarity_s != "":
-		var rarity_l := Label.new()
-		rarity_l.name = "Rarity"
-		rarity_l.text = rarity_s
-		rarity_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rarity_l.add_theme_font_size_override("font_size", 17)
-		rarity_l.add_theme_color_override("font_color", GOLD)
-		rarity_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.5))
-		rarity_l.add_theme_constant_override("outline_size", 2)
-		rarity_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(rarity_l)
-
 	var stats_s := str(card.get("stats", "")).strip_edges()
 	if stats_s != "":
 		var stats_l := Label.new()
 		stats_l.name = "Stats"
 		stats_l.text = stats_s
 		stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stats_l.add_theme_font_size_override("font_size", maxi(18, LEG.FLOOR_BODY))
-		stats_l.add_theme_color_override("font_color", stats_col)
-		stats_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.5))
-		stats_l.add_theme_constant_override("outline_size", 2)
+		stats_l.add_theme_font_size_override("font_size", maxi(16, LEG.FLOOR_BODY))
+		stats_l.add_theme_color_override("font_color", GOLD)
 		stats_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(stats_l)
 
@@ -290,20 +308,22 @@ func _full_card(card: Dictionary) -> Control:
 		body.bbcode_enabled = true
 		body.fit_content = true
 		body.scroll_active = false
-		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.custom_minimum_size = Vector2(FULL_W - 72.0, 0)
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.custom_minimum_size = Vector2(186.0, 0)
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		body.add_theme_font_size_override("normal_font_size", maxi(20, LEG.FLOOR_CARD_RULES + 2))
-		body.add_theme_color_override("default_color", body_col)
-		body.add_theme_constant_override("line_separation", 4)
-		body.text = UxStyle.paint(ability, true)
+		body.add_theme_font_size_override("normal_font_size", maxi(15, LEG.FLOOR_CARD_RULES))
+		body.add_theme_color_override("default_color", Color("f0e6d8"))
+		body.text = "[center]%s[/center]" % UxStyle.paint(ability, true)
 		col.add_child(body)
 
-	## Keep ability inside the frame padding (above the 9-slice edge).
-	var pad := Control.new()
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.custom_minimum_size = Vector2(0, 14)
-	col.add_child(pad)
+	var pick := Label.new()
+	pick.text = "Pick"
+	pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pick.custom_minimum_size = Vector2(0, 28)
+	pick.add_theme_font_size_override("font_size", 16)
+	pick.add_theme_color_override("font_color", CREAM)
+	pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(pick)
 
 	shell.set_meta("matchup_base_scale", Vector2.ONE)
 	shell.set_meta("matchup_hover_tw", null)

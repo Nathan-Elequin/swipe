@@ -17340,7 +17340,7 @@ func _open_matchup_mode() -> void:
 		matchup_mode.open_mode(items_by_id, monsters_by_id, art, Callable(self, "_matchup_card_factory"))
 
 
-## Matchup Mode: reuse the live Pick 2 draft card (items) / richer monster plate.
+## Matchup Mode: reuse the live Pick 2 draft card (items) / matching monster relic plate.
 ## Must not fire draft/combat — listeners are stripped; matchup wires picks itself.
 func _matchup_card_factory(kind: String, card: Dictionary) -> Control:
 	if typeof(card) != TYPE_DICTIONARY or card.is_empty():
@@ -17353,118 +17353,288 @@ func _matchup_card_factory(kind: String, card: Dictionary) -> Control:
 	return null
 
 
+## Same offer path as Pick 2: `_make_item` + `_stamp_pack` + `_delve_draft_card`.
+## Temporarily clears home_cabin so `note_seen` does not mutate collection state.
+func _matchup_offer_item(id: String) -> Dictionary:
+	if id == "" or not items_by_id.has(id):
+		return {}
+	var cabin = home_cabin
+	home_cabin = null
+	var it: Dictionary = _make_item(id)
+	home_cabin = cabin
+	_stamp_pack(it, _pack_tier_for(id, items_by_id, 1), "draft")
+	return it
+
+
 func _matchup_make_item_card(card: Dictionary) -> Control:
-	var id: String = str(card.get("id", ""))
+	var id: String = str(card.get("id", "")).strip_edges()
 	if id == "":
 		return null
-	var src: Dictionary = items_by_id.get(id, {}) if typeof(items_by_id.get(id, {})) == TYPE_DICTIONARY else {}
-	var it: Dictionary = src.duplicate(true) if not src.is_empty() else {
-		"card_id": id,
-		"name": str(card.get("name", id)),
-		"ability": str(card.get("text", "")),
-		"tier": int(card.get("group", 1)),
-	}
-	it["card_id"] = id
-	if int(it.get("uid", 0)) == 0:
-		it["uid"] = 900000 + abs(id.hash()) % 90000
+	var it: Dictionary = _matchup_offer_item(id)
+	if it.is_empty():
+		return null
 	var view: Control = _delve_draft_card(it)
 	_matchup_sanitize_card(view)
+	## Pick button requires playable; body click also emits `picked`. Matchup guards double-fire.
+	if view.has_method("set_playable"):
+		view.set_playable(true)
+	_matchup_lock_relic_plate(view)
 	return view
 
 
+## Keep Pick-2 plates one shared size in Matchup (ItemCard fit otherwise grows per text).
+func _matchup_lock_relic_plate(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	const W := 210.0
+	const H := 318.0 ## RELIC_H + pip pad
+	card.set_meta("matchup_fixed_plate", Vector2(W, H))
+	_matchup_apply_fixed_plate(card)
+	## ItemCard queues _fit_showcase_height on tree_entered — re-apply after it settles.
+	if card.is_inside_tree():
+		call_deferred("_matchup_relock_plate_deferred", card)
+	else:
+		card.tree_entered.connect(_matchup_on_plate_tree_entered.bind(card), CONNECT_ONE_SHOT)
+
+
+func _matchup_apply_fixed_plate(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	var fixed: Vector2 = card.get_meta("matchup_fixed_plate", Vector2(210, 318))
+	card.custom_minimum_size = fixed
+	card.size = fixed
+	card.clip_contents = true
+	for n in card.find_children("*", "RichTextLabel", true, false):
+		var rtl := n as RichTextLabel
+		if rtl == null:
+			continue
+		rtl.fit_content = false
+		rtl.scroll_active = false
+		rtl.custom_minimum_size = Vector2(186.0, 64.0)
+		rtl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+
+func _matchup_on_plate_tree_entered(card: Control) -> void:
+	call_deferred("_matchup_relock_plate_deferred", card)
+
+
+func _matchup_relock_plate_deferred(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	_matchup_apply_fixed_plate(card)
+	## One more frame after ItemCard's deferred fit.
+	get_tree().create_timer(0.05).timeout.connect(func() -> void:
+		if is_instance_valid(card):
+			_matchup_apply_fixed_plate(card)
+	, CONNECT_ONE_SHOT)
+
+
 func _matchup_make_monster_card(card: Dictionary) -> Control:
-	## Richer monster plate using live art + catalog text. Matchup FX is the fallback.
-	var id: String = str(card.get("id", ""))
+	## Same family as Pick 2 relic slabs: rank ribbon, tinted body, framed art, Pick.
+	var id: String = str(card.get("id", "")).strip_edges()
 	if id == "":
 		return null
 	var src: Dictionary = monsters_by_id.get(id, {}) if typeof(monsters_by_id.get(id, {})) == TYPE_DICTIONARY else {}
-	var name_s: String = str(card.get("name", src.get("name", id)))
+	var name_s: String = _title_case(str(card.get("name", src.get("name", id))))
 	var ability: String = str(card.get("text", src.get("ability", ""))).strip_edges()
-	var stats: String = str(card.get("stats", ""))
-	var rarity: String = str(card.get("rarity", ""))
 	var group: int = clampi(int(card.get("group", src.get("tier", 1))), 1, 3)
+	var rarity: String = str(card.get("rarity", "")).strip_edges()
+	if rarity == "":
+		rarity = PLAYER_COPY.monster_rank_name(group) if PLAYER_COPY != null else ["", "Minion", "Elite", "Boss"][group]
+	var hp_n: int = _stat_base_from_raw(src, "hp")
+	var atk_n: int = _card_base_atk(id) if src.is_empty() else _stat_base_from_raw(src, "atk")
+	if atk_n <= 0:
+		atk_n = _card_base_atk(id)
 	var tex: Texture2D = null
 	if art != null and art.has_method("monster_still"):
 		tex = art.monster_still(id)
 	if tex == null and card.get("tex") is Texture2D:
 		tex = card.get("tex") as Texture2D
+	var metal: Color = _tier_metal(group)
+	## Match ItemCard relic slab footprint so the pair lines up.
+	const RELIC_W := 210.0
+	const RELIC_H := 300.0
 	var shell := PanelContainer.new()
 	shell.name = "MatchupMonster_%s" % id
 	shell.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	shell.custom_minimum_size = Vector2(360, 0)
+	shell.custom_minimum_size = Vector2(RELIC_W, RELIC_H)
+	shell.size = Vector2(RELIC_W, RELIC_H)
 	shell.clip_contents = false
-	var metal: Color = _tier_metal(group) if has_method("_tier_metal") else Color("c08050")
+	shell.add_user_signal("picked")
+	var fill := Color("3a2418")
+	match group:
+		2:
+			fill = Color("2a3038")
+		3:
+			fill = Color("3a2a14")
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("1a1410f5")
+	sb.bg_color = Color(fill.r, fill.g, fill.b, 0.96)
 	sb.border_color = metal
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 14
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
 	shell.add_theme_stylebox_override("panel", sb)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 6)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	shell.add_child(col)
-	var art_box := CenterContainer.new()
-	art_box.custom_minimum_size = Vector2(200, 200)
-	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(art_box)
+	## Rank ribbon (Minion / Elite / Boss).
+	var ribbon := PanelContainer.new()
+	ribbon.custom_minimum_size = Vector2(0, 26)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rsb := StyleBoxFlat.new()
+	rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.22)
+	rsb.border_color = metal
+	rsb.set_border_width_all(2)
+	rsb.set_corner_radius_all(8)
+	rsb.content_margin_left = 8
+	rsb.content_margin_right = 8
+	rsb.content_margin_top = 2
+	rsb.content_margin_bottom = 2
+	ribbon.add_theme_stylebox_override("panel", rsb)
+	var rare := Label.new()
+	rare.text = rarity
+	rare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rare.add_theme_font_size_override("font_size", 14)
+	rare.add_theme_color_override("font_color", metal.lightened(0.12))
+	rare.add_theme_color_override("font_outline_color", Color("100e0c"))
+	rare.add_theme_constant_override("outline_size", 2)
+	rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(rare)
+	col.add_child(ribbon)
+	var title := Label.new()
+	title.text = name_s
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.max_lines_visible = 2
+	title.custom_minimum_size = Vector2(186, 36)
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", Color("f0e6d8"))
+	title.add_theme_color_override("font_outline_color", Color("100e0c"))
+	title.add_theme_constant_override("outline_size", 3)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(title)
+	## Framed art stage.
+	var art_host := CenterContainer.new()
+	art_host.custom_minimum_size = Vector2(104, 104)
+	art_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(art_host)
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color("100e0cee")
+	fsb.border_color = metal.darkened(0.15)
+	fsb.set_border_width_all(2)
+	fsb.set_corner_radius_all(8)
+	fsb.content_margin_left = 4
+	fsb.content_margin_right = 4
+	fsb.content_margin_top = 4
+	fsb.content_margin_bottom = 4
+	frame.add_theme_stylebox_override("panel", fsb)
+	art_host.add_child(frame)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(200, 200)
+	tr.custom_minimum_size = Vector2(96, 96)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if tex != null:
 		tr.texture = tex
-	art_box.add_child(tr)
-	var title := Label.new()
-	title.text = _title_case(name_s) if has_method("_title_case") else name_s
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", Color("f0e6d8"))
-	title.add_theme_color_override("font_outline_color", Color("100e0c"))
-	title.add_theme_constant_override("outline_size", 3)
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(title)
-	if rarity != "":
-		var rare := Label.new()
-		rare.text = rarity
-		rare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rare.add_theme_font_size_override("font_size", 16)
-		rare.add_theme_color_override("font_color", metal)
-		rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(rare)
-	if stats != "":
-		var st := Label.new()
-		st.text = stats
-		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		st.add_theme_font_size_override("font_size", 18)
-		st.add_theme_color_override("font_color", Color("e8c36a"))
-		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(st)
+	frame.add_child(tr)
+	## HP / Attack with game icons.
+	var stats := HBoxContainer.new()
+	stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("separation", 14)
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(stats)
+	stats.add_child(_matchup_stat_chip(tex_heart if tex_heart != null else _tex("res://assets/icons/heart.svg"), str(hp_n), Color("e8a0a0")))
+	stats.add_child(_matchup_stat_chip(tex_sword if tex_sword != null else _tex("res://assets/icons/sword.svg"), str(atk_n), Color("e07a7a")))
+	var body := RichTextLabel.new()
+	body.bbcode_enabled = true
+	body.fit_content = true
+	body.scroll_active = false
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.custom_minimum_size = Vector2(186, 0)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_theme_font_size_override("normal_font_size", 15)
+	body.add_theme_color_override("default_color", Color("f0e6d8"))
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if ability != "":
-		var body := RichTextLabel.new()
-		body.bbcode_enabled = true
-		body.fit_content = true
-		body.scroll_active = false
-		body.custom_minimum_size = Vector2(320, 0)
-		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		body.add_theme_font_size_override("normal_font_size", 18)
-		body.add_theme_color_override("default_color", Color("f0e6d8"))
-		if has_method("_paint_explainer"):
-			body.text = _paint_explainer(ability)
-		else:
-			body.text = ability
-		col.add_child(body)
+		body.text = "[center]%s[/center]" % _paint_explainer(ability)
+	col.add_child(body)
+	var pick := Button.new()
+	pick.name = "PickButton"
+	pick.text = PLAYER_COPY.text("picker.pick.quick", "Pick") if PLAYER_COPY != null else "Pick"
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	pick.custom_minimum_size = Vector2(186, 36)
+	pick.add_theme_font_size_override("font_size", 16)
+	pick.add_theme_color_override("font_color", Color("f4ede3"))
+	pick.add_theme_color_override("font_outline_color", Color("100e0c"))
+	pick.add_theme_constant_override("outline_size", 3)
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(metal.r, metal.g, metal.b, 0.35)
+	psb.border_color = metal
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(8)
+	pick.add_theme_stylebox_override("normal", psb)
+	var phot := psb.duplicate() as StyleBoxFlat
+	phot.bg_color = Color(metal.r, metal.g, metal.b, 0.55)
+	pick.add_theme_stylebox_override("hover", phot)
+	pick.add_theme_stylebox_override("pressed", phot)
+	pick.pressed.connect(func() -> void: shell.emit_signal("picked"))
+	col.add_child(pick)
+	shell.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				shell.emit_signal("picked")
+	)
 	_matchup_sanitize_card(shell)
+	_matchup_lock_relic_plate(shell)
 	return shell
+
+
+func _matchup_stat_chip(icon: Texture2D, value: String, col: Color) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(22, 22)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if icon != null:
+		tr.texture = icon
+	row.add_child(tr)
+	var lab := Label.new()
+	lab.text = value
+	lab.add_theme_font_size_override("font_size", 18)
+	lab.add_theme_color_override("font_color", col)
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 2)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lab)
+	return row
+
+
+func _stat_base_from_raw(d: Dictionary, which: String) -> int:
+	var key_base: String = "%s_base" % which
+	if d.has(key_base) and str(d.get(key_base, "")).strip_edges() != "":
+		return int(d.get(key_base, 0))
+	var a: Variant = d.get(which, {})
+	if typeof(a) == TYPE_DICTIONARY and (a as Dictionary).has("base"):
+		return int((a as Dictionary)["base"])
+	return int(d.get(which, 0)) if typeof(d.get(which, 0)) in [TYPE_INT, TYPE_FLOAT] else 0
 
 
 func _matchup_sanitize_card(card: Control) -> void:

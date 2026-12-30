@@ -51,7 +51,7 @@ func _run() -> void:
 			_Save.clear("monster", g)
 
 	## --- (a) Reference Pick 2 screen ---
-	print("EXPECT a-pick2-ref: real Pick 2 draft with two relic slabs, names+ability readable, wooden cabin behind")
+	print("EXPECT a-pick2-ref: real delve Pick 2 dock (make_item+stamp), Shield/Net relic slabs, Ability/Long text + icons match live draft")
 	await _shot_pick2_reference()
 
 	## --- Matchup mode ---
@@ -75,10 +75,10 @@ func _run() -> void:
 		data._drop_pending()
 		data._matchup_api = 1
 
-	print("EXPECT e-top-menu: two big Items/Monsters tiles with sprites, Matchup title, Close")
+	print("EXPECT e-top-menu: warm tinted Items/Monsters tiles, large trimmed sprites, Open buttons, Matchup title")
 	await _capture("matchup-stage3-e-top-menu")
 
-	print("EXPECT f-item-groups: three Common/Uncommon/Rare panels with mascot sprites + counts; one saved Continue")
+	print("EXPECT f-item-groups: warm Common/Uncommon/Rare panels, large mascots, readable counts, Start/Continue buttons, real rarity colors")
 	## Seed a Common save so Continue + progress bar show.
 	await _seed_item_common_save(mode)
 	mode._show_menu_kind("item")
@@ -86,13 +86,13 @@ func _run() -> void:
 		await process_frame
 	await _capture("matchup-stage3-f-item-groups")
 
-	print("EXPECT g-monster-groups: three Minion/Elite/Boss panels, Monster not Enemy, sprites")
+	print("EXPECT g-monster-groups: warm Minion/Elite/Boss panels, trimmed dragon/goblin art, Monster not Enemy, Start buttons")
 	mode._show_menu_kind("monster")
 	for _g in 10:
 		await process_frame
 	await _capture("matchup-stage3-g-monster-groups")
 
-	print("EXPECT b-item-matchup: same Pick-2 style item cards, VS, prompt plate, force note readable")
+	print("EXPECT b-item-matchup: same Pick-2 relic cards (equal height/top), compact tracker without S-F, force note one line at bottom")
 	mode._start_run("item", "quick", 0, false)
 	for _b in 16:
 		await process_frame
@@ -102,14 +102,15 @@ func _run() -> void:
 	## Prefer a known pair when possible.
 	await _force_pair_if_possible(mode, "item", "shield", "net")
 	await _capture("matchup-stage3-b-item-matchup")
+	await _verify_single_pick(mode)
 
-	print("EXPECT c-long-text: longest live item ability still fits, no clip through rim")
+	print("EXPECT c-long-text: longest live item ability still fits, equal card tops, no clip through rim")
 	await _force_longest_item_pair(mode)
 	await _capture("matchup-stage3-c-long-text")
 	mode._leave()
 	await process_frame
 
-	print("EXPECT d-monster-matchup: richer monster plates, HP/Attack readable, Monster chrome")
+	print("EXPECT d-monster-matchup: relic-family plates (ribbon, framed art, Pick), heart/sword HP+Attack, equal size")
 	main._open_matchup_mode()
 	for _n in 12:
 		await process_frame
@@ -128,7 +129,7 @@ func _run() -> void:
 	mode._leave()
 	await process_frame
 
-	print("EXPECT h-explainer: icon points, real matchup count, S-F motif, forced-choice playful, Continue")
+	print("EXPECT h-explainer: real game icons, real matchup count, S-F motif, playful forced-choice (no polite shrug), Continue")
 	main._open_matchup_mode()
 	for _e in 12:
 		await process_frame
@@ -149,7 +150,7 @@ func _run() -> void:
 	for _e4 in 8:
 		await process_frame
 
-	print("EXPECT i-shift-hover: Close win badge clear of name, teal on backdrop/outline only, crisp card art, hint 18px+")
+	print("EXPECT i-shift-hover: Close win badge on card top edge, outline hugs plate, strong teal backdrop, crisp art")
 	mode.test_set_shift_held(true)
 	mode.test_set_hover(true, true)
 	for _i2 in 8:
@@ -167,37 +168,48 @@ func _run() -> void:
 
 
 func _shot_pick2_reference() -> void:
-	## Drive a real Pick 2 present with two known items when possible.
-	var shield: Dictionary = main.items_by_id.get("shield", {})
-	var net: Dictionary = main.items_by_id.get("net", {})
-	if shield.is_empty() or net.is_empty():
-		## Fallback: any two live items.
+	## Real Pick 2 offer path: `_make_item` + stamp + delve_draft_ui in a draft phase.
+	if main.delve_draft_ui == null:
+		push_error("delve_draft_ui missing")
+		_failed = true
+		return
+	var left_id := "shield"
+	var right_id := "net"
+	if not main.items_by_id.has(left_id) or not main.items_by_id.has(right_id):
 		var ids: Array = main.items_by_id.keys()
 		ids.sort()
 		if ids.size() < 2:
 			push_error("not enough items for Pick 2 reference")
 			_failed = true
 			return
-		shield = main.items_by_id[ids[0]]
-		net = main.items_by_id[ids[1]]
-	var a: Dictionary = shield.duplicate(true)
-	var b: Dictionary = net.duplicate(true)
-	a["card_id"] = str(a.get("card_id", a.get("id", "shield")))
-	b["card_id"] = str(b.get("card_id", b.get("id", "net")))
-	if int(a.get("uid", 0)) == 0:
-		a["uid"] = 910001
-	if int(b.get("uid", 0)) == 0:
-		b["uid"] = 910002
-	if main.delve_draft_ui == null:
-		push_error("delve_draft_ui missing")
+		left_id = str(ids[0])
+		right_id = str(ids[1])
+	## Same builder Matchup uses — no cabin note_seen side effects.
+	var a: Dictionary = main._matchup_offer_item(left_id)
+	var b: Dictionary = main._matchup_offer_item(right_id)
+	if a.is_empty() or b.is_empty():
+		push_error("matchup offer item failed")
 		_failed = true
 		return
+	## Put the game in a real draft beat so the dock sits where Pick 2 lives.
+	main.phase = "draft"
+	main.draft_action = "delve_begin"
+	if main.home_cabin != null:
+		main.home_cabin.visible = false
+	if main.has_method("_refresh"):
+		main._refresh()
+	if main.has_method("_layout_play_field"):
+		main._layout_play_field()
+	for _boot in 12:
+		await process_frame
 	var ca: Control = main._delve_draft_card(a)
 	var cb: Control = main._delve_draft_card(b)
 	main.delve_draft_ui.present("Pick 2", "Matchup stage 3 reference", ca, cb, a, b)
 	main.delve_draft_ui.visible = true
 	main.delve_draft_ui.move_to_front()
-	for _p in 16:
+	if main.has_method("_layout_play_field"):
+		main._layout_play_field()
+	for _p in 20:
 		await process_frame
 	await _capture("matchup-stage3-a-pick2-ref")
 	if main.delve_draft_ui.has_method("hide_draft"):
@@ -226,6 +238,29 @@ func _seed_item_common_save(mode) -> void:
 	_Save.write_save(blob)
 
 
+func _verify_single_pick(mode) -> void:
+	## Body click and Pick button both emit `picked`; `_try_pick` must record exactly one.
+	if mode == null or mode._left_view == null:
+		return
+	var before: int = mode._engine_picks().size()
+	var visual: Control = mode._left_view.get_meta("matchup_visual", mode._left_view) as Control
+	if visual == null or not visual.has_signal("picked"):
+		return
+	mode._busy = false
+	mode._popup_open = false
+	## Same-frame double emit (body + Pick): busy latch must keep it to one pick.
+	visual.emit_signal("picked")
+	visual.emit_signal("picked")
+	for _w in 20:
+		await process_frame
+	var after: int = mode._engine_picks().size()
+	if after != before + 1:
+		push_error("expected exactly one pick, got %d -> %d" % [before, after])
+		_failed = true
+	else:
+		print("PICK_ONCE_OK ", before, " -> ", after)
+
+
 func _force_pair_if_possible(mode, kind: String, left_id: String, right_id: String) -> void:
 	var left_c: Dictionary = mode._card(kind, left_id)
 	var right_c: Dictionary = mode._card(kind, right_id)
@@ -234,8 +269,19 @@ func _force_pair_if_possible(mode, kind: String, left_id: String, right_id: Stri
 	mode._pair = {"left": left_id, "right": right_id, "group": 1, "round": 1, "total": 10}
 	mode._kind = kind
 	mode._paint_pair()
-	for _x in 10:
+	## Wait for deferred equalize + ItemCard fit settle (0.05s and 0.18s timers).
+	await _wait_s(0.28)
+	if mode.has_method("_equalize_pair_cards"):
+		mode._equalize_pair_cards()
+	for _y in 10:
 		await process_frame
+
+
+func _wait_s(sec: float) -> void:
+	var t: float = 0.0
+	while t < sec:
+		await process_frame
+		t += 1.0 / 60.0
 
 
 func _force_longest_item_pair(mode) -> void:

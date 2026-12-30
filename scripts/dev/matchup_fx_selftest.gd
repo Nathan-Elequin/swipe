@@ -66,7 +66,8 @@ func _run() -> void:
 	}
 	var full: Control = fx.card_view(card, false)
 	var chip: Control = fx.card_view(card, true)
-	_check("card_view_full", full != null and full.custom_minimum_size.x >= 300.0)
+	## Stage 3: full cards match Pick-2 relic footprint (~210×300), not the old wide plate.
+	_check("card_view_full", full != null and full.custom_minimum_size.x >= 200.0 and full.custom_minimum_size.x <= 240.0 and full.custom_minimum_size.y >= 280.0)
 	_check("card_view_compact", chip != null and chip.custom_minimum_size.y >= 80.0 and chip.custom_minimum_size.y <= 220.0)
 	_check("has_equalize_pair", fx.has_method("equalize_pair"))
 	var side: Control = fx.card_chip(card, true, 140.0, 36.0, true)
