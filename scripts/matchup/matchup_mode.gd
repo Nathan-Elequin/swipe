@@ -230,7 +230,8 @@ func _make_board() -> Control:
 func _build_shell() -> void:
 	_backdrop = ColorRect.new()
 	_backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_backdrop.color = Color("100e0cf2")
+	## Opaque base so the game never shows through before/without the table texture.
+	_backdrop.color = Color("100e0c", 1.0)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_backdrop)
 
@@ -260,9 +261,9 @@ func _build_shell() -> void:
 	play_col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	play_col.offset_left = 48
 	play_col.offset_right = -48
-	play_col.offset_top = 36
-	play_col.offset_bottom = -36
-	play_col.add_theme_constant_override("separation", 16)
+	play_col.offset_top = 28
+	play_col.offset_bottom = -28
+	play_col.add_theme_constant_override("separation", 14)
 	_layer_play.add_child(play_col)
 
 	_progress_lab = Label.new()
@@ -271,15 +272,31 @@ func _build_shell() -> void:
 	_progress_lab.add_theme_color_override("font_color", Color("c4a574"))
 	play_col.add_child(_progress_lab)
 
+	## Prompt sits on a readable wood plate (not bare gold on the table).
+	var prompt_plate := PanelContainer.new()
+	prompt_plate.name = "PromptPlate"
+	prompt_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var plate_sb := StyleBoxFlat.new()
+	plate_sb.bg_color = Color("1a1410f0")
+	plate_sb.border_color = Color("c4a574")
+	plate_sb.set_border_width_all(2)
+	plate_sb.set_corner_radius_all(8)
+	plate_sb.content_margin_left = 22
+	plate_sb.content_margin_right = 22
+	plate_sb.content_margin_top = 10
+	plate_sb.content_margin_bottom = 10
+	prompt_plate.add_theme_stylebox_override("panel", plate_sb)
+	play_col.add_child(prompt_plate)
 	_prompt_lab = Label.new()
 	_prompt_lab.text = PROMPT
 	_prompt_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_prompt_lab.add_theme_font_size_override("font_size", 26)
-	_prompt_lab.add_theme_color_override("font_color", Color("e8c36a"))
+	_prompt_lab.add_theme_font_size_override("font_size", 24)
+	_prompt_lab.add_theme_color_override("font_color", Color("f0e6d8"))
 	_prompt_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
-	_prompt_lab.add_theme_constant_override("outline_size", 3)
-	play_col.add_child(_prompt_lab)
+	_prompt_lab.add_theme_constant_override("outline_size", 2)
+	_prompt_lab.custom_minimum_size = Vector2(720, 0)
+	prompt_plate.add_child(_prompt_lab)
 
 	var arena := HBoxContainer.new()
 	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -292,7 +309,7 @@ func _build_shell() -> void:
 	_right_slot = _card_slot(false)
 	arena.add_child(_left_slot)
 	_emblem = CenterContainer.new()
-	_emblem.custom_minimum_size = Vector2(320, 280)
+	_emblem.custom_minimum_size = Vector2(280, 245)
 	_emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	arena.add_child(_emblem)
 	arena.add_child(_right_slot)
@@ -322,14 +339,17 @@ func _build_shell() -> void:
 
 
 func _card_slot(is_left: bool) -> Control:
-	## Plain center host — FX card_view is the only framed surface (no second tall panel).
-	var slot := CenterContainer.new()
+	## Top-aligned host — FX card_view is the only framed surface (no second tall panel).
+	var slot := MarginContainer.new()
 	slot.name = "LeftSlot" if is_left else "RightSlot"
 	slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var body := VBoxContainer.new()
 	body.name = "Body"
+	body.alignment = BoxContainer.ALIGNMENT_BEGIN
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_theme_constant_override("separation", 0)
 	slot.add_child(body)
@@ -446,6 +466,8 @@ func _paint_pair() -> void:
 		c.queue_free()
 	var emb: Control = _fx_vs_emblem()
 	_emblem.add_child(emb)
+	## Same height, tops aligned — wait one frame so content mins settle.
+	call_deferred("_equalize_pair_cards")
 
 
 func _wire_card_pick(view: Control, is_left: bool) -> void:
@@ -683,7 +705,9 @@ func _hover_slot(is_left: bool, on: bool) -> void:
 
 
 func _apply_backdrop() -> void:
-	## Wooden table fills the screen under menu, play, results, and board.
+	## Wooden table fills the screen under menu, play, results, and board — fully opaque.
+	if _backdrop is ColorRect:
+		(_backdrop as ColorRect).color = Color("100e0c", 1.0)
 	if _fx == null or not _fx.has_method("backdrop"):
 		return
 	var bg: Control = _fx.backdrop()
@@ -697,11 +721,27 @@ func _apply_backdrop() -> void:
 	for c in _backdrop.get_children():
 		_backdrop.remove_child(c)
 		c.queue_free()
-	if _backdrop is ColorRect:
-		(_backdrop as ColorRect).color = Color("100e0c00")
 	_backdrop.add_child(bg)
 	## Backdrop stays at the back; interactive layers stay above.
 	move_child(_backdrop, 0)
+
+
+func _equalize_pair_cards() -> void:
+	if _left_view == null or _right_view == null:
+		return
+	if not is_instance_valid(_left_view) or not is_instance_valid(_right_view):
+		return
+	if _fx != null and _fx.has_method("equalize_pair"):
+		_fx.equalize_pair(_left_view, _right_view)
+		return
+	_left_view.reset_size()
+	_right_view.reset_size()
+	var h: float = maxf(_left_view.get_combined_minimum_size().y, _right_view.get_combined_minimum_size().y)
+	h = maxf(h, maxf(_left_view.size.y, _right_view.size.y))
+	if h < 8.0:
+		return
+	_left_view.custom_minimum_size = Vector2(maxf(_left_view.custom_minimum_size.x, 480.0), h)
+	_right_view.custom_minimum_size = Vector2(maxf(_right_view.custom_minimum_size.x, 480.0), h)
 
 
 ## --- catalog / engine / data wrappers ---

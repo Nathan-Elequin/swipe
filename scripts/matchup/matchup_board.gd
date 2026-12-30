@@ -12,10 +12,11 @@ const MATCHUP_ART := "res://assets/matchup/"
 const BOARD_TEX := "res://assets/ui/trophy_board/rank_board_9.png"
 const DRAG_META := "matchup_rank"
 
-## Compact chips sized to fill ranking-row width (see _chip_width).
+## Short side-by-side chips so six rows + buttons fit one screen (~39 cards).
 const CHIP_W := 72.0
-const CHIP_H := 180.0
-const ICON_PX := 48.0
+const CHIP_H := 56.0
+const ICON_PX := 36.0
+const BADGE_PX := 48.0
 
 var _kind: String = "item"
 var _group: int = 1
@@ -80,6 +81,10 @@ func _apply_fx_chrome() -> void:
 				bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				add_child(bg)
 				move_child(bg, 0)
+		## Table already covers the screen — drop the extra dim so chrome stays opaque table.
+		var dim := get_node_or_null("BoardDim")
+		if dim is CanvasItem:
+			(dim as CanvasItem).visible = false
 	if _fx.has_method("style_button"):
 		for c in _chrome:
 			if c is HBoxContainer:
@@ -116,21 +121,21 @@ func _matchup_board_build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_theme_constant_override("margin_left", 20)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	add_child(margin)
 
 	var col := VBoxContainer.new()
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 6)
 	margin.add_child(col)
 
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 28)
+	_title.add_theme_font_size_override("font_size", 24)
 	_title.add_theme_color_override("font_color", Color("e8c36a"))
 	_title.add_theme_color_override("font_outline_color", Color("100e0c"))
 	_title.add_theme_constant_override("outline_size", 3)
@@ -141,7 +146,7 @@ func _matchup_board_build_ui() -> void:
 	_subtitle = Label.new()
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_subtitle.add_theme_font_size_override("font_size", 15)
+	_subtitle.add_theme_font_size_override("font_size", 14)
 	_subtitle.add_theme_color_override("font_color", Color("d8cbb8"))
 	_subtitle.text = "Drag cards between rows. Strongest at the top."
 	col.add_child(_subtitle)
@@ -151,21 +156,21 @@ func _matchup_board_build_ui() -> void:
 	_board_root.name = "RankingBoard"
 	_board_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_board_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_board_root.custom_minimum_size = Vector2(0, 420)
+	_board_root.custom_minimum_size = Vector2(0, 0)
 	_style_board_panel(_board_root)
 	col.add_child(_board_root)
 
 	var board_pad := MarginContainer.new()
-	board_pad.add_theme_constant_override("margin_left", 12)
-	board_pad.add_theme_constant_override("margin_right", 12)
-	board_pad.add_theme_constant_override("margin_top", 10)
-	board_pad.add_theme_constant_override("margin_bottom", 10)
+	board_pad.add_theme_constant_override("margin_left", 8)
+	board_pad.add_theme_constant_override("margin_right", 8)
+	board_pad.add_theme_constant_override("margin_top", 6)
+	board_pad.add_theme_constant_override("margin_bottom", 6)
 	_board_root.add_child(board_pad)
 
 	_rows_box = VBoxContainer.new()
 	_rows_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows_box.add_theme_constant_override("separation", 6)
+	_rows_box.add_theme_constant_override("separation", 4)
 	board_pad.add_child(_rows_box)
 
 	for key in ROW_KEYS:
@@ -179,15 +184,16 @@ func _matchup_board_build_ui() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_font_size_override("font_size", 14)
+	_status.add_theme_font_size_override("font_size", 13)
 	_status.add_theme_color_override("font_color", Color("8dcb8d"))
 	_status.text = ""
+	_status.custom_minimum_size = Vector2(0, 18)
 	col.add_child(_status)
 	_chrome.append(_status)
 
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 14)
+	actions.add_theme_constant_override("separation", 12)
 	col.add_child(actions)
 	_chrome.append(actions)
 
@@ -226,29 +232,28 @@ func _style_board_panel(pan: PanelContainer) -> void:
 func _make_row_strip(row_id: String) -> PanelContainer:
 	var pan := PanelContainer.new()
 	pan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	## Tall enough for filled-width chips beside the 96×96 row badge.
-	pan.custom_minimum_size = Vector2(0, 188)
+	pan.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	## Short strip: side-by-side chips + compact badge so S–F fit with buttons.
+	pan.custom_minimum_size = Vector2(0, CHIP_H + 12.0)
 	## Always keep the row's own tinted background — never stretch row_*.png across it.
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = _row_tint(row_id)
 	sb.border_color = Color("c4a57466")
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
 	pan.add_theme_stylebox_override("panel", sb)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	## Left-align so larger chips grow into the empty right side of the row.
 	row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	pan.add_child(row)
 
-	## Pixel row_*.png: square 96×96 label with the letter baked in (not a 9-slice strip).
 	var badge: Control = matchup_board_row_badge(row_id)
 	row.add_child(badge)
 
@@ -256,16 +261,16 @@ func _make_row_strip(row_id: String) -> PanelContainer:
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	## Horizontal scroll when a player piles many cards into one row.
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	row.add_child(scroll)
 
-	## Single-line row (HBox) so chips grow across the strip instead of wrapping early.
 	var flow := MatchupBoardRow.new()
 	flow.row_id = row_id
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	flow.custom_minimum_size = Vector2(200, CHIP_H + 8)
-	flow.add_theme_constant_override("separation", 8)
+	flow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	flow.custom_minimum_size = Vector2(200, CHIP_H)
+	flow.add_theme_constant_override("separation", 6)
 	flow.dropped.connect(_on_chip_dropped)
 	scroll.add_child(flow)
 	_row_hosts[row_id] = flow
@@ -283,7 +288,7 @@ static func matchup_board_row_badge(row_id: String) -> Control:
 	if tex != null:
 		var tr := TextureRect.new()
 		tr.texture = tex
-		tr.custom_minimum_size = Vector2(96, 96)
+		tr.custom_minimum_size = Vector2(BADGE_PX, BADGE_PX)
 		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -294,8 +299,8 @@ static func matchup_board_row_badge(row_id: String) -> Control:
 	lab.text = row_id
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lab.custom_minimum_size = Vector2(36, 96)
-	lab.add_theme_font_size_override("font_size", 22)
+	lab.custom_minimum_size = Vector2(BADGE_PX, BADGE_PX)
+	lab.add_theme_font_size_override("font_size", 20)
 	lab.add_theme_color_override("font_color", Color("e8c36a"))
 	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
 	lab.add_theme_constant_override("outline_size", 2)
@@ -322,7 +327,7 @@ func _row_tint(row_id: String) -> Color:
 func _make_hover_panel() -> PanelContainer:
 	var pan := PanelContainer.new()
 	pan.visible = false
-	pan.custom_minimum_size = Vector2(0, 72)
+	pan.custom_minimum_size = Vector2(0, 0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("1a1410f0")
 	sb.border_color = Color("c4a574")
@@ -353,7 +358,7 @@ func _make_btn(text: String, primary: bool, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(160, 44)
+	b.custom_minimum_size = Vector2(140, 40)
 	## Prefer fx, then Pixel tab.png (9-slice), else flat cabin button.
 	if _fx != null and _fx.has_method("style_button"):
 		_fx.style_button(b, primary)
@@ -461,12 +466,12 @@ func _rebuild_chips() -> void:
 func _make_chip(card_id: String) -> MatchupBoardChip:
 	var card: Dictionary = _lookup_card(card_id)
 	var chip := MatchupBoardChip.new()
-	## One clean FX chip (icon + single name). Size uses empty row width.
+	## Short side-by-side FX chip (icon | name). Scrolls if a row gets overloaded.
 	var chip_w: float = _chip_width()
-	var icon_px: float = clampf(chip_w - 36.0, 56.0, 96.0)
+	var icon_px: float = ICON_PX
 	var view: Control = null
 	if _fx != null and _fx.has_method("card_chip"):
-		view = _fx.card_chip(card, true, chip_w, icon_px)
+		view = _fx.card_chip(card, true, chip_w, icon_px, true)
 	elif _fx != null and _fx.has_method("card_view"):
 		view = _fx.card_view(card, true)
 	chip.setup(card_id, card, view, chip_w, icon_px)
@@ -477,9 +482,8 @@ func _make_chip(card_id: String) -> MatchupBoardChip:
 
 
 func _chip_width() -> float:
-	## Fill the ranking strip from the live scroll width when known.
+	## Prefer filling the densest row; when a row is overloaded, shrink to a floor and scroll.
 	var usable: float = 0.0
-	## Prefer the first row's scroll viewport — that is the real chip strip.
 	for key in ROW_KEYS:
 		var host: Control = _row_hosts.get(key)
 		if host != null and host.get_parent() is ScrollContainer:
@@ -488,22 +492,21 @@ func _chip_width() -> float:
 				usable = sc.size.x - 8.0
 				break
 	if usable <= 0.0 and _board_root != null and _board_root.size.x > 80.0:
-		## board pad 12+12, badge 96, row chrome ~28
-		usable = _board_root.size.x - 160.0
+		usable = _board_root.size.x - (BADGE_PX + 48.0)
 	elif usable <= 0.0 and is_inside_tree():
-		usable = get_viewport().get_visible_rect().size.x - 220.0
+		usable = get_viewport().get_visible_rect().size.x - 200.0
 	elif usable <= 0.0:
 		usable = 1400.0
-	usable = maxf(480.0, usable)
+	usable = maxf(400.0, usable)
 	var densest := 4
 	for key in ROW_KEYS:
 		var ids: Array = _rows.get(key, [])
 		if typeof(ids) == TYPE_ARRAY:
 			densest = maxi(densest, ids.size())
-	var gaps: float = 8.0 * float(maxi(0, densest - 1))
-	## Stay under usable so one densest row never needs horizontal scroll.
+	var gaps: float = 6.0 * float(maxi(0, densest - 1))
 	var per: float = (usable - gaps) / float(densest)
-	return clampf(per, 140.0, 240.0)
+	## Floor stays readable; overflow rows scroll horizontally.
+	return clampf(per, 110.0, 200.0)
 
 
 func _lookup_card(card_id: String) -> Dictionary:

@@ -110,27 +110,44 @@ func _stat_base(d: Dictionary, which: String) -> int:
 
 
 func _tex(kind: String, id: String) -> Texture2D:
+	## Same lookup as the live game (DungeonArt.item_tex / monster_still + main maps).
+	## Returns null when art is missing — FX draws a neutral wood tile (not blue/?).
 	if _art == null:
 		return null
 	if kind == "item":
 		if _art.has_method("item_tex"):
 			var t: Variant = _art.item_tex(id)
-			if t is Texture2D:
+			if t is Texture2D and not _is_game_placeholder(t):
 				return t as Texture2D
 		## Main also keeps tex_by_item for live faces.
 		if "tex_by_item" in _art:
 			var m: Variant = _art.get("tex_by_item")
 			if typeof(m) == TYPE_DICTIONARY and (m as Dictionary).has(id):
 				var t2: Variant = (m as Dictionary)[id]
-				if t2 is Texture2D:
+				if t2 is Texture2D and not _is_game_placeholder(t2):
 					return t2 as Texture2D
 	if kind == "monster":
 		if _art.has_method("monster_still"):
 			var mt: Variant = _art.monster_still(id)
-			if mt is Texture2D:
+			if mt is Texture2D and not _is_game_placeholder(mt):
 				return mt as Texture2D
 		if _art.has_method("monster_tex"):
 			var mt2: Variant = _art.monster_tex(id)
-			if mt2 is Texture2D:
+			if mt2 is Texture2D and not _is_game_placeholder(mt2):
 				return mt2 as Texture2D
+		if "tex_by_monster" in _art:
+			var mm: Variant = _art.get("tex_by_monster")
+			if typeof(mm) == TYPE_DICTIONARY and (mm as Dictionary).has(id):
+				var mt3: Variant = (mm as Dictionary)[id]
+				if mt3 is Texture2D and not _is_game_placeholder(mt3):
+					return mt3 as Texture2D
+	## null → FX neutral wood tile (not blue, not the loud "?" hatch).
 	return null
+
+
+func _is_game_placeholder(tex: Texture2D) -> bool:
+	if tex == null:
+		return true
+	if _art != null and _art.has_method("is_placeholder"):
+		return bool(_art.is_placeholder(tex))
+	return false

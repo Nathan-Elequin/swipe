@@ -57,6 +57,7 @@ func _ready() -> void:
 
 
 func backdrop() -> Control:
+	## Full-screen opaque cover — no strip of the game showing through at the top.
 	var root := Control.new()
 	root.name = "MatchupBackdrop"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -65,7 +66,7 @@ func backdrop() -> Control:
 
 	var dim := ColorRect.new()
 	dim.name = "CabinDim"
-	dim.color = Color("100e0c", 0.55)
+	dim.color = Color("100e0c", 1.0)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dim)
@@ -76,15 +77,13 @@ func backdrop() -> Control:
 	table.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	table.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	## Bias the table toward the lower half so cards sit "on" the wood.
-	table.offset_top = 80.0
 	table.modulate = Color(1.0, 0.96, 0.90, 1.0)
 	table.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(table)
 
 	var vignette := ColorRect.new()
 	vignette.name = "Vignette"
-	vignette.color = Color("1a1008", 0.28)
+	vignette.color = Color("1a1008", 0.22)
 	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(vignette)
@@ -100,12 +99,22 @@ func card_view(card: Dictionary, compact: bool = false) -> Control:
 
 ## One framed chip: icon + optional single readable name. Board/results share this.
 ## show_name false → icon-only; set tooltip to the card name for hover.
-func card_chip(card: Dictionary, show_name: bool = true, chip_w: float = 120.0, icon_px: float = 72.0) -> Control:
+## side_by_side: short board chip with icon beside the name (fits six ranking rows).
+func card_chip(
+	card: Dictionary,
+	show_name: bool = true,
+	chip_w: float = 120.0,
+	icon_px: float = 72.0,
+	side_by_side: bool = false
+) -> Control:
 	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
 	var title_col: Color = CREAM if light_on_dark else INK
 	var name_s: String = str(card.get("name", card.get("id", "")))
-	## Name row + frame content pad so the label sits inside the 9-slice, not clipped.
-	var chip_h: float = icon_px + (40.0 if show_name else 16.0) + 28.0
+	var chip_h: float
+	if side_by_side:
+		chip_h = maxf(icon_px + 20.0, 52.0)
+	else:
+		chip_h = icon_px + (40.0 if show_name else 16.0) + 28.0
 	var shell := PanelContainer.new()
 	shell.name = "MatchupChip_%s" % str(card.get("id", "card"))
 	shell.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -114,18 +123,33 @@ func card_chip(card: Dictionary, show_name: bool = true, chip_w: float = 120.0, 
 	shell.custom_minimum_size = Vector2(chip_w, chip_h)
 	shell.size = Vector2(chip_w, chip_h)
 	shell.clip_contents = true
-	shell.add_theme_stylebox_override("panel", _card_frame_style(true))
+	## Short board chips use a thinner wood plate — full card_frame 9-slice is too tall.
+	if side_by_side:
+		shell.add_theme_stylebox_override("panel", _chip_plate_style())
+	else:
+		shell.add_theme_stylebox_override("panel", _card_frame_style(true))
 	shell.set_meta("matchup_card_id", str(card.get("id", "")))
 	shell.set_meta("matchup_compact", true)
 	shell.set_meta("matchup_visual", shell)
 	shell.tooltip_text = name_s
 
-	var col := VBoxContainer.new()
-	col.name = "Body"
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 4)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shell.add_child(col)
+	var body: Control
+	if side_by_side:
+		var row := HBoxContainer.new()
+		row.name = "Body"
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shell.add_child(row)
+		body = row
+	else:
+		var col := VBoxContainer.new()
+		col.name = "Body"
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 4)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shell.add_child(col)
+		body = col
 
 	var art := TextureRect.new()
 	art.name = "Art"
@@ -134,28 +158,30 @@ func card_chip(card: Dictionary, show_name: bool = true, chip_w: float = 120.0, 
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex: Variant = card.get("tex", null)
-	art.texture = tex if tex is Texture2D else _placeholder_art(str(card.get("kind", "item")))
-	col.add_child(art)
+	art.texture = _card_art_tex(card)
+	body.add_child(art)
 
 	if show_name:
 		var name_l := Label.new()
 		name_l.name = "Name"
 		name_l.text = name_s
-		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if side_by_side else HORIZONTAL_ALIGNMENT_CENTER
+		name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_l.max_lines_visible = 1
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_l.custom_minimum_size = Vector2(maxi(40.0, chip_w - 48.0), 20.0)
-		name_l.add_theme_font_size_override("font_size", 16)
+		name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var name_w: float = maxi(36.0, chip_w - icon_px - (56.0 if side_by_side else 48.0))
+		name_l.custom_minimum_size = Vector2(name_w, 18.0 if side_by_side else 20.0)
+		name_l.add_theme_font_size_override("font_size", 14 if side_by_side else 16)
 		if ResourceLoader.exists(TITLE_FONT):
 			name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
 		name_l.add_theme_color_override("font_color", title_col)
 		name_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.55))
 		name_l.add_theme_constant_override("outline_size", 2)
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(name_l)
+		body.add_child(name_l)
 
 	shell.set_meta("matchup_base_scale", Vector2.ONE)
 	shell.set_meta("matchup_hover_tw", null)
@@ -165,10 +191,10 @@ func card_chip(card: Dictionary, show_name: bool = true, chip_w: float = 120.0, 
 func _full_card(card: Dictionary) -> Control:
 	## One framed PanelContainer sized to its content (no tall empty expand region).
 	const FULL_W := 480.0
-	const ART_PX := 220.0
+	const ART_PX := 200.0
 	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
 	var title_col: Color = CREAM if light_on_dark else INK
-	var body_col: Color = Color("e8dcc8") if light_on_dark else INK_SOFT
+	var body_col: Color = Color("f0e6d8") if light_on_dark else INK_SOFT
 	var stats_col: Color = GOLD if light_on_dark else Color("6a3a18")
 
 	var shell := PanelContainer.new()
@@ -177,9 +203,9 @@ func _full_card(card: Dictionary) -> Control:
 	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	shell.custom_minimum_size = Vector2(FULL_W, 0)
-	## Shrink to content — never stretch tall inside the arena CenterContainer.
+	## Shrink to content — pair equalize sets a shared height after both cards exist.
 	shell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	shell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shell.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	shell.clip_contents = true
 	shell.add_theme_stylebox_override("panel", _card_frame_style(false))
 	shell.set_meta("matchup_card_id", str(card.get("id", "")))
@@ -188,7 +214,7 @@ func _full_card(card: Dictionary) -> Control:
 
 	var col := VBoxContainer.new()
 	col.name = "Body"
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 10)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shell.add_child(col)
 
@@ -204,8 +230,7 @@ func _full_card(card: Dictionary) -> Control:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex: Variant = card.get("tex", null)
-	art.texture = tex if tex is Texture2D else _placeholder_art(str(card.get("kind", "item")))
+	art.texture = _card_art_tex(card)
 	art_box.add_child(art)
 
 	var name_l := Label.new()
@@ -264,23 +289,37 @@ func _full_card(card: Dictionary) -> Control:
 		body.fit_content = true
 		body.scroll_active = false
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.custom_minimum_size = Vector2(FULL_W - 80.0, 0)
+		body.custom_minimum_size = Vector2(FULL_W - 96.0, 0)
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		body.add_theme_font_size_override("normal_font_size", maxi(16, LEG.FLOOR_CARD_RULES - 2))
+		body.add_theme_font_size_override("normal_font_size", maxi(22, LEG.FLOOR_CARD_RULES + 4))
 		body.add_theme_color_override("default_color", body_col)
-		body.add_theme_constant_override("line_separation", 3)
+		body.add_theme_constant_override("line_separation", 4)
 		body.text = UxStyle.paint(ability, true)
 		col.add_child(body)
 
 	## Keep ability inside the frame padding (above the 9-slice edge).
 	var pad := Control.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.custom_minimum_size = Vector2(0, 14)
+	pad.custom_minimum_size = Vector2(0, 18)
 	col.add_child(pad)
 
 	shell.set_meta("matchup_base_scale", Vector2.ONE)
 	shell.set_meta("matchup_hover_tw", null)
 	return shell
+
+
+## Stretch both pick cards to the taller content height so tops stay aligned.
+func equalize_pair(left: Control, right: Control) -> void:
+	if left == null or right == null or not is_instance_valid(left) or not is_instance_valid(right):
+		return
+	left.reset_size()
+	right.reset_size()
+	var h: float = maxf(left.get_combined_minimum_size().y, right.get_combined_minimum_size().y)
+	h = maxf(h, maxf(left.size.y, right.size.y))
+	if h < 8.0:
+		return
+	left.custom_minimum_size = Vector2(maxf(left.custom_minimum_size.x, 480.0), h)
+	right.custom_minimum_size = Vector2(maxf(right.custom_minimum_size.x, 480.0), h)
 
 
 func vs_emblem() -> Control:
@@ -649,6 +688,27 @@ func _tex_optional(stem: String, fallback: String) -> Texture2D:
 	return null
 
 
+func _chip_plate_style() -> StyleBox:
+	## Compact ranking chip: thin wood plate so icon|name fits a short row.
+	var tab := "%stab.png" % ART_DIR
+	if ResourceLoader.exists(tab):
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(tab) as Texture2D
+		sb.texture_margin_left = 12
+		sb.texture_margin_top = 10
+		sb.texture_margin_right = 12
+		sb.texture_margin_bottom = 10
+		sb.set_content_margin_all(6)
+		return sb
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = Color("2a1c14")
+	flat.border_color = Color("c4a574")
+	flat.set_border_width_all(2)
+	flat.set_corner_radius_all(6)
+	flat.set_content_margin_all(6)
+	return flat
+
+
 func _card_frame_style(compact: bool) -> StyleBox:
 	var pixel := "%scard_frame.png" % ART_DIR
 	if ResourceLoader.exists(pixel):
@@ -662,11 +722,11 @@ func _card_frame_style(compact: bool) -> StyleBox:
 		sb.texture_margin_bottom = m
 		## Content pad ≥ texture margin so text/art sit in the dark interior, not under the rim.
 		if compact:
-			sb.set_content_margin_all(10.0)
-			sb.content_margin_bottom = 14.0
+			sb.set_content_margin_all(8.0)
+			sb.content_margin_bottom = 10.0
 		else:
-			sb.set_content_margin_all(32.0)
-			sb.content_margin_bottom = 40.0
+			sb.set_content_margin_all(36.0)
+			sb.content_margin_bottom = 44.0
 		return sb
 	if ResourceLoader.exists(PAPER_FALLBACK):
 		var paper := StyleBoxTexture.new()
@@ -702,18 +762,34 @@ func _panel_style() -> StyleBox:
 	return flat
 
 
-func _placeholder_art(kind: String) -> Texture2D:
-	## Tiny procedural-ish fallback so layout still reads without catalog art.
+func _card_art_tex(card: Dictionary) -> Texture2D:
+	var tex: Variant = card.get("tex", null)
+	if tex is Texture2D:
+		return tex as Texture2D
+	return _neutral_fallback_art(str(card.get("kind", "item")))
+
+
+func _neutral_fallback_art(kind: String) -> Texture2D:
+	## Quiet wood tile when catalog art is missing (import gap or undrawn card).
+	## Not the loud blue/? tile — matchup should never look like a broken texture.
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	var fill := Color("6a8a4a") if kind == "monster" else Color("4a6a9a")
-	img.fill(fill)
-	for x in 64:
-		img.set_pixel(x, 0, Color("100e0c"))
-		img.set_pixel(x, 63, Color("100e0c"))
+	var base := Color("3a2a1c") if kind == "monster" else Color("4a3828")
+	var edge := Color("2a1c14")
+	var grain := Color("5a4430")
 	for y in 64:
-		img.set_pixel(0, y, Color("100e0c"))
-		img.set_pixel(63, y, Color("100e0c"))
+		for x in 64:
+			var c: Color = grain if (y % 8) == 0 else base
+			img.set_pixel(x, y, c)
+	for i in 64:
+		img.set_pixel(i, 0, edge)
+		img.set_pixel(i, 63, edge)
+		img.set_pixel(0, i, edge)
+		img.set_pixel(63, i, edge)
 	return ImageTexture.create_from_image(img)
+
+
+func _placeholder_art(kind: String) -> Texture2D:
+	return _neutral_fallback_art(kind)
 
 
 func _visual_of(view: Control) -> Control:

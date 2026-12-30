@@ -20,8 +20,8 @@ const MIN_CARD_GAMES := 3
 const MIN_PAIR_GAMES := 3
 
 const _INK := Color("e8c36a")
-const _INK_SOFT := Color("d8cbb8")
-const _INK_MUTED := Color("c4a574")
+const _INK_SOFT := Color("f0e6d8")
+const _INK_MUTED := Color("e0d2b8")
 const _OK := Color("8dcb8d")
 const _WARN := Color("e07a3d")
 const _WOOD := Color("1c1814")
@@ -147,7 +147,7 @@ func _build() -> void:
 	)
 	blurb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	blurb.add_theme_font_size_override("font_size", 15)
+	blurb.add_theme_font_size_override("font_size", 17)
 	blurb.add_theme_color_override("font_color", _INK_SOFT)
 	_root_col.add_child(blurb)
 
@@ -494,13 +494,13 @@ func _stagger_reveal(rows: Array, token: int) -> void:
 func _winner_row(pick: Dictionary, round_i: int, total: int) -> Control:
 	## Compact cell: winner chip + "beat" + loser name. No duplicate labels.
 	var host := _row_shell()
-	host.custom_minimum_size = Vector2(300, 248)
+	host.custom_minimum_size = Vector2(300, 236)
 	var col: VBoxContainer = host.get_node("Col")
 	var head := Label.new()
 	head.text = COPY.text("matchup.results.round", "Round %d of %d") % [round_i, total]
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_size_override("font_size", 12)
-	head.add_theme_color_override("font_color", _INK_MUTED)
+	head.add_theme_font_size_override("font_size", 16)
+	head.add_theme_color_override("font_color", _INK_SOFT)
 	col.add_child(head)
 
 	var winner_id: String = str(pick.get("winner", ""))
@@ -514,15 +514,15 @@ func _winner_row(pick: Dictionary, round_i: int, total: int) -> Control:
 	beat.text = COPY.text("matchup.results.beat_line", "beat %s") % _card_name(loser_id)
 	beat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	beat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	beat.add_theme_font_size_override("font_size", 14)
-	beat.add_theme_color_override("font_color", _INK_SOFT)
+	beat.add_theme_font_size_override("font_size", 18)
+	beat.add_theme_color_override("font_color", Color("f4ede3"))
 	col.add_child(beat)
 
 	var gname := Label.new()
 	gname.text = _group_label(group)
 	gname.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gname.add_theme_font_size_override("font_size", 12)
-	gname.add_theme_color_override("font_color", _INK_MUTED)
+	gname.add_theme_font_size_override("font_size", 16)
+	gname.add_theme_color_override("font_color", _INK_SOFT)
 	col.add_child(gname)
 	return host
 
@@ -622,7 +622,7 @@ func _card_slot(card_id: String, group: int, winner: bool) -> Control:
 	## One clean chip (icon + single name) — no nested duplicate labels.
 	if _fx != null and _fx.has_method("card_chip"):
 		## Wide enough for most names without heavy ellipsis; tooltip still has the full name.
-		var chip: Control = _fx.card_chip(card, true, 168.0, 80.0)
+		var chip: Control = _fx.card_chip(card, true, 156.0, 64.0)
 		if chip != null and is_instance_valid(chip):
 			if not winner:
 				chip.modulate = Color(0.72, 0.7, 0.68, 1)

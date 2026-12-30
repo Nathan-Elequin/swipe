@@ -3,7 +3,7 @@ id: REQ-20261230-matchup-fx
 status: open
 priority: normal
 pr: 1066
-tip_sha: 83092e383b5d76507be429bf0fe69add8a0d8414
+tip_sha: 8bd0b30dec049410267be9f223651e12865c6b80
 branch: cursor/matchup-mode-shell-35c3
 created: 2026-12-30T21:51:00Z
 created_by: cloud-agent
@@ -13,24 +13,24 @@ entry: Matchup Mode (Ctrl+Shift+M or hub Matchup) — menu → Items quick → r
 
 # Matchup layout polish + FX
 
-Layout pass on #1066: one card per side, clean chips, 10-pick results grid, menu on table, larger board chips.
+Second layout pass on #1066: board fits S–F + buttons, neutral art fallback, equal top-aligned cards, opaque table, brighter results text.
 
 ## What to verify
 
-- Matchup: one framed card per side (no second tall panel), rarity shown, VS large, table fills screen
-- Compact chips: single name under icon (no doubles); readable on board and results
-- Results: all 10 winners on one screen with who they beat
-- Menu: wooden table backdrop; copy is “Pick which card is stronger. No ties — one has to win.”
-- Board: chips sized to use the empty row width
+- Board: all six rows (S–F) and Copy/Done/Back visible at once for Common (~39); short chips with icon beside name; a piled row scrolls horizontally
+- Art: same `item_tex` / `monster_still` lookup as the game; missing art → quiet wood tile (not blue/?)
+- Matchup: equal-height cards, tops aligned, larger ability text, more padding; prompt on a readable plate
+- Backdrop: opaque full-screen table on menu / play / results / board (no game strip at the top)
+- Results: secondary lines (round, beat, rarity) larger and brighter
 
 ## Screenshots required
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | matchup menu | open Matchup | table_bg visible; friendlier blurb | 01-menu.png |
-| 02 | matchup pair | Items → Quick 10 | one card_frame each side; rarity; big VS | 02-matchup.png |
-| 03 | results | finish quick 10 | 5×2 grid of 10; each shows beat &lt;loser&gt; | 03-results.png |
-| 04 | board | Full → Common | large chips filling row width; one name each | 04-board.png |
+| 01 | matchup menu | open Matchup | opaque table full bleed; friendlier blurb | 01-menu.png |
+| 02 | matchup pair | Items → Quick 10 | equal cards top-aligned; prompt plate; rarity | 02-matchup.png |
+| 03 | results | finish quick 10 | 5×2 grid; bright beat/rarity lines | 03-results.png |
+| 04 | board | Full → Common | S–F + buttons on one screen; short side-by-side chips | 04-board.png |
 
 ## Pass criteria
 
