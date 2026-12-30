@@ -3,34 +3,34 @@ id: REQ-20261230-matchup-fx
 status: open
 priority: normal
 pr: 1066
-tip_sha: 91f8764d
+tip_sha: pending
 branch: cursor/matchup-mode-shell-35c3
 created: 2026-12-30T21:51:00Z
 created_by: cloud-agent
 viewport: 1680x1040
-entry: Matchup Mode (Ctrl+F9 or hub entry) — menu → Items quick → results; then Items Full group 1 → board
+entry: Matchup Mode (Ctrl+Shift+M or hub Matchup) — menu → Items quick → results; then Items Full Common → board
 ---
 
-# Matchup FX + Pixel art on shell
+# Matchup layout polish + FX
 
-FX module merged from #1068 into shell #1066. Confirm Pixel art rules and click/await behavior in F5.
+Layout pass on #1066: one card per side, clean chips, 10-pick results grid, menu on table, larger board chips.
 
 ## What to verify
 
-- `card_frame.png` 9-slice margin 30, dark interior, light text, Nearest filtering
-- `win_burst.png` plays once as 6×192 frames at 12 fps on finish celebrate
-- Clicks on FX card views register a pick (not swallowed by STOP)
-- Awaited `pop_in` / `resolve` always return (no hang); headless/selftests stay snappy
-- Menu / matchup / results / board read as the wooden-table Pixel pack
+- Matchup: one framed card per side (no second tall panel), rarity shown, VS large, table fills screen
+- Compact chips: single name under icon (no doubles); readable on board and results
+- Results: all 10 winners on one screen with who they beat
+- Menu: wooden table backdrop; copy is “Pick which card is stronger. No ties — one has to win.”
+- Board: chips sized to use the empty row width
 
 ## Screenshots required
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | matchup menu | open Matchup Mode | Items / Monsters / Close on Pixel panel; Nearest | 01-menu.png |
-| 02 | matchup pair | start Items quick | Two card_frame cards, vs_emblem, table_bg; light text | 02-matchup.png |
-| 03 | results | finish quick 10 | Your picks list with tab style; light text | 03-results.png |
-| 04 | board | finish Full group 1 | S–F row_*.png labels as squares; compact cards | 04-board.png |
+| 01 | matchup menu | open Matchup | table_bg visible; friendlier blurb | 01-menu.png |
+| 02 | matchup pair | Items → Quick 10 | one card_frame each side; rarity; big VS | 02-matchup.png |
+| 03 | results | finish quick 10 | 5×2 grid of 10; each shows beat &lt;loser&gt; | 03-results.png |
+| 04 | board | Full → Common | large chips filling row width; one name each | 04-board.png |
 
 ## Pass criteria
 
@@ -44,4 +44,4 @@ FX module merged from #1068 into shell #1066. Confirm Pixel art rules and click/
 
 ## Cloud note
 
-Staged xvfb/opengl renders already at `design/handoff/matchup-fx-shots/` and `/opt/cursor/artifacts/matchup-0*.png` for PR review. Local F5 still needed to confirm live feel / win_burst timing.
+Staged main-scene shots are in `/opt/cursor/artifacts/matchup-0*.png` (not committed). Local F5 still needed for live art imports / feel.

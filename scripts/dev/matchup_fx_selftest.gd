@@ -66,11 +66,14 @@ func _run() -> void:
 	}
 	var full: Control = fx.card_view(card, false)
 	var chip: Control = fx.card_view(card, true)
-	_check("card_view_full", full != null and full.custom_minimum_size.y >= 300.0)
-	_check("card_view_compact", chip != null and chip.custom_minimum_size.y <= 120.0)
+	_check("card_view_full", full != null and full.custom_minimum_size.x >= 300.0)
+	_check("card_view_compact", chip != null and chip.custom_minimum_size.y >= 80.0 and chip.custom_minimum_size.y <= 200.0)
 	_check("card_has_visual", full.has_meta("matchup_visual") or full.get_node_or_null("Visual") != null)
 	_check("card_mouse_stop", full.mouse_filter == Control.MOUSE_FILTER_STOP)
 	_check("card_nearest", full.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+	_check("has_card_chip", fx.has_method("card_chip"))
+	var rarity_l: Label = full.find_child("Rarity", true, false) as Label
+	_check("full_shows_rarity", rarity_l != null or str(card.get("rarity", "")) == "")
 	## Pixel README: card_frame 9-slice margin 30; win_burst 6×192 @ 12 fps once.
 	_check("card_frame_margin_30", src.find("var m: float = 30.0") >= 0 or src.find("m: float = 30.0") >= 0)
 	_check("win_burst_6_frames", src.find("FRAME_N := 6") >= 0)

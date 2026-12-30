@@ -91,50 +91,121 @@ func backdrop() -> Control:
 	return root
 
 
+## Full matchup card (table pick). Compact → clean chip (icon + one name).
 func card_view(card: Dictionary, compact: bool = false) -> Control:
-	## Layout shell keeps container size; Visual child is what we animate.
-	var shell := Control.new()
-	shell.name = "MatchupCard_%s" % str(card.get("id", "card"))
+	if compact:
+		return card_chip(card, true)
+	return _full_card(card)
+
+
+## One framed chip: icon + optional single readable name. Board/results share this.
+## show_name false → icon-only; set tooltip to the card name for hover.
+func card_chip(card: Dictionary, show_name: bool = true, chip_w: float = 120.0, icon_px: float = 72.0) -> Control:
+	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
+	var title_col: Color = CREAM if light_on_dark else INK
+	var name_s: String = str(card.get("name", card.get("id", "")))
+	## Name row + frame content pad so the label sits inside the 9-slice, not clipped.
+	var chip_h: float = icon_px + (40.0 if show_name else 16.0) + 28.0
+	var shell := PanelContainer.new()
+	shell.name = "MatchupChip_%s" % str(card.get("id", "card"))
 	shell.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var min_sz := Vector2(168, 72) if compact else Vector2(280, 420)
-	shell.custom_minimum_size = min_sz
-	shell.size = min_sz
+	shell.custom_minimum_size = Vector2(chip_w, chip_h)
+	shell.size = Vector2(chip_w, chip_h)
+	shell.clip_contents = true
+	shell.add_theme_stylebox_override("panel", _card_frame_style(true))
 	shell.set_meta("matchup_card_id", str(card.get("id", "")))
-	shell.set_meta("matchup_compact", compact)
-
-	var visual := PanelContainer.new()
-	visual.name = "Visual"
-	visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	visual.add_theme_stylebox_override("panel", _card_frame_style(compact))
-	shell.add_child(visual)
-	shell.set_meta("matchup_visual", visual)
+	shell.set_meta("matchup_compact", true)
+	shell.set_meta("matchup_visual", shell)
+	shell.tooltip_text = name_s
 
 	var col := VBoxContainer.new()
 	col.name = "Body"
-	col.add_theme_constant_override("separation", 6 if compact else 10)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 4)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	visual.add_child(col)
-
-	var art_box := CenterContainer.new()
-	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_box.custom_minimum_size = Vector2(56, 56) if compact else Vector2(160, 160)
-	col.add_child(art_box)
+	shell.add_child(col)
 
 	var art := TextureRect.new()
 	art.name = "Art"
-	art.custom_minimum_size = art_box.custom_minimum_size
+	art.custom_minimum_size = Vector2(icon_px, icon_px)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tex: Variant = card.get("tex", null)
-	if tex is Texture2D:
-		art.texture = tex
-	else:
-		art.texture = _placeholder_art(str(card.get("kind", "item")))
+	art.texture = tex if tex is Texture2D else _placeholder_art(str(card.get("kind", "item")))
+	col.add_child(art)
+
+	if show_name:
+		var name_l := Label.new()
+		name_l.name = "Name"
+		name_l.text = name_s
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_l.max_lines_visible = 1
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.custom_minimum_size = Vector2(maxi(40.0, chip_w - 48.0), 20.0)
+		name_l.add_theme_font_size_override("font_size", 16)
+		if ResourceLoader.exists(TITLE_FONT):
+			name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
+		name_l.add_theme_color_override("font_color", title_col)
+		name_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.55))
+		name_l.add_theme_constant_override("outline_size", 2)
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(name_l)
+
+	shell.set_meta("matchup_base_scale", Vector2.ONE)
+	shell.set_meta("matchup_hover_tw", null)
+	return shell
+
+
+func _full_card(card: Dictionary) -> Control:
+	## One framed PanelContainer sized to its content (no tall empty expand region).
+	const FULL_W := 480.0
+	const ART_PX := 220.0
+	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
+	var title_col: Color = CREAM if light_on_dark else INK
+	var body_col: Color = Color("e8dcc8") if light_on_dark else INK_SOFT
+	var stats_col: Color = GOLD if light_on_dark else Color("6a3a18")
+
+	var shell := PanelContainer.new()
+	shell.name = "MatchupCard_%s" % str(card.get("id", "card"))
+	shell.mouse_filter = Control.MOUSE_FILTER_STOP
+	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shell.custom_minimum_size = Vector2(FULL_W, 0)
+	## Shrink to content — never stretch tall inside the arena CenterContainer.
+	shell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	shell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shell.clip_contents = true
+	shell.add_theme_stylebox_override("panel", _card_frame_style(false))
+	shell.set_meta("matchup_card_id", str(card.get("id", "")))
+	shell.set_meta("matchup_compact", false)
+	shell.set_meta("matchup_visual", shell)
+
+	var col := VBoxContainer.new()
+	col.name = "Body"
+	col.add_theme_constant_override("separation", 8)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.add_child(col)
+
+	var art_box := CenterContainer.new()
+	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_box.custom_minimum_size = Vector2(ART_PX, ART_PX)
+	col.add_child(art_box)
+
+	var art := TextureRect.new()
+	art.name = "Art"
+	art.custom_minimum_size = Vector2(ART_PX, ART_PX)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex: Variant = card.get("tex", null)
+	art.texture = tex if tex is Texture2D else _placeholder_art(str(card.get("kind", "item")))
 	art_box.add_child(art)
 
 	var name_l := Label.new()
@@ -142,62 +213,84 @@ func card_view(card: Dictionary, compact: bool = false) -> Control:
 	name_l.text = str(card.get("name", card.get("id", "")))
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	## card_frame.png is a dark interior — light ink. Fallback parchment keeps dark ink.
-	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
-	var title_col: Color = CREAM if light_on_dark else INK
-	var body_col: Color = Color("e8dcc8") if light_on_dark else INK_SOFT
-	var stats_col: Color = GOLD if light_on_dark else Color("6a3a18")
-	name_l.add_theme_font_size_override("font_size", 18 if compact else 28)
+	name_l.max_lines_visible = 2
+	name_l.add_theme_font_size_override("font_size", 30)
 	if ResourceLoader.exists(TITLE_FONT):
 		name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
 	name_l.add_theme_color_override("font_color", title_col)
 	name_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.55))
-	name_l.add_theme_constant_override("outline_size", 2 if compact else 3)
+	name_l.add_theme_constant_override("outline_size", 3)
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(name_l)
 
-	if not compact:
-		var stats_s := str(card.get("stats", "")).strip_edges()
-		if stats_s != "":
-			var stats_l := Label.new()
-			stats_l.name = "Stats"
-			stats_l.text = stats_s
-			stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			stats_l.add_theme_font_size_override("font_size", maxi(20, LEG.FLOOR_BODY))
-			stats_l.add_theme_color_override("font_color", stats_col)
-			stats_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.5))
-			stats_l.add_theme_constant_override("outline_size", 2)
-			stats_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			col.add_child(stats_l)
+	var rarity_s := str(card.get("rarity", "")).strip_edges()
+	if rarity_s == "":
+		var g: int = clampi(int(card.get("group", 0)), 0, 3)
+		if g > 0:
+			if str(card.get("kind", "")) == "monster":
+				rarity_s = ["", "Minion", "Elite", "Boss"][g]
+			else:
+				rarity_s = ["", "Common", "Uncommon", "Rare"][g]
+	if rarity_s != "":
+		var rarity_l := Label.new()
+		rarity_l.name = "Rarity"
+		rarity_l.text = rarity_s
+		rarity_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rarity_l.add_theme_font_size_override("font_size", 17)
+		rarity_l.add_theme_color_override("font_color", GOLD)
+		rarity_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.5))
+		rarity_l.add_theme_constant_override("outline_size", 2)
+		rarity_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(rarity_l)
 
-		var ability := str(card.get("text", "")).strip_edges()
-		if ability != "":
-			var body := RichTextLabel.new()
-			body.name = "Ability"
-			body.bbcode_enabled = true
-			body.fit_content = true
-			body.scroll_active = false
-			body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			body.add_theme_font_size_override("normal_font_size", maxi(18, LEG.FLOOR_CARD_RULES))
-			body.add_theme_color_override("default_color", body_col)
-			body.add_theme_constant_override("line_separation", 4)
-			## Keyword paint via shared UxStyle (static).
-			body.text = UxStyle.paint(ability, true)
-			col.add_child(body)
+	var stats_s := str(card.get("stats", "")).strip_edges()
+	if stats_s != "":
+		var stats_l := Label.new()
+		stats_l.name = "Stats"
+		stats_l.text = stats_s
+		stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stats_l.add_theme_font_size_override("font_size", maxi(18, LEG.FLOOR_BODY))
+		stats_l.add_theme_color_override("font_color", stats_col)
+		stats_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.5))
+		stats_l.add_theme_constant_override("outline_size", 2)
+		stats_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(stats_l)
 
-	## Rest pose meta for hover restore.
+	var ability := str(card.get("text", "")).strip_edges()
+	if ability != "":
+		var body := RichTextLabel.new()
+		body.name = "Ability"
+		body.bbcode_enabled = true
+		body.fit_content = true
+		body.scroll_active = false
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.custom_minimum_size = Vector2(FULL_W - 80.0, 0)
+		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_theme_font_size_override("normal_font_size", maxi(16, LEG.FLOOR_CARD_RULES - 2))
+		body.add_theme_color_override("default_color", body_col)
+		body.add_theme_constant_override("line_separation", 3)
+		body.text = UxStyle.paint(ability, true)
+		col.add_child(body)
+
+	## Keep ability inside the frame padding (above the 9-slice edge).
+	var pad := Control.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.custom_minimum_size = Vector2(0, 14)
+	col.add_child(pad)
+
 	shell.set_meta("matchup_base_scale", Vector2.ONE)
 	shell.set_meta("matchup_hover_tw", null)
 	return shell
 
 
 func vs_emblem() -> Control:
+	## Native vs_emblem.png is 192×168 — scale up so it reads between large cards.
+	const VS_W := 320.0
+	const VS_H := 280.0
 	var shell := Control.new()
 	shell.name = "MatchupVs"
-	shell.custom_minimum_size = Vector2(96, 96)
-	shell.size = Vector2(96, 96)
+	shell.custom_minimum_size = Vector2(VS_W, VS_H)
+	shell.size = Vector2(VS_W, VS_H)
 	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
@@ -224,7 +317,7 @@ func vs_emblem() -> Control:
 		sb.bg_color = Color("1c140e", 0.92)
 		sb.border_color = GOLD
 		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(48)
+		sb.set_corner_radius_all(84)
 		sb.shadow_color = Color(0, 0, 0, 0.45)
 		sb.shadow_size = 8
 		badge.add_theme_stylebox_override("panel", sb)
@@ -234,7 +327,7 @@ func vs_emblem() -> Control:
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		lab.add_theme_font_size_override("font_size", 36)
+		lab.add_theme_font_size_override("font_size", 48)
 		if ResourceLoader.exists(TITLE_FONT):
 			lab.add_theme_font_override("font", load(TITLE_FONT) as Font)
 		lab.add_theme_color_override("font_color", GOLD)
@@ -567,7 +660,13 @@ func _card_frame_style(compact: bool) -> StyleBox:
 		sb.texture_margin_top = m
 		sb.texture_margin_right = m
 		sb.texture_margin_bottom = m
-		sb.set_content_margin_all(10.0 if compact else 16.0)
+		## Content pad ≥ texture margin so text/art sit in the dark interior, not under the rim.
+		if compact:
+			sb.set_content_margin_all(10.0)
+			sb.content_margin_bottom = 14.0
+		else:
+			sb.set_content_margin_all(32.0)
+			sb.content_margin_bottom = 40.0
 		return sb
 	if ResourceLoader.exists(PAPER_FALLBACK):
 		var paper := StyleBoxTexture.new()

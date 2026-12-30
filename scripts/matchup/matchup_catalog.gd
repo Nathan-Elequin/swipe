@@ -37,13 +37,15 @@ func card(kind: String, id: String) -> Dictionary:
 	var raw: Dictionary = src.get(id, {})
 	if raw.is_empty():
 		return {}
+	var group: int = _tier_of(raw)
 	return {
 		"id": id,
 		"kind": k,
-		"group": _tier_of(raw),
+		"group": group,
 		"name": str(raw.get("name", id)),
 		"text": str(raw.get("ability", "")).strip_edges(),
 		"stats": _stats_line(k, raw),
+		"rarity": group_name(k, group),
 		"tex": _tex(k, id),
 	}
 
@@ -110,8 +112,25 @@ func _stat_base(d: Dictionary, which: String) -> int:
 func _tex(kind: String, id: String) -> Texture2D:
 	if _art == null:
 		return null
-	if kind == "item" and _art.has_method("item_tex"):
-		return _art.item_tex(id)
-	if kind == "monster" and _art.has_method("monster_still"):
-		return _art.monster_still(id)
+	if kind == "item":
+		if _art.has_method("item_tex"):
+			var t: Variant = _art.item_tex(id)
+			if t is Texture2D:
+				return t as Texture2D
+		## Main also keeps tex_by_item for live faces.
+		if "tex_by_item" in _art:
+			var m: Variant = _art.get("tex_by_item")
+			if typeof(m) == TYPE_DICTIONARY and (m as Dictionary).has(id):
+				var t2: Variant = (m as Dictionary)[id]
+				if t2 is Texture2D:
+					return t2 as Texture2D
+	if kind == "monster":
+		if _art.has_method("monster_still"):
+			var mt: Variant = _art.monster_still(id)
+			if mt is Texture2D:
+				return mt as Texture2D
+		if _art.has_method("monster_tex"):
+			var mt2: Variant = _art.monster_tex(id)
+			if mt2 is Texture2D:
+				return mt2 as Texture2D
 	return null

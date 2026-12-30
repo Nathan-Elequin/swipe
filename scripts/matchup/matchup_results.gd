@@ -37,7 +37,7 @@ var _root_col: VBoxContainer
 var _tab_yours: Button
 var _tab_crowd: Button
 var _scroll: ScrollContainer
-var _list: VBoxContainer
+var _list: GridContainer
 var _summary: Label
 var _empty: Label
 var _btn_again: Button
@@ -184,10 +184,13 @@ func _build() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_root_col.add_child(_scroll)
 
-	_list = VBoxContainer.new()
+	## Grid hosts up to 10 winners on one screen; crowd tab may still scroll.
+	_list = GridContainer.new()
 	_list.name = "ResultsList"
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 10)
+	_list.columns = 5
+	_list.add_theme_constant_override("h_separation", 12)
+	_list.add_theme_constant_override("v_separation", 12)
 	_scroll.add_child(_list)
 
 	_summary = Label.new()
@@ -392,6 +395,9 @@ func _show_empty(msg: String) -> void:
 
 
 func _fill_yours(token: int) -> void:
+	## 5×2 grid so all 10 winners fit one screen, each showing who they beat.
+	if _list is GridContainer:
+		(_list as GridContainer).columns = 5
 	var rows: Array = []
 	var n: int = _picks.size()
 	for i in range(n):
@@ -418,6 +424,10 @@ func _fill_crowd(token: int) -> void:
 			"Not enough picks yet from everyone else. Check back after more people play."
 		))
 		return
+
+	## Crowd rows are taller — use fewer columns so text stays readable.
+	if _list is GridContainer:
+		(_list as GridContainer).columns = 2
 
 	## Score first so a fully-thin set can show the honest empty state without building rows.
 	var scored: Array = []
@@ -482,43 +492,38 @@ func _stagger_reveal(rows: Array, token: int) -> void:
 
 
 func _winner_row(pick: Dictionary, round_i: int, total: int) -> Control:
+	## Compact cell: winner chip + "beat" + loser name. No duplicate labels.
 	var host := _row_shell()
+	host.custom_minimum_size = Vector2(300, 248)
 	var col: VBoxContainer = host.get_node("Col")
 	var head := Label.new()
 	head.text = COPY.text("matchup.results.round", "Round %d of %d") % [round_i, total]
-	head.add_theme_font_size_override("font_size", 13)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_size_override("font_size", 12)
 	head.add_theme_color_override("font_color", _INK_MUTED)
 	col.add_child(head)
 
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
-	col.add_child(body)
-
 	var winner_id: String = str(pick.get("winner", ""))
+	var loser_id: String = str(pick.get("loser", ""))
 	var group: int = clampi(int(pick.get("group", 1)), 1, 3)
-	body.add_child(_card_slot(winner_id, group, true))
+	var mid := CenterContainer.new()
+	col.add_child(mid)
+	mid.add_child(_card_slot(winner_id, group, true))
 
-	var tag := Label.new()
-	tag.text = COPY.text("matchup.results.you_picked", "You picked")
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag.add_theme_font_size_override("font_size", 16)
-	tag.add_theme_color_override("font_color", _INK)
-	body.add_child(tag)
-
-	var name_l := Label.new()
-	name_l.text = _card_name(winner_id)
-	name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_l.add_theme_font_size_override("font_size", 18)
-	name_l.add_theme_color_override("font_color", _INK_SOFT)
-	body.add_child(name_l)
+	var beat := Label.new()
+	beat.text = COPY.text("matchup.results.beat_line", "beat %s") % _card_name(loser_id)
+	beat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	beat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	beat.add_theme_font_size_override("font_size", 14)
+	beat.add_theme_color_override("font_color", _INK_SOFT)
+	col.add_child(beat)
 
 	var gname := Label.new()
 	gname.text = _group_label(group)
-	gname.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	gname.add_theme_font_size_override("font_size", 13)
+	gname.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gname.add_theme_font_size_override("font_size", 12)
 	gname.add_theme_color_override("font_color", _INK_MUTED)
-	body.add_child(gname)
+	col.add_child(gname)
 	return host
 
 
@@ -614,20 +619,31 @@ func _row_shell() -> PanelContainer:
 
 func _card_slot(card_id: String, group: int, winner: bool) -> Control:
 	var card: Dictionary = _lookup_card(card_id, group)
+	## One clean chip (icon + single name) — no nested duplicate labels.
+	if _fx != null and _fx.has_method("card_chip"):
+		## Wide enough for most names without heavy ellipsis; tooltip still has the full name.
+		var chip: Control = _fx.card_chip(card, true, 168.0, 80.0)
+		if chip != null and is_instance_valid(chip):
+			if not winner:
+				chip.modulate = Color(0.72, 0.7, 0.68, 1)
+			return chip
 	if _fx != null and _fx.has_method("card_view"):
 		var view: Control = _fx.card_view(card, true)
 		if view != null and is_instance_valid(view):
-			view.custom_minimum_size = Vector2(72, 96)
 			if not winner:
 				view.modulate = Color(0.72, 0.7, 0.68, 1)
 			return view
 	## Plain fallback: name plate (optional frame texture).
 	var box := PanelContainer.new()
-	box.custom_minimum_size = Vector2(96, 72)
+	box.custom_minimum_size = Vector2(112, 120)
 	var frame := _optional_tex("res://assets/matchup/card_frame.png")
 	if frame != null:
 		var wb := StyleBoxTexture.new()
 		wb.texture = frame
+		wb.texture_margin_left = 30
+		wb.texture_margin_top = 30
+		wb.texture_margin_right = 30
+		wb.texture_margin_bottom = 30
 		wb.set_content_margin_all(8)
 		box.add_theme_stylebox_override("panel", wb)
 		box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -651,7 +667,7 @@ func _card_slot(card_id: String, group: int, winner: bool) -> Control:
 		icon.texture = tex
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(40, 40)
+		icon.custom_minimum_size = Vector2(64, 64)
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		v.add_child(icon)
 	var lab := Label.new()

@@ -12,9 +12,9 @@ const MATCHUP_ART := "res://assets/matchup/"
 const BOARD_TEX := "res://assets/ui/trophy_board/rank_board_9.png"
 const DRAG_META := "matchup_rank"
 
-## Compact chips so ~40 cards fit a cabin-width board without feeling cramped.
+## Compact chips sized to fill ranking-row width (see _chip_width).
 const CHIP_W := 72.0
-const CHIP_H := 92.0
+const CHIP_H := 180.0
 const ICON_PX := 48.0
 
 var _kind: String = "item"
@@ -54,10 +54,13 @@ func open_board(kind: String, group: int, rows: Dictionary, catalog, fx) -> void
 	_status.text = ""
 	_paint_header()
 	_apply_fx_chrome()
-	_rebuild_chips()
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	move_to_front()
+	## Wait for layout so _board_root.width is real before sizing chips to fill it.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_rebuild_chips()
 	if _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("whoosh")
 
@@ -223,8 +226,8 @@ func _style_board_panel(pan: PanelContainer) -> void:
 func _make_row_strip(row_id: String) -> PanelContainer:
 	var pan := PanelContainer.new()
 	pan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	## Tall enough for a 96×96 square row badge beside chips.
-	pan.custom_minimum_size = Vector2(0, 112)
+	## Tall enough for filled-width chips beside the 96×96 row badge.
+	pan.custom_minimum_size = Vector2(0, 188)
 	## Always keep the row's own tinted background — never stretch row_*.png across it.
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = _row_tint(row_id)
@@ -238,10 +241,11 @@ func _make_row_strip(row_id: String) -> PanelContainer:
 	pan.add_theme_stylebox_override("panel", sb)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 10)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	## Left-align so larger chips grow into the empty right side of the row.
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	pan.add_child(row)
 
 	## Pixel row_*.png: square 96×96 label with the letter baked in (not a 9-slice strip).
@@ -255,13 +259,13 @@ func _make_row_strip(row_id: String) -> PanelContainer:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	row.add_child(scroll)
 
+	## Single-line row (HBox) so chips grow across the strip instead of wrapping early.
 	var flow := MatchupBoardRow.new()
 	flow.row_id = row_id
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	flow.custom_minimum_size = Vector2(200, CHIP_H + 8)
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 4)
+	flow.add_theme_constant_override("separation", 8)
 	flow.dropped.connect(_on_chip_dropped)
 	scroll.add_child(flow)
 	_row_hosts[row_id] = flow
@@ -457,14 +461,49 @@ func _rebuild_chips() -> void:
 func _make_chip(card_id: String) -> MatchupBoardChip:
 	var card: Dictionary = _lookup_card(card_id)
 	var chip := MatchupBoardChip.new()
+	## One clean FX chip (icon + single name). Size uses empty row width.
+	var chip_w: float = _chip_width()
+	var icon_px: float = clampf(chip_w - 36.0, 56.0, 96.0)
 	var view: Control = null
-	if _fx != null and _fx.has_method("card_view"):
+	if _fx != null and _fx.has_method("card_chip"):
+		view = _fx.card_chip(card, true, chip_w, icon_px)
+	elif _fx != null and _fx.has_method("card_view"):
 		view = _fx.card_view(card, true)
-	chip.setup(card_id, card, view)
+	chip.setup(card_id, card, view, chip_w, icon_px)
 	chip.hovered.connect(_on_chip_hovered)
 	chip.unhovered.connect(_on_chip_unhovered)
 	chip.drag_started.connect(_on_chip_drag_started)
 	return chip
+
+
+func _chip_width() -> float:
+	## Fill the ranking strip from the live scroll width when known.
+	var usable: float = 0.0
+	## Prefer the first row's scroll viewport — that is the real chip strip.
+	for key in ROW_KEYS:
+		var host: Control = _row_hosts.get(key)
+		if host != null and host.get_parent() is ScrollContainer:
+			var sc: ScrollContainer = host.get_parent()
+			if sc.size.x > 80.0:
+				usable = sc.size.x - 8.0
+				break
+	if usable <= 0.0 and _board_root != null and _board_root.size.x > 80.0:
+		## board pad 12+12, badge 96, row chrome ~28
+		usable = _board_root.size.x - 160.0
+	elif usable <= 0.0 and is_inside_tree():
+		usable = get_viewport().get_visible_rect().size.x - 220.0
+	elif usable <= 0.0:
+		usable = 1400.0
+	usable = maxf(480.0, usable)
+	var densest := 4
+	for key in ROW_KEYS:
+		var ids: Array = _rows.get(key, [])
+		if typeof(ids) == TYPE_ARRAY:
+			densest = maxi(densest, ids.size())
+	var gaps: float = 8.0 * float(maxi(0, densest - 1))
+	## Stay under usable so one densest row never needs horizontal scroll.
+	var per: float = (usable - gaps) / float(densest)
+	return clampf(per, 140.0, 240.0)
 
 
 func _lookup_card(card_id: String) -> Dictionary:
@@ -710,7 +749,7 @@ static func matchup_board_normalize_rows(rows: Dictionary) -> Dictionary:
 ## --- Drag helpers (inner types; no global script name) --------------------
 
 
-class MatchupBoardRow extends HFlowContainer:
+class MatchupBoardRow extends HBoxContainer:
 	signal dropped(row_id: String, card_id: String, insert_at: int)
 	const META := "matchup_rank"
 	var row_id: String = ""
@@ -738,75 +777,68 @@ class MatchupBoardChip extends PanelContainer:
 	signal unhovered(chip: Control)
 	signal drag_started
 	const META := "matchup_rank"
-	const W := 72.0
-	const H := 92.0
-	const ICON := 48.0
 	var card_id: String = ""
 
-	func setup(p_id: String, card: Dictionary, fx_view: Control = null) -> void:
+	func setup(
+		p_id: String,
+		card: Dictionary,
+		fx_chip: Control = null,
+		chip_w: float = 120.0,
+		icon_px: float = 72.0
+	) -> void:
 		card_id = p_id
-		custom_minimum_size = Vector2(W, H)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		## card_frame.png: 9-slice 30 px all sides, dark interior → light text.
-		const FRAME_PATH := "res://assets/matchup/card_frame.png"
-		var framed := false
-		if ResourceLoader.exists(FRAME_PATH):
-			var loaded = load(FRAME_PATH)
-			if loaded is Texture2D:
-				var wb := StyleBoxTexture.new()
-				wb.texture = loaded as Texture2D
-				wb.texture_margin_left = 30
-				wb.texture_margin_top = 30
-				wb.texture_margin_right = 30
-				wb.texture_margin_bottom = 30
-				wb.content_margin_left = 6
-				wb.content_margin_right = 6
-				wb.content_margin_top = 6
-				wb.content_margin_bottom = 6
-				add_theme_stylebox_override("panel", wb)
-				framed = true
-		if not framed:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color("2a1c14")
-			sb.border_color = Color("c4a574")
-			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(6)
-			sb.content_margin_left = 4
-			sb.content_margin_right = 4
-			sb.content_margin_top = 4
-			sb.content_margin_bottom = 4
-			add_theme_stylebox_override("panel", sb)
-		var col := VBoxContainer.new()
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.add_theme_constant_override("separation", 2)
-		add_child(col)
-		if fx_view != null:
-			fx_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			fx_view.custom_minimum_size = Vector2(ICON, ICON)
-			col.add_child(fx_view)
+		## FX card_chip is already one framed chip — do not nest a second frame/name.
+		if fx_chip != null and is_instance_valid(fx_chip):
+			var empty := StyleBoxEmpty.new()
+			add_theme_stylebox_override("panel", empty)
+			fx_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			custom_minimum_size = fx_chip.custom_minimum_size
+			add_child(fx_chip)
 		else:
+			## Local fallback: one frame, icon, single name.
+			var chip_h: float = icon_px + 40.0
+			custom_minimum_size = Vector2(chip_w, chip_h)
+			const FRAME_PATH := "res://assets/matchup/card_frame.png"
+			if ResourceLoader.exists(FRAME_PATH):
+				var loaded = load(FRAME_PATH)
+				if loaded is Texture2D:
+					var wb := StyleBoxTexture.new()
+					wb.texture = loaded as Texture2D
+					wb.texture_margin_left = 30
+					wb.texture_margin_top = 30
+					wb.texture_margin_right = 30
+					wb.texture_margin_bottom = 30
+					wb.set_content_margin_all(8)
+					add_theme_stylebox_override("panel", wb)
+			var col := VBoxContainer.new()
+			col.alignment = BoxContainer.ALIGNMENT_CENTER
+			col.add_theme_constant_override("separation", 4)
+			add_child(col)
 			var tex := TextureRect.new()
 			tex.texture = card.get("tex", null) as Texture2D
-			tex.custom_minimum_size = Vector2(ICON, ICON)
+			tex.custom_minimum_size = Vector2(icon_px, icon_px)
 			tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			col.add_child(tex)
-		var name_l := Label.new()
-		name_l.text = str(card.get("name", p_id))
-		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_l.max_lines_visible = 2
-		name_l.add_theme_font_size_override("font_size", 11)
-		name_l.add_theme_color_override("font_color", Color("f0e6d8"))
-		name_l.add_theme_color_override("font_outline_color", Color("100e0c"))
-		name_l.add_theme_constant_override("outline_size", 2)
-		name_l.custom_minimum_size = Vector2(W - 10, 28)
-		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(name_l)
+			var name_l := Label.new()
+			name_l.text = str(card.get("name", p_id))
+			name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+			name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			name_l.max_lines_visible = 1
+			name_l.add_theme_font_size_override("font_size", 14)
+			name_l.add_theme_color_override("font_color", Color("f0e6d8"))
+			name_l.add_theme_color_override("font_outline_color", Color("100e0c"))
+			name_l.add_theme_constant_override("outline_size", 2)
+			name_l.custom_minimum_size = Vector2(chip_w - 20.0, 18.0)
+			name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(name_l)
+		tooltip_text = str(card.get("name", p_id))
 		mouse_entered.connect(func() -> void: hovered.emit(card_id, self))
 		mouse_exited.connect(func() -> void: unhovered.emit(self))
 

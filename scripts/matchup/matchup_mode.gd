@@ -80,6 +80,7 @@ func open_mode(items_by_id: Dictionary, monsters_by_id: Dictionary, art) -> void
 	if _catalog != null and _catalog.has_method("setup"):
 		_catalog.setup(_items, _mons, _art)
 	_prefetch_community()
+	_apply_backdrop()
 	_show_menu_root()
 	visible = true
 	move_to_front()
@@ -284,14 +285,15 @@ func _build_shell() -> void:
 	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	arena.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	arena.alignment = BoxContainer.ALIGNMENT_CENTER
-	arena.add_theme_constant_override("separation", 28)
+	arena.add_theme_constant_override("separation", 36)
 	play_col.add_child(arena)
 
 	_left_slot = _card_slot(true)
 	_right_slot = _card_slot(false)
 	arena.add_child(_left_slot)
-	_emblem = Control.new()
-	_emblem.custom_minimum_size = Vector2(72, 72)
+	_emblem = CenterContainer.new()
+	_emblem.custom_minimum_size = Vector2(320, 280)
+	_emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	arena.add_child(_emblem)
 	arena.add_child(_right_slot)
 
@@ -320,25 +322,17 @@ func _build_shell() -> void:
 
 
 func _card_slot(is_left: bool) -> Control:
-	var slot := PanelContainer.new()
-	slot.custom_minimum_size = Vector2(280, 360)
+	## Plain center host — FX card_view is the only framed surface (no second tall panel).
+	var slot := CenterContainer.new()
+	slot.name = "LeftSlot" if is_left else "RightSlot"
 	slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_panel(slot)
-	slot.gui_input.connect(_on_slot_gui.bind(is_left))
-	slot.mouse_entered.connect(func() -> void: _hover_slot(is_left, true))
-	slot.mouse_exited.connect(func() -> void: _hover_slot(is_left, false))
-	slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var hold := MarginContainer.new()
-	hold.add_theme_constant_override("margin_left", 12)
-	hold.add_theme_constant_override("margin_right", 12)
-	hold.add_theme_constant_override("margin_top", 12)
-	hold.add_theme_constant_override("margin_bottom", 12)
-	slot.add_child(hold)
+	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var body := VBoxContainer.new()
 	body.name = "Body"
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 8)
-	hold.add_child(body)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_theme_constant_override("separation", 0)
+	slot.add_child(body)
 	return slot
 
 
@@ -346,9 +340,10 @@ func _show_menu_root() -> void:
 	_hide_overlays()
 	_layer_play.visible = false
 	_layer_menu.visible = true
+	_apply_backdrop()
 	_clear_menu()
 	_menu_title("Matchup")
-	_menu_blurb("Which card is generally stronger? Forced pick — no ties.")
+	_menu_blurb("Pick which card is stronger. No ties — one has to win.")
 	_menu_btn("Items", true, func() -> void: _show_menu_kind("item"))
 	_menu_btn("Monsters", true, func() -> void: _show_menu_kind("monster"))
 	_menu_btn("Close", false, _leave)
@@ -688,26 +683,25 @@ func _hover_slot(is_left: bool, on: bool) -> void:
 
 
 func _apply_backdrop() -> void:
-	if _fx != null and _fx.has_method("backdrop"):
-		var bg: Control = _fx.backdrop()
-		if bg != null:
-			## Replace plain fill with FX table when available.
-			if _backdrop.get_child_count() == 0 or not (_backdrop.get_child(0) is ColorRect and _backdrop is ColorRect):
-				pass
-			for c in get_children():
-				if c == _backdrop:
-					continue
-			## Keep shell ColorRect; child FX backdrop sits under cards.
-			if bg.get_parent() != null:
-				bg.get_parent().remove_child(bg)
-			bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-			bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			if _backdrop.get_child_count() == 0:
-				_backdrop.add_child(bg)
-			elif _backdrop is ColorRect:
-				(_backdrop as ColorRect).color = Color("100e0c00")
-				if _backdrop.get_child_count() == 0:
-					_backdrop.add_child(bg)
+	## Wooden table fills the screen under menu, play, results, and board.
+	if _fx == null or not _fx.has_method("backdrop"):
+		return
+	var bg: Control = _fx.backdrop()
+	if bg == null:
+		return
+	if bg.get_parent() != null:
+		bg.get_parent().remove_child(bg)
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Clear any prior FX table children, then attach one full-bleed table.
+	for c in _backdrop.get_children():
+		_backdrop.remove_child(c)
+		c.queue_free()
+	if _backdrop is ColorRect:
+		(_backdrop as ColorRect).color = Color("100e0c00")
+	_backdrop.add_child(bg)
+	## Backdrop stays at the back; interactive layers stay above.
+	move_child(_backdrop, 0)
 
 
 ## --- catalog / engine / data wrappers ---
@@ -847,13 +841,15 @@ func _fb_card(kind: String, id: String) -> Dictionary:
 	var stats := ""
 	if kind == "monster":
 		stats = "%s/%s" % [str(raw.get("hp_base", raw.get("hp", "?"))), str(raw.get("atk_base", raw.get("atk", "?")))]
+	var group: int = int(raw.get("tier", 1))
 	return {
 		"id": id,
 		"kind": kind,
-		"group": int(raw.get("tier", 1)),
+		"group": group,
 		"name": str(raw.get("name", id)),
 		"text": str(raw.get("ability", "")),
 		"stats": stats,
+		"rarity": _fb_group_name(kind, group),
 		"tex": tex,
 	}
 
@@ -1068,8 +1064,12 @@ func _style_panel(p: Control) -> void:
 
 
 func _slot_body(slot: Control) -> Control:
-	var hold: Node = slot.get_child(0)
-	return hold.get_child(0)
+	var body: Node = slot.get_node_or_null("Body")
+	if body is Control:
+		return body as Control
+	if slot.get_child_count() > 0 and slot.get_child(0) is Control:
+		return slot.get_child(0) as Control
+	return slot
 
 
 func _clear_slot(slot: Control) -> void:
@@ -1210,7 +1210,7 @@ class _FallbackFx extends Node:
 		lab.text = "VS"
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lab.custom_minimum_size = Vector2(72, 72)
+		lab.custom_minimum_size = Vector2(168, 168)
 		lab.add_theme_font_size_override("font_size", 28)
 		lab.add_theme_color_override("font_color", Color("e8c36a"))
 		return lab
