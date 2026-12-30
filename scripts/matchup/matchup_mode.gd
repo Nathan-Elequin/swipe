@@ -10,17 +10,20 @@ const DATA_PATH := "res://scripts/matchup/matchup_data.gd"
 const FX_PATH := "res://scripts/matchup/matchup_fx.gd"
 const RESULTS_PATH := "res://scripts/matchup/matchup_results.gd"
 const BOARD_PATH := "res://scripts/matchup/matchup_board.gd"
+const SAVE_PATH := "res://scripts/matchup/matchup_save.gd"
 const COPY_PATH := "res://scripts/player_copy.gd"
 
 const PROMPT := "On its own, which is generally stronger in most games?"
 const DOUBLE_CLICK_MS := 280
 const BOARD_DEBOUNCE_S := 0.65
+const TOAST_S := 1.35
 const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 
 var _items: Dictionary = {}
 var _mons: Dictionary = {}
 var _art = null
 var _copy = null
+var _Save = null
 
 var _catalog = null
 var _engine = null
@@ -38,12 +41,25 @@ var _busy: bool = false
 var _last_pick_ms: int = -99999
 var _seeded_rows: Dictionary = {}
 var _board_open: bool = false
+var _popup_open: bool = false
+var _confirm_reset: bool = false
+var _run_seed: int = 0
+var _resuming: bool = false
 
 var _layer_menu: Control
 var _layer_play: Control
 var _layer_host: Control
+var _layer_popup: Control
 var _prompt_lab: Label
+var _progress_wrap: Control
+var _progress_bar: ProgressBar
 var _progress_lab: Label
+var _esc_hint: Label
+var _leave_btn: Button
+var _toast_lab: Label
+var _popup_bar: ProgressBar
+var _popup_progress: Label
+var _popup_body: Label
 var _left_slot: Control
 var _right_slot: Control
 var _left_view: Control
@@ -53,6 +69,7 @@ var _point_lab: Label
 var _menu_body: VBoxContainer
 var _board_debounce: Timer
 var _backdrop: Control
+var _toast_timer: Timer
 
 
 func _ready() -> void:
@@ -64,6 +81,8 @@ func _ready() -> void:
 	name = "matchup_mode"
 	add_to_group("key_modal")
 	_build_shell()
+	## Consume Esc in _input so the pause menu never opens underneath.
+	set_process_input(true)
 	set_process_unhandled_input(true)
 
 
@@ -73,6 +92,9 @@ func open_mode(items_by_id: Dictionary, monsters_by_id: Dictionary, art) -> void
 	_art = art
 	_busy = false
 	_board_open = false
+	_popup_open = false
+	_confirm_reset = false
+	_resuming = false
 	_mode = ""
 	_pair = {}
 	_seeded_rows = _empty_rows()
@@ -81,6 +103,8 @@ func open_mode(items_by_id: Dictionary, monsters_by_id: Dictionary, art) -> void
 		_catalog.setup(_items, _mons, _art)
 	_prefetch_community()
 	_apply_backdrop()
+	_hide_popup()
+	_hide_toast()
 	_show_menu_root()
 	visible = true
 	move_to_front()
@@ -115,6 +139,8 @@ func _script_is(path: String, node) -> bool:
 
 
 func _ensure_modules() -> void:
+	if _Save == null and ResourceLoader.exists(SAVE_PATH):
+		_Save = load(SAVE_PATH)
 	if _copy == null and ResourceLoader.exists(COPY_PATH):
 		_copy = load(COPY_PATH)
 	if _catalog == null:
@@ -266,11 +292,8 @@ func _build_shell() -> void:
 	play_col.add_theme_constant_override("separation", 14)
 	_layer_play.add_child(play_col)
 
-	_progress_lab = Label.new()
-	_progress_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_progress_lab.add_theme_font_size_override("font_size", 18)
-	_progress_lab.add_theme_color_override("font_color", Color("c4a574"))
-	play_col.add_child(_progress_lab)
+	_progress_wrap = _build_progress_tracker()
+	play_col.add_child(_progress_wrap)
 
 	## Prompt sits on a readable wood plate (not bare gold on the table).
 	var prompt_plate := PanelContainer.new()
@@ -327,21 +350,33 @@ func _build_shell() -> void:
 	_point_lab.text = ""
 	play_col.add_child(_point_lab)
 
+	## One visible control — the button itself is the Esc hint (no duplicate label).
+	_esc_hint = null
 	var leave_row := HBoxContainer.new()
 	leave_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	play_col.add_child(leave_row)
-	leave_row.add_child(_mk_btn("Leave (Esc)", false, _leave))
+	_leave_btn = _mk_btn("Esc: Save & quit", false, func() -> void: _save_and_quit_run())
+	leave_row.add_child(_leave_btn)
 
 	_layer_host = Control.new()
 	_layer_host.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_layer_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_layer_host)
 
+	_build_explainer_popup()
+	_build_toast()
+
 	_board_debounce = Timer.new()
 	_board_debounce.one_shot = true
 	_board_debounce.wait_time = BOARD_DEBOUNCE_S
 	_board_debounce.timeout.connect(_flush_board_send)
 	add_child(_board_debounce)
+
+	_toast_timer = Timer.new()
+	_toast_timer.one_shot = true
+	_toast_timer.wait_time = TOAST_S
+	_toast_timer.timeout.connect(_hide_toast)
+	add_child(_toast_timer)
 
 
 func _card_slot(is_left: bool) -> Control:
@@ -362,8 +397,136 @@ func _card_slot(is_left: bool) -> Control:
 	return slot
 
 
+func _build_progress_tracker() -> Control:
+	var wrap := PanelContainer.new()
+	wrap.name = "ProgressTracker"
+	wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	wrap.gui_input.connect(_on_progress_gui)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("1a1410f0")
+	sb.border_color = Color("c4a574")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	wrap.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	wrap.add_child(col)
+	_progress_lab = Label.new()
+	_progress_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_progress_lab.add_theme_font_size_override("font_size", 18)
+	_progress_lab.add_theme_color_override("font_color", Color("e8c36a"))
+	_progress_lab.text = "0 / 0"
+	col.add_child(_progress_lab)
+	_progress_bar = ProgressBar.new()
+	_progress_bar.custom_minimum_size = Vector2(420, 14)
+	_progress_bar.show_percentage = false
+	_progress_bar.max_value = 100.0
+	_progress_bar.value = 0.0
+	_style_progress_bar(_progress_bar)
+	col.add_child(_progress_bar)
+	var tip := Label.new()
+	tip.text = "Tap for how this works"
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_font_size_override("font_size", 12)
+	tip.add_theme_color_override("font_color", Color("a89880"))
+	col.add_child(tip)
+	return wrap
+
+
+func _style_progress_bar(bar: ProgressBar) -> void:
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("241c18")
+	bg.set_corner_radius_all(6)
+	bg.content_margin_top = 2
+	bg.content_margin_bottom = 2
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("8dcb8d")
+	fill.set_corner_radius_all(6)
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill)
+
+
+func _build_explainer_popup() -> void:
+	_layer_popup = Control.new()
+	_layer_popup.name = "ExplainerPopup"
+	_layer_popup.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_layer_popup.visible = false
+	_layer_popup.mouse_filter = Control.MOUSE_FILTER_STOP
+	_layer_popup.z_index = 20
+	add_child(_layer_popup)
+	var dim := ColorRect.new()
+	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	dim.color = Color("100e0ccc")
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_layer_popup.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer_popup.add_child(center)
+	var pan := PanelContainer.new()
+	pan.custom_minimum_size = Vector2(560, 0)
+	_style_panel(pan)
+	center.add_child(pan)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	pan.add_child(col)
+	var title := Label.new()
+	title.text = "Your ranking takes a few sittings"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color("e8c36a"))
+	col.add_child(title)
+	_popup_progress = Label.new()
+	_popup_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_popup_progress.add_theme_font_size_override("font_size", 18)
+	_popup_progress.add_theme_color_override("font_color", Color("f0e6d8"))
+	col.add_child(_popup_progress)
+	_popup_bar = ProgressBar.new()
+	_popup_bar.custom_minimum_size = Vector2(0, 16)
+	_popup_bar.show_percentage = false
+	_popup_bar.max_value = 100.0
+	_style_progress_bar(_popup_bar)
+	col.add_child(_popup_bar)
+	_popup_body = Label.new()
+	_popup_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_popup_body.add_theme_font_size_override("font_size", 15)
+	_popup_body.add_theme_color_override("font_color", Color("d8cbb8"))
+	_popup_body.text = ""
+	col.add_child(_popup_body)
+	col.add_child(_mk_btn("Continue", true, _on_popup_continue))
+
+
+func _build_toast() -> void:
+	_toast_lab = Label.new()
+	_toast_lab.name = "SaveToast"
+	_toast_lab.visible = false
+	_toast_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast_lab.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	_toast_lab.offset_top = -72
+	_toast_lab.offset_bottom = -36
+	_toast_lab.offset_left = -220
+	_toast_lab.offset_right = 220
+	_toast_lab.add_theme_font_size_override("font_size", 16)
+	_toast_lab.add_theme_color_override("font_color", Color("8dcb8d"))
+	_toast_lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	_toast_lab.add_theme_constant_override("outline_size", 3)
+	_toast_lab.z_index = 30
+	_toast_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_toast_lab)
+
+
 func _show_menu_root() -> void:
 	_hide_overlays()
+	_hide_popup()
+	_confirm_reset = false
 	_layer_play.visible = false
 	_layer_menu.visible = true
 	_apply_backdrop()
@@ -377,6 +540,7 @@ func _show_menu_root() -> void:
 
 func _show_menu_kind(kind: String) -> void:
 	_kind = kind
+	_confirm_reset = false
 	_clear_menu()
 	var title: String = "Items" if kind == "item" else "Monsters"
 	_menu_title(title)
@@ -387,28 +551,98 @@ func _show_menu_kind(kind: String) -> void:
 		var n: int = ids.size()
 		var budget: int = _full_budget(n)
 		var gname: String = _group_name(kind, g)
-		var label: String = "Full — %s (%d matchups)" % [gname, budget]
-		_menu_btn(label, true, func() -> void: _start_run(kind, "full", g))
+		var save: Dictionary = _valid_save(kind, g, ids)
+		if not save.is_empty():
+			var done: int = (save.get("picks", []) as Array).size()
+			var total: int = int(save.get("budget", budget))
+			var label: String = "Full — %s: %d/%d, Continue" % [gname, done, total]
+			_menu_btn(label, true, func() -> void: _start_run(kind, "full", g, true))
+			_menu_btn("Start over — %s" % gname, false, func() -> void: _ask_start_over(kind, g))
+		else:
+			var label2: String = "Full — %s (%d matchups)" % [gname, budget]
+			_menu_btn(label2, true, func() -> void: _start_run(kind, "full", g, false))
 	_menu_btn("Back", false, _show_menu_root)
 
 
-func _start_run(kind: String, mode: String, group: int) -> void:
+func _ask_start_over(kind: String, group: int) -> void:
+	if not _confirm_reset:
+		_confirm_reset = true
+		_clear_menu()
+		var gname: String = _group_name(kind, group)
+		_menu_title("Start over?")
+		_menu_blurb("This clears your saved %s progress. You cannot undo it." % gname)
+		_menu_btn("Yes, start over", true, func() -> void:
+			_clear_run_save(kind, group)
+			_confirm_reset = false
+			_show_menu_kind(kind)
+		)
+		_menu_btn("Keep my progress", false, func() -> void:
+			_confirm_reset = false
+			_show_menu_kind(kind)
+		)
+		return
+	_clear_run_save(kind, group)
+	_confirm_reset = false
+	_show_menu_kind(kind)
+
+
+func _start_run(kind: String, mode: String, group: int, resume: bool = false) -> void:
 	_kind = kind
 	_mode = mode
 	_group = group
 	_busy = false
+	_popup_open = false
+	_confirm_reset = false
 	_point_lab.text = ""
 	_seeded_rows = _empty_rows()
 	_hide_overlays()
+	_hide_popup()
 	_layer_menu.visible = false
 	_layer_play.visible = true
 	_apply_backdrop()
 	if mode == "quick":
+		_resuming = false
+		_update_esc_chrome()
 		_engine_start_quick(kind)
+		_pick_ms = Time.get_ticks_msec()
+		_show_next_pair()
+		return
+	_resuming = false
+	_update_esc_chrome()
+	var ids: Array = _ids_for(kind, int(group))
+	var save: Dictionary = {}
+	if resume:
+		save = _valid_save(kind, group, ids)
+	if resume and not save.is_empty():
+		if not _engine_resume_full(kind, group, ids, save):
+			_clear_run_save(kind, group)
+			_engine_start_full(kind, group)
+			_resuming = false
+		else:
+			_resuming = true
+			## Pending pair already restored — do not call next_pair again.
+			_pair = _engine_pending()
+			if _pair.is_empty():
+				_pair = _engine_next_pair()
 	else:
+		if resume:
+			_clear_run_save(kind, group)
 		_engine_start_full(kind, group)
+	if _pair.is_empty() and not _engine_done():
+		_pair = _engine_next_pair()
+	if _engine_done() or _pair.is_empty():
+		_busy = false
+		_finish_run()
+		return
+	## Save the offered pair so Esc mid-first-matchup still resumes here.
+	_persist_run_save()
 	_pick_ms = Time.get_ticks_msec()
-	_show_next_pair()
+	_refresh_progress_ui(true)
+	_busy = true
+	_prompt_lab.text = PROMPT
+	_paint_pair()
+	## Explainer covers the cards — Continue unlocks picks.
+	_show_explainer_popup()
 
 
 func _engine_start_quick(kind: String) -> void:
@@ -420,6 +654,7 @@ func _engine_start_quick(kind: String) -> void:
 		community[int(g)] = _cached_community(kind, int(g))
 	if _engine != null and _engine.has_method("start_quick"):
 		_engine.start_quick(kind, pool, 10, community, 0)
+		_run_seed = int(_engine.seed_value()) if _engine.has_method("seed_value") else 0
 		return
 	_fb_engine_start_quick(kind, pool, 10)
 
@@ -429,8 +664,28 @@ func _engine_start_full(kind: String, group: int) -> void:
 	var community: Dictionary = _cached_community(kind, int(group))
 	if _engine != null and _engine.has_method("start_full"):
 		_engine.start_full(kind, int(group), ids, community, 0)
+		_run_seed = int(_engine.seed_value()) if _engine.has_method("seed_value") else 0
 		return
 	_fb_engine_start_full(kind, int(group), ids)
+
+
+func _engine_resume_full(kind: String, group: int, ids: Array, save: Dictionary) -> bool:
+	if _engine == null or not _engine.has_method("resume_full"):
+		return false
+	var community: Dictionary = _cached_community(kind, int(group))
+	var ok: bool = bool(_engine.resume_full(
+		kind,
+		int(group),
+		ids,
+		community,
+		int(save.get("seed", 0)),
+		str(save.get("session", "")),
+		save.get("picks", []),
+		save.get("pending", {}) if typeof(save.get("pending", {})) == TYPE_DICTIONARY else {}
+	))
+	if ok:
+		_run_seed = int(save.get("seed", 0))
+	return ok
 
 
 func _show_next_pair() -> void:
@@ -443,15 +698,18 @@ func _show_next_pair() -> void:
 		_busy = false
 		_finish_run()
 		return
+	## Persist the offered pair so quit/resume returns to the same matchup.
+	if _mode == "full":
+		_persist_run_save()
 	## Stay busy through paint + awaited pop_in so clicks cannot interrupt FX mid-flight.
 	_busy = true
 	_pick_ms = Time.get_ticks_msec()
-	var round_n: int = int(_pair.get("round", 1))
-	var total_n: int = int(_pair.get("total", 10))
-	_progress_lab.text = "Round %d / %d" % [round_n, total_n]
+	_refresh_progress_ui(false)
 	_prompt_lab.text = PROMPT
 	_paint_pair()
 	await _run_pop_in()
+	if _popup_open:
+		_busy = true
 
 
 func _paint_pair() -> void:
@@ -497,7 +755,10 @@ func _run_pop_in() -> void:
 
 
 func _finish_run() -> void:
+	_hide_popup()
 	_layer_play.visible = false
+	if _mode == "full":
+		_clear_run_save(_kind, _group)
 	if _mode == "quick":
 		_open_results()
 	else:
@@ -581,11 +842,58 @@ func _leave() -> void:
 	_data_flush()
 	_board_open = false
 	_busy = false
+	_popup_open = false
+	_hide_popup()
 	_hide_overlays()
 	_layer_play.visible = false
 	_layer_menu.visible = false
 	visible = false
+	## Ensure SceneTree is not stuck paused if Esc raced a pause open earlier.
+	if get_tree() != null and get_tree().paused:
+		get_tree().paused = false
 	closed.emit()
+
+
+func _save_and_quit_run() -> void:
+	## Full run: persist progress, toast, then leave the mode entirely.
+	if _mode == "full" and _layer_play.visible:
+		_persist_run_save()
+		_show_toast("Progress saved — come back anytime")
+		## Brief beat so the toast is readable, then close.
+		if not _skip_fx_waits():
+			await get_tree().create_timer(0.55).timeout
+		_leave()
+		return
+	_leave()
+
+
+func _handle_escape() -> void:
+	## Always consume Esc while Matchup Mode is open (pause menu must not open).
+	if _popup_open and _layer_play.visible and _mode == "full":
+		_save_and_quit_run()
+		return
+	if _layer_play.visible:
+		if _mode == "full":
+			_save_and_quit_run()
+		else:
+			## Quick 10: leave without a progress save (future undecided).
+			_leave()
+		return
+	if _board_open:
+		## Leave the ranking board cleanly — do not open pause underneath.
+		_on_board_back()
+		return
+	if _results != null and _results.visible:
+		_on_results_back()
+		return
+	if _layer_menu.visible:
+		## Climb menu, or close the mode from the root.
+		if _menu_body != null and _menu_body.get_child_count() > 0:
+			## Heuristic: if Close is not the only path, prefer root then leave.
+			pass
+		_leave()
+		return
+	_leave()
 
 
 func _data_flush() -> void:
@@ -600,13 +908,31 @@ func _hide_overlays() -> void:
 		_board.visible = false
 
 
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if key.keycode == KEY_ESCAPE:
+			_handle_escape()
+			get_viewport().set_input_as_handled()
+			return
+	if event.is_action_pressed("ui_cancel"):
+		_handle_escape()
+		get_viewport().set_input_as_handled()
+		return
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_ESCAPE:
-			_leave()
+			_handle_escape()
+			get_viewport().set_input_as_handled()
+			return
+		if _popup_open:
 			get_viewport().set_input_as_handled()
 			return
 		if _layer_play.visible and not _busy and not _pair.is_empty():
@@ -618,10 +944,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_try_pick(false)
 				get_viewport().set_input_as_handled()
 				return
+	if event.is_action_pressed("ui_cancel"):
+		_handle_escape()
+		get_viewport().set_input_as_handled()
+		return
 
 
 func _on_slot_gui(event: InputEvent, is_left: bool) -> void:
-	if not _layer_play.visible or _busy or _pair.is_empty():
+	if not _layer_play.visible or _busy or _pair.is_empty() or _popup_open:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -636,7 +966,7 @@ func _on_slot_gui(event: InputEvent, is_left: bool) -> void:
 
 
 func _try_pick(left_wins: bool) -> void:
-	if _busy or _pair.is_empty():
+	if _busy or _pair.is_empty() or _popup_open:
 		return
 	_busy = true
 	_last_pick_ms = Time.get_ticks_msec()
@@ -670,6 +1000,9 @@ func _try_pick(left_wins: bool) -> void:
 		}
 	if _data != null and _data.has_method("queue_pick"):
 		_data.queue_pick(pick)
+	## Save after every full-run pick (pair slot cleared until next offer).
+	if _mode == "full":
+		_persist_run_save()
 	_point_lab.text = ""
 	_show_next_pair()
 
@@ -686,7 +1019,7 @@ func _skip_fx_waits() -> bool:
 
 ## Integration / headless: resolve the current pair without click FX.
 func test_resolve_left() -> void:
-	if _pair.is_empty() or _busy:
+	if _pair.is_empty() or _busy or _popup_open:
 		return
 	_busy = true
 	var winner: String = str(_pair.get("left", ""))
@@ -694,8 +1027,16 @@ func test_resolve_left() -> void:
 	var pick: Dictionary = _engine_record(winner, ms)
 	if not pick.is_empty() and _data != null and _data.has_method("queue_pick"):
 		_data.queue_pick(pick)
+	if _mode == "full":
+		_persist_run_save()
 	_busy = false
 	_show_next_pair()
+
+
+## Headless / shots: dismiss the start/resume explainer if it is up.
+func test_dismiss_popup() -> void:
+	if _popup_open:
+		_on_popup_continue()
 
 
 func _hover_slot(is_left: bool, on: bool) -> void:
@@ -827,6 +1168,19 @@ func _engine_session() -> String:
 	if _engine != null and _engine.has_method("session"):
 		return str(_engine.session())
 	return _fb_session
+
+
+func _engine_pending() -> Dictionary:
+	if _engine != null and _engine.has_method("pending_pair"):
+		var p = _engine.pending_pair()
+		return p if typeof(p) == TYPE_DICTIONARY else {}
+	return _pair.duplicate(true) if not _pair.is_empty() else {}
+
+
+func _engine_ids() -> Array:
+	if _engine != null and _engine.has_method("ids"):
+		return _engine.ids()
+	return _ids_for(_kind, _group)
 
 
 func _cached_community(kind: String, group: int) -> Dictionary:
@@ -1057,6 +1411,187 @@ func _empty_rows() -> Dictionary:
 	for r in ROWS:
 		rows[r] = []
 	return rows
+
+
+## --- full-run save / progress / explainer ---
+
+func _valid_save(kind: String, group: int, live_ids: Array) -> Dictionary:
+	_ensure_modules()
+	if _Save == null:
+		return {}
+	var data: Dictionary = _Save.load_save(kind, group)
+	if data.is_empty():
+		return {}
+	if not _Save.ids_match(data, live_ids):
+		_Save.clear(kind, group)
+		return {}
+	var budget: int = int(data.get("budget", 0))
+	if budget != _full_budget(live_ids.size()):
+		_Save.clear(kind, group)
+		return {}
+	var picks: Array = data.get("picks", [])
+	if picks.size() >= budget:
+		_Save.clear(kind, group)
+		return {}
+	## pending may be {} for a brief post-pick window; resume regenerates the next pair.
+	return data
+
+
+func _persist_run_save() -> void:
+	if _mode != "full" or _Save == null:
+		return
+	if _engine_done():
+		_clear_run_save(_kind, _group)
+		return
+	var ids: Array = _engine_ids()
+	if ids.is_empty():
+		ids = _ids_for(_kind, _group)
+	var picks: Array = _engine_picks()
+	var pending: Dictionary = _pair.duplicate(true) if not _pair.is_empty() else _engine_pending()
+	var budget: int = int(_pair.get("total", 0))
+	if budget <= 0 and _engine != null and _engine.has_method("total"):
+		budget = int(_engine.total())
+	if budget <= 0:
+		budget = _full_budget(ids.size())
+	var seed: int = _run_seed
+	if seed == 0 and _engine != null and _engine.has_method("seed_value"):
+		seed = int(_engine.seed_value())
+	if seed == 0 or budget <= 0 or ids.is_empty():
+		return
+	var blob: Dictionary = _Save.make_blob(
+		_kind,
+		_group,
+		_engine_session(),
+		seed,
+		budget,
+		ids,
+		picks,
+		pending
+	)
+	_Save.write_save(blob)
+
+
+func _clear_run_save(kind: String, group: int) -> void:
+	_ensure_modules()
+	if _Save != null:
+		_Save.clear(kind, group)
+
+
+func _progress_counts() -> Vector2i:
+	var done := 0
+	var total := 10
+	if _engine != null and _engine.has_method("completed"):
+		done = int(_engine.completed())
+	elif not _pair.is_empty():
+		done = maxi(0, int(_pair.get("round", 1)) - 1)
+	if _engine != null and _engine.has_method("total"):
+		total = int(_engine.total())
+	elif not _pair.is_empty():
+		total = int(_pair.get("total", total))
+	return Vector2i(done, maxi(total, 1))
+
+
+func _refresh_progress_ui(animate: bool) -> void:
+	var counts: Vector2i = _progress_counts()
+	var done: int = counts.x
+	var total: int = counts.y
+	var left: int = maxi(0, total - done)
+	if _mode == "full":
+		_progress_lab.text = "%d / %d, %d to go" % [done, total, left]
+	else:
+		_progress_lab.text = "Round %d / %d" % [mini(done + 1, total), total]
+	if _progress_bar != null:
+		_progress_bar.max_value = float(total)
+		var target := float(done)
+		if animate and not _skip_fx_waits() and _progress_bar.value != target:
+			var tw: Tween = create_tween()
+			tw.tween_property(_progress_bar, "value", target, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		else:
+			_progress_bar.value = target
+	if _popup_open:
+		_fill_explainer_progress()
+
+
+func _update_esc_chrome() -> void:
+	var label: String = "Esc: Save & quit" if _mode == "full" else "Esc: Leave"
+	if _leave_btn != null:
+		_leave_btn.text = label
+		_leave_btn.visible = true
+
+
+func _on_progress_gui(event: InputEvent) -> void:
+	if not _layer_play.visible or _mode != "full":
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_show_explainer_popup()
+
+
+func _show_explainer_popup() -> void:
+	if _mode != "full":
+		return
+	_popup_open = true
+	_busy = true
+	_fill_explainer_progress()
+	if _popup_body != null:
+		_popup_body.text = _explainer_copy(_resuming)
+	if _layer_popup != null:
+		_layer_popup.visible = true
+		_layer_popup.move_to_front()
+	## Headless selftests: auto-continue so pick loops are not blocked.
+	if DisplayServer.get_name() == "headless":
+		call_deferred("_on_popup_continue")
+
+
+func _fill_explainer_progress() -> void:
+	var counts: Vector2i = _progress_counts()
+	var done: int = counts.x
+	var total: int = counts.y
+	var left: int = maxi(0, total - done)
+	if _popup_progress != null:
+		_popup_progress.text = "%d of %d done — %d left" % [done, total, left]
+	if _popup_bar != null:
+		_popup_bar.max_value = float(total)
+		_popup_bar.value = float(done)
+
+
+func _explainer_copy(resuming: bool) -> String:
+	var lead: String = "Welcome back." if resuming else "This run is a few dozen matchups — you can spread them out."
+	return "%s\n\nEach card faces about three others. Winners tend to meet winners. When you finish, the game weighs every result together and gives extra credit for beating strong cards, then builds your ranking automatically. You can drag cards around afterward to fix anything.\n\nLeave anytime with Esc — your progress is saved." % lead
+
+
+func _on_popup_continue() -> void:
+	if not _popup_open:
+		return
+	_hide_popup()
+	_pick_ms = Time.get_ticks_msec()
+	## Allow pop-in / picks now that the explainer is gone.
+	if _skip_fx_waits():
+		_busy = false
+	else:
+		_busy = true
+		await _run_pop_in()
+
+
+func _hide_popup() -> void:
+	_popup_open = false
+	if _layer_popup != null:
+		_layer_popup.visible = false
+
+
+func _show_toast(text: String) -> void:
+	if _toast_lab == null:
+		return
+	_toast_lab.text = text
+	_toast_lab.visible = true
+	if _toast_timer != null:
+		_toast_timer.start(TOAST_S)
+
+
+func _hide_toast() -> void:
+	if _toast_lab != null:
+		_toast_lab.visible = false
 
 
 ## --- menu helpers ---

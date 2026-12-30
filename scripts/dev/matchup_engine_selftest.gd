@@ -102,6 +102,29 @@ func _run() -> void:
 		placed += (rows[r2] as Array).size()
 	failed = _check("rows_cover", placed == 12) or failed
 
+	## Resume after N picks restores the same pending pair (same seed).
+	eng.start_full("item", 1, ids, {}, 777)
+	var seed_r: int = int(eng.seed_value())
+	var sess_r: String = str(eng.session())
+	var saved_picks: Array = []
+	for _k in 4:
+		var pr: Dictionary = eng.next_pair()
+		var rec: Dictionary = eng.record(str(pr.get("left", "")), 9)
+		rec["extra_flag"] = 1
+		eng._picks[eng._picks.size() - 1] = rec
+		saved_picks.append(rec)
+	var pending_r: Dictionary = eng.next_pair()
+	var eng_r = Eng.new()
+	var resumed: bool = eng_r.resume_full(
+		"item", 1, ids, {}, seed_r, sess_r, saved_picks, pending_r
+	)
+	failed = _check("resume_ok", resumed) or failed
+	failed = _check("resume_completed", eng_r.completed() == 4) or failed
+	var pend_r: Dictionary = eng_r.pending_pair()
+	failed = _check("resume_left", str(pend_r.get("left", "")) == str(pending_r.get("left", ""))) or failed
+	failed = _check("resume_right", str(pend_r.get("right", "")) == str(pending_r.get("right", ""))) or failed
+	failed = _check("resume_extra_flag", int((eng_r.picks()[0] as Dictionary).get("extra_flag", 0)) == 1) or failed
+
 	## Noisy synthetic player on a real group size — smoke that budget finishes.
 	failed = _sim_smoke(Eng, failed) or failed
 

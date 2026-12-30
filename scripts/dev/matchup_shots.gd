@@ -102,11 +102,15 @@ func _run() -> void:
 	mode._start_run("item", "full", 1)
 	for _n in 8:
 		await process_frame
+	mode.test_dismiss_popup()
+	await process_frame
 	var budget: int = mode._full_budget(mode._ids_for("item", 1).size())
 	guard = 0
 	while mode._layer_play.visible and guard < budget + 24:
 		if mode._pair.is_empty() and mode._engine_done():
 			break
+		if mode._popup_open:
+			mode.test_dismiss_popup()
 		if not mode._pair.is_empty():
 			mode.test_resolve_left()
 		await process_frame

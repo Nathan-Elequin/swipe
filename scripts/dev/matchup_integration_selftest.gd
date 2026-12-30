@@ -100,12 +100,16 @@ func _run() -> void:
 	_check("group 1 has enough cards", group1_ids.size() >= 2)
 	mode._start_run("item", "full", 1)
 	await process_frame
+	mode.test_dismiss_popup()
+	await process_frame
 	var budget: int = mode._full_budget(group1_ids.size())
 	_check("full budget > 0", budget > 0)
 	guard = 0
 	while mode._layer_play.visible and guard < budget + 20:
 		if mode._pair.is_empty() and mode._engine_done():
 			break
+		if mode._popup_open:
+			mode.test_dismiss_popup()
 		if not mode._pair.is_empty():
 			mode.test_resolve_left()
 		await process_frame
