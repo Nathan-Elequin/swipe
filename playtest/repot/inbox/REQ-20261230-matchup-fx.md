@@ -3,7 +3,7 @@ id: REQ-20261230-matchup-fx
 status: open
 priority: normal
 pr: 1066
-tip_sha: pending
+tip_sha: 83092e383b5d76507be429bf0fe69add8a0d8414
 branch: cursor/matchup-mode-shell-35c3
 created: 2026-12-30T21:51:00Z
 created_by: cloud-agent
