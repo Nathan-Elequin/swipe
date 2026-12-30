@@ -1,10 +1,13 @@
 extends RefCounted
-## Matchup pair scheduler — quick (10 info-max rounds) and full (Swiss seed → S–F rows).
+## Matchup pair scheduler — quick (10 info-max rounds) and full (Swiss + BT → S–F).
 ## No class_name. Shell loads with ResourceLoader / load().
 
 const ROW_IDS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const ELO_START := 1500.0
 const ELO_K := 32.0
+const BT_L2 := 0.25
+const BT_ITERS := 100
+const BT_LR := 0.4
 
 
 var _kind: String = ""
@@ -23,18 +26,21 @@ var _round: int = 0 ## completed pairs; next pair uses round+1
 var _picks: Array = []
 var _seen: Dictionary = {} ## "a|b" -> true
 var _pending: Dictionary = {} ## current Pair or {}
-var _ratings: Dictionary = {} ## id -> float
+var _ratings: Dictionary = {} ## id -> float (online Elo for mid-run pairing)
+var _wins: Dictionary = {} ## id -> int
 var _games: Dictionary = {} ## id -> int
 var _parent: Dictionary = {} ## union-find for connectivity
+var _results: Array = [] ## [{w,l}] for end BT refit
+var _swiss_queue: Array = [] ## pending [a,b] pairs for current Swiss round
 var _done_flag: bool = false
 
 
-## Target ~1.5 appearances/card (= 0.75n pairs), raised to n-1 so the graph can connect,
-## capped at C(n,2). See docs/dev/matchup-math.md.
+## Total matchups ≈ 1.5n (≈3 appearances/card), never below n-1 (connectivity),
+## never above C(n,2). See docs/dev/matchup-math.md.
 static func full_budget(n: int) -> int:
 	if n < 2:
 		return 0
-	var info_target: int = int(ceil(0.75 * float(n)))
+	var info_target: int = int(round(1.5 * float(n)))
 	var want: int = maxi(n - 1, info_target)
 	var max_pairs: int = n * (n - 1) / 2
 	return mini(want, max_pairs)
@@ -80,7 +86,9 @@ func start_full(
 	for id in _ids:
 		_ensure_card(id, _community)
 		_parent[id] = id
+		_wins[id] = 0
 	_total = full_budget(_ids.size())
+	_swiss_queue = []
 	_pending = {}
 	_done_flag = _total <= 0
 
@@ -117,6 +125,7 @@ func record(winner: String, ms: int) -> Dictionary:
 	var g: int = int(_pending.get("group", _group))
 	_apply_result(w, loser)
 	_mark_seen(left, right)
+	_results.append({"w": w, "l": loser})
 	if _mode == "full":
 		_uf_union(left, right)
 	var pick := {
@@ -149,10 +158,11 @@ func rows() -> Dictionary:
 	var ids: Array = _ids_for_rows()
 	if ids.is_empty():
 		return _empty_rows()
+	var strengths: Dictionary = _bradley_terry(ids)
 	ids.sort_custom(func(a, b) -> bool:
-		var ra: float = float(_ratings.get(str(a), ELO_START))
-		var rb: float = float(_ratings.get(str(b), ELO_START))
-		if ra == rb:
+		var ra: float = float(strengths.get(str(a), 0.0))
+		var rb: float = float(strengths.get(str(b), 0.0))
+		if is_equal_approx(ra, rb):
 			return str(a) < str(b)
 		return ra > rb
 	)
@@ -182,8 +192,11 @@ func _reset(kind: String, mode: String, seed: int) -> void:
 	_seen = {}
 	_pending = {}
 	_ratings = {}
+	_wins = {}
 	_games = {}
 	_parent = {}
+	_results = []
+	_swiss_queue = []
 	_done_flag = false
 
 
@@ -205,6 +218,7 @@ func _ensure_card(id: String, community: Dictionary) -> void:
 			rating = float((row as Dictionary).get("rating", ELO_START))
 	_ratings[id] = rating
 	_games[id] = 0
+	_wins[id] = int(_wins.get(id, 0))
 
 
 func _eligible_groups() -> Array:
@@ -236,7 +250,7 @@ func _next_quick_pair() -> Dictionary:
 	for raw in _pool_by_group.get(g, []):
 		ids.append(str(raw))
 	var community: Dictionary = _community_by_group.get(g, {})
-	var picked: PackedStringArray = _best_pair(ids, community, false)
+	var picked: PackedStringArray = _best_info_pair(ids, community)
 	if picked.size() < 2:
 		return {}
 	return _make_pair(picked[0], picked[1], g)
@@ -245,19 +259,97 @@ func _next_quick_pair() -> Dictionary:
 func _next_full_pair() -> Dictionary:
 	if _ids.size() < 2:
 		return {}
-	var picked: PackedStringArray = _best_pair(_ids, _community, true)
-	if picked.size() < 2:
-		return {}
-	return _make_pair(picked[0], picked[1], _group)
+	while _swiss_queue.is_empty() and _round + _swiss_queue.size() < _total:
+		_fill_swiss_round()
+		if _swiss_queue.is_empty():
+			break
+	if _swiss_queue.is_empty():
+		## Fallback: any open informative pair.
+		var picked: PackedStringArray = _best_info_pair(_ids, _community)
+		if picked.size() < 2:
+			return {}
+		return _make_pair(picked[0], picked[1], _group)
+	var slot: Array = _swiss_queue.pop_front()
+	return _make_pair(str(slot[0]), str(slot[1]), _group)
 
 
-func _best_pair(ids: Array, community: Dictionary, bridge_components: bool) -> PackedStringArray:
+## Balanced Swiss round: bridge components while disconnected, else pair by
+## similar win totals / games among unpaired cards. Stops at remaining budget.
+func _fill_swiss_round() -> void:
+	_swiss_queue = []
+	var remaining_budget: int = _total - _round
+	if remaining_budget <= 0 or _ids.size() < 2:
+		return
+	var ncomp: int = _component_count(_ids)
+	var order: Array = _ids.duplicate()
+	## Strict weak order only — never use RNG inside the comparator.
+	var flip_ties: bool = (_rng.randi() % 2) == 1
+	order.sort_custom(func(a, b) -> bool:
+		var wa: int = int(_wins.get(str(a), 0))
+		var wb: int = int(_wins.get(str(b), 0))
+		if wa != wb:
+			return wa > wb
+		var ga: int = int(_games.get(str(a), 0))
+		var gb: int = int(_games.get(str(b), 0))
+		if ga != gb:
+			return ga < gb
+		if flip_ties:
+			return str(a) > str(b)
+		return str(a) < str(b)
+	)
+	var used: Dictionary = {}
+	## 1) Bridges first while the comparison graph is disconnected.
+	if ncomp > 1:
+		for i in range(order.size()):
+			if _swiss_queue.size() >= remaining_budget:
+				break
+			var a: String = str(order[i])
+			if used.has(a):
+				continue
+			for j in range(i + 1, order.size()):
+				var b: String = str(order[j])
+				if used.has(b):
+					continue
+				if _uf_find(a) == _uf_find(b):
+					continue
+				if _seen.has(_pair_key(a, b)):
+					continue
+				used[a] = true
+				used[b] = true
+				_swiss_queue.append([a, b])
+				break
+	## 2) Swiss: walk the standings list and pair each free card with the
+	## nearest free opponent it has not already faced.
+	for i in range(order.size()):
+		if _swiss_queue.size() >= remaining_budget:
+			break
+		var a2: String = str(order[i])
+		if used.has(a2):
+			continue
+		for j2 in range(i + 1, order.size()):
+			var b2: String = str(order[j2])
+			if used.has(b2):
+				continue
+			if _seen.has(_pair_key(a2, b2)):
+				continue
+			## Avoid re-queuing a pair already staged this round.
+			var already := false
+			for slot in _swiss_queue:
+				if _pair_key(str(slot[0]), str(slot[1])) == _pair_key(a2, b2):
+					already = true
+					break
+			if already:
+				continue
+			used[a2] = true
+			used[b2] = true
+			_swiss_queue.append([a2, b2])
+			break
+
+
+func _best_info_pair(ids: Array, community: Dictionary) -> PackedStringArray:
 	var best_a := ""
 	var best_b := ""
 	var best_score := -1.0e30
-	var ncomp: int = 1
-	if bridge_components:
-		ncomp = _component_count(ids)
 	var community_games: Dictionary = {}
 	var cards: Variant = community.get("cards", {})
 	if typeof(cards) == TYPE_DICTIONARY:
@@ -278,14 +370,9 @@ func _best_pair(ids: Array, community: Dictionary, bridge_components: bool) -> P
 			var under: float = -float(ga + gb)
 			var ra: float = float(_ratings.get(a, ELO_START))
 			var rb: float = float(_ratings.get(b, ELO_START))
-			## Prefer close ratings when any community signal exists (or mid-run Elo).
 			var close: float = -absf(ra - rb)
-			var bridge: float = 0.0
-			if bridge_components and ncomp > 1 and _uf_find(a) != _uf_find(b):
-				bridge = 1000.0 * float(ncomp)
-			## Tiny jitter so ties don't always pick alphabetical order.
 			var jitter: float = _rng.randf() * 0.01
-			var score: float = bridge + under * 50.0 + close * 0.05 + jitter
+			var score: float = under * 50.0 + close * 0.05 + jitter
 			if score > best_score:
 				best_score = score
 				best_a = a
@@ -318,6 +405,7 @@ func _apply_result(winner: String, loser: String) -> void:
 	_ratings[loser] = rl + ELO_K * (0.0 - (1.0 - expected))
 	_games[winner] = int(_games.get(winner, 0)) + 1
 	_games[loser] = int(_games.get(loser, 0)) + 1
+	_wins[winner] = int(_wins.get(winner, 0)) + 1
 
 
 func _mark_seen(a: String, b: String) -> void:
@@ -355,10 +443,52 @@ func _component_count(ids: Array) -> int:
 	return roots.size()
 
 
+## Regularized Bradley–Terry refit over recorded results (end-of-run ranking).
+func _bradley_terry(ids: Array) -> Dictionary:
+	var s: Dictionary = {}
+	for id in ids:
+		s[str(id)] = 0.0
+	if _results.is_empty():
+		## Fall back to online Elo mapped around 0 when no BT data.
+		for id2 in ids:
+			s[str(id2)] = (float(_ratings.get(str(id2), ELO_START)) - ELO_START) / 400.0
+		return s
+	var id_set: Dictionary = {}
+	for id3 in ids:
+		id_set[str(id3)] = true
+	for _iter in range(BT_ITERS):
+		var grad: Dictionary = {}
+		for id4 in ids:
+			var key: String = str(id4)
+			grad[key] = -BT_L2 * float(s[key])
+		for row in _results:
+			var w: String = str(row.get("w", ""))
+			var l: String = str(row.get("l", ""))
+			if not id_set.has(w) or not id_set.has(l):
+				continue
+			var diff: float = float(s[w]) - float(s[l])
+			## sigmoid(diff) = P(w beats l)
+			var p: float = 1.0 / (1.0 + exp(clampf(-diff, -60.0, 60.0)))
+			## Observed was a win for w → target 1.
+			var err: float = 1.0 - p
+			grad[w] = float(grad[w]) + err
+			grad[l] = float(grad[l]) - err
+		for id5 in ids:
+			var k2: String = str(id5)
+			s[k2] = float(s[k2]) + BT_LR * float(grad[k2])
+	## Center strengths.
+	var mean: float = 0.0
+	for id6 in ids:
+		mean += float(s[str(id6)])
+	mean /= float(maxi(ids.size(), 1))
+	for id7 in ids:
+		s[str(id7)] = float(s[str(id7)]) - mean
+	return s
+
+
 func _ids_for_rows() -> Array:
 	if _mode == "full":
 		return _ids.duplicate()
-	## Quick: rank every card that appeared in a pick.
 	var seen_ids: Dictionary = {}
 	for p in _picks:
 		seen_ids[str(p.get("winner", ""))] = true

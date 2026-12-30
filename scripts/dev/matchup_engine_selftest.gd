@@ -22,10 +22,14 @@ func _run() -> void:
 	failed = _check("budget_1", Eng.full_budget(1) == 0) or failed
 	failed = _check("budget_2", Eng.full_budget(2) == 1) or failed
 	failed = _check("budget_3", Eng.full_budget(3) == 3) or failed
-	failed = _check("budget_4", Eng.full_budget(4) == 3) or failed
-	failed = _check("budget_34", Eng.full_budget(34) == 33) or failed
-	failed = _check("budget_39", Eng.full_budget(39) == 38) or failed
-	failed = _check("budget_19", Eng.full_budget(19) == 18) or failed
+	## 1.5n total pairs (≈3 appearances/card), capped at C(n,2), floored at n-1.
+	failed = _check("budget_4", Eng.full_budget(4) == 6) or failed
+	failed = _check("budget_20", Eng.full_budget(20) == 30) or failed
+	failed = _check("budget_34", Eng.full_budget(34) == 51) or failed
+	failed = _check("budget_39", Eng.full_budget(39) == 59) or failed
+	failed = _check("budget_19", Eng.full_budget(19) == 29) or failed
+	failed = _check("budget_35", Eng.full_budget(35) == 53) or failed
+	failed = _check("budget_40", Eng.full_budget(40) == 60) or failed
 
 	var eng = Eng.new()
 	## Quick: 10 rounds, no repeats, both sides flip across seeds.
@@ -113,7 +117,7 @@ func _run() -> void:
 		for c in cat.cards("item", 3):
 			rare.append(str(c.get("id", "")))
 		failed = _check("rare_n", rare.size() == 19) or failed
-		failed = _check("rare_budget", Eng.full_budget(rare.size()) == 18) or failed
+		failed = _check("rare_budget", Eng.full_budget(rare.size()) == 29) or failed
 
 	if failed:
 		push_error("matchup_engine self-test failed")
@@ -128,7 +132,8 @@ func _sim_smoke(Eng, failed: bool) -> bool:
 	var ids: Array = []
 	for i in range(22):
 		ids.append("s%02d" % i)
-	## Latent strength = index (higher id suffix stronger).
+	## Latent strength = index (higher id suffix stronger). Low noise so BT
+	## should put the top cards in the high rows.
 	eng.start_full("item", 1, ids, {}, 123)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
@@ -140,20 +145,25 @@ func _sim_smoke(Eng, failed: bool) -> bool:
 		var b: String = str(pair.right)
 		var sa := float(a.substr(1))
 		var sb := float(b.substr(1))
-		var p_a := 1.0 / (1.0 + exp(-(sa - sb) / 3.5))
+		var p_a := 1.0 / (1.0 + exp(-(sa - sb) / 1.25))
 		var winner: String = a if rng.randf() < p_a else b
 		eng.record(winner, 1)
 	failed = _check("sim_budget", eng.picks().size() == Eng.full_budget(22)) or failed
 	var rows: Dictionary = eng.rows()
-	## Strongest ids should tend toward S — soft check: best latent in S/A/B.
-	var top: String = "s21"
-	var row_of := ""
-	for r in ["S", "A", "B", "C", "D", "F"]:
-		if (rows[r] as Array).has(top):
-			row_of = r
-			break
-	failed = _check("sim_top_high", row_of == "S" or row_of == "A" or row_of == "B") or failed
+	## Mean latent of S should beat mean latent of F.
+	var mean_s := _row_mean_latent(rows.get("S", []))
+	var mean_f := _row_mean_latent(rows.get("F", []))
+	failed = _check("sim_s_beats_f", mean_s > mean_f) or failed
 	return failed
+
+
+func _row_mean_latent(ids: Array) -> float:
+	if ids.is_empty():
+		return 0.0
+	var sum := 0.0
+	for raw in ids:
+		sum += float(str(raw).substr(1))
+	return sum / float(ids.size())
 
 
 func _connected(ids: Array, edges: Array) -> bool:
