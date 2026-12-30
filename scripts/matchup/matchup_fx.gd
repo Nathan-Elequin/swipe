@@ -1,0 +1,809 @@
+extends Node
+## Matchup mode FX — Grandpa's cabin wooden table: card views, pop-in, hover, resolve slam,
+## +1 token fly, finish celebration. No class_name (sibling modules load at runtime).
+## Awaitable methods always return, even when nodes are freed or Reduce Motion is on.
+## Position tweens reparent to a free overlay so container layout stays intact.
+
+const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const AwaitUtil := preload("res://scripts/await_util.gd")
+const SmoothMotion := preload("res://scripts/fx/smooth_motion.gd")
+const UxStyle := preload("res://scripts/ux_style.gd")
+const LEG := preload("res://scripts/ui/text_legibility.gd")
+const PARCH := preload("res://scripts/ui/parchment_card.gd")
+
+const ART_DIR := "res://assets/matchup/"
+const TABLE_FALLBACK := "res://assets/ui/title/title_table.png"
+const PAPER_FALLBACK := "res://assets/dungeon/home/ui/dialog_box_9.png"
+const PANEL_FALLBACK := "res://assets/dungeon/ui/panel_brown.png"
+const TOKEN_FALLBACK := "res://assets/ui/anim/ticker_token_frame.png"
+const TITLE_FONT := "res://assets/ui/fonts/Nunito-Bold.ttf"
+
+const INK := Color("3a2414")
+const INK_SOFT := Color("5a3a22")
+const CREAM := Color("f4ede3")
+const GOLD := Color("e8c36a")
+const WOOD_DARK := Color("2a1c14")
+const WOOD_MID := Color("5a3a24")
+
+## Keep rounds snappy.
+const POP_IN_S := 0.42
+const RESOLVE_S := 0.48
+const HOVER_SCALE := 1.045
+const HOVER_S := 0.10
+
+## Cue names → existing sfx-map dotted ids (honor AudioFx volume).
+const SFX_MAP := {
+	"pop": "bucket.card_pop",
+	"hover": "bucket.card_hover",
+	"pick": "draft.take",
+	"tick": "will.tick",
+	"whoosh": "board.whoosh",
+	"done": "board.complete_chime",
+	"drop": "draft.drop",
+	"shutter": "ui.picker_confirm",
+}
+
+## Hosts / selftests may flip this; JuiceUi also walks ancestors + Main.settings_ui.
+var reduce_motion: bool = false
+
+var _overlay: Control = null
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_overlay()
+
+
+func backdrop() -> Control:
+	var root := Control.new()
+	root.name = "MatchupBackdrop"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	var dim := ColorRect.new()
+	dim.name = "CabinDim"
+	dim.color = Color("100e0c", 0.55)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+
+	var table := TextureRect.new()
+	table.name = "Table"
+	table.texture = _tex_optional("table_bg", TABLE_FALLBACK)
+	table.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	table.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	## Bias the table toward the lower half so cards sit "on" the wood.
+	table.offset_top = 80.0
+	table.modulate = Color(1.0, 0.96, 0.90, 1.0)
+	table.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(table)
+
+	var vignette := ColorRect.new()
+	vignette.name = "Vignette"
+	vignette.color = Color("1a1008", 0.28)
+	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(vignette)
+	return root
+
+
+func card_view(card: Dictionary, compact: bool = false) -> Control:
+	## Layout shell keeps container size; Visual child is what we animate.
+	var shell := Control.new()
+	shell.name = "MatchupCard_%s" % str(card.get("id", "card"))
+	shell.mouse_filter = Control.MOUSE_FILTER_STOP
+	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var min_sz := Vector2(168, 72) if compact else Vector2(280, 420)
+	shell.custom_minimum_size = min_sz
+	shell.size = min_sz
+	shell.set_meta("matchup_card_id", str(card.get("id", "")))
+	shell.set_meta("matchup_compact", compact)
+
+	var visual := PanelContainer.new()
+	visual.name = "Visual"
+	visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visual.add_theme_stylebox_override("panel", _card_frame_style(compact))
+	shell.add_child(visual)
+	shell.set_meta("matchup_visual", visual)
+
+	var col := VBoxContainer.new()
+	col.name = "Body"
+	col.add_theme_constant_override("separation", 6 if compact else 10)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visual.add_child(col)
+
+	var art_box := CenterContainer.new()
+	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_box.custom_minimum_size = Vector2(56, 56) if compact else Vector2(160, 160)
+	col.add_child(art_box)
+
+	var art := TextureRect.new()
+	art.name = "Art"
+	art.custom_minimum_size = art_box.custom_minimum_size
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tex: Variant = card.get("tex", null)
+	if tex is Texture2D:
+		art.texture = tex
+	else:
+		art.texture = _placeholder_art(str(card.get("kind", "item")))
+	art_box.add_child(art)
+
+	var name_l := Label.new()
+	name_l.name = "Name"
+	name_l.text = str(card.get("name", card.get("id", "")))
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.add_theme_font_size_override("font_size", 18 if compact else 28)
+	if ResourceLoader.exists(TITLE_FONT):
+		name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
+	name_l.add_theme_color_override("font_color", INK)
+	name_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.35))
+	name_l.add_theme_constant_override("outline_size", 2 if compact else 3)
+	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(name_l)
+
+	if not compact:
+		var stats_s := str(card.get("stats", "")).strip_edges()
+		if stats_s != "":
+			var stats_l := Label.new()
+			stats_l.name = "Stats"
+			stats_l.text = stats_s
+			stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			stats_l.add_theme_font_size_override("font_size", maxi(20, LEG.FLOOR_BODY))
+			stats_l.add_theme_color_override("font_color", Color("6a3a18"))
+			stats_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.4))
+			stats_l.add_theme_constant_override("outline_size", 2)
+			stats_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(stats_l)
+
+		var ability := str(card.get("text", "")).strip_edges()
+		if ability != "":
+			var body := RichTextLabel.new()
+			body.name = "Ability"
+			body.bbcode_enabled = true
+			body.fit_content = true
+			body.scroll_active = false
+			body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			body.add_theme_font_size_override("normal_font_size", maxi(18, LEG.FLOOR_CARD_RULES))
+			body.add_theme_color_override("default_color", INK_SOFT)
+			body.add_theme_constant_override("line_separation", 4)
+			## Keyword paint via shared UxStyle (static).
+			body.text = UxStyle.paint(ability, true)
+			col.add_child(body)
+
+	## Rest pose meta for hover restore.
+	shell.set_meta("matchup_base_scale", Vector2.ONE)
+	shell.set_meta("matchup_hover_tw", null)
+	return shell
+
+
+func vs_emblem() -> Control:
+	var shell := Control.new()
+	shell.name = "MatchupVs"
+	shell.custom_minimum_size = Vector2(96, 96)
+	shell.size = Vector2(96, 96)
+	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	var visual := Control.new()
+	visual.name = "Visual"
+	visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.add_child(visual)
+	shell.set_meta("matchup_visual", visual)
+
+	var tex := _tex_optional("vs_emblem", "")
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visual.add_child(tr)
+	else:
+		var badge := PanelContainer.new()
+		badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("1c140e", 0.92)
+		sb.border_color = GOLD
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(48)
+		sb.shadow_color = Color(0, 0, 0, 0.45)
+		sb.shadow_size = 8
+		badge.add_theme_stylebox_override("panel", sb)
+		visual.add_child(badge)
+		var lab := Label.new()
+		lab.text = "VS"
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lab.add_theme_font_size_override("font_size", 36)
+		if ResourceLoader.exists(TITLE_FONT):
+			lab.add_theme_font_override("font", load(TITLE_FONT) as Font)
+		lab.add_theme_color_override("font_color", GOLD)
+		lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+		lab.add_theme_constant_override("outline_size", 4)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(lab)
+	return shell
+
+
+func pop_in(left: Control, right: Control, emblem: Control) -> void:
+	## Always returns. ~0.42s punchy drop onto the table.
+	if not is_instance_valid(self):
+		return
+	sfx("pop")
+	if JuiceUi.reduce_motion_enabled(self):
+		_snap_in(left)
+		_snap_in(right)
+		_snap_in(emblem)
+		return
+
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		_snap_in(left)
+		_snap_in(right)
+		_snap_in(emblem)
+		return
+	tw.set_parallel(true)
+	_prep_pop(left, tw, 0.0)
+	_prep_pop(right, tw, 0.04)
+	_prep_pop(emblem, tw, 0.08)
+	await AwaitUtil.bound_tween(self, tw, 90)
+	_finish_pop(left)
+	_finish_pop(right)
+	_finish_pop(emblem)
+
+
+func hover(view: Control, on: bool) -> void:
+	if view == null or not is_instance_valid(view):
+		return
+	var visual: Control = _visual_of(view)
+	if visual == null or not is_instance_valid(visual):
+		return
+	_kill_meta_tween(view, "matchup_hover_tw")
+	_ensure_pivot(visual)
+	if JuiceUi.reduce_motion_enabled(self):
+		visual.scale = Vector2.ONE * (HOVER_SCALE if on else 1.0)
+		if on:
+			sfx("hover")
+		return
+	if on:
+		sfx("hover")
+	var target := Vector2.ONE * (HOVER_SCALE if on else 1.0)
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		visual.scale = target
+		return
+	view.set_meta("matchup_hover_tw", tw)
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(visual, "scale", target, HOVER_S)
+
+
+func resolve(winner: Control, loser: Control, counter: Control) -> void:
+	## Winner slam + loser slides off + +1 token flies to counter. Always returns. ≤ ~0.48s.
+	if not is_instance_valid(self):
+		return
+	sfx("pick")
+	var reduce := JuiceUi.reduce_motion_enabled(self)
+	if reduce:
+		_resolve_instant(winner, loser, counter)
+		return
+
+	var w_vis := _visual_of(winner)
+	var l_vis := _visual_of(loser)
+	_ensure_overlay()
+
+	## Winner slam (scale only — layout safe).
+	if w_vis != null and is_instance_valid(w_vis):
+		_ensure_pivot(w_vis)
+		var slam := JuiceUi.process_tween(self)
+		if slam != null:
+			slam.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			slam.tween_property(w_vis, "scale", Vector2.ONE * 1.12, 0.10)
+			slam.tween_property(w_vis, "scale", Vector2.ONE * 0.96, 0.08)
+			slam.tween_property(w_vis, "scale", Vector2.ONE, 0.10)
+
+	## Loser: lift to overlay, slide + fade (does not disturb container).
+	var loser_proxy: Control = null
+	if l_vis != null and is_instance_valid(l_vis):
+		loser_proxy = _lift_to_overlay(l_vis)
+		if loser_proxy != null:
+			sfx("whoosh")
+			var slide := JuiceUi.process_tween(self)
+			if slide != null:
+				var dir: float = 1.0 if _rng.randf() > 0.5 else -1.0
+				var end_pos: Vector2 = loser_proxy.global_position + Vector2(dir * 420.0, 48.0)
+				SmoothMotion.travel(slide.tween_property(loser_proxy, "global_position", end_pos, 0.36))
+				slide.parallel().tween_property(loser_proxy, "modulate:a", 0.0, 0.34)
+				slide.parallel().tween_property(loser_proxy, "rotation_degrees", dir * 12.0, 0.36)
+
+	## +1 token flies to counter.
+	var token := _spawn_point_token(winner)
+	if token != null and counter != null and is_instance_valid(counter):
+		sfx("whoosh")
+		var end := _center_global(counter)
+		var fly := JuiceUi.process_tween(self)
+		if fly != null:
+			var start: Vector2 = token.global_position
+			var ctrl: Vector2 = (start + end) * 0.5 + Vector2(0, -90.0)
+			token.set_meta("fly_start", start)
+			token.set_meta("fly_ctrl", ctrl)
+			token.set_meta("fly_end", end)
+			fly.tween_method(_token_fly_step.bind(token), 0.0, 1.0, 0.36)
+			await AwaitUtil.bound_tween(self, fly, 90)
+			if is_instance_valid(token):
+				sfx("tick")
+				_pulse_counter(counter)
+				token.queue_free()
+		else:
+			if is_instance_valid(token):
+				token.queue_free()
+			sfx("tick")
+	elif token != null:
+		## No counter — stamp in place then fade.
+		await _wait_s(0.18)
+		if is_instance_valid(token):
+			sfx("tick")
+			token.queue_free()
+	else:
+		await _wait_s(0.36)
+
+	if loser_proxy != null and is_instance_valid(loser_proxy):
+		loser_proxy.queue_free()
+	if loser != null and is_instance_valid(loser):
+		loser.modulate.a = 0.0
+		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sfx("drop")
+
+
+func celebrate(host: Control) -> void:
+	## Finish flourish — burst + chime. Safe if host is missing.
+	if not is_instance_valid(self):
+		return
+	sfx("done")
+	var anchor: Control = host if host != null and is_instance_valid(host) else _ensure_overlay()
+	if anchor == null or not is_instance_valid(anchor):
+		return
+	if JuiceUi.reduce_motion_enabled(self):
+		return
+
+	var burst_tex := _tex_optional("win_burst", "")
+	var burst := TextureRect.new() if burst_tex != null else null
+	var fallback := ColorRect.new() if burst == null else null
+	var node: Control
+	if burst != null:
+		burst.texture = burst_tex
+		burst.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		burst.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		burst.custom_minimum_size = Vector2(220, 220)
+		burst.size = Vector2(220, 220)
+		node = burst
+	else:
+		fallback.color = Color(GOLD.r, GOLD.g, GOLD.b, 0.55)
+		fallback.custom_minimum_size = Vector2(180, 180)
+		fallback.size = Vector2(180, 180)
+		node = fallback
+
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.z_index = 40
+	node.pivot_offset = node.size * 0.5
+	node.scale = Vector2.ONE * 0.4
+	node.modulate.a = 0.0
+	_ensure_overlay()
+	_overlay.add_child(node)
+	var center := _center_global(anchor)
+	node.global_position = center - node.size * 0.5
+
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		node.queue_free()
+		return
+	tw.set_parallel(true)
+	tw.tween_property(node, "scale", Vector2.ONE * 1.35, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(node, "modulate:a", 1.0, 0.12)
+	tw.chain().tween_property(node, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(node):
+			node.queue_free()
+	)
+
+	## Soft spark chips.
+	for i in 8:
+		_spawn_spark(center, i)
+
+
+func sfx(name: String) -> void:
+	var key := name.strip_edges().to_lower()
+	if key == "":
+		return
+	var cue: String = str(SFX_MAP.get(key, ""))
+	if cue == "":
+		return
+	var audio = _audio_fx()
+	if audio != null and audio.has_method("play_event"):
+		audio.play_event(StringName(cue))
+		return
+	## Fallback: direct oneshot at default bus (no map) — rare headless / early boot.
+	_play_file_fallback(key)
+
+
+func style_button(b: Button, primary: bool = false) -> void:
+	if b == null or not is_instance_valid(b):
+		return
+	PARCH.dress_button(b, 160.0, primary, -1)
+	JuiceUi.hook_button(b)
+
+
+func style_panel(p: Control) -> void:
+	if p == null or not is_instance_valid(p):
+		return
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if p is PanelContainer:
+		(p as PanelContainer).add_theme_stylebox_override("panel", _panel_style())
+	elif p is Panel:
+		(p as Panel).add_theme_stylebox_override("panel", _panel_style())
+	elif p is Button:
+		style_button(p as Button, false)
+
+
+# --- internals ---------------------------------------------------------------
+
+func _audio_fx():
+	## Prefer Main.sfx (AudioFx). Never treat our own sfx() method as the bus.
+	if not is_inside_tree():
+		return null
+	var tree := get_tree()
+	if tree == null:
+		return null
+	var main: Node = tree.root.get_node_or_null("Main")
+	if main != null:
+		var bus: Variant = main.get("sfx")
+		if typeof(bus) == TYPE_OBJECT and bus != null and bus.has_method("play_event"):
+			return bus
+	var n: Node = get_parent()
+	while n != null:
+		var bus2: Variant = n.get("sfx") if n.get("sfx") != null else null
+		## Guard: property lookup on nodes that only have a method named sfx yields a Callable.
+		if typeof(bus2) == TYPE_OBJECT and bus2.has_method("play_event"):
+			return bus2
+		n = n.get_parent()
+	return null
+
+
+func _play_file_fallback(key: String) -> void:
+	## Best-effort only. Prefer AudioFx; skip if the stream is not imported yet.
+	var files := {
+		"pop": "res://assets/audio/cab_item_pop_a.ogg",
+		"hover": "res://assets/audio/cab_hover_a.ogg",
+		"pick": "res://assets/audio/card_place_1.ogg",
+		"tick": "res://assets/audio/will_tick.ogg",
+		"whoosh": "res://assets/audio/board_whoosh.ogg",
+		"done": "res://assets/audio/board_badge_pop.ogg",
+		"drop": "res://assets/audio/card_slide.ogg",
+		"shutter": "res://assets/audio/ui_back.ogg",
+	}
+	var path: String = str(files.get(key, ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	var stream: Variant = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REUSE)
+	if stream == null or not (stream is AudioStream):
+		return
+	var player := AudioStreamPlayer.new()
+	player.stream = stream as AudioStream
+	player.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+func _tex_optional(stem: String, fallback: String) -> Texture2D:
+	var path := "%s%s.png" % [ART_DIR, stem]
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	if fallback != "" and ResourceLoader.exists(fallback):
+		return load(fallback) as Texture2D
+	return null
+
+
+func _card_frame_style(compact: bool) -> StyleBox:
+	var pixel := "%scard_frame.png" % ART_DIR
+	if ResourceLoader.exists(pixel):
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(pixel) as Texture2D
+		var m: float = 18.0 if compact else 28.0
+		sb.texture_margin_left = m
+		sb.texture_margin_top = m
+		sb.texture_margin_right = m
+		sb.texture_margin_bottom = m
+		sb.set_content_margin_all(12.0 if compact else 18.0)
+		return sb
+	if ResourceLoader.exists(PAPER_FALLBACK):
+		var paper := StyleBoxTexture.new()
+		paper.texture = load(PAPER_FALLBACK) as Texture2D
+		paper.texture_margin_left = 36
+		paper.texture_margin_top = 36
+		paper.texture_margin_right = 36
+		paper.texture_margin_bottom = 36
+		paper.set_content_margin_all(14.0 if compact else 22.0)
+		return paper
+	return UxStyle.oak_panel(false, 16.0 if compact else 22.0)
+
+
+func _panel_style() -> StyleBox:
+	var tab := "%stab.png" % ART_DIR
+	if ResourceLoader.exists(tab):
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(tab) as Texture2D
+		sb.texture_margin_left = 16
+		sb.texture_margin_top = 16
+		sb.texture_margin_right = 16
+		sb.texture_margin_bottom = 16
+		sb.set_content_margin_all(14)
+		return sb
+	if ResourceLoader.exists(PANEL_FALLBACK):
+		return UxStyle.oak_panel(false, 20.0)
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = Color("e9dcc0")
+	flat.border_color = WOOD_MID
+	flat.set_border_width_all(3)
+	flat.set_corner_radius_all(10)
+	flat.set_content_margin_all(16)
+	return flat
+
+
+func _placeholder_art(kind: String) -> Texture2D:
+	## Tiny procedural-ish fallback so layout still reads without catalog art.
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var fill := Color("6a8a4a") if kind == "monster" else Color("4a6a9a")
+	img.fill(fill)
+	for x in 64:
+		img.set_pixel(x, 0, Color("100e0c"))
+		img.set_pixel(x, 63, Color("100e0c"))
+	for y in 64:
+		img.set_pixel(0, y, Color("100e0c"))
+		img.set_pixel(63, y, Color("100e0c"))
+	return ImageTexture.create_from_image(img)
+
+
+func _visual_of(view: Control) -> Control:
+	if view == null or not is_instance_valid(view):
+		return null
+	if view.has_meta("matchup_visual"):
+		var v: Variant = view.get_meta("matchup_visual")
+		if v is Control and is_instance_valid(v):
+			return v as Control
+	var child := view.get_node_or_null("Visual")
+	if child is Control:
+		return child as Control
+	return view
+
+
+func _ensure_pivot(c: Control) -> void:
+	if c == null or not is_instance_valid(c):
+		return
+	if c.size == Vector2.ZERO:
+		c.reset_size()
+	if c.pivot_offset == Vector2.ZERO and c.size != Vector2.ZERO:
+		c.pivot_offset = c.size * 0.5
+
+
+func _kill_meta_tween(host: Object, key: String) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	if not host.has_meta(key):
+		return
+	var raw: Variant = host.get_meta(key, null)
+	if raw is Tween and is_instance_valid(raw):
+		(raw as Tween).kill()
+	host.set_meta(key, null)
+
+
+func _snap_in(c: Control) -> void:
+	if c == null or not is_instance_valid(c):
+		return
+	var visual := _visual_of(c)
+	if visual == null:
+		return
+	visual.modulate.a = 1.0
+	visual.scale = Vector2.ONE
+	c.modulate.a = 1.0
+
+
+func _prep_pop(c: Control, tw: Tween, delay: float) -> void:
+	if c == null or not is_instance_valid(c) or tw == null:
+		return
+	var visual := _visual_of(c)
+	if visual == null:
+		return
+	_ensure_pivot(visual)
+	visual.scale = Vector2.ONE * 0.55
+	visual.modulate.a = 0.0
+	## Slight lift via position on the Visual (shell keeps layout).
+	visual.position = Vector2(0, -28)
+	var up := tw.tween_property(visual, "scale", Vector2.ONE * 1.08, POP_IN_S * 0.55)
+	up.set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(visual, "modulate:a", 1.0, POP_IN_S * 0.35).set_delay(delay)
+	tw.tween_property(visual, "position", Vector2.ZERO, POP_IN_S * 0.55).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(visual, "scale", Vector2.ONE, POP_IN_S * 0.35).set_delay(delay + POP_IN_S * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+
+func _finish_pop(c: Control) -> void:
+	if c == null or not is_instance_valid(c):
+		return
+	var visual := _visual_of(c)
+	if visual == null:
+		return
+	visual.scale = Vector2.ONE
+	visual.modulate.a = 1.0
+	visual.position = Vector2.ZERO
+
+
+func _ensure_overlay() -> Control:
+	if _overlay != null and is_instance_valid(_overlay):
+		return _overlay
+	_overlay = Control.new()
+	_overlay.name = "MatchupFxOverlay"
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.z_index = 80
+	add_child(_overlay)
+	return _overlay
+
+
+func _lift_to_overlay(visual: Control) -> Control:
+	## Clone a free-flying proxy so the layout shell can stay put.
+	if visual == null or not is_instance_valid(visual):
+		return null
+	_ensure_overlay()
+	var proxy := visual.duplicate() as Control
+	if proxy == null:
+		return null
+	proxy.top_level = true
+	proxy.z_index = 90
+	proxy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	proxy.size = visual.size
+	proxy.global_position = visual.get_global_rect().position
+	_overlay.add_child(proxy)
+	## Hide original visual without freeing the layout shell.
+	visual.modulate.a = 0.0
+	return proxy
+
+
+func _token_fly_step(t: float, token: Control) -> void:
+	if token == null or not is_instance_valid(token):
+		return
+	var start: Vector2 = token.get_meta("fly_start", token.global_position)
+	var ctrl: Vector2 = token.get_meta("fly_ctrl", start)
+	var end: Vector2 = token.get_meta("fly_end", start)
+	var u: float = SmoothMotion.ease_t(t)
+	var a: Vector2 = start.lerp(ctrl, u)
+	var b: Vector2 = ctrl.lerp(end, u)
+	token.global_position = a.lerp(b, u)
+	token.scale = Vector2.ONE * lerpf(1.15, 0.75, u)
+
+
+func _spawn_point_token(from: Control) -> Control:
+	_ensure_overlay()
+	var token := Control.new()
+	token.name = "PointToken"
+	token.custom_minimum_size = Vector2(56, 56)
+	token.size = Vector2(56, 56)
+	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	token.z_index = 95
+	token.top_level = true
+	token.pivot_offset = token.size * 0.5
+
+	var tex := _tex_optional("point_token", TOKEN_FALLBACK)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		token.add_child(tr)
+	var lab := Label.new()
+	lab.text = "+1"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lab.add_theme_font_size_override("font_size", 28)
+	if ResourceLoader.exists(TITLE_FONT):
+		lab.add_theme_font_override("font", load(TITLE_FONT) as Font)
+	lab.add_theme_color_override("font_color", GOLD)
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 5)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	token.add_child(lab)
+
+	_overlay.add_child(token)
+	var origin := _center_global(from) if from != null and is_instance_valid(from) else Vector2(640, 360)
+	token.global_position = origin - token.size * 0.5
+	token.scale = Vector2.ONE * 1.2
+	return token
+
+
+func _pulse_counter(counter: Control) -> void:
+	if counter == null or not is_instance_valid(counter):
+		return
+	if JuiceUi.reduce_motion_enabled(self):
+		return
+	_ensure_pivot(counter)
+	var tw := JuiceUi.punch_scale(self, counter, 1.18, 0.06, 0.10, 1.0)
+	if tw != null:
+		## Fire-and-forget; resolve already awaited the fly.
+		pass
+
+
+func _center_global(c: Control) -> Vector2:
+	if c == null or not is_instance_valid(c):
+		return Vector2.ZERO
+	var r := c.get_global_rect()
+	if r.size == Vector2.ZERO:
+		return c.global_position
+	return r.position + r.size * 0.5
+
+
+func _resolve_instant(winner: Control, loser: Control, counter: Control) -> void:
+	if winner != null and is_instance_valid(winner):
+		var wv := _visual_of(winner)
+		if wv:
+			wv.scale = Vector2.ONE
+	if loser != null and is_instance_valid(loser):
+		loser.modulate.a = 0.0
+		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sfx("tick")
+	_pulse_counter(counter)
+
+
+func _spawn_spark(center: Vector2, i: int) -> void:
+	_ensure_overlay()
+	var spark := ColorRect.new()
+	spark.size = Vector2(8, 8)
+	spark.color = GOLD if i % 2 == 0 else CREAM
+	spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spark.z_index = 41
+	spark.top_level = true
+	_overlay.add_child(spark)
+	var ang: float = TAU * float(i) / 8.0 + _rng.randf() * 0.2
+	var start: Vector2 = center
+	var end: Vector2 = center + Vector2.from_angle(ang) * (80.0 + _rng.randf() * 60.0)
+	spark.global_position = start
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		spark.queue_free()
+		return
+	tw.set_parallel(true)
+	tw.tween_property(spark, "global_position", end, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(spark, "modulate:a", 0.0, 0.35)
+	tw.chain().tween_callback(spark.queue_free)
+
+
+func _wait_s(sec: float) -> void:
+	if not is_instance_valid(self) or not is_inside_tree():
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	if sec <= 0.0:
+		await tree.process_frame
+		return
+	var tw := JuiceUi.process_tween(self)
+	if tw == null:
+		await tree.process_frame
+		return
+	tw.tween_interval(sec)
+	await AwaitUtil.bound_tween(self, tw, maxi(30, int(sec * 60.0) + 30))
