@@ -2,6 +2,12 @@ import { DASHBOARDS } from "./dashboards.js";
 import { summarizeTelemetry } from "./telemetry-summary.js";
 import { BOARD_EVENT, BOARD_ROWS, buildBoard } from "./board.js";
 import { saveFullFeedback, listFeedback, feedbackPage } from "./feedback-store.js";
+import {
+  insertMatchups,
+  insertMatchupBoard,
+  communityView,
+  matchupsDashboard,
+} from "./matchups.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -537,6 +543,17 @@ export default {
         const wanted = url.searchParams.get("rows");
         return json(await telemetrySummary(env, includeTest, wanted), 200, request);
       }
+      if (view === "matchups") {
+        const cardKind = url.searchParams.get("card_kind") || "";
+        const cardTier = url.searchParams.get("card_tier") || "";
+        // Without filters: private aggregate dashboard (all live cohorts).
+        if (!cardKind && !cardTier) {
+          return json(await matchupsDashboard(env), 200, request);
+        }
+        const community = await communityView(env, cardKind, cardTier);
+        if (community.error) return json(community, 400, request);
+        return json(community, 200, request);
+      }
       return json({ error: "view" }, 400, request);
     }
 
@@ -573,6 +590,26 @@ export default {
           github_issue: payload.github_issue || null,
         };
         const result = await insertList(env, payload, extras);
+        if (result.error) return json(result, 400, request);
+        return json(result, 201, request);
+      } catch (e) {
+        return json({ error: "d1", detail: clip(String(e && e.message), 200) }, 500, request);
+      }
+    }
+
+    if (kind === "matchups") {
+      try {
+        const result = await insertMatchups(env, payload);
+        if (result.error) return json(result, 400, request);
+        return json(result, 201, request);
+      } catch (e) {
+        return json({ error: "d1", detail: clip(String(e && e.message), 200) }, 500, request);
+      }
+    }
+
+    if (kind === "matchup_board") {
+      try {
+        const result = await insertMatchupBoard(env, payload);
         if (result.error) return json(result, 400, request);
         return json(result, 201, request);
       } catch (e) {

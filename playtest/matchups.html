@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playtest matchups</title>
+<style>
+  :root { --bg:#1a1612; --ink:#f3e6c8; --muted:#b9a88a; --card:#241e18; --line:#3a322b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 Georgia, "Times New Roman", serif; background: var(--bg); color: var(--ink); }
+  header, .pad { padding: 20px 24px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; color: var(--muted); max-width: 54em; }
+  .cfg { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  input, select { background: #2c251e; color: var(--ink); border: 1px solid var(--line); padding: 6px 8px; min-width: 12em; }
+  button { background: #3a2e22; color: var(--ink); border: 1px solid #c4a574; padding: 6px 12px; cursor: pointer; }
+  .status { color: #8dcb8d; min-height: 1.2em; }
+  table { border-collapse: collapse; width: 100%; margin: 0 0 28px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  th { color: #e8c36a; font-weight: normal; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 18px; margin: 24px 0 8px; color: #e8c36a; }
+  #data-banner { position: sticky; top: 0; z-index: 1000; padding: 14px 20px; text-align: center; font: bold 18px/1.3 Arial, sans-serif; background: #ffdf00; color: #111; border-bottom: 4px solid #111; }
+  #data-banner[hidden] { display: none; }
+  #status.data-notice { padding: 16px; border: 1px solid #c4a574; background: #2c251e; color: #f3e6c8; font-size: 17px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Playtest matchups</h1>
+  <p>Community strength from forced-choice picks. Editor and test Sends are left out. Ratings use a regularized Bradley–Terry model on live picks only. Empty groups mean there is not enough real data yet.</p>
+  <div class="cfg">
+    <input id="url" placeholder="https://swipe-playtest-inbox.vaelequin.workers.dev">
+    <input id="token" placeholder="shared Send token" type="password">
+    <select id="kind">
+      <option value="">All groups</option>
+      <option value="item">Items</option>
+      <option value="monster">Monsters</option>
+    </select>
+    <select id="tier">
+      <option value="">All ranks</option>
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+    </select>
+    <button id="load">Load live</button>
+  </div>
+  <p class="status" id="status" role="status">Loading live matchups…</p>
+</header>
+<div id="data-banner" role="alert" hidden></div>
+<div class="pad" id="board"></div>
+<script>
+const ITEM_TIER_NAME = {1:"Common",2:"Uncommon",3:"Rare"};
+const MONSTER_TIER_NAME = {1:"Minion",2:"Elite",3:"Boss"};
+function tierName(kind, tier) {
+  const map = kind === "monster" ? MONSTER_TIER_NAME : ITEM_TIER_NAME;
+  return map[tier] || tier;
+}
+let names = {};
+
+function $(id) { return document.getElementById(id); }
+function nameOf(id) { return names[id] || id; }
+function saved(storage, key) {
+  try { return window[storage].getItem(key) || ""; } catch (e) { return ""; }
+}
+function saveCfg() {
+  try {
+    localStorage.setItem("tier_url", $("url").value.trim());
+    localStorage.setItem("tier_token", $("token").value);
+  } catch (e) {}
+}
+function headers() {
+  return {
+    "Content-Type": "application/json",
+    "X-Swipe-Playtest": $("token").value.trim(),
+  };
+}
+async function loadNames() {
+  try {
+    const r = await fetch("tier-lists/card-names.json");
+    if (r.ok) names = await r.json();
+  } catch (e) {}
+}
+
+function renderCohort(c) {
+  let html = "<h2>" + (c.kind === "monster" ? "Monsters" : "Items") + " · " + tierName(c.kind, c.group) +
+    " · " + c.total_picks + " picks</h2>";
+  const cards = Object.entries(c.cards || {}).sort((a, b) => (b[1].rating || 0) - (a[1].rating || 0));
+  if (!cards.length) {
+    html += "<p>No real player matchups counted for this group yet.</p>";
+    return html;
+  }
+  html += "<table><thead><tr><th>Card</th><th class='num'>Rating</th><th class='num'>Wins</th><th class='num'>Games</th></tr></thead><tbody>";
+  for (const [id, row] of cards) {
+    html += "<tr><td>" + nameOf(id) + "</td><td class='num'>" + (row.rating ?? "—") +
+      "</td><td class='num'>" + row.wins + "</td><td class='num'>" + row.games + "</td></tr>";
+  }
+  html += "</tbody></table>";
+  const pairs = Object.entries(c.pairs || {}).sort((a, b) => (b[1][0] + b[1][1]) - (a[1][0] + a[1][1]));
+  if (pairs.length) {
+    html += "<table><thead><tr><th>Pair</th><th class='num'>A wins</th><th class='num'>B wins</th></tr></thead><tbody>";
+    for (const [key, wins] of pairs.slice(0, 40)) {
+      const [a, b] = key.split("|");
+      html += "<tr><td>" + nameOf(a) + " vs " + nameOf(b) + "</td><td class='num'>" + wins[0] +
+        "</td><td class='num'>" + wins[1] + "</td></tr>";
+    }
+    html += "</tbody></table>";
+  }
+  return html;
+}
+
+let loadSeq = 0;
+function clearData(message, notice = true) {
+  $("board").innerHTML = "";
+  $("data-banner").hidden = true;
+  $("data-banner").textContent = "";
+  $("status").textContent = message;
+  $("status").classList.toggle("data-notice", notice);
+}
+
+async function loadLive() {
+  const seq = ++loadSeq;
+  clearData("Loading live matchups…", false);
+  if (!$("token").value.trim()) {
+    clearData("Locked. Enter your dashboard key to load live matchups.");
+    return;
+  }
+  saveCfg();
+  const base = $("url").value.trim().replace(/\/$/, "");
+  const kind = $("kind").value;
+  const tier = $("tier").value;
+  let query = "?view=matchups";
+  if (kind && tier) query += "&card_kind=" + encodeURIComponent(kind) + "&card_tier=" + encodeURIComponent(tier);
+  try {
+    const r = await fetch(base + "/" + query, { headers: headers(), cache: "no-store" });
+    if (seq !== loadSeq) return;
+    if (r.status === 401 || r.status === 403) {
+      clearData("Locked. That dashboard key was not accepted.");
+      return;
+    }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    if (seq !== loadSeq) return;
+    $("status").classList.remove("data-notice");
+    if (kind && tier) {
+      if (!data || !data.total_picks) {
+        clearData("No real player matchups for this group yet.");
+        return;
+      }
+      $("status").textContent = "Live matchups. " + data.total_picks + " picks counted.";
+      $("board").innerHTML = renderCohort(data);
+      return;
+    }
+    const cohorts = data.cohorts || [];
+    if (!cohorts.length) {
+      clearData("No real player matchups have been counted yet.");
+      return;
+    }
+    $("status").textContent = "Live matchups. " + (data.total_picks || 0) + " picks across " + cohorts.length + " groups.";
+    $("board").innerHTML = cohorts.map(renderCohort).join("");
+  } catch (e) {
+    if (seq !== loadSeq) return;
+    clearData("Could not load live matchups: " + e.message + ". Press Load live to try again.");
+  }
+}
+
+const privateKey = saved("sessionStorage", "sp_feedback_key");
+$("url").value = privateKey ? location.origin : (saved("localStorage", "tier_url") || "https://swipe-playtest-inbox.vaelequin.workers.dev");
+$("token").value = privateKey || saved("localStorage", "tier_token") || saved("localStorage", "swipe_pt_token");
+$("load").onclick = loadLive;
+$("kind").onchange = loadLive;
+$("tier").onchange = loadLive;
+loadNames().then(loadLive);
+</script>
+</body>
+</html>
