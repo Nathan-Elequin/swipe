@@ -547,12 +547,16 @@ export default {
         const cardKind = url.searchParams.get("card_kind") || "";
         const cardTier = url.searchParams.get("card_tier") || "";
         // Without filters: private aggregate dashboard (all live cohorts).
+        // Always stamp matchup_api so clients can tell a real matchups Worker
+        // from an older build (or an empty {} community) before they POST.
         if (!cardKind && !cardTier) {
-          return json(await matchupsDashboard(env), 200, request);
+          const dash = await matchupsDashboard(env);
+          if (dash && dash.error) return json(dash, 400, request);
+          return json({ matchup_api: true, ...dash }, 200, request);
         }
         const community = await communityView(env, cardKind, cardTier);
         if (community.error) return json(community, 400, request);
-        return json(community, 200, request);
+        return json({ matchup_api: true, ...community }, 200, request);
       }
       return json({ error: "view" }, 400, request);
     }

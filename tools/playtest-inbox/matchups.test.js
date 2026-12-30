@@ -165,10 +165,15 @@ test("POST matchups stores picks and GET returns community", async () => {
 
   const get = await call(db, "GET", "?view=matchups&card_kind=item&card_tier=1");
   assert.equal(get.status, 200);
+  assert.equal(get.data.matchup_api, true, "community GET stamps matchup_api");
   assert.equal(get.data.kind, "item");
   assert.equal(get.data.group, 1);
   assert.equal(get.data.total_picks, 3);
   assert.ok(get.data.cards.net.rating > get.data.cards.da_boot.rating);
+
+  const dash = await call(db, "GET", "?view=matchups");
+  assert.equal(dash.status, 200);
+  assert.equal(dash.data.matchup_api, true, "dashboard GET stamps matchup_api");
 });
 
 test("editor/test picks are excluded from community", async () => {
@@ -183,7 +188,8 @@ test("editor/test picks are excluded from community", async () => {
   });
   const get = await call(db, "GET", "?view=matchups&card_kind=monster&card_tier=1");
   assert.equal(get.status, 200);
-  assert.deepEqual(get.data, {});
+  // Empty community still carries the capability marker ({} alone is ambiguous).
+  assert.deepEqual(get.data, { matchup_api: true });
 });
 
 test("same session+round upserts instead of duplicating", async () => {

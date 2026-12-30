@@ -146,7 +146,10 @@ func _transport(method: String, url: String, headers: PackedStringArray, body: S
 		return {"code": 599, "body": "{\"error\":\"live-blocked\"}"}
 	if method == "GET":
 		_gets.append({"url": url})
-		return {"code": 200, "body": "{}"}
+		## Capability probe (dashboard) and community GETs both need the marker.
+		if url.find("card_kind=") < 0:
+			return {"code": 200, "body": "{\"matchup_api\":true,\"total_picks\":0,\"cohorts\":[],\"boards\":[]}"}
+		return {"code": 200, "body": "{\"matchup_api\":true}"}
 	var parsed: Variant = JSON.parse_string(body) if body != "" else {}
 	var d: Dictionary = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 	_posts.append({"url": url, "headers": headers, "body": d})

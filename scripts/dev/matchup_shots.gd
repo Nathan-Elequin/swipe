@@ -147,7 +147,11 @@ func _capture(stem: String) -> void:
 	print("SHOT_OK -> %s (%sx%s)" % [path, img.get_width(), img.get_height()])
 
 
-func _transport(_method: String, _url: String, _headers: PackedStringArray, body: String) -> Dictionary:
+func _transport(method: String, url: String, _headers: PackedStringArray, body: String) -> Dictionary:
+	if method == "GET":
+		if url.find("card_kind=") < 0:
+			return {"code": 200, "body": "{\"matchup_api\":true,\"total_picks\":0,\"cohorts\":[],\"boards\":[]}"}
+		return {"code": 200, "body": "{\"matchup_api\":true}"}
 	var parsed: Variant = JSON.parse_string(body) if body != "" else {}
 	var d: Dictionary = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 	if str(d.get("kind", "")) == "matchups":

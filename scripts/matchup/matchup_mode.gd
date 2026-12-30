@@ -298,12 +298,18 @@ func _build_shell() -> void:
 	_prompt_lab.custom_minimum_size = Vector2(720, 0)
 	prompt_plate.add_child(_prompt_lab)
 
+	## Cards + VS sit as one content-sized group, centered in the leftover play area.
+	var arena_host := CenterContainer.new()
+	arena_host.name = "ArenaHost"
+	arena_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	arena_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play_col.add_child(arena_host)
+
 	var arena := HBoxContainer.new()
-	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	arena.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arena.name = "Arena"
 	arena.alignment = BoxContainer.ALIGNMENT_CENTER
 	arena.add_theme_constant_override("separation", 36)
-	play_col.add_child(arena)
+	arena_host.add_child(arena)
 
 	_left_slot = _card_slot(true)
 	_right_slot = _card_slot(false)
@@ -339,16 +345,16 @@ func _build_shell() -> void:
 
 
 func _card_slot(is_left: bool) -> Control:
-	## Top-aligned host — FX card_view is the only framed surface (no second tall panel).
+	## Content-sized host — ArenaHost centers the card+VS group vertically.
 	var slot := MarginContainer.new()
 	slot.name = "LeftSlot" if is_left else "RightSlot"
-	slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var body := VBoxContainer.new()
 	body.name = "Body"
-	body.alignment = BoxContainer.ALIGNMENT_BEGIN
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_theme_constant_override("separation", 0)

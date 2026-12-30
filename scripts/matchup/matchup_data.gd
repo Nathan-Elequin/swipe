@@ -36,7 +36,10 @@ var _cache: Dictionary = {}
 var _busy: bool = false
 var _retry_wait: bool = false
 var _flush_left: float = FLUSH_SEC
-var _job: String = "" ## "picks" | "board" | "community"
+var _job: String = "" ## "picks" | "board" | "community" | "probe"
+## -1 unknown, 0 deployed Worker lacks matchups, 1 confirmed (matchup_api marker).
+## Never POST / beacon matchups until this is 1 — older Workers treat unknown kinds as feedback.
+var _matchup_api: int = -1
 var _inflight_generation: int = 0
 static var _generation: int = 0
 
@@ -86,6 +89,11 @@ func flush() -> void:
 		return
 	if not _can_send() or _busy:
 		return
+	## Keep the local queue; never POST until the deployed Worker advertises matchups.
+	if not _pick_queue.is_empty() or not _board_queue.is_empty():
+		if not _matchup_api_ready():
+			_start_capability_probe()
+			return
 	if not _pick_queue.is_empty():
 		_start_picks_flush()
 		return
@@ -138,6 +146,47 @@ func _can_send() -> bool:
 	return _enabled and str(_cfg.get("url", "")).strip_edges() != ""
 
 
+func _matchup_api_ready() -> bool:
+	return _matchup_api == 1
+
+
+func _probe_url() -> String:
+	var base: String = str(_cfg.get("url", "")).strip_edges()
+	if base == "":
+		return ""
+	var sep := "&" if base.find("?") >= 0 else "?"
+	## Dashboard GET (no card filters) — old Workers answer {error:"view"} / 400.
+	return "%s%sview=matchups" % [base, sep]
+
+
+func _start_capability_probe() -> void:
+	if _busy or _matchup_api_ready():
+		return
+	if not _can_send():
+		return
+	var url := _probe_url()
+	if url == "" and test_transport.is_null():
+		_matchup_api = 0
+		_sync_web_api_flag()
+		return
+	_busy = true
+	_job = "probe"
+	_dispatch_get(url)
+
+
+func _note_matchup_api(payload: Dictionary) -> void:
+	if bool(payload.get("matchup_api", false)):
+		_matchup_api = 1
+		_sync_web_api_flag()
+
+
+func _sync_web_api_flag() -> void:
+	if not _web():
+		return
+	var flag := "true" if _matchup_api_ready() else "false"
+	JavaScriptBridge.eval("(function(){window._swipeMuApi=%s;})();" % flag, true)
+
+
 func _envelope() -> Dictionary:
 	return {
 		"source": "editor" if OS.has_feature("editor") else "export",
@@ -166,11 +215,15 @@ func _drop_pending() -> void:
 	_inflight_picks.clear()
 	_board_queue.clear()
 	_inflight_board = {}
+	_inflight_community = {}
+	## Drop cancels local work; any in-flight HTTP is ignored via generation / sharing checks.
+	_busy = false
+	_job = ""
 	_clear_saved_pending()
 
 
 func _start_picks_flush() -> void:
-	if _pick_queue.is_empty() or _busy:
+	if _pick_queue.is_empty() or _busy or not _matchup_api_ready():
 		return
 	var batch: Array = _pick_queue.slice(0, mini(BATCH, _pick_queue.size()))
 	_pick_queue = _pick_queue.slice(batch.size())
@@ -185,7 +238,7 @@ func _start_picks_flush() -> void:
 
 
 func _start_board_send() -> void:
-	if _board_queue.is_empty() or _busy:
+	if _board_queue.is_empty() or _busy or not _matchup_api_ready():
 		return
 	var row: Dictionary = _board_queue.pop_front()
 	_inflight_board = row
@@ -202,12 +255,18 @@ func _start_community_fetch() -> void:
 	if _community_jobs.is_empty() or _busy:
 		return
 	## Prefer draining picks/boards first so community never starves sends.
-	if not _pick_queue.is_empty():
-		_start_picks_flush()
-		return
-	if not _board_queue.is_empty():
-		_start_board_send()
-		return
+	if not _pick_queue.is_empty() or not _board_queue.is_empty():
+		if not _matchup_api_ready():
+			## Unknown only — failed probes retry on the flush timer, not in a GET loop.
+			if _matchup_api < 0:
+				_start_capability_probe()
+			return
+		if not _pick_queue.is_empty():
+			_start_picks_flush()
+			return
+		if not _board_queue.is_empty():
+			_start_board_send()
+			return
 	var job: Dictionary = _community_jobs.pop_front()
 	_inflight_community = job
 	_busy = true
@@ -261,11 +320,17 @@ func _dispatch_get(url: String) -> void:
 		call_deferred("_fake_done", "GET", url, _headers(), "")
 		return
 	if url == "" or _live_blocked():
-		_finish_community({})
+		if _job == "probe":
+			_finish_probe(false)
+		else:
+			_finish_community({})
 		return
 	var err: Error = _http.request(url, _headers(), HTTPClient.METHOD_GET)
 	if err != OK:
-		_finish_community({})
+		if _job == "probe":
+			_finish_probe(false)
+		else:
+			_finish_community({})
 
 
 func _fake_done(method: String, url: String, headers: PackedStringArray, body: String) -> void:
@@ -295,6 +360,12 @@ func _fail_inflight() -> void:
 	elif _job == "community":
 		_finish_community({})
 		return
+	elif _job == "probe":
+		_matchup_api = 0
+		_sync_web_api_flag()
+		_job = ""
+		_kick()
+		return
 	_job = ""
 	_kick()
 
@@ -312,8 +383,17 @@ func _finish_community(community: Dictionary) -> void:
 	_busy = false
 	_job = ""
 	if not community.is_empty():
+		_note_matchup_api(community)
 		_cache[_cache_key(kind, group)] = community.duplicate(true)
 	community_ready.emit(kind, group, community.duplicate(true))
+	_kick()
+
+
+func _finish_probe(ok: bool) -> void:
+	_busy = false
+	_job = ""
+	_matchup_api = 1 if ok else 0
+	_sync_web_api_flag()
 	_kick()
 
 
@@ -322,6 +402,15 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	_busy = false
 	_job = ""
 	var success: bool = result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
+	if job == "probe":
+		var ok := false
+		if success:
+			var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+			## {} without matchup_api is ambiguous — treat as unsupported.
+			if typeof(parsed) == TYPE_DICTIONARY and bool((parsed as Dictionary).get("matchup_api", false)):
+				ok = true
+		_finish_probe(ok)
+		return
 	if job == "community":
 		var community := {}
 		if success:
@@ -407,12 +496,20 @@ func _clear_job_state(job: String) -> void:
 func _kick() -> void:
 	if _busy or _retry_wait:
 		return
-	if not _pick_queue.is_empty() and _sharing() and _can_send():
-		_start_picks_flush()
+	if not _sharing():
 		return
-	if not _board_queue.is_empty() and _sharing() and _can_send():
-		_start_board_send()
-		return
+	if (not _pick_queue.is_empty() or not _board_queue.is_empty()) and _can_send():
+		if not _matchup_api_ready():
+			## Probe only while unknown. After a failed probe, wait for flush() to retry.
+			if _matchup_api < 0:
+				_start_capability_probe()
+			return
+		if not _pick_queue.is_empty():
+			_start_picks_flush()
+			return
+		if not _board_queue.is_empty():
+			_start_board_send()
+			return
 	if not _community_jobs.is_empty():
 		_start_community_fetch()
 
@@ -563,9 +660,13 @@ func _hook_web_beacon() -> void:
 		return
 	var url: String = str(_cfg.get("url", "")).strip_edges()
 	var token: String = str(_cfg.get("token", "")).strip_edges()
+	## _swipeMuApi stays false until a GET ?view=matchups confirms matchup_api.
+	## Beacon must not POST unknown kinds to an older Worker (those become feedback Issues).
 	var js := """(function(){
 window._swipeMuUrl=%s;window._swipeMuK=%s;window._swipeMuKey=%s;
+if(typeof window._swipeMuApi!=='boolean')window._swipeMuApi=false;
 window._swipeMuFlush=function(){try{
+ if(!window._swipeMuApi)return;
  var u=window._swipeMuUrl||'',k=window._swipeMuK||'';
  if(!u||!navigator.sendBeacon)return;
  var raw=window._swipeMuData||null;if(!raw)return;
@@ -589,10 +690,15 @@ if(!window._swipeMuHooked){window._swipeMuHooked=true;
 }
 })();""" % [JSON.stringify(url), JSON.stringify(token), JSON.stringify(WEB_PENDING_PREFIX + (_player if _player != "" else "anon"))]
 	JavaScriptBridge.eval(js, true)
+	_sync_web_api_flag()
 
 
 func _beacon_flush() -> void:
 	if not _sharing() or not _web():
+		return
+	## Never beacon until the capability probe passed.
+	if not _matchup_api_ready():
+		_save_pending()
 		return
 	if _pick_queue.is_empty() and _board_queue.is_empty() and _inflight_picks.is_empty() and _inflight_board.is_empty():
 		return

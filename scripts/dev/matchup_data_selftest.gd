@@ -53,6 +53,7 @@ func run() -> void:
 
 	## Clear any leftover pending from a prior run.
 	data._drop_pending()
+	data._matchup_api = -1
 
 	var pick_a := {
 		"winner": "boot",
@@ -69,17 +70,56 @@ func run() -> void:
 	pick_b["winner"] = "net"
 	pick_b["loser"] = "boot"
 
+	## --- Capability probe: never POST until GET ?view=matchups reports matchup_api ---
+	_posts.clear()
+	_gets.clear()
+	_get_code = 200
+	_get_body = "{}" ## Ambiguous empty — must NOT enable POSTs.
 	data.queue_pick(pick_a)
-	data.queue_pick(pick_b)
-	check(data._pick_queue.size() == 2, "picks queued")
+	check(data._pick_queue.size() == 1, "picks queued")
 	check(FileAccess.file_exists(data.PENDING_PATH), "unsent picks persisted")
-
-	_next_code = 500
-	_next_body = "{\"error\":\"boom\"}"
 	data.flush()
 	await process_frame
 	await process_frame
-	check(_posts.size() == 1, "flush POSTed picks once")
+	check(_posts.size() == 0, "no POST when GET body lacks matchup_api")
+	check(_gets.size() == 1, "capability probe GET issued")
+	if _gets.size() > 0:
+		var probe_url: String = str(_gets[0]["url"])
+		check(probe_url.contains("view=matchups"), "probe uses view=matchups")
+		check(not probe_url.contains("card_kind="), "probe is dashboard (no card filters)")
+	check(int(data._matchup_api) == 0, "ambiguous {} marks Worker unsupported")
+	check(data._pick_queue.size() == 1, "queue kept while unsupported")
+
+	## Old Worker 400 {error:view} — still no POST, queue stays.
+	_posts.clear()
+	_gets.clear()
+	data._matchup_api = -1
+	_get_code = 400
+	_get_body = "{\"error\":\"view\"}"
+	data.flush()
+	await process_frame
+	await process_frame
+	check(_posts.size() == 0, "no POST on old-worker view error")
+	check(int(data._matchup_api) == 0, "view error marks unsupported")
+	check(data._pick_queue.size() == 1, "queue kept after failed probe")
+
+	## Confirmed capability → then POST is allowed.
+	_posts.clear()
+	_gets.clear()
+	data._matchup_api = -1
+	_get_code = 200
+	_get_body = "{\"matchup_api\":true,\"total_picks\":0,\"cohorts\":[],\"boards\":[]}"
+	_next_code = 500
+	_next_body = "{\"error\":\"boom\"}"
+	data.queue_pick(pick_b)
+	check(data._pick_queue.size() == 2, "second pick queued")
+	data.flush()
+	await process_frame
+	await process_frame
+	## Probe then kick → POST (failure path requeues).
+	check(_gets.size() >= 1, "probe GET before first POST")
+	check(int(data._matchup_api) == 1, "matchup_api marker enables sends")
+	check(_posts.size() == 1, "flush POSTed picks once after probe")
 	if _posts.size() > 0:
 		var body: Dictionary = _posts[0]["body"]
 		check(str(body.get("kind", "")) == "matchups", "kind=matchups")
@@ -108,9 +148,13 @@ func run() -> void:
 	check(restored._pick_queue.size() == 2, "pending picks restored")
 	restored.queue_free()
 
+	## Already capable — no re-probe needed for success path.
+	_get_code = 200
+	_get_body = "{\"matchup_api\":true}"
 	_next_code = 201
 	_next_body = "{\"ok\":true,\"stored\":2,\"is_test\":true}"
 	_sent_ok.clear()
+	_posts.clear()
 	data._retry_wait = false
 	data.flush()
 	await process_frame
@@ -132,10 +176,21 @@ func run() -> void:
 	check(data._pick_queue.is_empty() and data._inflight_picks.is_empty(), "github-shaped ack drops without retry")
 	check(_sent_ok.size() == 1 and _sent_ok[0] == false, "sent(false) on github-shaped ack")
 
-	## Batch cap matches matchups.js PICK_BATCH_MAX (40).
+	## Batch / queue caps.
 	check(int(data.BATCH) == 40, "BATCH == 40")
+	check(int(data.QUEUE_CAP) == 500, "QUEUE_CAP == 500")
+	data._drop_pending()
+	## Hold flush so auto-batch at BATCH does not drain while we fill past the cap.
+	data._retry_wait = true
+	for i in 520:
+		var overflow := pick_a.duplicate(true)
+		overflow["round"] = i
+		data.queue_pick(overflow)
+	check(data._pick_queue.size() == 500, "local queue bounded at QUEUE_CAP")
+	data._retry_wait = false
+	data._drop_pending()
 
-	## Board send.
+	## Board send (capability already confirmed).
 	_posts.clear()
 	_sent_ok.clear()
 	_next_code = 201
@@ -161,6 +216,7 @@ func run() -> void:
 	_communities.clear()
 	_get_code = 200
 	_get_body = JSON.stringify({
+		"matchup_api": true,
 		"kind": "item",
 		"group": 1,
 		"total_picks": 3,

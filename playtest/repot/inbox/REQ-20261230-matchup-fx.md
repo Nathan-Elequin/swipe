@@ -3,7 +3,7 @@ id: REQ-20261230-matchup-fx
 status: open
 priority: normal
 pr: 1066
-tip_sha: 60c79a4eadd1dfce819af2bef8ce098f9b327787
+tip_sha: pending
 branch: cursor/matchup-mode-shell-35c3
 created: 2026-12-30T21:51:00Z
 created_by: cloud-agent
@@ -13,13 +13,13 @@ entry: Matchup Mode (Ctrl+Shift+M or hub Matchup) — menu → Items quick → r
 
 # Matchup layout polish + FX
 
-Second layout pass on #1066: board fits S–F + buttons, neutral art fallback, equal top-aligned cards, opaque table, brighter results text.
+Second layout pass on #1066: board fits S–F + buttons, neutral art fallback, equal cards, opaque table, brighter results text. Safety follow-up: cards+VS centered vertically as a group.
 
 ## What to verify
 
 - Board: all six rows (S–F) and Copy/Done/Back visible at once for Common (~39); short chips with icon beside name; a piled row scrolls horizontally
 - Art: same `item_tex` / `monster_still` lookup as the game; missing art → quiet wood tile (not blue/?)
-- Matchup: equal-height cards, tops aligned, larger ability text, more padding; prompt on a readable plate
+- Matchup: equal-height cards; cards + VS emblem centered vertically as one group; prompt on a readable plate
 - Backdrop: opaque full-screen table on menu / play / results / board (no game strip at the top)
 - Results: secondary lines (round, beat, rarity) larger and brighter
 
@@ -28,7 +28,7 @@ Second layout pass on #1066: board fits S–F + buttons, neutral art fallback, e
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
 | 01 | matchup menu | open Matchup | opaque table full bleed; friendlier blurb | 01-menu.png |
-| 02 | matchup pair | Items → Quick 10 | equal cards top-aligned; prompt plate; rarity | 02-matchup.png |
+| 02 | matchup pair | Items → Quick 10 | cards+VS vertically centered as a group; prompt plate; rarity | 02-matchup.png |
 | 03 | results | finish quick 10 | 5×2 grid; bright beat/rarity lines | 03-results.png |
 | 04 | board | Full → Common | S–F + buttons on one screen; short side-by-side chips | 04-board.png |
 

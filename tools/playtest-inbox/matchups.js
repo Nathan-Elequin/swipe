@@ -363,6 +363,7 @@ export async function matchupsDashboard(env) {
   ).all();
 
   return {
+    matchup_api: true,
     counted: "live matchup picks only (not test, not editor)",
     total_picks: Number(pickCount.results?.[0]?.n || 0),
     cohorts,
