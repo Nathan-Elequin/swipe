@@ -419,6 +419,19 @@
 			"id": "wallflower",
 			"kind": "monster",
 			"note": "Bashful Pool 2 Minion shipped"
+		},
+		"item:blightblade": {
+			"at": "2026-12-29T21:51:57Z",
+			"fields": [
+				"ability",
+				"explainer",
+				"ops",
+				"pool",
+				"tier",
+				"rarity",
+				"status"
+			],
+			"note": "Blightblade locked Nathan 2026-12-29"
 		}
 	},
 	"id": "boss-rush-recent-edits",

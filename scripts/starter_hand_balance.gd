@@ -25,6 +25,7 @@ const ROLES := {
 	"big_boulder": ["attack"],
 	"big_shard": ["attack"],
 	"blight_flight": ["attack", "utility"],
+	"blightblade": ["attack"],
 	"blood_bank": ["attack"],
 	"blood_chalice": ["utility"],
 	"blood_pact": ["utility"],

@@ -4797,6 +4797,32 @@
 			],
 			"locked_at": "2026-11-06",
 			"name": "Zombie"
+		},
+		"item:blightblade": {
+			"fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
+			],
+			"locked_at": "2026-12-29",
+			"name": "Blightblade"
 		}
 	},
 	"id": "boss-rush-author-locks",
