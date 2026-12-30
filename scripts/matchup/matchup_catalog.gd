@@ -1,0 +1,117 @@
+extends RefCounted
+## Matchup card pool — same live mill cards as the tier-list picker (all buckets).
+## Filter: skip todo/hold/retired and non-collectible (tokens, grant-only, pair extras,
+## mode-only). No class_name; shell loads this with ResourceLoader / load().
+
+const COPY := preload("res://scripts/player_copy.gd")
+const BUCKET := preload("res://scripts/bucket_rules.gd")
+
+var _items: Dictionary = {}
+var _monsters: Dictionary = {}
+var _art = null
+
+
+func setup(items_by_id: Dictionary, monsters_by_id: Dictionary, art = null) -> void:
+	_items = items_by_id
+	_monsters = monsters_by_id
+	_art = art
+
+
+func cards(kind: String, group: int) -> Array:
+	var out: Array = []
+	var src: Dictionary = _src(kind)
+	var ids: Array = src.keys()
+	ids.sort()
+	var g: int = clampi(group, 1, 3)
+	for raw_id in ids:
+		var id: String = str(raw_id)
+		if not _include(src[id], g):
+			continue
+		out.append(card(kind, id))
+	return out
+
+
+func card(kind: String, id: String) -> Dictionary:
+	var k: String = _norm_kind(kind)
+	var src: Dictionary = _src(k)
+	var raw: Dictionary = src.get(id, {})
+	if raw.is_empty():
+		return {}
+	return {
+		"id": id,
+		"kind": k,
+		"group": _tier_of(raw),
+		"name": str(raw.get("name", id)),
+		"text": str(raw.get("ability", "")).strip_edges(),
+		"stats": _stats_line(k, raw),
+		"tex": _tex(k, id),
+	}
+
+
+func group_name(kind: String, group: int) -> String:
+	return COPY.rank_name(clampi(group, 1, 3), _norm_kind(kind))
+
+
+func _src(kind: String) -> Dictionary:
+	if _norm_kind(kind) == "item":
+		return _items
+	return _monsters
+
+
+func _norm_kind(kind: String) -> String:
+	var k: String = kind.strip_edges().to_lower()
+	if k == "items" or k == "item":
+		return "item"
+	return "monster"
+
+
+func _include(raw: Variant, group: int) -> bool:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = raw
+	var st: String = str(d.get("status", "live")).strip_edges().to_lower()
+	## Contract: exclude todo (picker already drops hold/retired via counts_for_mill).
+	if st == "todo" or st == "hold" or st == "retired":
+		return false
+	if not BUCKET.counts_for_mill(d):
+		return false
+	var b: int = BUCKET.of_card(d)
+	## Picker: tokens (b < 0) hidden. All buckets 1..MAX for matchup.
+	if b < 1 or b > int(BUCKET.MAX_BUCKET):
+		return false
+	return _tier_of(d) == group
+
+
+func _tier_of(d: Dictionary) -> int:
+	return clampi(int(d.get("tier", 1)), 1, 3)
+
+
+func _stats_line(kind: String, d: Dictionary) -> String:
+	if kind != "monster":
+		return ""
+	var hp: int = _stat_base(d, "hp")
+	var atk: int = _stat_base(d, "atk")
+	## Avoid banned player-facing "ATK"; Attack matches card text style.
+	return "HP %d · Attack %d" % [hp, atk]
+
+
+func _stat_base(d: Dictionary, which: String) -> int:
+	var base_key: String = "%s_base" % which
+	if d.get(base_key) != null and str(d.get(base_key, "")).strip_edges() != "":
+		return int(d.get(base_key, 0))
+	var blob: Variant = d.get(which, {})
+	if typeof(blob) == TYPE_DICTIONARY and (blob as Dictionary).has("base"):
+		return int((blob as Dictionary)["base"])
+	if typeof(blob) == TYPE_INT or typeof(blob) == TYPE_FLOAT:
+		return int(blob)
+	return 0
+
+
+func _tex(kind: String, id: String) -> Texture2D:
+	if _art == null:
+		return null
+	if kind == "item" and _art.has_method("item_tex"):
+		return _art.item_tex(id)
+	if kind == "monster" and _art.has_method("monster_still"):
+		return _art.monster_still(id)
+	return null
