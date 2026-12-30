@@ -13,6 +13,7 @@ const BT_LR := 0.4
 var _kind: String = ""
 var _mode: String = "" ## "quick" | "full"
 var _session: String = ""
+var _seed: int = 0
 var _rng := RandomNumberGenerator.new()
 
 var _pool_by_group: Dictionary = {} ## quick: {1:[ids],2:[ids],3:[ids]}
@@ -173,14 +174,110 @@ func session() -> String:
 	return _session
 
 
+func seed_value() -> int:
+	return _seed
+
+
+func total() -> int:
+	return _total
+
+
+func completed() -> int:
+	return _round
+
+
+func pending_pair() -> Dictionary:
+	return _pending.duplicate(true) if not _pending.is_empty() else {}
+
+
+func ids() -> Array:
+	if _mode == "full":
+		return _ids.duplicate()
+	var out: Array = []
+	for g in [1, 2, 3]:
+		for raw in _pool_by_group.get(g, []):
+			out.append(str(raw))
+	return out
+
+
+## Replay a saved full run to the same pending pair. Returns false if the save
+## cannot be rebuilt (catalog drift, corrupt picks, or seed mismatch).
+func resume_full(
+	kind: String,
+	group: int,
+	ids: Array,
+	community: Dictionary,
+	seed: int,
+	session_id: String,
+	saved_picks: Array,
+	saved_pending: Dictionary
+) -> bool:
+	if seed == 0:
+		return false
+	start_full(kind, group, ids, community, seed)
+	if session_id.strip_edges() != "":
+		_session = session_id
+	for raw in saved_picks:
+		if typeof(raw) != TYPE_DICTIONARY:
+			return false
+		var saved: Dictionary = raw
+		var pair: Dictionary = next_pair()
+		if pair.is_empty():
+			return false
+		var winner: String = str(saved.get("winner", ""))
+		var left: String = str(pair.get("left", ""))
+		var right: String = str(pair.get("right", ""))
+		if winner != left and winner != right:
+			return false
+		var ms: int = int(saved.get("ms", 0))
+		var recorded: Dictionary = record(winner, ms)
+		if recorded.is_empty():
+			return false
+		## Preserve the whole saved Pick dictionary (future fields like close).
+		var keep: Dictionary = saved.duplicate(true)
+		keep["session"] = _session
+		keep["kind"] = _kind
+		keep["mode"] = "full"
+		keep["group"] = int(keep.get("group", _group))
+		_picks[_picks.size() - 1] = keep
+	if is_done():
+		return saved_pending.is_empty()
+	var rebuilt: Dictionary = next_pair()
+	if rebuilt.is_empty():
+		return saved_pending.is_empty()
+	if saved_pending.is_empty():
+		return true
+	var want_l: String = str(saved_pending.get("left", ""))
+	var want_r: String = str(saved_pending.get("right", ""))
+	var rl: String = str(rebuilt.get("left", ""))
+	var rr: String = str(rebuilt.get("right", ""))
+	## Same unordered pair required — orientation may be restored from the save.
+	if not ((rl == want_l and rr == want_r) or (rl == want_r and rr == want_l)):
+		return false
+	_pending = {
+		"left": want_l,
+		"right": want_r,
+		"group": int(saved_pending.get("group", _group)),
+		"round": int(saved_pending.get("round", _round + 1)),
+		"total": _total,
+	}
+	return true
+
+
 func _reset(kind: String, mode: String, seed: int) -> void:
 	_kind = _norm_kind(kind)
 	_mode = mode
-	_session = "m-%d-%d" % [Time.get_unix_time_from_system(), abs(seed) if seed != 0 else Time.get_ticks_usec()]
 	if seed != 0:
+		_seed = seed
 		_rng.seed = seed
 	else:
 		_rng.randomize()
+		## Persist a concrete seed so full-run saves can resume the same schedule.
+		_seed = int(_rng.randi())
+		if _seed == 0:
+			_seed = 1
+		_rng.seed = _seed
+	_session = "m-%d-%d" % [Time.get_unix_time_from_system(), abs(_seed)]
 	_pool_by_group = {}
 	_community_by_group = {}
 	_group = 0
