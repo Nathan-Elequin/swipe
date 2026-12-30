@@ -2,6 +2,12 @@ import { DASHBOARDS } from "./dashboards.js";
 import { summarizeTelemetry } from "./telemetry-summary.js";
 import { BOARD_EVENT, BOARD_ROWS, buildBoard } from "./board.js";
 import { saveFullFeedback, listFeedback, feedbackPage } from "./feedback-store.js";
+import {
+  insertMatchups,
+  insertMatchupBoard,
+  communityView,
+  matchupsDashboard,
+} from "./matchups.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -537,6 +543,21 @@ export default {
         const wanted = url.searchParams.get("rows");
         return json(await telemetrySummary(env, includeTest, wanted), 200, request);
       }
+      if (view === "matchups") {
+        const cardKind = url.searchParams.get("card_kind") || "";
+        const cardTier = url.searchParams.get("card_tier") || "";
+        // Without filters: private aggregate dashboard (all live cohorts).
+        // Always stamp matchup_api so clients can tell a real matchups Worker
+        // from an older build (or an empty {} community) before they POST.
+        if (!cardKind && !cardTier) {
+          const dash = await matchupsDashboard(env);
+          if (dash && dash.error) return json(dash, 400, request);
+          return json({ matchup_api: true, ...dash }, 200, request);
+        }
+        const community = await communityView(env, cardKind, cardTier);
+        if (community.error) return json(community, 400, request);
+        return json({ matchup_api: true, ...community }, 200, request);
+      }
       return json({ error: "view" }, 400, request);
     }
 
@@ -580,11 +601,45 @@ export default {
       }
     }
 
+    if (kind === "matchups") {
+      try {
+        const result = await insertMatchups(env, payload);
+        if (result.error) return json(result, 400, request);
+        return json(result, 201, request);
+      } catch (e) {
+        return json({ error: "d1", detail: clip(String(e && e.message), 200) }, 500, request);
+      }
+    }
+
+    if (kind === "matchup_board") {
+      try {
+        const result = await insertMatchupBoard(env, payload);
+        if (result.error) return json(result, 400, request);
+        return json(result, 201, request);
+      } catch (e) {
+        return json({ error: "d1", detail: clip(String(e && e.message), 200) }, 500, request);
+      }
+    }
+
     if (kind === "tier_discard") {
       if (!env.TIER_DB) return json({ error: "no-d1" }, 500, request);
       const result = await setDiscard(env, payload.list_id, payload.discarded !== false);
       if (result.error) return json(result, 400, request);
       return json(result, 200, request);
+    }
+
+    // Reserved API kinds must never fall through into GitHub Issues / feedback.
+    // If a handler above is missing or returns early without answering, reject here.
+    const RESERVED_KINDS = new Set([
+      "telemetry",
+      "ranks",
+      "tier_import",
+      "tier_discard",
+      "matchups",
+      "matchup_board",
+    ]);
+    if (RESERVED_KINDS.has(kind)) {
+      return json({ error: "kind", detail: "unhandled reserved kind" }, 400, request);
     }
 
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
