@@ -1401,6 +1401,136 @@ static func iron_chain_whip(host: Node, at: Vector2, art = null, latch: bool = f
 		await JUICE.local_hit_stop(host, Callable(), 1)
 
 
+## Blightblade: flourish → lunge → plain slash_fx. Venom flare + venom SFX only when
+## Poison bonus > 0 (read-only — never fire Poison apply, tick, or clear cues).
+## Scales: 1–2 small 2.5×/3 drops, 3–4 medium 3.5×/6, 5+ large 4.5×/10.
+static func blightblade_strike(
+	host: Node,
+	at: Vector2,
+	art = null,
+	poison_bonus: int = 0,
+	from: Vector2 = Vector2.ZERO
+) -> void:
+	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:
+		return
+	var bonus: int = maxi(0, poison_bonus)
+	var start: Vector2 = from if from != Vector2.ZERO else at + Vector2(-110.0, 36.0)
+	if _pass3_headless(host) or JUICE.reduce_motion_on(host):
+		## Reduce Motion: single slash_fx f2 flash; venom f2 only when bonus > 0.
+		var slash_rm: Array = JUICE.fx_frames(art, "blightblade_slash_fx")
+		if not slash_rm.is_empty():
+			var flash_i: int = mini(2, slash_rm.size() - 1)
+			FX_ONESHOT.play(host, [slash_rm[flash_i]], at, 4.0, 16.0, false, 46)
+		if bonus > 0:
+			_pass3_sfx(host, &"item.hit.blightblade_venom")
+			var flare_rm: Array = JUICE.fx_frames(art, "blightblade_venom_flare")
+			if not flare_rm.is_empty():
+				var fi: int = mini(2, flare_rm.size() - 1)
+				var sc_rm: float = _blightblade_venom_scale(bonus)
+				FX_ONESHOT.play(host, [flare_rm[fi]], at + Vector2(0.0, -18.0), sc_rm, 15.0, false, 47)
+			_blightblade_venom_droplets(host, at, bonus)
+		else:
+			_pass3_hit_flash(host, at, art, false)
+		return
+	var flourish: Array = JUICE.fx_frames(art, "blightblade_flourish")
+	var blade: AnimatedSprite2D = null
+	if not flourish.is_empty():
+		blade = FX_ONESHOT.play(host, flourish, start, 3.0, 16.0, false, 48)
+	if blade != null:
+		blade.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		blade.rotation_degrees = -25.0
+		var hop: Tween = host.create_tween()
+		hop.set_parallel(true)
+		hop.tween_property(blade, "rotation_degrees", 10.0, 0.30).set_trans(Tween.TRANS_SINE)
+		hop.tween_property(blade, "global_position:y", start.y - 6.0, 0.15).set_trans(Tween.TRANS_SINE)
+		hop.chain().tween_property(blade, "global_position:y", start.y, 0.15).set_trans(Tween.TRANS_SINE)
+		await AwaitUtil.bound_tween(host, hop)
+		## Hold f4 while lunging to the Monster.
+		if is_instance_valid(blade):
+			blade.stop()
+			if blade.sprite_frames != null and blade.sprite_frames.get_frame_count(&"fx") > 0:
+				blade.frame = mini(4, blade.sprite_frames.get_frame_count(&"fx") - 1)
+			var lunge_to: Vector2 = at + Vector2(-60.0, 0.0)
+			var lunge: Tween = host.create_tween()
+			lunge.set_parallel(true)
+			lunge.tween_property(blade, "global_position", lunge_to, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			lunge.tween_property(blade, "rotation_degrees", 35.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			await AwaitUtil.bound_tween(host, lunge)
+			if is_instance_valid(blade):
+				var fade: Tween = host.create_tween()
+				fade.tween_property(blade, "modulate:a", 0.0, 0.12)
+				fade.tween_callback(func() -> void:
+					if is_instance_valid(blade):
+						blade.queue_free()
+				)
+	## Strike crescent on the Monster.
+	var slash: Array = JUICE.fx_frames(art, "blightblade_slash_fx")
+	if not slash.is_empty():
+		var spr: AnimatedSprite2D = FX_ONESHOT.play(host, slash, at, 4.0, 16.0, false, 46)
+		if spr != null:
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			spr.rotation_degrees = -20.0
+	_pass3_hit_flash(host, at, art, bonus >= 3)
+	## Venom layer only when Poison adds damage.
+	if bonus > 0:
+		_pass3_sfx(host, &"item.hit.blightblade_venom")
+		var flare: Array = JUICE.fx_frames(art, "blightblade_venom_flare")
+		if not flare.is_empty():
+			var sc: float = _blightblade_venom_scale(bonus)
+			var flare_spr: AnimatedSprite2D = FX_ONESHOT.play(
+				host, flare, at + Vector2(0.0, -18.0), sc, 15.0, false, 47
+			)
+			if flare_spr != null:
+				flare_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_blightblade_venom_droplets(host, at, bonus)
+	await JUICE.local_hit_stop(host, Callable(), 2 if bonus >= 5 else 1)
+
+
+static func _blightblade_venom_scale(bonus: int) -> float:
+	if bonus >= 5:
+		return 4.5
+	if bonus >= 3:
+		return 3.5
+	return 2.5
+
+
+static func _blightblade_venom_droplets(host: Node, at: Vector2, bonus: int) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var n: int = 3
+	if bonus >= 5:
+		n = 10
+	elif bonus >= 3:
+		n = 6
+	var parts := CPUParticles2D.new()
+	parts.name = "BlightbladeVenomDrops"
+	parts.emitting = false
+	parts.one_shot = true
+	parts.explosiveness = 0.9
+	parts.amount = n
+	parts.lifetime = 0.35
+	parts.direction = Vector2(0, 1)
+	parts.spread = 55.0
+	parts.initial_velocity_min = 40.0
+	parts.initial_velocity_max = 90.0
+	parts.gravity = Vector2(0, 220)
+	parts.scale_amount_min = 1.4
+	parts.scale_amount_max = 2.4
+	parts.color = Color("6ab83a")
+	host.add_child(parts)
+	parts.global_position = at + Vector2(0.0, -10.0)
+	parts.emitting = true
+	var pid: int = parts.get_instance_id()
+	parts.finished.connect(func() -> void:
+		JUICE.queue_free_id(pid)
+	, CONNECT_ONE_SHOT)
+	var tree := host.get_tree()
+	if tree != null:
+		tree.create_timer(0.8, true).timeout.connect(func() -> void:
+			JUICE.queue_free_id(pid)
+		)
+
+
 ## Bloody Wraps: red-wrapped punch; intensity scales with missing_hp (0..1+).
 static func bloody_wraps_punch(host: Node, at: Vector2, art = null, missing_frac: float = 0.5) -> void:
 	if host == null or not is_instance_valid(host) or at == Vector2.ZERO:

@@ -65,6 +65,70 @@
 			"type": "I"
 		},
 		{
+			"ability": "Attack 1, plus Attack equal to the Monster's Poison.",
+			"atk_base": null,
+			"atk_formula": "",
+			"author_lock": true,
+			"call_name": "",
+			"card_color": "atk",
+			"count": 1,
+			"defined": "Click during a fight. Deal Attack = 1 + the aimed/facing Monster's current Poison, read at Use before HP changes. Uses the normal Attack path (Bodyguard, Prism, immunities, Homunculus doubles the total, Twins, undo, Bag of Holding, Bookworm, Recycler, Frozen, Silence). Never apply, tick, clear, consume, or otherwise change Poison, and never fire Poison apply/tick/clear listeners or VFX. With 0 Poison it is still usable as Attack 1. Discarded after Use like a normal Attack item. Redirect still uses the aimed Monster's Poison for the bonus.",
+			"exceptions": "Pixel art/SFX approved Nathan 2026-12-29. Hotbar assets/dungeon/items/blightblade.png; strike blightblade_slash_fx; venom flare when Poison bonus > 0; cues item.use.blightblade and item.hit.blightblade_venom. Pool 2 Crystal Cavern, Tier 1 Uncommon Attack.",
+			"explainer": "(1 + Poison)",
+			"flags": {
+				"art": true,
+				"dev": true,
+				"hide": false
+			},
+			"flow": "Fighting → Use → read facing Poison → Attack (1 + Poison) via _deal_atk → discard. Poison unchanged.",
+			"hp_base": null,
+			"hp_formula": "",
+			"id": "blightblade",
+			"locked_at": "2026-12-29",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"call_name",
+				"reminder",
+				"card_color",
+				"log_hint",
+				"pool",
+				"review"
+			],
+			"log_hint": "1 Attack + Poison",
+			"mode_pool": "all",
+			"name": "Blightblade",
+			"notes": "Pool 2 / Tier 1 / Uncommon / Attack. Formula peer: Bloody Wraps (atk_7_hp). Poison is read-only.",
+			"ops": {
+				"kind": "atk_1_poison"
+			},
+			"poc": false,
+			"pool": 2,
+			"priority": 3,
+			"rarity": "uncommon",
+			"reminder": "",
+			"review": "finished",
+			"review_note": "",
+			"status": "live",
+			"tier": 1,
+			"type": "I",
+			"when_updated": [
+				"On Spin"
+			]
+		},
+		{
 			"ability": "Attack 3, or Attack 1 and Keep this item",
 			"atk_base": null,
 			"atk_formula": "",
@@ -10769,5 +10833,5 @@
 			"tier": 1
 		}
 	],
-	"updated": "2026-12-27"
+	"updated": "2026-12-29"
 }

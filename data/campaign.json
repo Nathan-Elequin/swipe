@@ -80,7 +80,7 @@
     "home": [8, 12, 16],
     "bonus": 1,
     "sets": [
-      { "pool": "b2", "size": 1, "points": 425, "first": 8, "opens_at": 3 },
+      { "pool": "b2", "size": 1, "points": 428, "first": 8, "opens_at": 3 },
       { "pool": "b3", "size": 2, "points": 425, "first": 38, "opens_at": 1 },
       { "pool": "b4", "size": 2, "points": 430, "first": 46, "opens_at": 1 },
       { "pool": "b5", "size": 2, "points": 420, "first": 46, "opens_at": 1 }
