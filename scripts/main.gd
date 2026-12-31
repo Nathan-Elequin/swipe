@@ -1238,6 +1238,9 @@ var _wheel_nest_offset: float = 0.0
 var _wheel_rect_locked: bool = false
 var _locked_wheel_local := Rect2()
 var _locked_wheel_vp := Vector2.ZERO
+## Seat indices vacated in the fight resolution that emptied the dungeon (kill order for Heavy wood collapse).
+var _clear_final_kills: Array[int] = []
+var _fight_vacate_order: Array[int] = []
 var _hub_spin_busy: bool = false
 var _hub_spin_base_pos := Vector2.ZERO
 var _biome_wipe: ColorRect
@@ -4467,10 +4470,22 @@ func _play_clear_parade(in_place: bool = false) -> void:
 		wheel_view.hub_sprout_on = false
 		wheel_view.hub_parade_hide = true
 		wheel_view.hub_flip = false
+		## Heavy wood: configure crack order from the final resolution vacates.
+		if wheel_view.has_method("configure_wood_collapse"):
+			var kills: Array[int] = _clear_final_kills.duplicate()
+			if kills.is_empty():
+				## Fallback: treat every empty seat as prior; no weighty single crack.
+				for i in wheel.size():
+					if str(wheel[i].get("kind", "")) != "monster":
+						pass
+			var dur: float = wheel_view.wood_collapse_duration_for(kills.size()) if wheel_view.has_method("wood_collapse_duration_for") else 1.90
+			wheel_view.configure_wood_collapse(kills, dur)
 		wheel_view.queue_redraw()
 	var parade := preload("res://scripts/cabin/clear_parade.gd").new()
 	parade.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(parade)
+	if parade.has_method("set_collapse_kills"):
+		parade.set_collapse_kills(_clear_final_kills.duplicate())
 	# Clear hub_parade_hide even if the parade node is freed mid-await.
 	var _parade_exiting := func() -> void:
 		if wheel_view != null and is_instance_valid(wheel_view):
@@ -4857,30 +4872,154 @@ func _biome_dissolve_reveal(_seconds: float = SCREEN_FADE.SECONDS) -> void:
 
 
 ## Wheel nests from one wheel-height above rest. Input locked until settle.
+## Heavy wood nest: 1.20s fall → land squash → dust → (optional) seat pops.
+## From 0.72s the Control sits on the exact gameplay rect — no post-land nudge.
+const NEST_TOTAL_S := 1.20
+const NEST_FALL_END := 0.50
+const NEST_SQUASH_END := 0.72
+const NEST_DUST_END := 0.80
+const NEST_SEAT_POP_START := 0.66
+
+
 func _nest_wheel() -> void:
 	if wheel_view == null:
 		return
 	_unlock_wheel_layout()
+	## Layout at rest first so side matches ready/fight (Take band reserved).
+	_wheel_nest_offset = 0.0
+	if wheel_view.has_method("reset_nest_visual"):
+		wheel_view.reset_nest_visual()
 	_layout_play_field()
 	var side: float = maxf(120.0, wheel_view.size.y)
+	## Start fully above the viewport top edge.
+	var rest_global_y: float = wheel_view.global_position.y
+	var start_off: float = -(rest_global_y + side + 24.0)
+	if start_off > -side:
+		start_off = -side - 24.0
 	var lock := Control.new()
 	lock.name = "NestInputLock"
 	lock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lock.mouse_filter = Control.MOUSE_FILTER_STOP
 	lock.z_index = 80
 	add_child(lock)
-	_wheel_nest_offset = -side
+	_wheel_nest_offset = start_off
 	_layout_play_field()
-	var tw := create_tween()
-	tw.set_trans(Tween.TRANS_BACK)
-	tw.set_ease(Tween.EASE_OUT)
-	tw.tween_method(_set_wheel_nest_offset, -side, 0.0, 0.45)
-	await _await_bound_tween(tw)
+	if sfx:
+		## Whoosh on the fall (existing files only).
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"board.whoosh", {"db_offset": -2.0})
+		else:
+			sfx.play("whoosh", -8.0, 0.92)
+	var dust_fired := false
+	var land_sfx_fired := false
+	var seats_popped := false
+	var t0: int = Time.get_ticks_msec()
+	while true:
+		var t: float = float(Time.get_ticks_msec() - t0) / 1000.0
+		if t >= NEST_TOTAL_S:
+			t = NEST_TOTAL_S
+		_nest_pose(t, start_off)
+		if t >= NEST_FALL_END and not land_sfx_fired:
+			land_sfx_fired = true
+			if sfx:
+				sfx.play("land", -4.0, 0.85)
+				if sfx.has_method("play_event"):
+					sfx.play_event(&"item.hit.big_boulder", {"db_offset": -6.0})
+		if t >= NEST_FALL_END and t <= NEST_DUST_END and not dust_fired:
+			dust_fired = true
+			_nest_spawn_dust()
+		## Seats filled at nest time (rare) — pop them in from 0.66s.
+		if t >= NEST_SEAT_POP_START and not seats_popped:
+			seats_popped = true
+			if wheel_view.has_method("play_heavy_seat_pops") and _nest_filled_seat_count() > 0:
+				wheel_view.play_heavy_seat_pops()
+				_nest_seat_pop_sfx()
+		if t >= NEST_TOTAL_S:
+			break
+		await get_tree().process_frame
 	_wheel_nest_offset = 0.0
+	if wheel_view.has_method("reset_nest_visual"):
+		wheel_view.reset_nest_visual()
 	_layout_play_field()
 	_capture_wheel_lock()
+	## Assert settle: no residual scale / offset.
+	if wheel_view:
+		wheel_view.scale = Vector2.ONE
+		wheel_view.pivot_offset = Vector2.ZERO
 	if is_instance_valid(lock):
 		lock.queue_free()
+
+
+func _nest_pose(t: float, start_off: float) -> void:
+	_wheel_rect_locked = false
+	var sx := 1.0
+	var sy := 1.0
+	var off := 0.0
+	if t < NEST_FALL_END:
+		## Ease-in quad fall from above; slight vertical stretch while falling.
+		var u: float = clampf(t / NEST_FALL_END, 0.0, 1.0)
+		var ease_u: float = u * u
+		off = lerpf(start_off, 0.0, ease_u)
+		sy = lerpf(1.08, 1.02, ease_u)
+		sx = lerpf(0.97, 0.99, ease_u)
+	elif t < NEST_SQUASH_END:
+		## Land squash from the bottom rim, then spring back.
+		var u: float = clampf((t - NEST_FALL_END) / (NEST_SQUASH_END - NEST_FALL_END), 0.0, 1.0)
+		off = 0.0
+		if u < 0.45:
+			var s: float = u / 0.45
+			sy = lerpf(1.02, 0.93, s)
+			sx = lerpf(0.99, 1.05, s)
+		else:
+			var s: float = (u - 0.45) / 0.55
+			## Soft overshoot then settle to 1.
+			var back: float = 1.0 + 0.06 * (1.0 - s) * sin(s * PI)
+			sy = lerpf(0.93, 1.0, s) * back
+			sx = lerpf(1.05, 1.0, s)
+	else:
+		## Exact gameplay rect from 0.72s on — identity visual, zero nest offset.
+		off = 0.0
+		sx = 1.0
+		sy = 1.0
+	_wheel_nest_offset = off
+	_layout_play_field()
+	if wheel_view != null and wheel_view.has_method("set_nest_visual"):
+		## Pivot at bottom rim so squash grows downward visually without moving the lock rect after 0.72.
+		wheel_view.set_nest_visual(Vector2(sx, sy), t < NEST_SQUASH_END)
+
+
+func _nest_spawn_dust() -> void:
+	if wheel_view == null or JUICE.reduce_motion_on(self):
+		return
+	var c: Vector2 = wheel_view.rim_global() if wheel_view.has_method("rim_global") else wheel_view.get_global_rect().get_center()
+	var rad: float = wheel_view.rim_radius() if wheel_view.has_method("rim_radius") else wheel_view.size.x * 0.5
+	## Kick ~12–20 puffs along the bottom rim.
+	var n: int = 16
+	for i in n:
+		var ang: float = PI * 0.5 + lerpf(-0.85, 0.85, float(i) / float(maxi(n - 1, 1)))
+		var at: Vector2 = c + Vector2.from_angle(ang) * rad
+		JUICE.spawn_dust_puff(self, art, at + Vector2(randf_range(-6, 6), randf_range(0, 8)), "card_land")
+	if wheel_view.has_method("spawn_nest_dust_particles"):
+		wheel_view.spawn_nest_dust_particles()
+
+
+func _nest_filled_seat_count() -> int:
+	var n := 0
+	for s in wheel:
+		if typeof(s) == TYPE_DICTIONARY and str(s.get("kind", "")) == "monster":
+			n += 1
+	return n
+
+
+func _nest_seat_pop_sfx() -> void:
+	if sfx == null:
+		return
+	for i in mini(6, maxi(_nest_filled_seat_count(), 1)):
+		var pitch: float = 1.0 + float(i) * 0.03
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"wheel.tick", {"delay_ms": float(i) * 75.0, "pitch_mul": pitch, "db_offset": -4.0})
+		else:
+			sfx.play("click", -12.0, pitch)
 
 
 func _set_wheel_nest_offset(v: float) -> void:
@@ -9932,6 +10071,8 @@ func _delve_vacate(index: int) -> void:
 	_basilisk_release_monster(m)
 	if wheel_view != null and wheel_view.slay_index == index:
 		wheel_view.clear_slay()
+	## Track kill order for the fight that may clear the dungeon (Heavy wood collapse).
+	_fight_vacate_order.append(index)
 	var slot: String = str(m.get("slot", SLOT_ORDER[index] if index < SLOT_ORDER.size() else str(index)))
 	wheel[index] = {
 		"kind": "empty",
@@ -10922,6 +11063,8 @@ func _delve_refill_or_collapse(index: int) -> void:
 func _delve_after_fight() -> void:
 	var token: int = _undo_gen
 	var start: int = facing_index
+	## Fresh vacate list for this resolution — becomes clear kill order if the dungeon empties.
+	_fight_vacate_order.clear()
 	if facing_index >= 0 and facing_index < wheel.size() and str(wheel[facing_index].get("kind", "")) == "monster":
 		await _on_owner_defeated(facing_index)
 		if _undo_stale(token) or hp <= 0:
@@ -10981,6 +11124,8 @@ func _delve_after_fight() -> void:
 	## The fight is over from here: the Spins below belong to the next one.
 	_ending_seat_uid = -1
 	if _monsters_left() == 0:
+		## Final resolution kills (defeat beats already finished above). Earlier empties follow in collapse.
+		_clear_final_kills = _fight_vacate_order.duplicate()
 		if await _try_release_bag():
 			_refresh()
 			await _maybe_auto_spin()
@@ -41791,6 +41936,7 @@ func _phantom_opening_show() -> void:
 
 
 func _phantom_release_enters() -> void:
+	var pop_seats: Array[int] = []
 	for i in range(wheel.size()):
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
 			continue
@@ -41799,8 +41945,16 @@ func _phantom_release_enters() -> void:
 		wheel[i].erase("enter_pending")
 		var hidden: bool = _monster_shrouded(wheel[i])
 		await _maybe_enter_gains(i)
-		if not hidden and wheel_view:
-			wheel_view.pulse_arrive(i)
+		if not hidden:
+			pop_seats.append(i)
+	## Heavy wood seat pop-in: clockwise from top (replaces all-at-once / old pulse burst).
+	if wheel_view != null and not pop_seats.is_empty():
+		if wheel_view.has_method("play_heavy_seat_pops"):
+			wheel_view.play_heavy_seat_pops(pop_seats)
+			_nest_seat_pop_sfx()
+		else:
+			for si in pop_seats:
+				wheel_view.pulse_arrive(si)
 
 
 func _phantom_finish_flee() -> void:
@@ -50806,9 +50960,11 @@ func _layout_play_field() -> void:
 	var top_need := 8.0
 	if tray != null and tray.visible:
 		top_need = maxf(top_need, tray.position.y + tray.size.y + 8.0)
-	## Slack under the wheel is the cream Take band only — not an extra empty row.
+	## Slack under the wheel is the cream Take band. Always reserve it during
+	## draft/setup too — otherwise nest lands at ~333px radius and shrinks to
+	## ~298px when ready (Nathan: one size from land through fights/clear).
 	var band: float = 8.0
-	if _combat_holds_action_slot() and phase != "draft":
+	if _combat_holds_action_slot():
 		band = TAKE_ARC.RIM_GAP_DEFAULT + TAKE_ARC.BODY_W + TAKE_HOTBAR_GAP
 	var side: float = minf(sz.x - extra, maxf(120.0, sz.y - top_need - band))
 	# Viewport center, not play-field center. A too-wide column used to shove
@@ -50823,11 +50979,10 @@ func _layout_play_field() -> void:
 		wheel_y = maxf(wheel_y, tray.position.y + tray.size.y + 8.0)
 	# Biome-enter nest: offset is tweened; never tween wheel_view.position directly.
 	wheel_y += _wheel_nest_offset
-	var draft_open: bool = delve_draft_ui != null and delve_draft_ui.visible
+	## Keep the locked rect even while Pick-2 is open — draft must not resize.
 	var use_lock: bool = (
 		_wheel_rect_locked
 		and _wheel_nest_offset == 0.0
-		and not draft_open
 		and _locked_wheel_local.size.x >= 32.0
 		and vp_now.is_equal_approx(_locked_wheel_vp)
 	)

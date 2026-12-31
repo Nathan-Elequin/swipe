@@ -205,15 +205,38 @@ var collapse: float = 0.0:
 	set(v):
 		collapse = v
 		queue_redraw()
-## Dungeon-clear resolve: whole-wheel reverse accordion. 0 = open, 1 = folded away.
+## Dungeon-clear resolve: Heavy wood collapse. 0 = intact, 1 = fully crumbled.
 ## Do NOT reuse collapse/collapse_slice — those are per-kill wedge close.
 var fold: float = 0.0:
 	set(v):
 		fold = clampf(v, 0.0, 1.0)
 		queue_redraw()
 const FOLD_HINGE := PI * 0.5   # bottom (pointer side), screen-down in Godot
-const FOLD_STAGGER := 0.045    # per-wedge delay as a fraction of fold
-const FOLD_GHOST_SEATS := 6    # empty wheel folds delve-seat ghosts
+const FOLD_STAGGER := 0.045    # legacy name kept for selftests; wood uses kill order
+const FOLD_GHOST_SEATS := 6    # empty wheel collapses delve-seat ghosts
+## Heavy wood nest / seat pop / collapse (swap-friendly texture paths).
+@export var nest_dust_tex_path: String = "res://assets/dungeon/home/fx/dust_puff_f0.png"
+@export var wood_crack_outline: Color = Color("100e0c")
+@export var wood_crack_inner: Color = Color("3a322b")
+const WOOD_COLLAPSE_BASE_S := 1.90
+const WOOD_COLLAPSE_MAX_S := 2.20
+const WOOD_SHUDDER_S := 0.30
+const WOOD_CRACK_GAP_S := 0.12
+const WOOD_SINGLE_BEAT_S := 0.15
+const WOOD_FALL_S := 1.05
+const SEAT_POP_STAGGER_S := 0.075
+const SEAT_POP_DUR_S := 0.20
+## Nest visual squash/stretch (draw-only — Control rect stays gameplay size).
+var nest_visual_scale: Vector2 = Vector2.ONE
+var nest_visual_active: bool = false
+## Per-seat pop-in 0..1 (1 = fully seated). Empty = no pop anim.
+var seat_pop: Dictionary = {}
+## Final-resolution kill seats (crack first); others follow as emptied earlier.
+var wood_kill_order: Array[int] = []
+var wood_collapse_duration: float = WOOD_COLLAPSE_BASE_S
+var wood_single_weighty: bool = false
+var _nest_dust_parts: CPUParticles2D = null
+var _wood_shake: Vector2 = Vector2.ZERO
 var busy: bool = false
 var hub_blk: int = -1
 var hub_ghost: int = -1
@@ -1575,6 +1598,137 @@ func pulse_arrive(index: int) -> void:
 		0.0,
 		0.42
 	)
+
+
+func reset_nest_visual() -> void:
+	nest_visual_scale = Vector2.ONE
+	nest_visual_active = false
+	_wood_shake = Vector2.ZERO
+	queue_redraw()
+
+
+func set_nest_visual(sc: Vector2, active: bool) -> void:
+	nest_visual_scale = sc
+	nest_visual_active = active and (absf(sc.x - 1.0) > 0.001 or absf(sc.y - 1.0) > 0.001)
+	queue_redraw()
+
+
+func spawn_nest_dust_particles() -> void:
+	if JUICE.reduce_motion_on(self):
+		return
+	if _nest_dust_parts != null and is_instance_valid(_nest_dust_parts):
+		_nest_dust_parts.queue_free()
+	var parts := CPUParticles2D.new()
+	parts.name = "NestLandDust"
+	parts.emitting = false
+	parts.one_shot = true
+	parts.explosiveness = 0.95
+	parts.amount = 18
+	parts.lifetime = 0.45
+	parts.direction = Vector2(0, -1)
+	parts.spread = 70.0
+	parts.initial_velocity_min = 50.0
+	parts.initial_velocity_max = 120.0
+	parts.gravity = Vector2(0, 280)
+	parts.scale_amount_min = 1.2
+	parts.scale_amount_max = 2.4
+	parts.color = Color(0.78, 0.70, 0.55, 0.75)
+	if ResourceLoader.exists(nest_dust_tex_path):
+		parts.texture = load(nest_dust_tex_path) as Texture2D
+	add_child(parts)
+	parts.position = _center() + Vector2(0, _radius() * 0.92)
+	parts.emitting = true
+	_nest_dust_parts = parts
+	parts.finished.connect(func() -> void:
+		if is_instance_valid(parts):
+			parts.queue_free()
+	, CONNECT_ONE_SHOT)
+
+
+## Clockwise-from-top seat pop: scale 0.55→1 with slight inward slide, BACK ease, 0.20s each, 0.075s stagger.
+func play_heavy_seat_pops(indices: Array = []) -> void:
+	var seats: Array[int] = []
+	if indices.is_empty():
+		for i in slices.size():
+			if str(slices[i].get("kind", "")) == "monster":
+				seats.append(i)
+	else:
+		for raw in indices:
+			seats.append(int(raw))
+	if seats.is_empty():
+		return
+	seats = _order_seats_clockwise_from_top(seats)
+	seat_pop.clear()
+	for i in seats:
+		seat_pop[i] = 0.0
+	queue_redraw()
+	var tw := create_tween()
+	tw.set_parallel(true)
+	for k in seats.size():
+		var idx: int = seats[k]
+		var delay: float = float(k) * SEAT_POP_STAGGER_S
+		tw.tween_method(
+			func(v: float, seat: int = idx) -> void:
+				seat_pop[seat] = v
+				queue_redraw(),
+			0.0,
+			1.0,
+			SEAT_POP_DUR_S
+		).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func() -> void:
+		seat_pop.clear()
+		queue_redraw()
+	)
+
+
+func _order_seats_clockwise_from_top(seats: Array[int]) -> Array[int]:
+	## Top = -PI/2; clockwise = decreasing angle in Godot.
+	var scored: Array = []
+	var starts: PackedFloat32Array = _starts() if not slices.is_empty() else PackedFloat32Array()
+	for i in seats:
+		var mid: float = 0.0
+		if i >= 0 and i < starts.size():
+			mid = starts[i] + _span(i) * 0.5
+		else:
+			mid = float(i) * (TAU / float(maxi(seats.size(), 1))) + rot
+		var from_top: float = fposmod((-PI * 0.5) - mid, TAU)
+		scored.append({"i": i, "a": from_top})
+	scored.sort_custom(func(a, b) -> bool: return float(a["a"]) < float(b["a"]))
+	var out: Array[int] = []
+	for row in scored:
+		out.append(int(row["i"]))
+	return out
+
+
+func wood_collapse_duration_for(kill_n: int) -> float:
+	## Keep ≤ 2.2s even with 6 simultaneous final kills; base single-kill ≈ 1.90s.
+	var n: int = maxi(1, kill_n)
+	var stagger: float = WOOD_CRACK_GAP_S
+	if n > 1:
+		var budget: float = WOOD_COLLAPSE_MAX_S - WOOD_SHUDDER_S - WOOD_FALL_S - 0.35
+		stagger = minf(WOOD_CRACK_GAP_S, budget / float(n - 1))
+	var chain: float = WOOD_SHUDDER_S + float(maxi(n - 1, 0)) * stagger
+	if n == 1:
+		chain += WOOD_SINGLE_BEAT_S
+	var total: float = chain + WOOD_FALL_S + 0.40
+	return clampf(total, 1.70, WOOD_COLLAPSE_MAX_S)
+
+
+func configure_wood_collapse(kills: Array, duration: float = -1.0) -> void:
+	wood_kill_order.clear()
+	for raw in kills:
+		wood_kill_order.append(int(raw))
+	wood_single_weighty = wood_kill_order.size() == 1
+	if duration > 0.0:
+		wood_collapse_duration = duration
+	else:
+		wood_collapse_duration = wood_collapse_duration_for(wood_kill_order.size())
+	_wood_shake = Vector2.ZERO
+	queue_redraw()
+
+
+func wood_time_at_fold() -> float:
+	return fold * wood_collapse_duration
 
 
 ## Domino-beat: brief anticipation flash + lift on the source seat before its arc.
@@ -3685,14 +3839,23 @@ func _draw() -> void:
 	FRAME_METRICS.note_wheel()
 	var c: Vector2 = _center()
 	var radius: float = _radius()
-	# Dungeon-clear reverse accordion — not per-kill collapse.
+	## Nest squash/stretch: pivot at bottom rim so land squash reads from the floor.
+	if nest_visual_active:
+		var pivot: Vector2 = c + Vector2(0, radius)
+		draw_set_transform(pivot, 0.0, nest_visual_scale)
+		c = c - pivot
+	# Dungeon-clear Heavy wood collapse — not per-kill collapse.
 	if fold > 0.001:
 		_draw_fold(c, radius)
+		if nest_visual_active:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if slices.is_empty():
 		draw_arc(c, radius, 0.0, TAU, 72, Color("3a322b"), 2.0, true)
 		_draw_pointer(c, radius)
 		_draw_hub_block(c, radius)
+		if nest_visual_active:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var n: int = slices.size()
 	var starts: PackedFloat32Array = _starts()
@@ -3735,14 +3898,12 @@ func _draw() -> void:
 		_draw_floaters(font)
 	if slay_index >= 0 and slay_t > 0.0:
 		_draw_slay(font, c, radius)
+	if nest_visual_active:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _fold_ease(t: float) -> float:
-	## Fan-close amount for one wedge. Spec named TRANS_BACK/EASE_IN, but raw
-	## BACK/EASE_IN dips negative for t≲0.7 — that EXPANDS spans and freezes the
-	## mid-fold (freeze_at ~0.45 / fold≈0.41 on the 1.10 s fold) as a solid
-	## opaque disc. Linear keeps gaps readable by that mark; a tiny clamped
-	## clack lands only near shut.
+	## Kept for legacy callers / selftests. Heavy wood uses _wood_fall_u.
 	t = clampf(t, 0.0, 1.0)
 	var eased: float = t
 	if t > 0.85:
@@ -3751,9 +3912,44 @@ func _fold_ease(t: float) -> float:
 	return clampf(eased, 0.0, 1.0)
 
 
+func _wood_fall_u(local_t: float) -> float:
+	## Gravity-ish ease: slow tip then accelerate.
+	local_t = clampf(local_t, 0.0, 1.0)
+	return local_t * local_t
+
+
+func _wood_crack_times(n_seats: int) -> Dictionary:
+	## Returns { "kills": Array[Dictionary{i,t}], "follow_t": float, "dur": float }.
+	var kills: Array = []
+	var used: Dictionary = {}
+	var n_kill: int = wood_kill_order.size()
+	var stagger: float = WOOD_CRACK_GAP_S
+	if n_kill > 1:
+		var budget: float = wood_collapse_duration - WOOD_SHUDDER_S - WOOD_FALL_S - 0.35
+		stagger = minf(WOOD_CRACK_GAP_S, maxf(0.04, budget / float(n_kill - 1)))
+	for k in wood_kill_order.size():
+		var si: int = int(wood_kill_order[k])
+		if si < 0 or si >= n_seats or used.has(si):
+			continue
+		used[si] = true
+		var ct: float = WOOD_SHUDDER_S + float(k) * stagger
+		kills.append({"i": si, "t": ct, "weighty": wood_single_weighty and k == 0})
+	var follow_t: float = WOOD_SHUDDER_S
+	if not kills.is_empty():
+		follow_t = float(kills[kills.size() - 1]["t"])
+		if wood_single_weighty:
+			follow_t += WOOD_SINGLE_BEAT_S
+		else:
+			follow_t += minf(stagger, 0.08)
+	else:
+		follow_t = WOOD_SHUDDER_S + 0.05
+	return {"kills": kills, "follow_t": follow_t, "used": used}
+
+
 func _draw_fold(c: Vector2, radius: float) -> void:
-	## Whole-wheel reverse accordion toward the bottom hinge. Draw nothing at 1.0.
-	## No full-disc backing — only the folding wedges / rim / hub (hub hides past 0.6).
+	## Heavy wood collapse: shudder + cracks, then empty wedges tip out and fall.
+	## Portraits are never drawn — dungeon end means seats are already empty.
+	## Hub + Sprout stay at gameplay size (parade overlay owns Sprout).
 	if fold >= 1.0:
 		return
 	var n: int = slices.size()
@@ -3761,78 +3957,117 @@ func _draw_fold(c: Vector2, radius: float) -> void:
 	if n <= 0:
 		n = FOLD_GHOST_SEATS
 		ghost = true
-	var denom: float = 1.0 - float(n) * FOLD_STAGGER
-	if denom < 0.05:
-		denom = 0.05
 	var base_span: float = TAU / float(n)
 	var starts: PackedFloat32Array
 	if not ghost:
 		starts = _starts()
-	## Last 15%: squash the closed blade on the hinge.
-	var blade_squash := 1.0
-	if fold > 0.85:
-		blade_squash = 1.0 - clampf((fold - 0.85) / 0.15, 0.0, 1.0)
-	if blade_squash <= 0.001:
-		return
-	var hinge_pt: Vector2 = c + Vector2.from_angle(FOLD_HINGE) * radius * 0.92
-	if blade_squash < 0.999:
-		draw_set_transform(hinge_pt, 0.0, Vector2(1.0, blade_squash))
-	var xf_origin: Vector2 = hinge_pt if blade_squash < 0.999 else Vector2.ZERO
-	var draw_c: Vector2 = c - xf_origin if blade_squash < 0.999 else c
+	var t: float = wood_time_at_fold()
+	var plan: Dictionary = _wood_crack_times(n)
+	var kill_rows: Array = plan.get("kills", [])
+	var follow_t: float = float(plan.get("follow_t", WOOD_SHUDDER_S))
+	var used: Dictionary = plan.get("used", {})
+	## Shudder (screen-space jitter on wedges only — hub stays put).
+	_wood_shake = Vector2.ZERO
+	if t < WOOD_SHUDDER_S:
+		var su: float = t / WOOD_SHUDDER_S
+		var amp: float = lerpf(2.5, 0.4, su)
+		_wood_shake = Vector2(sin(t * 62.0) * amp, cos(t * 49.0) * amp * 0.6)
+	var shake_c: Vector2 = c + _wood_shake
+	## Procedural cracks from rim inward during shudder + early breaks.
+	var crack_u: float = clampf(t / maxf(WOOD_SHUDDER_S + 0.2, 0.01), 0.0, 1.0)
+	if crack_u > 0.02 and t < follow_t + WOOD_FALL_S * 0.55:
+		_draw_wood_cracks(shake_c, radius, crack_u, n, base_span, starts, ghost)
+	## Draw falling / intact empty wedges (wood only — EMPTY_FILL look).
 	for i in n:
-		var f_i: float = clampf((fold - float(i) * FOLD_STAGGER) / denom, 0.0, 1.0)
-		var eased: float = _fold_ease(f_i)
-		var span_i: float = base_span * (1.0 - eased)
-		if span_i < 0.002:
-			continue
 		var seat_mid: float
 		if ghost:
 			seat_mid = float(i) * base_span + base_span * 0.5 + rot
 		else:
 			seat_mid = starts[i] + _span(i) * 0.5
-		var mid: float = lerp_angle(seat_mid, FOLD_HINGE, eased)
-		var a0: float = mid - span_i * 0.5
-		var a1: float = mid + span_i * 0.5
-		var R_i: float = radius * lerpf(1.0, 0.55, eased)
-		var fill: Color = EMPTY_FILL
-		if not ghost and i < slices.size():
-			fill = _fill_for(slices[i], false, false)
-			fill = fill.darkened(eased * 0.35)
-		_draw_wedge(draw_c, R_i, a0, a1, fill)
-		## Empty-seat "+" marks while still mostly open.
-		if (ghost or str(slices[i].get("kind", "")) != "monster") and eased < 0.55:
-			var mark_r: float = R_i * 0.62
-			var mp: Vector2 = draw_c + Vector2.from_angle(mid) * mark_r
+		var a0: float = seat_mid - base_span * 0.5
+		var a1: float = seat_mid + base_span * 0.5
+		var start_t: float = follow_t
+		var weighty := false
+		for row in kill_rows:
+			if int(row["i"]) == i:
+				start_t = float(row["t"])
+				weighty = bool(row.get("weighty", false))
+				break
+		if not used.has(i) and not wood_kill_order.is_empty():
+			start_t = follow_t
+		elif wood_kill_order.is_empty():
+			## No kill list: stagger all seats lightly from shudder end.
+			start_t = WOOD_SHUDDER_S + float(i) * 0.05
+		var local: float = t - start_t
+		if local < 0.0:
+			## Still attached — draw empty wood wedge with optional crack flash.
+			var fill: Color = EMPTY_FILL
+			if weighty and local > -0.05:
+				fill = fill.lightened(0.08)
+			_draw_wedge(shake_c, radius, a0, a1, fill)
+			draw_arc(shake_c, radius, a0, a1, maxi(6, int(base_span / 0.08)), RING, 2.6, true)
+			## Empty-seat "+" while attached.
+			var mp: Vector2 = shake_c + Vector2.from_angle(seat_mid) * radius * 0.62
 			var mk := Color("6a6258")
-			mk.a = 1.0 - eased
 			draw_line(mp + Vector2(-8, 0), mp + Vector2(8, 0), mk, 2.0, true)
 			draw_line(mp + Vector2(0, -8), mp + Vector2(0, 8), mk, 2.0, true)
-		## Rim arc only over this still-open span.
-		var rim_a: float = 1.0 - eased * 0.85
-		draw_arc(draw_c, R_i, a0, a1, maxi(6, int(span_i / 0.08)), Color(RING.r, RING.g, RING.b, rim_a), 3.0, true)
-	## Hub ring / pips scale toward hinge; hide past 0.6. Sprout already hub_parade_hide.
-	## fold <= 0.6 ⇒ blade_squash is still 1.0, so identity space is fine here.
-	if fold <= 0.6:
-		var hub_u: float = ease(fold, 2.0)
-		var hub_sc: float = 1.0 - hub_u
-		if hub_sc > 0.02:
-			var hub_hinge: Vector2 = c + Vector2.from_angle(FOLD_HINGE) * radius * HUB_FRAC
-			draw_set_transform(hub_hinge, 0.0, Vector2(hub_sc, hub_sc))
-			var hc: Vector2 = c - hub_hinge
-			draw_circle(hc, radius * HUB_FRAC, HUB)
-			draw_arc(hc, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
-			## Hearts only — parade owns Sprout.
-			var saved_hide := hub_parade_hide
-			hub_parade_hide = true
-			_draw_hub_block(hc, radius)
-			hub_parade_hide = saved_hide
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	## 1-frame gold flash at ~0.92 along the closed blade.
-	if fold > 0.905 and fold < 0.935:
-		var gold := Color("e8c36a")
-		var tip: Vector2 = c + Vector2.from_angle(FOLD_HINGE) * radius * 0.55
-		var base: Vector2 = c + Vector2.from_angle(FOLD_HINGE) * radius * 0.95
-		draw_line(tip, base, gold, 2.0, true)
+			continue
+		var fu: float = _wood_fall_u(local / WOOD_FALL_S)
+		if fu >= 0.999:
+			continue
+		## Tip outward, rotate, fall under gravity, fade near bottom.
+		var tip_dir: Vector2 = Vector2.from_angle(seat_mid)
+		var outward: float = lerpf(0.0, radius * 0.55, fu)
+		var drop: float = 180.0 * fu * fu + 40.0 * fu
+		var rot_add: float = tip_dir.angle() * 0.0 + lerpf(0.0, 0.9 * signf(tip_dir.x + 0.001), fu)
+		var origin: Vector2 = shake_c + tip_dir * outward + Vector2(0, drop)
+		var fill2: Color = EMPTY_FILL
+		fill2.a = lerpf(1.0, 0.0, clampf((fu - 0.55) / 0.45, 0.0, 1.0))
+		var span_i: float = base_span * lerpf(1.0, 0.85, fu)
+		var mid2: float = seat_mid + rot_add
+		_draw_wedge(origin, radius * lerpf(1.0, 0.92, fu), mid2 - span_i * 0.5, mid2 + span_i * 0.5, fill2)
+		var rim_a: float = fill2.a * 0.9
+		draw_arc(origin, radius * lerpf(1.0, 0.92, fu), mid2 - span_i * 0.5, mid2 + span_i * 0.5, 10, Color(RING.r, RING.g, RING.b, rim_a), 2.4, true)
+	## Hub stays at exact gameplay size for the whole collapse (#1081 / Heavy wood).
+	draw_circle(c, radius * HUB_FRAC, HUB)
+	draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
+	var saved_hide := hub_parade_hide
+	hub_parade_hide = true
+	_draw_hub_block(c, radius)
+	hub_parade_hide = saved_hide
+	## Dust settle fade in late collapse (alpha wash).
+	var settle_start: float = maxf(wood_collapse_duration - 0.50, follow_t + 0.6)
+	if t >= settle_start:
+		var du: float = clampf((t - settle_start) / maxf(wood_collapse_duration - settle_start, 0.01), 0.0, 1.0)
+		var dust_a: float = lerpf(0.22, 0.0, du)
+		if dust_a > 0.01:
+			draw_circle(c + Vector2(0, radius * 0.75), radius * lerpf(0.55, 0.9, du), Color(0.55, 0.48, 0.38, dust_a))
+
+
+func _draw_wood_cracks(c: Vector2, radius: float, u: float, n: int, base_span: float, starts: PackedFloat32Array, ghost: bool) -> void:
+	## Jagged cracks from rim inward — outline #100e0c + lighter inner edge.
+	var crack_n: int = mini(n, 6)
+	for i in crack_n:
+		var mid: float
+		if ghost or starts.is_empty():
+			mid = float(i) * base_span + base_span * 0.5 + rot
+		elif i < starts.size():
+			mid = starts[i] + _span(i) * 0.5
+		else:
+			mid = float(i) * base_span
+		var dir: Vector2 = Vector2.from_angle(mid)
+		var side: Vector2 = Vector2(-dir.y, dir.x)
+		var len_px: float = radius * lerpf(0.15, 0.72, u)
+		var pts: PackedVector2Array = PackedVector2Array()
+		var steps: int = 5
+		for s in steps + 1:
+			var f: float = float(s) / float(steps)
+			var along: float = radius - len_px * f
+			var jag: float = sin(f * 17.0 + float(i) * 2.3) * 5.0 * (1.0 - f)
+			pts.append(c + dir * along + side * jag)
+		for s in pts.size() - 1:
+			draw_line(pts[s], pts[s + 1], Color(wood_crack_outline.r, wood_crack_outline.g, wood_crack_outline.b, 0.95), 2.2, true)
+			draw_line(pts[s] + side * 1.2, pts[s + 1] + side * 1.2, Color(wood_crack_inner.r, wood_crack_inner.g, wood_crack_inner.b, 0.55), 1.0, true)
 
 
 func _across_aimed(i: int) -> bool:
@@ -3999,9 +4234,20 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 	var is_sel: bool = (not spinning) and i == selected_index and facing_index < 0
 	var is_threat: bool = (not spinning) and facing_index < 0 and threat_indices.has(i)
 	var lift: float = _lift_of(i)
-	var dir: Vector2 = Vector2.from_angle((a0 + a1) * 0.5)
+	var mid_ang: float = (a0 + a1) * 0.5
+	var half_span: float = absf(a1 - a0) * 0.5
+	var dir: Vector2 = Vector2.from_angle(mid_ang)
 	var origin: Vector2 = c + dir * (lift * 8.0) + _slay_push(i)
 	var r: float = radius + lift * 12.0
+	## Heavy wood seat pop: scale from 0.55 + slight inward slide while popping in.
+	if seat_pop.has(i):
+		var pop_u: float = clampf(float(seat_pop[i]), 0.0, 1.0)
+		var sc: float = lerpf(0.55, 1.0, pop_u)
+		origin = c + dir * (radius * (1.0 - sc) * 0.22 + lift * 8.0) + _slay_push(i)
+		r = (radius + lift * 12.0) * sc
+		half_span *= sc
+		a0 = mid_ang - half_span
+		a1 = mid_ang + half_span
 	var fill: Color = _fill_for(s, is_face or is_sel, is_hover)
 	if _flash.has(i):
 		fill = fill.lerp(DOWN_COL, clampf(float(_flash[i]) * 1.4, 0.0, 0.55))
