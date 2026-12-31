@@ -271,6 +271,13 @@ var _wood_splinter_tex: Array = []
 ## 0 = hub present, 1 = hub fully dropped away under Sprout.
 var wood_hub_drop: float = 0.0
 var _wood_hub_gone: bool = false
+## End-of-dungeon victory seal (own node; emblem not baked into the wood atlas).
+const VICTORY_SEAL_DURATION := 2.20
+const VICTORY_SEAL_GRIND_START := 1.54
+const VICTORY_SEAL_DIR := "res://assets/ui/wheel/victory_seal/"
+var _victory_seal: Control = null
+var victory_seal_t: float = 0.0
+var _victory_seal_sfx: Dictionary = {}
 var busy: bool = false
 var hub_blk: int = -1
 var hub_ghost: int = -1
@@ -1840,6 +1847,106 @@ func clear_wood_atlas_hold() -> void:
 	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
 		_wood_poly_layer.visible = false
 	queue_redraw()
+
+
+## Victory seal face: biome plate + upright stone-relief etchings of seeded monsters.
+## Plate is a separate node (never baked into the wood atlas). Sprout stays hub-sized on top.
+func show_victory_seal(plate: Texture2D, seed_ids: Array) -> void:
+	hide_victory_seal()
+	var face = preload("res://scripts/cabin/victory_seal_face.gd").new()
+	face.name = "VictorySealFace"
+	## Above wood polys / dust (z≈39) and the pip ring; Sprout overlay is on CanvasLayer 40.
+	face.z_index = 80
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(face)
+	## Match the wheel rect so the 594 disc lines up with the drawn wheel.
+	face.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	face.position = Vector2.ZERO
+	face.size = size
+	var front: Texture2D = _wood_atlas
+	face.setup(plate, seed_ids, front)
+	_victory_seal = face
+	victory_seal_t = 0.0
+	_victory_seal_sfx.clear()
+	## Keep wood look under the seal while the front face is visible; fold stays 0.
+	fold = 0.0
+	wood_atlas_hold = _wood_atlas != null
+	queue_redraw()
+
+
+func hide_victory_seal() -> void:
+	if _victory_seal != null and is_instance_valid(_victory_seal):
+		_victory_seal.queue_free()
+	_victory_seal = null
+	victory_seal_t = 0.0
+	_victory_seal_sfx.clear()
+	_wood_shake = Vector2.ZERO
+
+
+func has_victory_seal() -> bool:
+	return _victory_seal != null and is_instance_valid(_victory_seal)
+
+
+func victory_seal_node() -> Control:
+	return _victory_seal
+
+
+func set_victory_seal_t(t: float) -> void:
+	victory_seal_t = maxf(0.0, t)
+	if _victory_seal == null or not is_instance_valid(_victory_seal):
+		return
+	if _victory_seal.has_method("apply_t"):
+		var shake: Vector2 = _victory_seal.apply_t(victory_seal_t)
+		_wood_shake = shake
+	## Seal side open: release wood-atlas hold so empty seats cannot show through.
+	if victory_seal_t >= 0.25 and wood_atlas_hold:
+		wood_atlas_hold = false
+		if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
+			_wood_poly_layer.visible = false
+	_drive_victory_seal_sfx(victory_seal_t)
+	queue_redraw()
+
+
+func _drive_victory_seal_sfx(t: float) -> void:
+	var host = get_parent()
+	var sfx = host.get("sfx") if host != null else null
+	if sfx == null:
+		return
+	## Flip edge-on (~0.18): quiet crack.
+	if t >= 0.18 and not _victory_seal_sfx.has("flip"):
+		_victory_seal_sfx["flip"] = true
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": 0.9, "db_offset": -8.0})
+	## Seal lands (~0.40).
+	if t >= 0.40 and not _victory_seal_sfx.has("land"):
+		_victory_seal_sfx["land"] = true
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"item.hit.big_boulder", {"pitch_mul": 0.95, "db_offset": -2.0})
+	## Optional quiet tick per icon (skip if busy — keep sparse).
+	var n_icons: int = 0
+	if _victory_seal != null and "icons" in _victory_seal:
+		n_icons = (_victory_seal.icons as Array).size()
+	for i in mini(n_icons, 10):
+		var key: String = "ico%d" % i
+		var at: float = 0.40 + float(i) * 0.06
+		if t >= at and not _victory_seal_sfx.has(key):
+			_victory_seal_sfx[key] = true
+			if i % 2 == 0 and sfx.has_method("play_event"):
+				var pitch: float = 0.95 + float(i) * 0.02
+				sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": pitch, "db_offset": -14.0})
+	## Grind away.
+	if t >= VICTORY_SEAL_GRIND_START and not _victory_seal_sfx.has("grind"):
+		_victory_seal_sfx["grind"] = true
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"item.hit.big_boulder", {"pitch_mul": 0.75, "db_offset": -4.0})
+		## Dust along the bottom rim as the seal drops.
+		if has_method("spawn_wheel_dust_puff"):
+			var c: Vector2 = _center()
+			var rad: float = _radius()
+			for k in 5:
+				var ang: float = PI * 0.5 + lerpf(-0.7, 0.7, float(k) / 4.0)
+				var atg: Vector2 = get_global_transform() * (c + Vector2.from_angle(ang) * rad * 0.92)
+				spawn_wheel_dust_puff(atg, 1, false)
 
 
 ## Snapshot the BossWheel with wedge chrome suppressed (wood fills + rim only).
