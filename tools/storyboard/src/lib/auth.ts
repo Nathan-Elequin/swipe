@@ -19,15 +19,9 @@ export async function requireBoardAccess(
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
 
+  // Verified callers on a public app are API keys only (people get no header).
   if (identity.appVisibility === "public") {
-    // Public visibility still requires a verified caller (person or key).
-    // A bare anonymous browser request never gets here (requireIdentity 401s).
-    if (identity.kind === "person") return identity;
-    if (identity.kind === "key") return identity;
-    return Response.json(
-      { error: "forbidden", reason: "forbidden" },
-      { status: 403 },
-    );
+    return identity;
   }
 
   if (identity.appVisibility === "private") {
