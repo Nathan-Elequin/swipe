@@ -54756,50 +54756,31 @@ func _place_mode_choice_overlay() -> void:
 		return
 	var title: String = _title_case(str(it.get("name", "?")))
 	var prompt: String = _mode_choice_prompt(it)
-	var cid: String = str(it.get("card_id", ""))
-	## Knife = two big side-by-side targets. Net / Magnet = stacked rows.
+	## Every mode-choice tray (Knife / Net / Magnet / …) uses the same stacked rows.
+	## Pin above the starter card; may overlap the log / callout / wheel rim. Hand stays clear.
+	## Spin / Take / Resolve are locked while the choice is open (choice_lock + scrim), so the
+	## tray may sit over those hub controls without nudging sideways.
 	var layout: String = "rows"
-	if cid == "throwing_knife" or (rows.size() == 2 and not _is_magnet(it) and cid != "net"):
-		layout = "knife"
 	var icon: Texture2D = _item_icon_tex(it)
-	## FreeSpace avoids: hand row + hub/Resolve/Take + active wheel disk + combat log
-	## so the Anchored Tabletop Choice Tray never covers them (wheel layout stays locked).
-	## Dec 24 audit: do NOT prefer far-left (that parked the tray on the Combat Log).
 	var hand: Rect2 = tutorial_hotbar_rect()
 	if hand.size.x < 8.0 and hotbar_panel != null and hotbar_panel.visible:
 		hand = hotbar_panel.get_global_rect()
+	## Only the hand row is a hard avoid for placement. Wheel hub/rim are snapshots only.
 	var avoid_rects: Array = []
 	if hand.size.x >= 8.0:
 		avoid_rects.append(hand)
-	## move_box is a full-rect host — only avoid the real hub chrome children.
-	for hub_n in [btn_wrap, take_arc, btn_spin]:
-		if hub_n is Control and is_instance_valid(hub_n) and (hub_n as Control).is_visible_in_tree():
-			var hr: Rect2 = (hub_n as Control).get_global_rect()
-			if hr.size.x >= 8.0 and hr.size.y >= 8.0:
-				avoid_rects.append(hr)
-	## Combat log rail + top-left Log / ? — hard avoids (screens 20–21).
-	for chrome_n in [log_label, log_btn, rules_btn]:
-		if chrome_n is Control and is_instance_valid(chrome_n) and (chrome_n as Control).is_visible_in_tree():
-			var cr: Rect2 = (chrome_n as Control).get_global_rect()
-			if cr.size.x >= 8.0 and cr.size.y >= 8.0:
-				avoid_rects.append(cr)
 	var hub := Vector2.ZERO
 	var rim := 0.0
-	var disks: Array = []
 	if wheel_view != null:
 		hub = wheel_view.hub_center_global() if wheel_view.has_method("hub_center_global") else (wheel_view.global_position + wheel_view.size * 0.5)
 		rim = wheel_view.rim_radius() * wheel_view.get_global_transform().get_scale().x if wheel_view.has_method("rim_radius") else (minf(wheel_view.size.x, wheel_view.size.y) * 0.5)
 		rim += 10.0
-		disks.append({"c": hub, "r": rim})
-	## Right callout stack stays clear; tray anchors near the hotbar seat.
-	for r in _callout_stack_rects():
-		avoid_rects.append(r)
 	if "prefer_left" in mode_choice_layer:
 		mode_choice_layer.prefer_left = false
 	if "prefer_near_anchor" in mode_choice_layer:
 		mode_choice_layer.prefer_near_anchor = true
 	var tier: int = _tier_of(it)
-	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor, avoid_rects, disks, hand, hub, rim, tier)
+	mode_choice_layer.show_choice(title, prompt, layout, rows, icon, anchor, avoid_rects, [], hand, hub, rim, tier)
 
 
 func _mode_choice_prompt(it: Dictionary) -> String:

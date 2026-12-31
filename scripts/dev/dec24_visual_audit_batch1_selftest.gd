@@ -235,7 +235,7 @@ func _check_pick2_and_tray_layout() -> void:
 	_check("pick-2 past left_edge", draft_r.position.x + 0.5 >= left_edge)
 
 	## --- Choice tray: prefer_left false + FreeSpace avoids log ---
-	var layer: ModeChoiceOverlay = ModeChoice.new()
+	var layer: Control = ModeChoice.new()
 	host.add_child(layer)
 	await process_frame
 	var net_slot := Rect2(760.0, 900.0, 110.0, 120.0)
@@ -249,8 +249,9 @@ func _check_pick2_and_tray_layout() -> void:
 	var tex := ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_RGBA8))
 	layer.prefer_near_anchor = true
 	layer.prefer_left = false
-	var avoid: Array = [hand, log_r, log_btn_r, rules_r]
-	layer.show_choice("Net", "", "rows", rows, tex, net_slot, avoid, [{"c": hub, "r": rim}], hand, hub, rim, 1)
+	## Only the hand is a hard avoid; log / callout / wheel rim may be overlapped.
+	var avoid: Array = [hand]
+	layer.show_choice("Net", "", "rows", rows, tex, net_slot, avoid, [], hand, hub, rim, 1)
 	for _k in 5:
 		await process_frame
 	var panel_host: Control = layer.find_child("PanelHost", true, false) as Control
@@ -258,24 +259,27 @@ func _check_pick2_and_tray_layout() -> void:
 	_check("choice tray PanelHost", panel_host != null)
 	if panel_host != null:
 		var tray := Rect2(panel_host.global_position, panel_host.size)
-		_check("choice tray clears combat log", not tray.intersects(log_r.grow(2.0)), "tray=%s log=%s" % [tray, log_r])
-		_check("choice tray clears Log button", not tray.intersects(log_btn_r.grow(2.0)))
-		_check("choice tray clears ? button", not tray.intersects(rules_r.grow(2.0)))
-		_check("choice tray clears wheel disk", not FREE.rect_hits_disk(tray, hub, rim))
-		_check("choice tray not parked far-left on log", tray.position.x >= log_r.end.x - 4.0 or tray.end.x <= log_r.position.x + 4.0 or not tray.intersects(log_r))
+		var ideal_x: float = net_slot.get_center().x - tray.size.x * 0.5
+		var clamped_x := clampf(ideal_x, 8.0, maxf(8.0, VIEW.x - tray.size.x - 8.0))
+		_check("choice tray centered on card", absf(tray.position.x - clamped_x) <= 1.5, "tray=%s want_x=%.1f" % [tray, clamped_x])
+		_check("choice tray above card", tray.end.y <= net_slot.position.y + 0.5, "tray=%s slot=%s" % [tray, net_slot])
+		_check("choice tray clears hand", not tray.intersects(hand), "tray=%s hand=%s" % [tray, hand])
+		_check(
+			"choice tray on screen",
+			tray.position.x >= 7.5 and tray.position.y >= 7.5 and tray.end.x <= VIEW.x - 7.5 and tray.end.y <= VIEW.y - 7.5,
+			"tray=%s" % tray
+		)
+		## Allowed to overlap the combat log / wheel — assert we did not flee to a far free-space seat.
+		_check("choice tray not parked top-right free seat", tray.position.y > 200.0 or absf(tray.get_center().x - net_slot.get_center().x) < 200.0, "tray=%s" % tray)
 	if panel != null:
 		var tsb: StyleBoxFlat = panel.get_theme_stylebox("panel") as StyleBoxFlat
 		if tsb == null:
 			## Overlay may apply chrome style on PanelHost child named Panel.
 			tsb = Tray.tray_panel_style()
 		_check("choice tray oak style opaque", tsb != null and tsb.bg_color.a >= 0.95, "a=%s" % (tsb.bg_color.a if tsb else -1.0))
-	## FreeSpace candidate order: right gutter before left.
+	## FreeSpace helper still exists for banners / tips (not used by the choice tray).
 	var cands: Array = FREE.choice_candidates(VIEW, Vector2(236, 140), net_slot, hand, hub, rim)
-	_check("choice_candidates non-empty", cands.size() >= 4)
-	if cands.size() >= 3:
-		var rightish: Vector2 = cands[1]
-		var leftish: Vector2 = cands[2]
-		_check("right gutter candidate before left", rightish.x >= leftish.x, "r=%s l=%s" % [rightish, leftish])
+	_check("choice_candidates helper non-empty", cands.size() >= 4)
 
 	layer.queue_free()
 	draft.queue_free()
