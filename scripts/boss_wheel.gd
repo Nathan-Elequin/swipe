@@ -2577,6 +2577,11 @@ func rotation_for_top(index: int) -> float:
 func rotate_index_to_top(index: int, dur: float = 0.42) -> void:
 	if index < 0 or index >= slices.size():
 		return
+	## Selftests assert the vacated hole is already empty here (no dead portrait).
+	var seat: Dictionary = slices[index] if typeof(slices[index]) == TYPE_DICTIONARY else {}
+	set_meta("rotate_top_index", index)
+	set_meta("rotate_top_kind", str(seat.get("kind", "")))
+	set_meta("rotate_top_card", str(seat.get("card_id", seat.get("loot_id", ""))))
 	var target: float = rotation_for_top(index)
 	var delta: float = fposmod(target - rot + PI, TAU) - PI
 	if absf(delta) < 0.01:
