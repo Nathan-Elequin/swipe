@@ -210,6 +210,30 @@ static func draw_spotlight(ci: CanvasItem, center: Vector2, reach: float, pulse:
 	ci.draw_arc(center, reach * 0.9, 0, TAU, 64, Color(0.91, 0.72, 0.32, 0.18 + 0.1 * pulse), 2.5, true)
 
 
+## Downward spotlight beam + floor pool (Looming Spotlight Stage).
+static func draw_spotlight_beam(ci: CanvasItem, floor_center: Vector2, beam_h: float, pulse: float = 0.5) -> void:
+	var top := Vector2(floor_center.x, maxf(8.0, floor_center.y - beam_h))
+	var half_top := 18.0 + 6.0 * pulse
+	var half_bot := 70.0 + 18.0 * pulse
+	var col := Color(0.95, 0.86, 0.55, 0.10 + 0.06 * pulse)
+	var hot := Color(1.0, 0.94, 0.72, 0.16 + 0.08 * pulse)
+	ci.draw_colored_polygon(PackedVector2Array([
+		top + Vector2(-half_top, 0),
+		top + Vector2(half_top, 0),
+		floor_center + Vector2(half_bot, 8),
+		floor_center + Vector2(-half_bot, 8),
+	]), col)
+	ci.draw_colored_polygon(PackedVector2Array([
+		top + Vector2(-half_top * 0.45, 0),
+		top + Vector2(half_top * 0.45, 0),
+		floor_center + Vector2(half_bot * 0.4, 4),
+		floor_center + Vector2(-half_bot * 0.4, 4),
+	]), hot)
+	## Floor pool under the figure.
+	draw_spotlight(ci, floor_center, half_bot * 0.95, pulse)
+	ci.draw_circle(floor_center, half_bot * 0.35, Color(1.0, 0.95, 0.8, 0.12 + 0.06 * pulse))
+
+
 ## Widescreen portal frame glow for biome ignition.
 static func draw_portal_glow(ci: CanvasItem, rect: Rect2, tint: Color, pulse: float = 0.5) -> void:
 	var edge := Color(tint.r, tint.g, tint.b, 0.35 + 0.15 * pulse)

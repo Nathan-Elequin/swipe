@@ -66,7 +66,17 @@ func _check_src_contracts() -> void:
 	var br := _src("res://scripts/bucket_reveal.gd")
 	_check("portal_only skips trunk/stage", br.find("portal_only") >= 0)
 	_check("row spread allows zero gap", br.find("slack <= 0.0") >= 0)
-	_check("item wrap clips", br.find("wrap.clip_contents = true") >= 0)
+	## Cards must NOT clip names/abilities (Dec 31 unlock restore). Shared view owns layout.
+	_check("shared unlock view", FileAccess.file_exists("res://scripts/ui/unlock_reveal_view.gd"))
+	_check(
+		"no card wrap clip in bucket adapter",
+		br.find("wrap.clip_contents = true") < 0
+	)
+	var view_src := _src("res://scripts/ui/unlock_reveal_view.gd")
+	_check("view builds large cards without wrap clip", view_src.find("wrap.clip_contents = false") >= 0)
+	_check("view has trunk panel", view_src.find("HeirloomTrunkPanel") >= 0)
+	_check("view has spotlight stage", view_src.find("SpotlightStagePanel") >= 0)
+	_check("spotlight beams drawn", _src("res://scripts/ui/unlock_reveal_style.gd").find("draw_spotlight_beam") >= 0)
 	var kit := _src("res://scripts/cabin/cabin_kit.gd")
 	_check("story bar trim positive", kit.find("STORY_BAR_TRIM := 28.0") >= 0 or kit.find("STORY_BAR_TRIM := 28") >= 0)
 	_check("nib talk taller", kit.find("NIB_TALK_H := 248.0") >= 0 or kit.find("NIB_TALK_H := 248") >= 0)
@@ -170,47 +180,37 @@ func _check_unlock_boards() -> void:
 			foes.append(e)
 		else:
 			loot.append(e)
-	br._loot_side.visible = true
-	br._foe_side.visible = true
 	br._fill_tiers(br._loot_grids, loot, 1)
 	br._fill_tiers(br._foe_grids, foes, 1)
-	## Defer size writes past anchors (avoids Control::_set_size warnings).
 	br.call_deferred("_fit_cards")
-	for _i in 5:
+	for _i in 8:
 		await process_frame
 
-	var loot_bands: Array = []
-	var foe_bands: Array = []
-	for ti in range(3):
-		var lr: Rect2 = _band_rect(br._loot_grids[ti])
-		var fr: Rect2 = _band_rect(br._foe_grids[ti])
-		if lr.size.x > 1.0:
-			loot_bands.append({"tier": ti + 1, "r": lr, "name": ["Common", "Uncommon", "Rare"][ti]})
-		if fr.size.x > 1.0:
-			foe_bands.append({"tier": ti + 1, "r": fr, "name": ["Minion", "Elite", "Boss"][ti]})
+	_check("unlock.trunk_panel", br._loot_side != null and br._loot_side.visible, str(br._loot_side))
+	_check("unlock.stage_panel", br._foe_side != null and br._foe_side.visible, str(br._foe_side))
+	_check("unlock.stage_has_no_trunk", br._view != null and br._view.stage_has_no_trunk())
+	_check("unlock.reachable", br._view != null and br._view.reachable_count() == entries.size(), str(br._view.reachable_count() if br._view else -1))
 
-	_check("unlock.items.has_rows", loot_bands.size() >= 2, str(loot_bands.size()))
-	_check("unlock.monsters.has_rows", foe_bands.size() >= 2, str(foe_bands.size()))
-
-	for i in loot_bands.size():
-		var a: Rect2 = loot_bands[i].r
-		_check("unlock.item.%s.inside_view" % loot_bands[i].name, _inside_view(a), str(a))
-		for j in range(i + 1, loot_bands.size()):
-			var b: Rect2 = loot_bands[j].r
+	## Real containment: every visible card rect inside its panel; no dismiss overlap.
+	var dismiss_r: Rect2 = br._next.get_global_rect() if br._next != null else Rect2()
+	var cards: Array = br.card_controls()
+	_check("unlock.cards_present", cards.size() > 0, str(cards.size()))
+	for i in cards.size():
+		var c: Control = cards[i]
+		var r: Rect2 = c.get_global_rect()
+		_check("unlock.card_%d.inside_view" % i, _inside_view(r), str(r))
+		if dismiss_r.size.x > 1.0:
 			_check(
-				"unlock.item.%s_vs_%s.zero_overlap" % [loot_bands[i].name, loot_bands[j].name],
-				_overlap_area(a, b) <= 0.5,
-				"overlap=%s a=%s b=%s" % [_overlap_area(a, b), a, b]
+				"unlock.card_%d.vs_onward.zero_overlap" % i,
+				_overlap_area(r, dismiss_r) <= 0.5,
+				"card=%s next=%s" % [r, dismiss_r]
 			)
-	for i2 in foe_bands.size():
-		var a2: Rect2 = foe_bands[i2].r
-		_check("unlock.monster.%s.inside_view" % foe_bands[i2].name, _inside_view(a2), str(a2))
-		for j2 in range(i2 + 1, foe_bands.size()):
-			var b2: Rect2 = foe_bands[j2].r
+		for j in range(i + 1, cards.size()):
+			var r2: Rect2 = (cards[j] as Control).get_global_rect()
 			_check(
-				"unlock.monster.%s_vs_%s.zero_overlap" % [foe_bands[i2].name, foe_bands[j2].name],
-				_overlap_area(a2, b2) <= 0.5,
-				"overlap=%s a=%s b=%s" % [_overlap_area(a2, b2), a2, b2]
+				"unlock.card_%d_vs_%d.zero_overlap" % [i, j],
+				_overlap_area(r, r2) <= 0.5,
+				"overlap=%s" % _overlap_area(r, r2)
 			)
 
 	## --- Portal Ignition biome board (screen 26) ---

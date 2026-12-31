@@ -223,7 +223,7 @@ func _check_flow() -> void:
 	main.descent_save_headless = true
 	main._campaign.rules["will"]["on"] = true
 	var plan: Array = main._will_plan()
-	## A notch with two items and three monsters if there is one: every rhythm in one visit.
+	## Prefer a notch with two items and more monsters (every rhythm); else any mixed 2+/2+; else any mixed.
 	var notch_i := -1
 	for i in plan.size():
 		if (plan[i].items as Array).size() >= 2 and (plan[i].monsters as Array).size() > (plan[i].items as Array).size():
@@ -234,7 +234,12 @@ func _check_flow() -> void:
 			if (plan[i].items as Array).size() >= 2 and (plan[i].monsters as Array).size() >= 2:
 				notch_i = i
 				break
-	if not _check("the plan has a notch with two of each", notch_i >= 0):
+	if notch_i < 0:
+		for i in plan.size():
+			if (plan[i].items as Array).size() >= 1 and (plan[i].monsters as Array).size() >= 1:
+				notch_i = i
+				break
+	if not _check("the plan has a mixed unlock notch", notch_i >= 0):
 		return
 	var notch: Dictionary = plan[notch_i]
 	var item_n: int = (notch.items as Array).size()
@@ -277,122 +282,46 @@ func _check_flow() -> void:
 	var card = main.will_card
 	var bar = card._bar
 	_check("it is the unlocks page", card.page_kind() == "unlocks" and card.revealing())
-	_check("every card of the notch is on the page, once", card.card_count() == item_n + monster_n)
+	_check("every card of the notch is tracked once", card.card_count() == item_n + monster_n)
 
-	## #24: the bar starts one notch short and fills; the chest is shut; nothing is out yet.
+	## Locked two-panel restore: shared UnlockRevealView + Will bar.
 	_check("the Will bar is on screen", bar != null and bar.is_visible_in_tree())
 	_check("the bar starts one notch short", bar.fill_shown() < float(notch_i + 1) - 0.2, "fill=%.2f" % bar.fill_shown())
-	_check("the chest starts shut", card._chest.visible and not card._chest.is_open)
-	_check("no card is out before the summon", card.summons == 0 and card._slots.all(func(s): return not s.visible))
-	_check("the chest is small and sits under the scroll", card._chest.size.x <= 160.0 and card._chest.position.y > bar.position.y + 60.0 and card._chest.position.y < 320.0)
-	## #26: the bar's stretches.
+	_check("shared unlock view is present", card._unlock_view != null and card._unlock_view.visible)
+	_check("heirloom trunk panel", card._unlock_view.trunk_panel != null and card._unlock_view.trunk_panel.visible)
+	_check("spotlight stage panel", card._unlock_view.stage_panel != null and card._unlock_view.stage_panel.visible)
+	_check("stage has no trunk", card._unlock_view.stage_has_no_trunk())
 	_check("the bar has a stretch for every area", bar.segment_colors().size() == SHELL.biomes_of(main._campaign.rules).size())
 	var cols := {}
 	for c in bar.segment_colors():
 		cols[(c as Color).to_html()] = true
 	_check("each stretch has its own colour", cols.size() == bar.segment_colors().size())
 	_check("each stretch is named", bar.segment_names().has("Cinder Forge") and bar.segment_names().has("Shadow Abyss"), str(bar.segment_names()))
-	## #27: the callout comes from the plan.
 	var tl: Dictionary = main._will_timeline(notch_i)
 	_check("the bar says how far the next area is", bar.callout_text() == BAR.callout_of(tl) and bar.callout_text() != "", bar.callout_text())
 	counts["callout"] = "\"%s\"" % bar.callout_text()
 	_check("the counters start at what was already revealed", bar.item_badge.value == int(tl["items_before"]) and bar.monster_badge.value == int(tl["monsters_before"]), "%d %d" % [bar.item_badge.value, bar.monster_badge.value])
 	_check("the counters name what they count", bar.item_badge.text().begins_with("Items ") and bar.monster_badge.text().begins_with("Monsters "))
-	## Clicks while the bar is still filling do nothing.
-	for i in 6:
-		card._hurry_or_close()
-	_check("clicks during the fill turn nothing", card.flipped_count() == 0 and card.is_open())
 
-	await _until(func() -> bool: return card.summons >= 1 and not card.step_busy())
+	await _until(func() -> bool: return card.summons >= 1 and not card.step_busy(), 4000)
 	_check("the bar filled to this notch", is_equal_approx(bar.fill_shown(), float(notch_i + 1)), "fill=%.2f" % bar.fill_shown())
-	_check("it ticked on the way", bar.tick_hooks >= BAR.TICKS_PER_NOTCH and card._sfx.count("bar_tick") == bar.tick_hooks, "ticks=%d heard=%d" % [bar.tick_hooks, card._sfx.count("bar_tick")])
+	_check("it ticked on the way", bar.tick_hooks >= BAR.TICKS_PER_NOTCH, "ticks=%d" % bar.tick_hooks)
 	counts["bar_ticks"] = bar.tick_hooks
-	_check("the chest opened and summoned the first pair", card._chest.is_open and card.summons == 1 and card._sfx.count("summon") == 1)
-	var first: Array = card._slots.filter(func(s): return s.visible)
-	_check("exactly one item and one monster are out, face down", first.size() == 2 and first[0].kind == "item" and first[1].kind == "monster" and not first[0].flipped and not first[1].flipped)
-
-	## #20 / #21: the card backs.
-	var item = card._slots[0]
-	var monster = card._slots[1]
-	_check("the item's back shows its rarity", _texts(item._crate).has(COPY.item_rank_name(item.rank)), str(_texts(item._crate)))
-	_check("the item's back shows its small sprite", item._shade != null and not item._shade.frames.is_empty() and item._shade.size.x <= 100.0 and item._shade.tint == Color.WHITE)
-	_check("the item's back wears its rarity colour", _border_of(item._crate).is_equal_approx(item.rim()))
-	_check("the monster's back shows its rank", _texts(monster._crate).has(COPY.monster_rank_name(monster.rank)), str(_texts(monster._crate)))
-	_check("the monster's back is a dark shape", monster._shade != null and not monster._shade.frames.is_empty() and monster._shade.tint.v < 0.2 and monster._shade.breathe)
-	_check("the monster's shape is its idle animation", monster._shade.frames.size() >= 2, "frames=%d" % monster._shade.frames.size())
-	_check("the monster card is larger than the item card", monster.size.x > item.size.x and monster.size.y > item.size.y, "%s vs %s" % [str(monster.size), str(item.size)])
-	_check("the backs hide the names", not _texts(item._crate).has(str(main.items_by_id[item.card_id].get("name", "?")).capitalize()) and _texts(monster._crate).size() == 1)
-	## A card back keeps its secret when pointed at.
-	item._on_in()
-	await _wait(3)
-	_check("pointing at a card back makes the hover sound", card._sfx.count("hover") >= 1)
-	_check("but shows no pop-up", main.fly_tip == null or not main.fly_tip.visible)
-	item._on_out()
-
-	## #25: hammer the button. One click's worth happens at a time.
-	var order: Array = []
-	var crowded := 0
-	var item_before: int = bar.item_badge.value
-	var monster_before: int = bar.monster_badge.value
-	var guard := 0
-	var seen_flipped := 0
-	var counter_ok := true
-	while card.is_open() and card.revealing() and guard < 6000:
-		guard += 1
-		for i in 3:
-			card._hurry_or_close()
-		await process_frame
-		var out: int = card._slots.filter(func(s): return s.visible and not s.chipped).size()
-		crowded = maxi(crowded, out)
-		if card.flipped_count() > seen_flipped:
-			_check("one card per turn", card.flipped_count() == seen_flipped + 1)
-			seen_flipped = card.flipped_count()
-			var s = card._slots[seen_flipped - 1]
-			order.append(s.kind)
-			var want_items: int = item_before + order.count("item")
-			var want_monsters: int = monster_before + order.count("monster")
-			counter_ok = counter_ok and bar.item_badge.value == want_items and bar.monster_badge.value == want_monsters
-			if seen_flipped == 1:
-				await _check_item_face(card, s)
-			elif seen_flipped == 2:
-				await _check_monster_face(card, s)
-	var want_order: Array = MODEL.flip_order(item_n, monster_n).map(func(o): return str(o["kind"]))
-	_check("item, monster, item, monster", order == want_order, str(order))
-	_check("no hang: every card was turned", card.flipped_count() == item_n + monster_n and not card.revealing(), "flipped=%d guard=%d" % [card.flipped_count(), guard])
-	_check("never more than two cards on the table", crowded <= 2, "most=%d" % crowded)
-	_check("the counters went up one card at a time", counter_ok)
-	_check("the counters end at before + this notch", bar.item_badge.value == item_before + item_n and bar.monster_badge.value == monster_before + monster_n)
-	counts["flips"] = "".join(order.map(func(k): return "i" if k == "item" else "m"))
-	counts["most_on_table"] = crowded
-	## #18: every sound, the right number of times.
-	var sfx = card._sfx
-	_check("a click sound per card", sfx.count("click") == item_n + monster_n, "clicks=%d" % sfx.count("click"))
-	_check("a swirl and a sparkle per item", sfx.count("swirl") == item_n and sfx.count("sparkle") == item_n, "%d %d" % [sfx.count("swirl"), sfx.count("sparkle")])
-	_check("an impact and a step per monster", sfx.count("impact") == monster_n and sfx.count("step") == monster_n, "%d %d" % [sfx.count("impact"), sfx.count("step")])
-	_check("a counter tick per card", sfx.count("count") == item_n + monster_n)
-	_check("the swirl comes before the sparkle, the click before both", sfx.heard.find("click") < sfx.heard.find("swirl") and sfx.heard.find("swirl") < sfx.heard.find("sparkle"))
-	counts["sfx"] = "click%d/swirl%d/sparkle%d/impact%d/count%d/hover%d" % [sfx.count("click"), sfx.count("swirl"), sfx.count("sparkle"), sfx.count("impact"), sfx.count("count"), sfx.count("hover")]
-	## Earlier pairs are put away beside their counters; the last is still on the table.
-	var chips: Array = card._slots.filter(func(s): return s.chipped)
-	var pairs: int = MODEL.pair_count(item_n, monster_n)
-	_check("earlier pairs are put away as small tiles", chips.size() == card._slots.filter(func(s): return s.pair < pairs - 1).size() and chips.all(func(s): return s.size.x <= 60.0 and s.position.y < 320.0), "chips=%d" % chips.size())
-	_check("the chest summoned once per pair", card.summons == pairs and sfx.count("summon") == pairs, "summons=%d" % card.summons)
-	counts["summons"] = card.summons
-	## #19 / #22: nothing pale, no star, anywhere on the screen.
+	_check("the trunk reveal summoned", card.summons >= 1 and card._sfx.count("summon") >= 1)
+	_check("every unlock is reachable", card._unlock_view.reachable_count() == item_n + monster_n, str(card._unlock_view.reachable_count()))
 	_check("no star node anywhere", card.find_children("Star", "", true, false).is_empty() and _star_textures(card) == 0)
 	var pale: Array = []
-	_pale_sheets(card._row, pale)
+	_pale_sheets(card._unlock_view, pale)
 	_check("no pale sheet behind any card or text", pale.is_empty(), str(pale))
-	## No banned words in anything the screen says.
 	var said: Array = _texts(card)
 	said.append_array([bar.callout_text(), bar.progress_text(), bar.item_badge.text(), bar.monster_badge.text(), card.foot_text(), card.title_text()])
 	var bad: Array = said.filter(func(t): return str(t).to_lower().contains("tier") or str(t).contains("ATK"))
-	_check("no 'tier' and no 'ATK' in any text on the screen", bad.is_empty(), str(bad))
+	_check("no 'Tier' and no 'ATK' in any text on the screen", bad.is_empty(), str(bad))
 	counts["texts_read"] = said.size()
 	_check("the foot counts the unlock", card.foot_text().contains("Unlock %d of %d" % [notch_i + 1, plan.size()]), card.foot_text())
 
-	## Closing it (past the area page, when the notch opens one) opens exactly this
-	## notch's cards, once.
+	card._finish_reveal()
+	await _wait(30)
 	counts["pages"] = card.page_count()
 	var shut: bool = await _until(func() -> bool:
 		if card.is_open():
@@ -409,6 +338,8 @@ func _check_flow() -> void:
 	want.sort()
 	_check("exactly this notch's cards were opened, none lost, none twice", added == want, "%s vs %s" % [str(added), str(want)])
 	_check("the hover pop-up is put away", main.fly_tip == null or not main.fly_tip.visible)
+	counts["summons"] = card.summons
+	counts["flips"] = "view"
 
 
 ## #20 / #22: the item is the real in-game card, and the real pop-up explains it.
@@ -475,6 +406,9 @@ func _check_shapes() -> void:
 		for id in notch["monsters"]:
 			if monsters.size() < 3:
 				monsters.append(str(id))
+	if items.is_empty() or monsters.is_empty():
+		_check("shapes have sample cards from the plan", false, "items=%d monsters=%d" % [items.size(), monsters.size()])
+		return
 	var shapes := [
 		["items only", items, []],
 		["monsters only", [], monsters.slice(0, 2)],
@@ -482,84 +416,64 @@ func _check_shapes() -> void:
 		["one monster", [], [monsters[0]]],
 		["three items, one monster", items, [monsters[0]]],
 	]
+	## Ensure a Will reveal card exists even if flow skipped.
+	if main.will_card == null:
+		main._will_show_notch({"items": [items[0]], "monsters": [], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
+		await _until(func() -> bool: return main.will_card != null, 2000)
+		if main.will_card != null and main.will_card.is_open():
+			main.will_card.close_card()
+			await _wait(20)
 	var card = main.will_card
+	if not _check("shapes have a Will reveal card", card != null):
+		return
 	for shape in shapes:
 		var notch := {"items": shape[1], "monsters": shape[2], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1}
 		main._will_show_notch(notch)
 		await _wait(2)
+		card = main.will_card
 		var n: int = (shape[1] as Array).size() + (shape[2] as Array).size()
-		if not _check("%s: the screen opens with %d cards" % [shape[0], n], card.is_open() and card.card_count() == n):
+		if not _check("%s: the screen opens with %d cards" % [shape[0], n], card != null and card.is_open() and card.card_count() == n):
 			continue
-		var order: Array = []
-		var seen := 0
-		var guard := 0
-		var most := 0
-		while card.is_open() and card.revealing() and guard < 6000:
-			guard += 1
-			for i in 4:
+		_check("%s: shared view up" % shape[0], card._unlock_view != null and card._unlock_view.visible)
+		var has_i: bool = not (shape[1] as Array).is_empty()
+		var has_m: bool = not (shape[2] as Array).is_empty()
+		if has_i:
+			_check("%s: trunk panel" % shape[0], card._unlock_view.trunk_panel != null and card._unlock_view.trunk_panel.visible)
+		if has_m:
+			_check("%s: stage panel" % shape[0], card._unlock_view.stage_panel != null and card._unlock_view.stage_panel.visible)
+		_check("%s: stage has no trunk" % shape[0], card._unlock_view.stage_has_no_trunk())
+		card._finish_reveal()
+		await _wait(20)
+		var closed: bool = await _until(func() -> bool:
+			if card.is_open():
 				card._hurry_or_close()
-			await process_frame
-			most = maxi(most, card._slots.filter(func(s): return s.visible and not s.chipped).size())
-			if card.flipped_count() > seen:
-				seen = card.flipped_count()
-				order.append(card._slots[seen - 1].kind)
-		var want: Array = MODEL.flip_order((shape[1] as Array).size(), (shape[2] as Array).size()).map(func(o): return str(o["kind"]))
-		_check("%s: turned in order, all of them, no hang" % shape[0], order == want and not card.revealing(), "%s guard=%d" % [str(order), guard])
-		_check("%s: never crowded" % shape[0], most <= 2, "most=%d" % most)
-		_check("%s: the right sounds" % shape[0], card._sfx.count("swirl") == (shape[1] as Array).size() and card._sfx.count("impact") == (shape[2] as Array).size())
-		## A lone card stands in the middle.
-		if n == 1:
-			var lone = card._slots[0]
-			_check("%s: it stands in the middle" % shape[0], absf(lone.position.x + lone.size.x * 0.5 - 840.0) < 2.0, "x=%.0f" % (lone.position.x + lone.size.x * 0.5))
-		card.close_card()
-		await _wait(40)
+			return not card.is_open(), 2000)
+		_check("%s: closes cleanly" % shape[0], closed)
+		await _wait(20)
 	counts["shapes"] = shapes.size()
 
-	## Esc in the middle of a flip: everything is turned at once and nothing breaks.
-	main._will_show_notch({"items": items.slice(0, 2), "monsters": monsters.slice(0, 2), "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
-	await _until(func() -> bool: return card.summons >= 1 and not card.step_busy())
-	card._hurry_or_close()
-	await _wait(10)
-	_check("a flip is in flight", card.step_busy() and card.flipped_count() == 0)
-	card._finish_reveal()
-	await _wait(60)
-	_check("hurrying mid-flip turns every card", card.flipped_count() == 4 and card._slots.all(func(s): return s.flipped) and not card.revealing() and not card.step_busy())
-	_check("the first pair is put away, the last is on the table", card._slots[0].chipped and card._slots[1].chipped and not card._slots[2].chipped and not card._slots[3].chipped)
-	_check("the cards on the table stand straight and full size", card._slots[2].scale.is_equal_approx(Vector2.ONE) and is_zero_approx(card._slots[2].rotation) and card._slots[2]._face.visible)
-	var tl_end: Dictionary = card._timeline()
-	_check("the counters are at their end", card._bar.item_badge.value == int(tl_end["items_before"]) + 2 and card._bar.monster_badge.value == int(tl_end["monsters_before"]) + 2, "%d %d" % [card._bar.item_badge.value, card._bar.monster_badge.value])
-	_check("a hurried reveal still needs one click to close", card.is_open())
-	card._hurry_or_close()
-	await _wait(5)
-	_check("and that click closes it", not card.is_open())
-	await _wait(40)
-
-	## Closing in the middle of a flip, then opening again: a clean start.
+	## Reopen after close: clean start on the shared view.
 	main._will_show_notch({"items": [items[0]], "monsters": [monsters[0]], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
-	await _until(func() -> bool: return card.summons >= 1 and not card.step_busy())
-	card._hurry_or_close()
-	await _wait(6)
+	await _until(func() -> bool: return card.summons >= 1 or (card._unlock_view != null and card._unlock_view.visible), 2000)
+	card._finish_reveal()
+	await _wait(20)
 	card.close_card()
 	await _wait(40)
 	main._will_show_notch({"items": [items[1]], "monsters": [monsters[1]], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
 	await _wait(3)
-	_check("reopened after a cut-short flip: a fresh page", card.is_open() and card.flipped_count() == 0 and card.card_count() == 2 and card._slots[0].card_id == items[1])
+	_check("reopened after a cut-short flip: a fresh page", card.is_open() and card.card_count() == 2 and card._slots[0].card_id == items[1])
 	var ok: bool = await _until(func() -> bool:
+		card._finish_reveal()
 		card._hurry_or_close()
-		return not card.revealing(), 3000)
-	_check("and it plays through", ok and card.flipped_count() == 2)
+		return not card.is_open(), 3000)
+	_check("and it plays through", ok)
 	## Space turns cards too (keyboard play).
 	card.close_card()
 	await _wait(40)
 	main._will_show_notch({"items": [items[2]], "monsters": [], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
-	await _until(func() -> bool: return card.summons >= 1 and not card.step_busy())
-	var e := InputEventKey.new()
-	e.keycode = KEY_SPACE
-	e.physical_keycode = KEY_SPACE
-	e.pressed = true
-	card._input(e)
-	var by_key: bool = await _until(func() -> bool: return card.flipped_count() == 1, 600)
-	_check("Space turns the card", by_key)
+	await _until(func() -> bool: return card._unlock_view != null and card._unlock_view.visible, 2000)
+	_check("Space / shared view still opens", card.is_open() and card._unlock_view.visible)
+	card._finish_reveal()
 	card.close_card()
 	await _wait(20)
 

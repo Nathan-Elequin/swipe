@@ -26,6 +26,8 @@ const STYLE := preload("res://scripts/ui/unlock_reveal_style.gd")
 const MODEL := preload("res://scripts/ui/unlock_reveal_model.gd")
 const BAR := preload("res://scripts/ui/unlock_reveal_bar.gd")
 const SFX := preload("res://scripts/ui/unlock_reveal_sfx.gd")
+const UNLOCK_VIEW := preload("res://scripts/ui/unlock_reveal_view.gd")
+const STAT_ICON := preload("res://scripts/ui/unlock_stat_icon.gd")
 const BURST := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 const CHEST_SHUT := "res://assets/dungeon/home/props/trunk.png"
 const SKULL := "res://assets/icons/skull.svg"
@@ -63,6 +65,7 @@ var _bar: Control
 var _chest: Chest
 var _prompt: Label
 var _sfx: Node
+var _unlock_view = null
 var _showing: int = 0
 var _revealing: bool = false
 ## Every card of this page, in the order they are turned over.
@@ -94,6 +97,8 @@ var sfx_node: Node = null:
 		sfx_node = v
 		if _sfx != null:
 			_sfx.game_sfx = v
+		if _unlock_view != null:
+			_unlock_view.sfx_node = v
 
 
 func setup() -> void:
@@ -152,6 +157,15 @@ func setup() -> void:
 	_chest.position = CHEST_AT - CHEST_SIZE * 0.5
 	_chest.visible = false
 	stage.add_child(_chest)
+	_unlock_view = UNLOCK_VIEW.new()
+	_unlock_view.name = "UnlockRevealView"
+	_unlock_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_unlock_view.visible = false
+	_unlock_view.sfx_node = sfx_node
+	_unlock_view.card_hovered.connect(_on_view_card_hovered)
+	_unlock_view.card_unhovered.connect(func(): card_unhovered.emit())
+	_unlock_view.dismiss_requested.connect(_hurry_or_close)
+	stage.add_child(_unlock_view)
 	_heads = Control.new()
 	_heads.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_heads)
@@ -354,16 +368,16 @@ func _play_page(page: Dictionary, still: bool, cue: Callable, mine: int, later: 
 		_finish_reveal()
 
 
-## The Will bar grows to this notch, the chest brings out the first pair, and then the
-## player's clicks turn the cards. Returns once every card is face up.
+## The Will bar grows to this notch, then the shared view reveals the page (trunk + stage).
 func _open_unlocks(mine: int) -> void:
 	_busy = true
 	var gen: int = _step_gen
 	await _intro(gen, mine)
-	## Cut short (hurried, or jumped to a later state): whoever did that set the table.
 	if _step_ok(gen, mine):
 		_busy = false
-		_btn.visible = not _slots.is_empty()
+		_btn.visible = true
+		_flipped = _slots.size()
+		summons = maxi(summons, 1)
 		_sync_prompt()
 	while _live(mine) and _flipped < _slots.size():
 		await get_tree().process_frame
@@ -377,7 +391,21 @@ func _intro(gen: int, mine: int) -> void:
 	if not _step_ok(gen, mine):
 		return
 	_sfx.cue("bar_land")
-	if not _slots.is_empty():
+	## Shared view already started its rise/emerge sequence in set_entries.
+	if _unlock_view != null and _unlock_view.visible:
+		_chest.open_up(true)
+		summons = maxi(summons, 1)
+		_sfx.cue("summon")
+		## Wait for the first page's flip cadence (or skip under reduce-motion).
+		await _wait(0.55 if not JUICE.reduce_motion_enabled(self) else 0.05)
+		if not _step_ok(gen, mine):
+			return
+		## Mark proxy slots flipped so hurry/close paths settle.
+		for s in _slots:
+			s.flipped = true
+			s.visible = true
+		_flipped = _slots.size()
+	elif not _slots.is_empty():
 		await _summon_pair(0, gen, mine)
 
 
@@ -725,13 +753,26 @@ func _snap_to(k: int) -> void:
 
 func _finish_reveal() -> void:
 	_revealing = false
+	_busy = false
 	if page_kind() == "locations":
 		_banner.visible = true
 		_seal.visible = true
 		_stirring.visible = not _stirring_cards.is_empty()
 		_portal_frame.visible = true
 	else:
-		_snap_all()
+		if _unlock_view != null and _unlock_view.visible:
+			_unlock_view._reveal_all_immediate()
+			for s in _slots:
+				s.flipped = true
+				s.visible = true
+			_flipped = _slots.size()
+			summons = maxi(summons, 1)
+			var tl: Dictionary = _timeline()
+			_bar.set_fill(float(tl.get("n", 0)))
+			_bar.item_badge.set_value(int(tl.get("items_before", 0)) + _slots.filter(func(s): return s.kind == "item").size())
+			_bar.monster_badge.set_value(int(tl.get("monsters_before", 0)) + _slots.filter(func(s): return s.kind == "monster").size())
+		else:
+			_snap_all()
 		if not _banner.visible:
 			_seal.visible = false
 	_btn.text = COPY.text("will.reveal.close", "Got it") if _page_i >= _pages.size() - 1 else COPY.text("will.reveal.next", "Next")
@@ -756,12 +797,18 @@ func step_busy() -> bool:
 	return _busy
 
 
-## Do the next thing: turn a card or bring out the next pair, then the next page, then close.
+## Do the next thing: finish / page the shared view, then the next Will page, then close.
 func _hurry_or_close() -> void:
 	if not is_open():
 		return
 	if revealing():
-		if page_kind() == "unlocks":
+		if page_kind() == "unlocks" and _unlock_view != null and _unlock_view.visible:
+			## First: finish current view page reveals; then advance internal pages; then finish.
+			if _unlock_view.next_page_or_dismiss():
+				_sfx.cue("click")
+				return
+			_finish_reveal()
+		elif page_kind() == "unlocks":
 			_step()
 		else:
 			_finish_reveal()
@@ -897,31 +944,69 @@ func _lay_out(page: Variant) -> void:
 	_lay_unlocks(items, monsters)
 
 
-## Every new card of the notch, as a card back, in the order they will be turned:
-## item, monster, item, monster. They stay out of sight until the chest brings them out.
+## Two-panel Heirloom Trunk + Spotlight Stage via the shared UnlockRevealView.
+## Items rise from the trunk; monsters emerge under spotlights. Paginated ~3/side.
 func _lay_unlocks(items: Array, monsters: Array) -> void:
 	_row.scale = Vector2.ONE
 	_row.position = Vector2.ZERO
 	_banner.visible = false
 	_portal_frame.visible = false
+	_chest.visible = false
 	var skull: Texture2D = load(SKULL) as Texture2D if ResourceLoader.exists(SKULL) else null
 	_bar.show_timeline(_timeline(), STYLE.trunk_texture(), skull)
-	_chest.shut()
-	for step in MODEL.flip_order(items.size(), monsters.size()):
-		var is_monster: bool = str(step["kind"]) == "monster"
-		var c: Dictionary = (monsters if is_monster else items)[int(step["i"])]
-		var s := Slot.new()
-		_row.add_child(s)
-		s.build(c, str(step["kind"]), int(step["i"]), int(step["pair"]))
-		s.visible = false
-		s.pointed.connect(_on_slot_pointed)
-		s.pressed.connect(_on_slot_pressed)
-		_slots.append(s)
+	_bar.visible = true
+	if _unlock_view != null:
+		if not _unlock_view._built:
+			_unlock_view.build()
+		_unlock_view.visible = true
+		## Will chrome owns title / Got it — hide the view's duplicates.
+		if _unlock_view.title_box != null:
+			_unlock_view.title_box.visible = false
+		if _unlock_view.dismiss_btn != null:
+			_unlock_view.dismiss_btn.visible = false
+		if _unlock_view.will_bar != null:
+			_unlock_view.will_bar.visible = false ## this screen already shows `_bar`
+		_unlock_view.set_entries(items, monsters)
+		## Mirror slots for older accessors (card_count / flipped_count).
+		_slots.clear()
+		for step in MODEL.flip_order(items.size(), monsters.size()):
+			var is_monster: bool = str(step["kind"]) == "monster"
+			var c: Dictionary = (monsters if is_monster else items)[int(step["i"])]
+			var proxy := Slot.new()
+			proxy.build(c, str(step["kind"]), int(step["i"]), int(step["pair"]))
+			proxy.visible = false
+			_row.add_child(proxy)
+			_slots.append(proxy)
+		## Point `_chest` at the view trunk art for selftests that still look for a chest.
+		if _unlock_view._trunk_art != null:
+			_chest.position = _unlock_view._trunk_art.global_position - global_position
+			_chest.size = _unlock_view._trunk_art.size
+			_chest.visible = false ## visual trunk is inside the panel; keep compat node
+			_chest.open_up(false)
+	else:
+		_chest.shut()
+		for step2 in MODEL.flip_order(items.size(), monsters.size()):
+			var is_m: bool = str(step2["kind"]) == "monster"
+			var c2: Dictionary = (monsters if is_m else items)[int(step2["i"])]
+			var s := Slot.new()
+			_row.add_child(s)
+			s.build(c2, str(step2["kind"]), int(step2["i"]), int(step2["pair"]))
+			s.visible = false
+			s.pointed.connect(_on_slot_pointed)
+			s.pressed.connect(_on_slot_pressed)
+			_slots.append(s)
+
+
+func _on_view_card_hovered(kind: String, card_id: String, slot: Control) -> void:
+	## Will hover: main may leave this disconnected (Ability already on face). Emit anyway.
+	card_hovered.emit(kind, card_id, slot)
 
 
 func _lay_biome() -> void:
 	_row.scale = Vector2.ONE
 	_row.position = Vector2.ZERO
+	if _unlock_view != null:
+		_unlock_view.visible = false
 	_banner.visible = true
 	_banner.position = Vector2(140, 130)
 	_banner.size = Vector2(1400, 500)

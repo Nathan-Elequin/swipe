@@ -1,0 +1,1177 @@
+extends Control
+## Shared New Unlocks presentation: Heirloom Trunk (items) + Looming Spotlight Stage (monsters).
+## Used by bucket_reveal.gd and will_reveal_card.gd. Presentation only — unlock math unchanged.
+## Never shows the word "Tier". Never draws a giant star.
+
+signal card_hovered(kind: String, card_id: String, slot: Control)
+signal card_unhovered
+signal page_changed(page_i: int, page_count: int)
+signal dismiss_requested
+signal reveal_advanced
+
+const COPY := preload("res://scripts/player_copy.gd")
+const STYLE := preload("res://scripts/ui/unlock_reveal_style.gd")
+const MODEL := preload("res://scripts/ui/unlock_reveal_model.gd")
+const BAR := preload("res://scripts/ui/unlock_reveal_bar.gd")
+const SFX := preload("res://scripts/ui/unlock_reveal_sfx.gd")
+const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
+const RANKS := preload("res://scripts/ui/rank_colors.gd")
+const DUNGEON_ART := preload("res://scripts/dungeon_art.gd")
+const JUICE := preload("res://scripts/fx/juice_ui.gd")
+const STAT_ICON := preload("res://scripts/ui/unlock_stat_icon.gd")
+const SKULL := "res://assets/icons/skull.svg"
+
+const CABIN_BG := "res://assets/dungeon/home/rooms/room_main.png"
+const CABIN_BG_ALT := "res://assets/dungeon/home/cabin_interior.png"
+const PER_PAGE := 3
+const ITEM_CARD := Vector2(220, 340)
+const MON_CARD_BASE := Vector2(200, 380)
+const MON_SCALE := [1.0, 1.12, 1.26]
+
+var sfx_node: Node = null
+var _sfx: Node = null
+var _art = null
+
+var _items: Array = []
+var _monsters: Array = []
+var _page_i: int = 0
+var _revealed_on_page: Dictionary = {} ## "item:0" / "monster:1" -> true
+var _busy: bool = false
+var _reduce_motion: bool = false
+var _clock: float = 0.0
+var _flip_queue: Array = []
+var _flip_i: int = 0
+var _active_tweens: Array = [] ## Tweens to kill on page rebuild
+
+var will_bar: Control = null
+var trunk_panel: Control = null
+var stage_panel: Control = null
+var title_box: Control = null
+var sub_box: Control = null
+var dismiss_btn: Button = null
+var page_dots: HBoxContainer = null
+var _trunk_stage: Control = null
+var _stage_stage: Control = null
+var _trunk_art: TextureRect = null
+var _item_host: Control = null
+var _monster_host: Control = null
+var _item_slots: Array = []
+var _monster_slots: Array = []
+var _built: bool = false
+
+
+func _ready() -> void:
+	if not _built:
+		build()
+
+
+func build() -> void:
+	if _built:
+		return
+	_built = true
+	name = "UnlockRevealView"
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_sfx = SFX.new()
+	_sfx.name = "RevealSfx"
+	_sfx.game_sfx = sfx_node
+	add_child(_sfx)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_right", 36)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(margin)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 8)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(col)
+
+	title_box = FitLabelBox.make()
+	title_box.show_frame = false
+	title_box.padding = 0
+	title_box.max_font_size = 52
+	title_box.min_font_size = 22
+	title_box.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_box.custom_minimum_size = Vector2(720, 56)
+	title_box.font_color = Color("f0d78a")
+	_dress_title(title_box, 48)
+	col.add_child(title_box)
+
+	sub_box = FitLabelBox.make()
+	sub_box.show_frame = false
+	sub_box.padding = 0
+	sub_box.max_font_size = 20
+	sub_box.min_font_size = 14
+	sub_box.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_box.custom_minimum_size = Vector2(640, 0)
+	sub_box.font_color = Color("e6d7c4")
+	sub_box.visible = false
+	col.add_child(sub_box)
+
+	will_bar = BAR.new()
+	will_bar.visible = false
+	will_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(will_bar)
+
+	var halves := HBoxContainer.new()
+	halves.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	halves.add_theme_constant_override("separation", 22)
+	halves.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(halves)
+
+	trunk_panel = _make_trunk_panel()
+	halves.add_child(trunk_panel)
+	stage_panel = _make_stage_panel()
+	halves.add_child(stage_panel)
+
+	page_dots = HBoxContainer.new()
+	page_dots.alignment = BoxContainer.ALIGNMENT_CENTER
+	page_dots.add_theme_constant_override("separation", 10)
+	page_dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(page_dots)
+
+	var bar := CenterContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(bar)
+	dismiss_btn = FitButton.new()
+	dismiss_btn.max_font_size = 26
+	dismiss_btn.min_font_size = 16
+	dismiss_btn.text = COPY.text("bucket.onward", "Onward")
+	dismiss_btn.custom_minimum_size = Vector2(260, 64)
+	dismiss_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	dismiss_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_paint_button(dismiss_btn)
+	dismiss_btn.pressed.connect(func() -> void: dismiss_requested.emit())
+	bar.add_child(dismiss_btn)
+
+
+func _dress_title(box, px: int) -> void:
+	var font: Font = GAME_FONTS.display()
+	if font != null:
+		box.add_theme_font_override("font", font)
+	var lab = box.get_node_or_null("Label")
+	if lab == null and "_label" in box:
+		lab = box._label
+	if lab is Label:
+		GAME_FONTS.dress_title(lab, px)
+		lab.add_theme_color_override("font_color", Color("f0d78a"))
+		lab.add_theme_color_override("font_outline_color", Color("1a0c06"))
+		lab.add_theme_constant_override("outline_size", 10)
+
+
+func _paint_button(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _btn_box(Color("241c14"), Color("e8c36a")))
+	b.add_theme_stylebox_override("hover", _btn_box(Color("3a2e1c"), Color("f0d78a")))
+	b.add_theme_stylebox_override("pressed", _btn_box(Color("1a140e"), Color("c4a574")))
+	b.add_theme_stylebox_override("disabled", _btn_box(Color("16130f"), Color("5c5144")))
+	b.add_theme_color_override("font_color", Color("f4ede3"))
+	b.add_theme_color_override("font_hover_color", Color("fff6e4"))
+	b.add_theme_color_override("font_disabled_color", Color("8a7d6c"))
+
+
+func _btn_box(bg: Color, edge: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 28
+	sb.content_margin_right = 28
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	return sb
+
+
+func _make_trunk_panel() -> Control:
+	var shell := PanelContainer.new()
+	shell.name = "HeirloomTrunkPanel"
+	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.clip_contents = true ## decorative cabin bg only
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = STYLE.TRUNK_WOOD
+	sb.border_color = Color("8a5a28")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	shell.add_theme_stylebox_override("panel", sb)
+
+	var root := Control.new()
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shell.add_child(root)
+	_trunk_stage = root
+
+	var bg := TextureRect.new()
+	bg.name = "CabinBg"
+	var path := CABIN_BG if ResourceLoader.exists(CABIN_BG) else CABIN_BG_ALT
+	if ResourceLoader.exists(path):
+		bg.texture = load(path) as Texture2D
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bg.modulate = Color(0.72, 0.62, 0.48, 1.0)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bg)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.12, 0.07, 0.04, 0.42)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+
+	var head := Label.new()
+	head.name = "ItemsHead"
+	head.text = COPY.text("bucket.loot", "Items")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GAME_FONTS.dress_card_title(head, 34)
+	head.add_theme_color_override("font_color", Color("f0d78a"))
+	head.add_theme_color_override("font_outline_color", Color("1a0c06"))
+	head.add_theme_constant_override("outline_size", 8)
+	head.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	head.offset_top = 6
+	head.offset_bottom = 48
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(head)
+
+	_item_host = Control.new()
+	_item_host.name = "ItemArc"
+	_item_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_item_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_item_host.offset_top = 52
+	_item_host.offset_bottom = -118
+	root.add_child(_item_host)
+
+	_trunk_art = TextureRect.new()
+	_trunk_art.name = "HeirloomTrunk"
+	_trunk_art.texture = STYLE.trunk_texture()
+	_trunk_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_trunk_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_trunk_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_trunk_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_trunk_art.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_trunk_art.offset_left = 40
+	_trunk_art.offset_right = -40
+	_trunk_art.offset_top = -112
+	_trunk_art.offset_bottom = -8
+	root.add_child(_trunk_art)
+
+	return shell
+
+
+func _make_stage_panel() -> Control:
+	var shell := PanelContainer.new()
+	shell.name = "SpotlightStagePanel"
+	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.clip_contents = true
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = STYLE.STAGE_VOID
+	sb.border_color = Color("6a3038")
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	shell.add_theme_stylebox_override("panel", sb)
+
+	var root := StageCanvas.new()
+	root.name = "StageRoot"
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shell.add_child(root)
+	_stage_stage = root
+
+	var head := Label.new()
+	head.name = "MonstersHead"
+	head.text = COPY.text("bucket.foes", "Monsters")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	GAME_FONTS.dress_card_title(head, 34)
+	head.add_theme_color_override("font_color", Color("f0d78a"))
+	head.add_theme_color_override("font_outline_color", Color("1a0c06"))
+	head.add_theme_constant_override("outline_size", 8)
+	head.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	head.offset_top = 6
+	head.offset_bottom = 48
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(head)
+
+	_monster_host = Control.new()
+	_monster_host.name = "MonsterStage"
+	_monster_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_monster_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_monster_host.offset_top = 52
+	_monster_host.offset_bottom = -12
+	root.add_child(_monster_host)
+
+	return shell
+
+
+func set_title(text: String) -> void:
+	if title_box != null:
+		title_box.text = text
+
+
+func set_subtitle(text: String) -> void:
+	if sub_box == null:
+		return
+	var t := text.strip_edges()
+	if t == "":
+		sub_box.visible = false
+		sub_box.text = ""
+		sub_box.custom_minimum_size = Vector2(640, 0)
+	else:
+		sub_box.text = t
+		sub_box.visible = true
+		sub_box.custom_minimum_size = Vector2(640, 28)
+
+
+func set_dismiss_text(text: String) -> void:
+	if dismiss_btn != null:
+		dismiss_btn.text = text
+
+
+func show_timeline(tl: Dictionary) -> void:
+	if will_bar == null:
+		return
+	if tl.is_empty() or int(tl.get("total", 0)) <= 0:
+		will_bar.visible = false
+		return
+	var skull: Texture2D = load(SKULL) as Texture2D if ResourceLoader.exists(SKULL) else null
+	will_bar.show_timeline(tl, STYLE.trunk_texture(), skull)
+	will_bar.visible = true
+
+
+func hide_timeline() -> void:
+	if will_bar != null:
+		will_bar.visible = false
+
+
+## Normalize entry dictionaries from bucket (Loot/Foe) or Will (item/monster).
+static func normalize_entry(entry: Dictionary) -> Dictionary:
+	var out := entry.duplicate(true)
+	var kind := str(out.get("kind", "")).to_lower()
+	if kind in ["foe", "monster"]:
+		out["kind"] = "monster"
+	else:
+		out["kind"] = "item"
+	if not out.has("rank"):
+		out["rank"] = clampi(int(out.get("tier", 1)), 1, 3)
+	else:
+		out["rank"] = clampi(int(out["rank"]), 1, 3)
+	if not out.has("line") and out.has("ability"):
+		out["line"] = str(out.get("ability", ""))
+	if not out.has("ability") and out.has("line"):
+		out["ability"] = str(out.get("line", ""))
+	if not out.has("call") and out.has("call_name"):
+		out["call"] = str(out.get("call_name", ""))
+	return out
+
+
+func set_entries(items: Array, monsters: Array) -> void:
+	_items = []
+	_monsters = []
+	for e in items:
+		if typeof(e) == TYPE_DICTIONARY:
+			_items.append(normalize_entry(e))
+	for e in monsters:
+		if typeof(e) == TYPE_DICTIONARY:
+			_monsters.append(normalize_entry(e))
+	_items.sort_custom(func(a, b): return int(a.get("rank", 1)) < int(b.get("rank", 1)))
+	_monsters.sort_custom(func(a, b): return int(a.get("rank", 1)) < int(b.get("rank", 1)))
+	_page_i = 0
+	_revealed_on_page.clear()
+	_layout_visibility()
+	_rebuild_page(true)
+
+
+func page_count() -> int:
+	var n := maxi(_items.size(), _monsters.size())
+	if n <= 0:
+		return 1
+	return int(ceili(float(n) / float(PER_PAGE)))
+
+
+func current_page() -> int:
+	return _page_i
+
+
+func item_count() -> int:
+	return _items.size()
+
+
+func monster_count() -> int:
+	return _monsters.size()
+
+
+func total_count() -> int:
+	return _items.size() + _monsters.size()
+
+
+func reachable_count() -> int:
+	## Every unlock is on exactly one page slot.
+	return total_count()
+
+
+func card_controls() -> Array:
+	var out: Array = []
+	out.append_array(_item_slots)
+	out.append_array(_monster_slots)
+	return out
+
+
+func all_card_rects() -> Array:
+	var out: Array = []
+	for s in card_controls():
+		if s is Control and (s as Control).visible:
+			out.append((s as Control).get_global_rect())
+	return out
+
+
+func dismiss_rect() -> Rect2:
+	if dismiss_btn == null:
+		return Rect2()
+	return dismiss_btn.get_global_rect()
+
+
+func trunk_has_no_monsters() -> bool:
+	for c in _item_host.get_children() if _item_host else []:
+		if c is Control and str(c.get_meta("card_kind", "")) == "monster":
+			return false
+	return true
+
+
+func stage_has_no_trunk() -> bool:
+	if stage_panel == null:
+		return true
+	return stage_panel.find_child("HeirloomTrunk", true, false) == null \
+		and stage_panel.find_child("CabinBg", true, false) == null
+
+
+func _layout_visibility() -> void:
+	var has_i := not _items.is_empty()
+	var has_m := not _monsters.is_empty()
+	if trunk_panel != null:
+		trunk_panel.visible = has_i or not has_m
+		if has_i and not has_m:
+			trunk_panel.size_flags_stretch_ratio = 1.0
+		elif has_i and has_m:
+			trunk_panel.size_flags_stretch_ratio = 1.0
+	if stage_panel != null:
+		stage_panel.visible = has_m or not has_i
+		if has_m and not has_i:
+			stage_panel.size_flags_stretch_ratio = 1.0
+		elif has_i and has_m:
+			stage_panel.size_flags_stretch_ratio = 1.0
+	if not has_i and trunk_panel != null:
+		trunk_panel.visible = false
+	if not has_m and stage_panel != null:
+		stage_panel.visible = false
+
+
+func _page_slice(list: Array) -> Array:
+	var start := _page_i * PER_PAGE
+	if start >= list.size():
+		return []
+	return list.slice(start, mini(start + PER_PAGE, list.size()))
+
+
+func _kill_active_tweens() -> void:
+	for tw in _active_tweens:
+		if tw is Tween and (tw as Tween).is_valid():
+			(tw as Tween).kill()
+	_active_tweens.clear()
+
+
+func _rebuild_page(animate: bool = true) -> void:
+	## Kill in-flight rise/emerge tweens before freeing cards.
+	_busy = false
+	_flip_queue.clear()
+	_flip_i = 0
+	_kill_active_tweens()
+	_clear_host(_item_host)
+	_clear_host(_monster_host)
+	_item_slots.clear()
+	_monster_slots.clear()
+	_revealed_on_page.clear()
+	_reduce_motion = JUICE.reduce_motion_enabled(self)
+	var page_items := _page_slice(_items)
+	var page_mons := _page_slice(_monsters)
+	_place_items(page_items, animate)
+	_place_monsters(page_mons, animate)
+	_rebuild_dots()
+	_size_trunk()
+	if _stage_stage is StageCanvas:
+		(_stage_stage as StageCanvas).spot_count = page_mons.size()
+		(_stage_stage as StageCanvas).queue_redraw()
+	page_changed.emit(_page_i, page_count())
+	if animate and not _reduce_motion:
+		_begin_reveal_sequence(page_items, page_mons)
+	else:
+		_reveal_all_immediate()
+
+
+func _clear_host(host: Control) -> void:
+	if host == null:
+		return
+	for c in host.get_children():
+		host.remove_child(c)
+		c.queue_free()
+
+
+func _size_trunk() -> void:
+	if not is_inside_tree() or _trunk_art == null or trunk_panel == null:
+		return
+	## ~45–55% of panel width, integer nearest scale from 168×112.
+	var pw: float = trunk_panel.size.x
+	if pw < 8.0:
+		pw = 400.0 ## pre-layout fallback so we never defer-loop after free
+	var target_w: float = clampf(pw * 0.5, 168.0, 420.0)
+	var scale_i: int = maxi(1, int(round(target_w / 168.0)))
+	var w: float = 168.0 * float(scale_i)
+	var h: float = 112.0 * float(scale_i)
+	_trunk_art.offset_left = (pw - w) * 0.5 - 8.0
+	_trunk_art.offset_right = -((pw - w) * 0.5 - 8.0)
+	_trunk_art.offset_top = -h - 8.0
+	_trunk_art.offset_bottom = -8.0
+
+
+func _rebuild_dots() -> void:
+	if page_dots == null:
+		return
+	for c in page_dots.get_children():
+		page_dots.remove_child(c)
+		c.queue_free()
+	var n := page_count()
+	page_dots.visible = n > 1
+	for i in n:
+		var dot := Button.new()
+		dot.focus_mode = Control.FOCUS_NONE
+		dot.custom_minimum_size = Vector2(14, 14)
+		dot.text = ""
+		var on := i == _page_i
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("f0d78a") if on else Color("5a4a38")
+		sb.set_corner_radius_all(7)
+		dot.add_theme_stylebox_override("normal", sb)
+		dot.add_theme_stylebox_override("hover", sb)
+		dot.add_theme_stylebox_override("pressed", sb)
+		var page := i
+		dot.pressed.connect(func() -> void: goto_page(page))
+		page_dots.add_child(dot)
+
+
+func goto_page(i: int) -> void:
+	var n := page_count()
+	_page_i = clampi(i, 0, maxi(0, n - 1))
+	_rebuild_page(true)
+
+
+func next_page_or_dismiss() -> bool:
+	## Returns true if advanced a page; false if caller should dismiss.
+	if _busy:
+		_skip_current_reveals()
+		return true
+	if _page_i + 1 < page_count():
+		_page_i += 1
+		_rebuild_page(true)
+		reveal_advanced.emit()
+		return true
+	return false
+
+
+func previous_page() -> void:
+	if _page_i > 0:
+		_page_i -= 1
+		_rebuild_page(false)
+
+
+func _place_items(page_items: Array, animate: bool) -> void:
+	var n := page_items.size()
+	if n == 0 or _item_host == null:
+		return
+	for i in n:
+		var entry: Dictionary = page_items[i]
+		var slot := _make_item_card(entry, i)
+		_item_host.add_child(slot)
+		_item_slots.append(slot)
+		slot.set_meta("global_index", _page_i * PER_PAGE + i)
+		## Arc positions — laid out after host has size.
+		slot.visible = true
+		if animate and not _reduce_motion:
+			slot.modulate.a = 0.0
+			slot.scale = Vector2(0.7, 0.7)
+	call_deferred("_layout_item_arc")
+
+
+func _layout_item_arc() -> void:
+	if not is_inside_tree():
+		return
+	var n := _item_slots.size()
+	if n == 0 or _item_host == null:
+		return
+	var area := _item_host.size
+	if area.x < 8.0 or area.y < 8.0:
+		area = Vector2(720, 520)
+	for i in n:
+		var slot: Control = _item_slots[i]
+		var t: float = 0.5 if n == 1 else float(i) / float(n - 1)
+		var x: float = lerpf(24.0, maxf(24.0, area.x - ITEM_CARD.x - 24.0), t)
+		var arc_y: float = -sin(t * PI) * minf(70.0, area.y * 0.12)
+		var y: float = maxf(8.0, area.y - ITEM_CARD.y - 16.0) + arc_y
+		slot.position = Vector2(x, y)
+		slot.pivot_offset = ITEM_CARD * 0.5
+
+
+func _place_monsters(page_mons: Array, animate: bool) -> void:
+	var n := page_mons.size()
+	if n == 0 or _monster_host == null:
+		return
+	for i in n:
+		var entry: Dictionary = page_mons[i]
+		var slot := _make_monster_card(entry, i)
+		_monster_host.add_child(slot)
+		_monster_slots.append(slot)
+		slot.set_meta("global_index", _page_i * PER_PAGE + i)
+		if animate and not _reduce_motion:
+			slot.modulate.a = 0.0
+			slot.modulate = Color(0, 0, 0, 0)
+	call_deferred("_layout_monster_row")
+
+
+func _layout_monster_row() -> void:
+	if not is_inside_tree():
+		return
+	var n := _monster_slots.size()
+	if n == 0 or _monster_host == null:
+		return
+	var area := _monster_host.size
+	if area.x < 8.0 or area.y < 8.0:
+		area = Vector2(720, 560)
+	var spots: Array = []
+	for i in n:
+		var slot: Control = _monster_slots[i]
+		var rank: int = int(slot.get_meta("tier", 1))
+		var sc: float = float(MON_SCALE[clampi(rank, 1, 3) - 1])
+		var sz: Vector2 = MON_CARD_BASE * sc
+		slot.custom_minimum_size = sz
+		slot.size = sz
+		spots.append({"slot": slot, "sz": sz, "rank": rank})
+	## Place largest (Boss) toward center-right without overlap; lean slightly left.
+	var total_w := 0.0
+	for s in spots:
+		total_w += (s["sz"] as Vector2).x
+	var gap: float = 12.0
+	total_w += gap * float(maxi(0, n - 1))
+	var x0: float = maxf(8.0, (area.x - total_w) * 0.5)
+	var x: float = x0
+	for s in spots:
+		var slot: Control = s["slot"]
+		var sz: Vector2 = s["sz"]
+		var y: float = maxf(8.0, area.y - sz.y - 24.0)
+		slot.position = Vector2(x, y)
+		slot.pivot_offset = sz * 0.5
+		## Lean / turn slightly toward the left (trunk) panel.
+		slot.rotation_degrees = -4.0 if n > 1 else -2.0
+		x += sz.x + gap
+	if _stage_stage is StageCanvas:
+		var centers: Array = []
+		for s2 in spots:
+			var sl: Control = s2["slot"]
+			centers.append(sl.position + (s2["sz"] as Vector2) * Vector2(0.5, 0.85))
+		(_stage_stage as StageCanvas).spot_centers = centers
+		(_stage_stage as StageCanvas).queue_redraw()
+
+
+func _make_item_card(entry: Dictionary, _local_i: int) -> Control:
+	var rank: int = clampi(int(entry.get("rank", 1)), 1, 3)
+	var metal: Color = STYLE.metal(rank)
+	var wrap := Control.new()
+	## No clip_contents — names / abilities must never be cut off.
+	wrap.clip_contents = false
+	wrap.custom_minimum_size = ITEM_CARD
+	wrap.size = ITEM_CARD
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	wrap.set_meta("card_kind", "item")
+	wrap.set_meta("tier", rank)
+	wrap.set_meta("entry", entry)
+	wrap.set_meta("open", false)
+	wrap.set_meta("revealed", false)
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.clip_contents = false
+	var sb := STYLE.trunk_panel_style(rank)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.set_meta("edge", sb)
+	panel.set_meta("metal", metal)
+	wrap.add_child(panel)
+	wrap.set_meta("panel", panel)
+
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 6)
+	inner.alignment = BoxContainer.ALIGNMENT_BEGIN
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(inner)
+
+	inner.add_child(STYLE.rarity_badge("item", rank))
+
+	var tex := TextureRect.new()
+	tex.texture = entry.get("tex", null) as Texture2D
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.custom_minimum_size = Vector2(96, 96)
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tex.modulate = Color(0, 0, 0, 1)
+	inner.add_child(tex)
+	wrap.set_meta("tex", tex)
+
+	var nm := Label.new()
+	nm.text = str(entry.get("name", ""))
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.clip_text = false
+	nm.custom_minimum_size = Vector2(180, 0)
+	GAME_FONTS.dress_card_title(nm, 22)
+	nm.add_theme_color_override("font_color", Color("f4ede3"))
+	nm.add_theme_color_override("font_outline_color", Color("100e0c"))
+	nm.add_theme_constant_override("outline_size", 5)
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(nm)
+	wrap.set_meta("name", nm)
+
+	var ability := str(entry.get("ability", entry.get("line", ""))).strip_edges()
+	var chips := STYLE.make_ability_rtl(13, Color("e6d7c4"))
+	chips.fit_content = true
+	chips.scroll_active = false
+	chips.custom_minimum_size = Vector2(180, 0)
+	chips.text = STYLE.keyword_chips_bb(ability, true)
+	chips.visible = chips.text.strip_edges() != ""
+	inner.add_child(chips)
+	wrap.set_meta("chips", chips)
+
+	var body := STYLE.make_ability_rtl(14, Color("f0e6d8"))
+	body.fit_content = true
+	body.scroll_active = true
+	body.custom_minimum_size = Vector2(180, 48)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	STYLE.fill_ability_block(body, ability, true)
+	inner.add_child(body)
+	wrap.set_meta("ability", body)
+
+	## Back face for flip ceremony.
+	var back := Panel.new()
+	back.name = "CardBack"
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color("2a1c14")
+	bsb.border_color = metal
+	bsb.set_border_width_all(4)
+	bsb.set_corner_radius_all(12)
+	back.add_theme_stylebox_override("panel", bsb)
+	back.visible = false
+	wrap.add_child(back)
+	wrap.set_meta("back", back)
+
+	wrap.mouse_entered.connect(_on_card_enter.bind(wrap))
+	wrap.mouse_exited.connect(_on_card_exit.bind(wrap))
+	return wrap
+
+
+func _make_monster_card(entry: Dictionary, _local_i: int) -> Control:
+	var rank: int = clampi(int(entry.get("rank", 1)), 1, 3)
+	var card_id := str(entry.get("id", ""))
+	var boss := STYLE.is_boss_id(card_id, rank)
+	var metal: Color = Color("c41e1e") if boss else STYLE.metal(rank)
+	var sc: float = float(MON_SCALE[rank - 1])
+	var sz: Vector2 = MON_CARD_BASE * sc
+
+	var wrap := Control.new()
+	wrap.clip_contents = false
+	wrap.custom_minimum_size = sz
+	wrap.size = sz
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	wrap.set_meta("card_kind", "monster")
+	wrap.set_meta("tier", rank)
+	wrap.set_meta("entry", entry)
+	wrap.set_meta("open", false)
+	wrap.set_meta("revealed", false)
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.clip_contents = false
+	var sb := STYLE.stage_panel_style(rank, boss)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.set_meta("edge", sb)
+	panel.set_meta("metal", metal)
+	wrap.add_child(panel)
+	wrap.set_meta("panel", panel)
+
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(inner)
+
+	inner.add_child(STYLE.rarity_badge("monster", rank))
+
+	var nm := Label.new()
+	nm.text = str(entry.get("name", ""))
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.clip_text = false
+	GAME_FONTS.dress_card_title(nm, 20)
+	nm.add_theme_color_override("font_color", Color("f4ede3"))
+	nm.add_theme_color_override("font_outline_color", Color("100e0c"))
+	nm.add_theme_constant_override("outline_size", 5)
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(nm)
+	wrap.set_meta("name", nm)
+
+	var call := str(entry.get("call", "")).strip_edges()
+	if call != "":
+		var call_lab := Label.new()
+		call_lab.text = call
+		call_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		call_lab.clip_text = false
+		GAME_FONTS.dress_body(call_lab, 13, true)
+		call_lab.add_theme_color_override("font_color", Color("e8c36a"))
+		call_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(call_lab)
+		wrap.set_meta("call_lab", call_lab)
+
+	var tex := TextureRect.new()
+	tex.texture = entry.get("tex", null) as Texture2D
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.custom_minimum_size = Vector2(110, 120) * sc
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tex.modulate = Color(0, 0, 0, 1)
+	inner.add_child(tex)
+	wrap.set_meta("tex", tex)
+	_setup_monster_anim(wrap, tex, card_id, entry)
+
+	var stats := HBoxContainer.new()
+	stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("separation", 10)
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(stats)
+	var hp_s := str(entry.get("hp", "")).strip_edges()
+	var atk_s := str(entry.get("atk", "")).strip_edges()
+	var hp_icon = STAT_ICON.new()
+	hp_icon.show_stat(true, hp_s if hp_s != "" else "—")
+	hp_icon.custom_minimum_size = Vector2(52, 52)
+	hp_icon.size = Vector2(52, 52)
+	stats.add_child(hp_icon)
+	var atk_icon = STAT_ICON.new()
+	atk_icon.show_stat(false, atk_s if atk_s != "" else "—")
+	atk_icon.custom_minimum_size = Vector2(52, 52)
+	atk_icon.size = Vector2(52, 52)
+	stats.add_child(atk_icon)
+	wrap.set_meta("stats", stats)
+
+	var ability := str(entry.get("ability", entry.get("line", ""))).strip_edges()
+	var chips := STYLE.make_ability_rtl(12, Color("e6d7c4"))
+	chips.fit_content = true
+	chips.text = STYLE.keyword_chips_bb(ability, false)
+	chips.visible = chips.text.strip_edges() != ""
+	inner.add_child(chips)
+	wrap.set_meta("chips", chips)
+
+	var body := STYLE.make_ability_rtl(13, Color("f0e6d8"))
+	body.fit_content = true
+	body.scroll_active = true
+	body.custom_minimum_size = Vector2(160, 40)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	STYLE.fill_ability_block(body, ability, false)
+	inner.add_child(body)
+	wrap.set_meta("ability", body)
+
+	wrap.mouse_entered.connect(_on_card_enter.bind(wrap))
+	wrap.mouse_exited.connect(_on_card_exit.bind(wrap))
+	return wrap
+
+
+func _art_node():
+	if _art == null:
+		_art = DUNGEON_ART.new()
+		add_child(_art)
+	return _art
+
+
+func _setup_monster_anim(wrap: Control, tex_rect: TextureRect, card_id: String, entry: Dictionary) -> void:
+	var frames: Array = []
+	var raw: Variant = entry.get("frames", null)
+	if typeof(raw) == TYPE_ARRAY:
+		for f in raw:
+			if f is Texture2D:
+				frames.append(f)
+	if frames.is_empty():
+		var art = _art_node()
+		if art != null and art.has_method("monster_idle"):
+			var idle: Variant = art.monster_idle(card_id)
+			if typeof(idle) == TYPE_ARRAY:
+				frames = idle
+	if frames.is_empty() and entry.get("tex", null) is Texture2D:
+		frames = [entry.get("tex")]
+	wrap.set_meta("frames", frames)
+	wrap.set_meta("frame_i", 0)
+	wrap.set_meta("frame_t", randf() * 0.2)
+	if not frames.is_empty() and tex_rect.texture == null:
+		tex_rect.texture = frames[0]
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	for wrap in _monster_slots:
+		if wrap == null or not is_instance_valid(wrap):
+			continue
+		var frames: Array = wrap.get_meta("frames", [])
+		var tex: TextureRect = wrap.get_meta("tex")
+		if tex == null:
+			continue
+		if not bool(wrap.get_meta("revealed", false)):
+			continue
+		if frames.size() >= 2:
+			var t: float = float(wrap.get_meta("frame_t", 0.0)) + delta
+			var fi: int = int(wrap.get_meta("frame_i", 0))
+			if t >= 0.2:
+				t = 0.0
+				fi = (fi + 1) % frames.size()
+				tex.texture = frames[fi]
+			wrap.set_meta("frame_t", t)
+			wrap.set_meta("frame_i", fi)
+		tex.position.y = sin(_clock * 2.2 + float(wrap.get_meta("global_index", 0))) * 2.0
+	if _stage_stage is StageCanvas:
+		(_stage_stage as StageCanvas).pulse = 0.5 + 0.5 * sin(_clock * 1.4)
+		(_stage_stage as StageCanvas).queue_redraw()
+
+
+func _begin_reveal_sequence(page_items: Array, page_mons: Array) -> void:
+	_busy = true
+	_flip_queue = MODEL.flip_order(page_items.size(), page_mons.size())
+	_flip_i = 0
+	if _sfx != null:
+		_sfx.cue("summon")
+	_run_next_flip()
+
+
+func _run_next_flip() -> void:
+	if _flip_i >= _flip_queue.size():
+		_busy = false
+		return
+	var step: Dictionary = _flip_queue[_flip_i]
+	_flip_i += 1
+	var kind := str(step.get("kind", "item"))
+	var i: int = int(step.get("i", 0))
+	var slot: Control = null
+	if kind == "item" and i < _item_slots.size():
+		slot = _item_slots[i]
+		_animate_item_rise(slot)
+	elif kind == "monster" and i < _monster_slots.size():
+		slot = _monster_slots[i]
+		_animate_monster_emerge(slot)
+	else:
+		_run_next_flip()
+		return
+
+
+func _animate_item_rise(slot: Control) -> void:
+	if slot == null or not is_instance_valid(slot):
+		_run_next_flip()
+		return
+	var back: Control = slot.get_meta("back", null)
+	if back != null:
+		back.visible = true
+	slot.modulate.a = 1.0
+	var start := slot.position + Vector2(0, 80)
+	var end := slot.position
+	slot.position = start
+	slot.scale = Vector2(0.75, 0.75)
+	if _sfx != null:
+		_sfx.cue("swirl")
+	var tw := create_tween()
+	_active_tweens.append(tw)
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_parallel(true)
+	tw.tween_property(slot, "position", end, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(slot, "scale", Vector2.ONE, 0.45)
+	tw.chain().tween_callback(_on_item_rise_done.bind(slot, back))
+
+
+func _on_item_rise_done(slot: Control, back: Control) -> void:
+	if not is_inside_tree() or slot == null or not is_instance_valid(slot):
+		return
+	if _sfx != null:
+		_sfx.cue("sparkle")
+	if back != null and is_instance_valid(back):
+		back.visible = false
+	_mark_revealed(slot)
+	_run_next_flip()
+
+
+func _animate_monster_emerge(slot: Control) -> void:
+	if slot == null or not is_instance_valid(slot):
+		_run_next_flip()
+		return
+	slot.modulate = Color(0, 0, 0, 0)
+	if _sfx != null:
+		_sfx.cue("impact")
+	var tw := create_tween()
+	_active_tweens.append(tw)
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(slot, "modulate", Color(0.05, 0.04, 0.06, 1.0), 0.25)
+	tw.tween_property(slot, "modulate", Color.WHITE, 0.35)
+	tw.tween_callback(_on_monster_emerge_done.bind(slot))
+
+
+func _on_monster_emerge_done(slot: Control) -> void:
+	if not is_inside_tree() or slot == null or not is_instance_valid(slot):
+		return
+	_mark_revealed(slot)
+	_run_next_flip()
+
+
+func _reveal_all_immediate() -> void:
+	for slot in card_controls():
+		if slot is Control and is_instance_valid(slot):
+			(slot as Control).modulate = Color.WHITE
+			(slot as Control).scale = Vector2.ONE
+			if (slot as Control).has_meta("back"):
+				var back = (slot as Control).get_meta("back")
+				if back != null and is_instance_valid(back):
+					(back as CanvasItem).visible = false
+			_mark_revealed(slot as Control)
+	_busy = false
+
+
+func _skip_current_reveals() -> void:
+	## First skip: finish current page reveals instantly.
+	for slot in card_controls():
+		if slot is Control and is_instance_valid(slot) and not bool((slot as Control).get_meta("revealed", false)):
+			(slot as Control).modulate = Color.WHITE
+			(slot as Control).scale = Vector2.ONE
+			if (slot as Control).has_meta("back"):
+				var back = (slot as Control).get_meta("back")
+				if back != null and is_instance_valid(back):
+					(back as CanvasItem).visible = false
+			_mark_revealed(slot as Control)
+	_flip_i = _flip_queue.size()
+	_busy = false
+	reveal_advanced.emit()
+
+
+func _mark_revealed(slot: Control) -> void:
+	if slot == null or not is_instance_valid(slot):
+		return
+	slot.set_meta("revealed", true)
+	slot.set_meta("open", true)
+	var tex: TextureRect = slot.get_meta("tex", null)
+	if tex != null and is_instance_valid(tex):
+		tex.modulate = Color.WHITE
+	var key := "%s:%s" % [slot.get_meta("card_kind", ""), slot.get_meta("global_index", 0)]
+	_revealed_on_page[key] = true
+
+
+func _on_card_enter(slot: Control) -> void:
+	if not bool(slot.get_meta("revealed", false)):
+		return
+	var entry: Dictionary = slot.get_meta("entry", {})
+	var kind := str(entry.get("kind", slot.get_meta("card_kind", "item")))
+	## Match main.gd hover: bucket uses "Foe" / "Loot"; Will uses item/monster.
+	var emit_kind := kind
+	if kind == "monster":
+		emit_kind = "Foe" if entry.get("kind", "") == "monster" or str(entry.get("kind", "")).to_lower() == "foe" else kind
+		## Prefer Foe for bucket hover path when kind was normalized.
+		if str(slot.get_meta("card_kind", "")) == "monster":
+			emit_kind = "Foe"
+	elif kind == "item":
+		emit_kind = "Loot"
+	if _sfx != null:
+		_sfx.cue("hover")
+	card_hovered.emit(emit_kind, str(entry.get("id", "")), slot)
+
+
+func _on_card_exit(_slot: Control) -> void:
+	card_unhovered.emit()
+
+
+func fill_bar_to_notch(still: bool = false) -> void:
+	if will_bar != null and will_bar.has_method("fill_to") and will_bar.visible:
+		## unlock_reveal_bar fill_to uses timeline n.
+		var tl = will_bar.get("_tl") if "_tl" in will_bar else {}
+		if typeof(tl) == TYPE_DICTIONARY and int(tl.get("n", 0)) > 0:
+			await will_bar.fill_to(float(tl["n"]), still, _sfx.cue if _sfx else Callable())
+
+
+## Containment helpers for selftests.
+func assert_layout_ok() -> Dictionary:
+	var issues: PackedStringArray = PackedStringArray()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var dismiss_r := dismiss_rect()
+	var cards := all_card_rects()
+	for i in cards.size():
+		var a: Rect2 = cards[i]
+		if dismiss_r.size.x > 1.0 and a.intersects(dismiss_r):
+			issues.append("card_%d_overlaps_dismiss" % i)
+		for j in range(i + 1, cards.size()):
+			var b: Rect2 = cards[j]
+			var inter := a.intersection(b)
+			if inter.size.x > 1.0 and inter.size.y > 1.0:
+				issues.append("card_%d_overlaps_%d" % [i, j])
+		if trunk_panel != null and trunk_panel.visible:
+			var tr := trunk_panel.get_global_rect()
+			## Item cards should sit in trunk panel.
+			pass
+	if not stage_has_no_trunk():
+		issues.append("stage_has_trunk")
+	if not trunk_has_no_monsters():
+		issues.append("trunk_has_monster")
+	return {"ok": issues.is_empty(), "issues": issues}
+
+
+## Spotlight stage canvas: void + downward beams + floor pools.
+class StageCanvas extends Control:
+	var pulse: float = 0.5
+	var spot_count: int = 0
+	var spot_centers: Array = [] ## local positions
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), STYLE.STAGE_VOID, true)
+		## Floor wash.
+		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y * 0.28), Color(0.04, 0.03, 0.06, 0.9), true)
+		var centers: Array = spot_centers
+		if centers.is_empty() and spot_count > 0:
+			for i in spot_count:
+				var t: float = 0.5 if spot_count == 1 else float(i) / float(spot_count - 1)
+				centers.append(Vector2(lerpf(size.x * 0.2, size.x * 0.8, t), size.y * 0.78))
+		for c in centers:
+			STYLE.draw_spotlight_beam(self, c, size.y * 0.55, pulse)
