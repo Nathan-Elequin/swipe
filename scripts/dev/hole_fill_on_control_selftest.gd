@@ -28,6 +28,8 @@ func _run() -> void:
 		failed,
 		"kill_neighbor uses defer helper",
 		src.find("phase == \"fighting\" and _should_defer_hole_fill()") >= 0
+		and src.find("var defer_holes: bool = phase == \"fighting\" and _should_defer_hole_fill()") >= 0
+		and src.find("if defer_holes:") >= 0
 	) or failed
 
 	failed = _check(
