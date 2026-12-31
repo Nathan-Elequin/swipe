@@ -22827,15 +22827,17 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 				var ale_face: Dictionary = wheel[facing_index]
 				if str(ale_face.get("kind", "")) == "monster" and int(ale_face.get("hp", 0)) > 0:
 					await _heal_monster(facing_index, both_n, true, _item_card_global(int(it.get("uid", -1))))
-			await _draw_unseen_item()
+			## This item still leaves after the match. Do not ask for a discard on the
+			## extra seat; the toss below brings the hand back.
+			await _draw_unseen_item(false, true, false)
 			_undo_no_rewind = true
 		"draw":
 			## Pure Draw a Card (Flare Gun). Same loot-pool draw as Smoke / Ale / Catapult.
 			_log("on_item_use", str(it["name"]))
 			it["spent"] = true
 			await _count_item_use()
-			await _draw_unseen_item()
 			await _leave_after_item_use(it, false)
+			await _draw_unseen_item()
 			_undo_no_rewind = true
 			return
 		"heal_kills":
@@ -24325,6 +24327,8 @@ func _gain_marked_poison_flask(dose: int, ignore_cap: bool = false) -> bool:
 		sfx.play("open", -10.0)
 	_hotbar_sig = ""
 	_refresh()
+	if not ignore_cap and hotbar.size() > HAND_LIMIT:
+		await _enforce_hand_cap()
 	return true
 
 
@@ -24346,6 +24350,10 @@ func _gain_token_item(id: String) -> void:
 		sfx.play("open", -10.0)
 	_hotbar_sig = ""
 	_refresh()
+	## Campaign (and any other over-10 admit): pause until the player is back at 10.
+	## Fan Knives from Ballistic Knife Vest is a legal throw-away, same as loot.
+	if hotbar.size() > HAND_LIMIT:
+		await _enforce_hand_cap()
 
 
 func _item_has_keep(it: Dictionary) -> bool:
@@ -25045,7 +25053,7 @@ func _use_orb(it: Dictionary) -> void:
 		_log("on_resolve", "undying")
 		await _lich_keep_defeat_item(it)
 		if await _lich_chip_defeat(facing_index):
-			_gain_orb_marble(atk_n, mid)
+			await _gain_orb_marble(atk_n, mid)
 			await _begin_slay()
 		return
 	await _play_item_strike_fx(it)
@@ -25055,12 +25063,12 @@ func _use_orb(it: Dictionary) -> void:
 	_log("on_resolve", "defeat")
 	# item.use.orb already fired in _announce_item_use.
 	_toss_item(int(it["uid"]), false)
-	_gain_orb_marble(atk_n, mid)
+	await _gain_orb_marble(atk_n, mid)
 	await _begin_slay()
 
 
 func _gain_orb_marble(atk_n: int, monster_id: String) -> void:
-	if _gain_blocked_now() or hotbar.size() >= MARBLE_FILL:
+	if _gain_blocked_now() or _hand_cannot_admit():
 		_flash_banner(PLAYER_COPY.text("combat.cant_gain", "Can't Gain Item"))
 		_log("on_draft", "no Marble")
 		if sfx:
@@ -25070,12 +25078,15 @@ func _gain_orb_marble(atk_n: int, monster_id: String) -> void:
 	tok["marble_n"] = maxi(0, atk_n)
 	tok["marble_monster"] = monster_id
 	hotbar.append(tok)
+	_note_incoming_gain(tok)
 	_sort_hotbar()
 	_log("on_draft", "Marble %s  %s" % [tok["marble_n"], monster_id])
 	if sfx:
 		sfx.play_event(&"hand.gain", {"card_id": "marble"})
 	_hotbar_sig = ""
 	_sync_hotbar()
+	if hotbar.size() > HAND_LIMIT:
+		await _enforce_hand_cap()
 
 
 func _use_bag_hold(it: Dictionary) -> void:
@@ -30220,7 +30231,7 @@ func _apply_ballistic_vest_on_spin() -> void:
 			"skip_sfx": false,
 			"scale_pop": true,
 		})
-		_gain_token_item("ballistic_knives")
+		await _gain_token_item("ballistic_knives")
 	_refresh()
 
 
@@ -35044,8 +35055,8 @@ func _apply_shrapnel_gun(it: Dictionary) -> void:
 	_refresh()
 	_sort_hotbar()
 	_hotbar_sig = ""
-	await _draw_unseen_item()
 	_toss_item(gun_uid, false)
+	await _draw_unseen_item()
 	_undo_no_rewind = true
 
 
@@ -44786,7 +44797,7 @@ func _remove_crossbowed() -> void:
 	_reseat_slots()
 
 
-func _draw_unseen_item(force_over: bool = false, present: bool = true) -> void:
+func _draw_unseen_item(force_over: bool = false, present: bool = true, cap: bool = true) -> void:
 	if in_delve and item_pool.is_empty():
 		_delve_reshuffle_items()
 	if item_pool.is_empty():
@@ -44849,6 +44860,8 @@ func _draw_unseen_item(force_over: bool = false, present: bool = true) -> void:
 	if present:
 		_refresh()
 		_bounce_hot_uid(int(it.get("uid", -1)))
+	if cap and hotbar.size() > HAND_LIMIT:
+		await _enforce_hand_cap()
 
 
 func _grant_mimic_gift(from_index: int = -1) -> void:
@@ -44859,7 +44872,7 @@ func _grant_mimic_gift(from_index: int = -1) -> void:
 	for held in hotbar:
 		if typeof(held) == TYPE_DICTIONARY:
 			before_uids[int(held.get("uid", -1))] = true
-	await _draw_unseen_item(true, false)
+	await _draw_unseen_item(true, false, false)
 	_log("on_remove_slice", "Mimic gift")
 	var gained: Dictionary = {}
 	for held in hotbar:

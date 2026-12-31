@@ -172,7 +172,7 @@ func _remembers_hp_lost_before_pickup() -> bool:
 		return _fail("retro", "note_hp_lost stuck")
 	if int(main.hp_lost_dungeon) != 4:
 		return _fail("retro", "dungeon bank should be 4, got %s" % main.hp_lost_dungeon)
-	main._gain_token_item("blood_bank")
+	await main._gain_token_item("blood_bank")
 	var it: Dictionary = _find()
 	if it.is_empty():
 		return _fail("retro", "Blood Bank missing after gain")
