@@ -17,8 +17,9 @@ extends Control
 ##                           when hovering an Attack item while facing Prism
 ##  6. Cloud of Daggers A    dagger badge + swing-count tag (turns warn when the next
 ##                           Spin makes swings == HP)
-##     Fungal Colony A       mushroom badge + poison-green dotted bonds to Poisoned
-##                           monsters; hover preview of inherited Poison to the player
+##     Fungal Colony A       mushroom badge + poison-green dotted bonds to Neighbors
+##                           (where On Spin applies Poison); hover preview of inherited
+##                           Poison to the player. Do not draw copy-anywhere links.
 ##
 ## Reads game state every frame; never writes gameplay state.
 
@@ -351,6 +352,7 @@ func compute_state() -> Dictionary:
 		"cloud": [],
 		"fungal": [],
 		"fungal_bonds": [],
+		"fungal_links": [],
 		"fungal_inherit": [],
 	}
 	if not st.live:
@@ -419,19 +421,33 @@ func compute_state() -> Dictionary:
 		var hp_i: int = int(w[i].get("hp", 0))
 		st.cloud.append({"seat": i, "swings": swings, "hp": hp_i, "close": swings + 1 == hp_i})
 
-	# 6 Fungal Colony
+	# 6 Fungal Colony — Neighbors only (On Spin Poison). Copy is wheel-wide; do not draw it.
 	st.fungal = _seats_of("fungal_colony")
 	if not st.fungal.is_empty():
-		for i in n:
-			if not _seat_alive(i) or st.fungal.has(i):
-				continue
-			if _poison_of(w[i]) > 0:
-				st.fungal_bonds.append(i)
+		var seen_link := {}
+		for fi in st.fungal:
+			var src: int = int(fi)
+			for j in _neighbors(src):
+				if not _seat_alive(j):
+					continue
+				var a: int = mini(src, j)
+				var b: int = maxi(src, j)
+				var lk := "%d>%d" % [a, b]
+				if seen_link.has(lk):
+					continue
+				seen_link[lk] = true
+				st.fungal_links.append({"from": src, "to": j})
+				if not st.fungal_bonds.has(j):
+					st.fungal_bonds.append(j)
 		if _is_poison_item(hov):
 			st.hover_rect = hov.get("_rect", Rect2())
-			for i in st.fungal_bonds:
+			for i in n:
+				if not _seat_alive(i) or st.fungal.has(i):
+					continue
 				var pz := _poison_of(w[i])
 				# Poisoned monster that the Poison would finish: its Poison jumps to you.
+				if pz <= 0:
+					continue
 				if pz >= int(w[i].get("hp", 0)) or _kind(hov) == "mark_poison":
 					st.fungal_inherit.append({"seat": i, "n": pz})
 	return st
@@ -554,12 +570,12 @@ func _draw_fungal() -> void:
 	if seats.is_empty():
 		return
 	var tex := _tex_of("fungal_mushroom_badge.png")
-	for s in seats:
-		var fc := _portrait(int(s))
-		for b in state.fungal_bonds:
-			var bp := _portrait(int(b))
-			var to := bp + (Vector2(-30.0, -20.0) if bp.x > fc.x else Vector2(10.0, -30.0))
-			_dotted(fc + Vector2(30.0, 20.0) if bp.x > fc.x else fc + Vector2(-30.0, 20.0), to, POIS, 11.0, 2.0)
+	for raw in state.fungal_links:
+		var link: Dictionary = raw
+		var fc := _portrait(int(link.get("from", -1)))
+		var bp := _portrait(int(link.get("to", -1)))
+		var to := bp + (Vector2(-30.0, -20.0) if bp.x > fc.x else Vector2(10.0, -30.0))
+		_dotted(fc + Vector2(30.0, 20.0) if bp.x > fc.x else fc + Vector2(-30.0, 20.0), to, POIS, 11.0, 2.0)
 	for s in seats:
 		_draw_tex_center(tex, _portrait(int(s)) + Vector2(-52.0, -46.0), 1.0)
 	var hub := Vector2.ZERO

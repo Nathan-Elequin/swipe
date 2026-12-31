@@ -298,7 +298,25 @@ func _run() -> void:
 		check("cloud: warns when next Spin makes swings == HP", (s.get("cloud", []) as Array).size() == 1 and bool(s.cloud[0].close))
 	s = st()
 	check("fungal: mushroom badge on Fungal Colony", (s.get("fungal", []) as Array).size() == 1)
-	check("fungal: poison bonds to both Poisoned monsters", (s.get("fungal_bonds", []) as Array).size() == 2)
+	check("fungal: bonds to both Neighbors", (s.get("fungal_bonds", []) as Array).size() == 2)
+	var fseat: int = lib.seat_of("fungal_colony")
+	if fseat >= 0:
+		var nb: Array = []
+		for j in [fseat - 1, fseat + 1]:
+			if j >= 0 and j < main.wheel.size() and int(main.wheel[j].get("hp", 0)) > 0:
+				nb.append(j)
+		var bonds: Array = s.get("fungal_bonds", [])
+		var bonds_ok := bonds.size() == nb.size()
+		for j in nb:
+			if not bonds.has(j):
+				bonds_ok = false
+		check("fungal: bond seats are Neighbors only", bonds_ok)
+		main.wheel[lib.seat_of("imp")]["poison"] = 3
+		main._refresh()
+		await wait(20)
+		s = st()
+		check("fungal: poisoned non-Neighbor is not bonded", not (s.get("fungal_bonds", []) as Array).has(lib.seat_of("imp")))
+		check("fungal: still two Neighbor bonds after extra Poison", (s.get("fungal_bonds", []) as Array).size() == 2)
 	check("fungal: rest has no inherited-Poison preview", (s.get("fungal_inherit", []) as Array).is_empty())
 	check("fungal: hover Poison Flask", await hover_item("poison_flask"))
 	check("fungal: Poison item hover previews inherited Poison", (st().get("fungal_inherit", []) as Array).size() >= 1)
