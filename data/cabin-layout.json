@@ -997,22 +997,22 @@
     "node": "Gazette",
     "file": null,
     "origin": [
-     220,
-     148
+     230,
+     147
     ],
     "size": [
-     24,
-     16
+     10,
+     11
     ],
     "hotspot": [
-     220,
-     148,
-     24,
-     16
+     230,
+     147,
+     10,
+     11
     ],
     "hover": null,
-    "z": 4,
-    "note": "Workbench Gazette: folded newspaper on the left of the workbench between Designed with Friends door and Brag-o-Meter (composed in room_workshop)"
+    "z": 5,
+    "note": "Workbench Gazette: on bench top right of Designed with Friends door (post-flip x>=180 clears solid frame + soft glow halo); tucked at Brag's left; composed in room_workshop"
    }
   ],
   "loft": [

@@ -59,14 +59,14 @@ func _run() -> void:
 
 	var shop = cabin._rooms.get("workshop", null)
 	var paper = shop.spots.get("Gazette", null) if shop != null else null
-	print("EXPECT 01-unread: folded newspaper on left of workbench between Designed with Friends door and Brag-o-Meter; red unread ribbon visible; Matchup table separate on the floor")
+	print("EXPECT 01-unread: newspaper on workbench top between Designed with Friends door and Brag (no door/glow/plaque overlap); red ribbon on the paper corner only; Gazette plaque clear of door plaque")
 	await _capture("gazette-01-workshop-unread")
 
 	if paper != null and paper._hit != null:
 		paper._hit.mouse_entered.emit()
 		for _h in 10:
 			await process_frame
-	print("EXPECT 02-hover: newspaper slightly scaled / highlighted like other workshop hotspots; ribbon still visible")
+	print("EXPECT 02-hover: newspaper hover only; door not glowing from this hover; ribbon still on the paper, not over plaque text")
 	await _capture("gazette-02-hover")
 	if paper != null and paper._hit != null:
 		paper._hit.mouse_exited.emit()
@@ -76,14 +76,14 @@ func _run() -> void:
 	cabin._open_gazette()
 	for _o in 20:
 		await process_frame
-	print("EXPECT 03-newest: parchment Gazette panel; masthead The Workbench Gazette; issue/date; Nib intro; bullet list; Prev/Next/Close")
+	print("EXPECT 03-newest: Gazette newest issue; Next clearly disabled (faded), Prev enabled")
 	await _capture("gazette-03-panel-newest")
 
 	if cabin._gazette != null:
 		cabin._gazette._on_prev()
 		for _p in 12:
 			await process_frame
-	print("EXPECT 04-prev: older issue loaded; text fits without clipping; Next enabled")
+	print("EXPECT 04-prev: older issue; both Prev and Next enabled (not at an end)")
 	await _capture("gazette-04-prev")
 
 	if cabin._gazette != null and cabin._gazette.is_open():
@@ -94,7 +94,7 @@ func _run() -> void:
 		shop.refresh_gazette_ribbon()
 	for _r in 8:
 		await process_frame
-	print("EXPECT 05-closed: back in workshop; unread ribbon gone; newspaper still on the bench")
+	print("EXPECT 05-closed: workshop; ribbon gone; newspaper still clear of the door")
 	await _capture("gazette-05-workshop-read")
 
 	print("GAZETTE_SHOTS_OK")

@@ -123,20 +123,35 @@ func _show_index(i: int) -> void:
 		out.append("[b]%s[/b]\n\n[i]%s[/i]" % [lhead, letter])
 	_body.text = "\n\n".join(out)
 	set_foot("")
-	_btn_prev.disabled = _index >= all.size() - 1
-	_btn_next.disabled = _index <= 0
 	_btn_prev.text = COPY.text("gazette.prev", "Prev")
 	_btn_next.text = COPY.text("gazette.next", "Next")
 	_btn_close.text = COPY.text("gazette.close", "Close")
+	## Next disabled on newest; Prev disabled on oldest — same clear disabled look.
+	_set_nav_disabled(_btn_prev, _index >= all.size() - 1)
+	_set_nav_disabled(_btn_next, _index <= 0)
 	show_card()
 	issue_opened.emit(nid)
 
 
+## Same pressed-in plank + faded ink at either end of the archive.
+func _set_nav_disabled(b: Button, off: bool) -> void:
+	if b == null:
+		return
+	b.disabled = off
+	b.mouse_default_cursor_shape = Control.CURSOR_ARROW if off else Control.CURSOR_POINTING_HAND
+	## dress_button already wires the disabled stylebox; reinforce so both ends match.
+	b.modulate = Color(0.72, 0.68, 0.62, 1.0) if off else Color.WHITE
+
+
 func _on_prev() -> void:
 	## Older issues (higher index).
+	if _btn_prev != null and _btn_prev.disabled:
+		return
 	_show_index(_index + 1)
 
 
 func _on_next() -> void:
 	## Newer issues (lower index).
+	if _btn_next != null and _btn_next.disabled:
+		return
 	_show_index(_index - 1)

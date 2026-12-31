@@ -85,12 +85,40 @@ func _run() -> void:
 		_check("Gazette ribbon node", paper.find_child("UnreadRibbon", true, false) != null)
 		if shop.gazette_ribbon != null:
 			_check("ribbon visible when unread", shop.gazette_ribbon.visible)
-		## Clear of MatchupTable.
+			## Ribbon stays on the paper — never above it into the plaque.
+			var rb: Control = shop.gazette_ribbon
+			_check("ribbon inside paper x", rb.position.x >= 0.0 and rb.position.x + rb.size.x <= paper.size.x + 0.5)
+			_check("ribbon inside paper y", rb.position.y >= 0.0 and rb.position.y + rb.size.y <= paper.size.y + 0.5)
+		var paper_r := Rect2(paper.position, paper.size)
+		## Clear of MatchupTable and Designed with Friends door hit.
 		var table = shop.spots.get("MatchupTable", null)
-		if table != null and paper != null:
-			var a: Rect2 = Rect2(paper.position, paper.size)
-			var b: Rect2 = Rect2(table.position, table.size)
-			_check("gazette does not overlap matchup table", not a.intersects(b))
+		if table != null:
+			_check("gazette does not overlap matchup table", not paper_r.intersects(Rect2(table.position, table.size)))
+		var door = shop.spots.get("CodesignerDoor", null)
+		if door != null:
+			var door_r := Rect2(door.position, door.size)
+			if door._hit != null:
+				door_r = Rect2(door.position + door._hit.position, door._hit.size)
+			_check("gazette does not overlap door hit", not paper_r.intersects(door_r))
+		var plaque: Control = shop.cozy.get("PlaqueGazette", null) as Control if shop.cozy != null else null
+		if plaque != null:
+			## Soft door-frame glow reaches ~183 native; plaque must sit past it.
+			_check("gazette plaque clears door glow", plaque.position.x >= 184.0 * 4.0 - 0.5)
+			_check("gazette plaque above paper", plaque.position.y + plaque.size.y <= paper.position.y + 0.5)
+			if shop.dw_sign != null:
+				_check(
+					"gazette plaque below door sign",
+					plaque.position.y >= shop.dw_sign.position.y + shop.dw_sign.size.y + 3.5
+				)
+				_check(
+					"gazette plaque clears door sign x",
+					plaque.position.x + 0.5 >= shop.dw_sign.position.x + shop.dw_sign.size.x
+					or plaque.position.y >= shop.dw_sign.position.y + shop.dw_sign.size.y + 18.0
+				)
+		## Paper clears the soft glow halo (native ≥ 180 after flip). May tuck a few
+		## px under Brag's left overhang — the door gap alone is too narrow.
+		_check("gazette clears door glow x", paper.position.x >= 180.0 * 4.0 - 0.5)
+		_check("gazette mostly left of Brag", paper.position.x <= 186.0 * 4.0 + 0.5)
 		var hit: Control = paper._hit as Control
 		if hit == null:
 			hit = paper.find_child("Hit", true, false) as Control
@@ -100,8 +128,18 @@ func _run() -> void:
 			hit.mouse_entered.emit()
 			await _frames(4)
 			_check("hover scales gazette", paper.scale.x >= 1.0)
+			## Door must not pick up hover from the newspaper.
+			if door is CabinHotspot:
+				_check("door not hovering while gazette hovers", not (door as CabinHotspot).is_hot_hovering())
 			hit.mouse_exited.emit()
 			await _frames(4)
+		## Door hover still works on its own hit.
+		if door is CabinHotspot and (door as CabinHotspot)._hit != null:
+			(door as CabinHotspot)._hit.mouse_entered.emit()
+			await _frames(3)
+			_check("door hover still works", (door as CabinHotspot).is_hot_hovering())
+			(door as CabinHotspot)._hit.mouse_exited.emit()
+			await _frames(3)
 
 	cabin._on_hotspot("Gazette", "workshop")
 	await _frames(12)
@@ -112,6 +150,10 @@ func _run() -> void:
 		_check("nib intro in body", body.strip_edges() != "")
 		_check("bullets in newest", body.count("•") >= (full[0].get("lines", []) as Array).size())
 		_check("marked latest read on open", cabin.gazette_last_read == GAZETTE.latest_id())
+		## Newest: Next disabled, Prev enabled — disabled look is the faded modulate.
+		_check("next disabled on newest", cabin._gazette._btn_next.disabled)
+		_check("prev enabled on newest", not cabin._gazette._btn_prev.disabled)
+		_check("next looks disabled on newest", cabin._gazette._btn_next.modulate.r < 0.9)
 		## Prev → older issue.
 		cabin._gazette._on_prev()
 		await _frames(6)
@@ -119,6 +161,16 @@ func _run() -> void:
 		cabin._gazette._on_next()
 		await _frames(4)
 		_check("next returns to newest", cabin._gazette.current_id() == str(full[0].get("id", "")))
+		## Jump to oldest: Prev disabled with the same faded look.
+		cabin._gazette.open_at(full.size() - 1)
+		await _frames(4)
+		_check("on oldest issue", cabin._gazette.current_id() == str(full[full.size() - 1].get("id", "")))
+		_check("prev disabled on oldest", cabin._gazette._btn_prev.disabled)
+		_check("next enabled on oldest", not cabin._gazette._btn_next.disabled)
+		_check("prev looks disabled on oldest", cabin._gazette._btn_prev.modulate.r < 0.9)
+		_check("disabled modulate matches at both ends", is_equal_approx(cabin._gazette._btn_prev.modulate.r, 0.72))
+		cabin._gazette.open_latest()
+		await _frames(4)
 		## Esc closes.
 		var kev := InputEventKey.new()
 		kev.keycode = KEY_ESCAPE

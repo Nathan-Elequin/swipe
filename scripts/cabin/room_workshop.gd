@@ -250,7 +250,8 @@ func _draw_matchup_card_table(node: Control) -> void:
 
 
 ## Folded newspaper on the workbench (placeholder drawn shape; Pixel does final art).
-## Sits between Designed with Friends door and Brag-o-Meter — clear of Matchup table.
+## On the bench top just right of Designed with Friends (solid frame ends post-flip
+## native 174; soft glow halo ~+9) and tucked at Brag's left — never on the door.
 func _build_gazette() -> void:
 	var hs = spots.get("Gazette", null)
 	if not (hs is CabinHotspot):
@@ -265,55 +266,81 @@ func _build_gazette() -> void:
 	art.z_index = 0
 	art.draw.connect(func() -> void: _draw_gazette_paper(art))
 	paper.add_child(art)
-	## Red unread ribbon — loft trunk uses fx/new_tag.png; keep a drawn marker so we
-	## do not depend on a second PNG for this placeholder.
+	## Unread ribbon on the paper's top-right corner (inside the paper bounds).
+	## Never on/above the plaque text.
 	gazette_ribbon = Control.new()
 	gazette_ribbon.name = "UnreadRibbon"
 	gazette_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gazette_ribbon.z_index = 2
-	gazette_ribbon.position = Vector2(paper.size.x - 18.0, -6.0)
-	gazette_ribbon.size = Vector2(16, 22)
+	gazette_ribbon.z_index = 1
+	var ribbon_sz := Vector2(8, 10)
+	gazette_ribbon.size = ribbon_sz
+	gazette_ribbon.position = Vector2(
+		maxi(1.0, paper.size.x - ribbon_sz.x - 1.0),
+		1.0
+	)
 	gazette_ribbon.draw.connect(func() -> void: _draw_unread_ribbon(gazette_ribbon))
 	paper.add_child(gazette_ribbon)
 	if paper._hit != null:
 		paper.move_child(paper._hit, paper.get_child_count() - 1)
-	_add_plaque("Gazette", "cabin.hot.gazette", paper.position.x + paper.size.x * 0.5, paper.position.y - 18.0)
+	## Plaque above the paper (Matchup-style, always on). Keep it clear of the door
+	## sign/frame/glow — bias right under Brag's left if the label is wider than the gap.
+	var plaque_gap: float = 6.0
+	var plaque: Control = _add_plaque(
+		"Gazette",
+		"cabin.hot.gazette",
+		paper.position.x + paper.size.x * 0.5,
+		paper.position.y - 40.0
+	)
+	if plaque != null:
+		plaque.position.y = paper.position.y - plaque.size.y - plaque_gap
+		## Solid frame right = 174; soft glow draws ~36 room-px past that → ~183 native.
+		## Keep plaque left edge past the glow so it never reads on the door.
+		var door_clear_x: float = 184.0 * PX
+		## Sit the plaque over the paper's right half / Brag's left, not over the door.
+		var prefer_x: float = paper.position.x + paper.size.x - plaque.size.x * 0.35
+		plaque.position.x = maxf(door_clear_x, prefer_x)
+		var door_sign: Control = dw_sign
+		if door_sign != null:
+			var sign_bottom: float = door_sign.position.y + door_sign.size.y
+			if plaque.position.y < sign_bottom + 4.0:
+				plaque.position.y = sign_bottom + 4.0
+			## Also clear the hanging door sign horizontally when they share a band.
+			var sign_right: float = door_sign.position.x + door_sign.size.x
+			if plaque.position.y < sign_bottom + 20.0 and plaque.position.x < sign_right + 4.0:
+				plaque.position.x = maxf(plaque.position.x, sign_right + 4.0)
 	refresh_gazette_ribbon()
 
 
 func _draw_gazette_paper(node: Control) -> void:
 	var w: float = node.size.x
 	var h: float = node.size.y
-	## Soft shadow on the bench.
-	node.draw_rect(Rect2(4, h - 6.0, w - 6.0, 6.0), Color(0.05, 0.03, 0.02, 0.4))
-	## Folded stack: cream pages, dark oak edge, a thin red masthead stripe.
-	node.draw_rect(Rect2(2, 4, w - 4.0, h - 8.0), Color("1a100a"))
-	node.draw_rect(Rect2(4, 6, w - 8.0, h - 12.0), Color("e8dcc4"))
-	node.draw_rect(Rect2(4, 6, w - 8.0, 8.0), Color("8a2a22"))
+	## Soft shadow on the bench top.
+	node.draw_rect(Rect2(3, h - 4.0, w - 4.0, 4.0), Color(0.05, 0.03, 0.02, 0.4))
+	## Folded stack: cream pages, dark oak edge. Masthead is dark oak (not red) so a
+	## plaque above never reads as a red blot on the label.
+	node.draw_rect(Rect2(1, 2, w - 2.0, h - 4.0), Color("1a100a"))
+	node.draw_rect(Rect2(3, 4, w - 6.0, h - 8.0), Color("e8dcc4"))
+	node.draw_rect(Rect2(3, 4, w - 6.0, 5.0), Color("5a3a24"))
 	## Fold crease.
-	node.draw_rect(Rect2(w * 0.5 - 1.0, 8.0, 2.0, h - 16.0), Color("c4b49a"))
+	node.draw_rect(Rect2(w * 0.5 - 1.0, 6.0, 2.0, h - 12.0), Color("c4b49a"))
 	## A few ink lines so it reads as print, not a blank card.
-	for i in 3:
-		var y: float = 22.0 + float(i) * 10.0
-		node.draw_rect(Rect2(10, y, w * 0.35, 3.0), Color(0.23, 0.14, 0.08, 0.55))
-		node.draw_rect(Rect2(w * 0.55, y, w * 0.3, 3.0), Color(0.23, 0.14, 0.08, 0.45))
-	## Brass corner pin.
-	node.draw_rect(Rect2(8, h - 14.0, 4, 4), Color("c4a574"))
+	for i in 2:
+		var y: float = 14.0 + float(i) * 8.0
+		if y + 2.0 >= h - 6.0:
+			break
+		node.draw_rect(Rect2(6, y, w * 0.32, 2.0), Color(0.23, 0.14, 0.08, 0.55))
+		node.draw_rect(Rect2(w * 0.55, y, w * 0.28, 2.0), Color(0.23, 0.14, 0.08, 0.45))
+	## Brass corner pin (bottom-left — top-right is reserved for the unread ribbon).
+	node.draw_rect(Rect2(5, h - 10.0, 3, 3), Color("c4a574"))
 
 
 func _draw_unread_ribbon(node: Control) -> void:
 	var w: float = node.size.x
 	var h: float = node.size.y
-	## Small hanging red ribbon / marker.
-	node.draw_rect(Rect2(4, 0, w - 8.0, h - 6.0), Color("a01818"))
-	node.draw_rect(Rect2(4, 0, w - 8.0, 4.0), Color("d04040"))
-	## Swallowtail tip.
-	var tip := PackedVector2Array([
-		Vector2(4, h - 6.0),
-		Vector2(w * 0.5, h),
-		Vector2(w - 4.0, h - 6.0),
-	])
-	node.draw_colored_polygon(tip, Color("a01818"))
+	## Small red marker tucked on the paper's corner — never drawn on the plaque.
+	node.draw_rect(Rect2(1, 1, w - 2.0, h - 2.0), Color("a01818"))
+	node.draw_rect(Rect2(1, 1, w - 2.0, 3.0), Color("d04040"))
+	node.draw_rect(Rect2(w - 4.0, 1, 3.0, h - 2.0), Color("7a1010"))
 
 
 func refresh_gazette_ribbon() -> void:
