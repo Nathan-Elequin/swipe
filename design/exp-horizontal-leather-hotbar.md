@@ -24,9 +24,10 @@ Source: Nathan's Visual Picker Batch 2 notes (Hotbar & Item Cards)
 
 ```bash
 godot --headless --path . --script res://scripts/dev/horizontal_leather_hotbar_selftest.gd
+godot --headless --path . --script res://scripts/dev/key_play_selftest.gd
 ```
 
-Expect `HORIZONTAL_LEATHER_HOTBAR_OK`.
+Expect `HORIZONTAL_LEATHER_HOTBAR_OK` and `KEY_PLAY_OK`.
 
 ## Repot
 
