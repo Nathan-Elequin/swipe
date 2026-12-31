@@ -10192,6 +10192,11 @@ func _delve_vacate(index: int) -> void:
 		"loot_id": str(m.get("card_id", "")),
 		"mimic_gift": str(m.get("card_id", "")) == "mimic" and not enemy_attacked and not _is_silenced(m),
 	}
+	## Heavy wood Pass 3 made set_slices copy into a new Array (enter_pending filter).
+	## Replacing wheel[index] no longer updates the painted seat. Sync the view slot
+	## immediately so the dead portrait is gone before hole-fill rotate_index_to_top
+	## or the next auto-Spin (yesterday: slices shared the wheel array).
+	_sync_wheel_view_seat(index)
 	_log("on_remove_slice", str(m.get("name", "?")))
 	_telem("fight_end", {
 		"id": str(m.get("card_id", "")),
@@ -10211,6 +10216,19 @@ func _delve_vacate(index: int) -> void:
 	wheel[index]["died_batch"] = int(m.get("died_batch", 0))
 	if vacate_was_brick:
 		_brick_mark_flood_origin(index)
+
+
+## Paint one seat from `wheel` without a full set_slices/fit rebuild.
+## Used after vacate so a dead monster never rides the hole to 12 o'clock.
+func _sync_wheel_view_seat(index: int) -> void:
+	if wheel_view == null or not is_instance_valid(wheel_view):
+		return
+	if index < 0 or index >= wheel.size():
+		return
+	if index >= wheel_view.slices.size():
+		return
+	wheel_view.slices[index] = wheel[index]
+	wheel_view.queue_redraw()
 
 
 func _begin_simul() -> void:
@@ -10740,6 +10758,8 @@ func _delve_refill_with_deck_draw_fx(index: int, token: int) -> void:
 	if not bool(wheel[index].get("delve_hole", false)):
 		return
 	if wheel_view:
+		## Belt: vacate already synced the seat; refresh once more before the ride to 12.
+		_sync_wheel_view_seat(index)
 		if PlaytestUx.keep_face_after_neighbor_hole() and _live_facing_seat() >= 0:
 			await wheel_view.recenter_on(_live_facing_seat(), 0.28)
 		else:
