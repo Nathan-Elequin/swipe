@@ -59,14 +59,16 @@ func _source_contracts() -> bool:
 
 	var main_src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
 	failed = _check(failed, "nest_uses_offset_not_scale", main_src.find("_wheel_nest_offset") >= 0) or failed
-	failed = _check(failed, "nest_tween_method", main_src.find("tween_method(_set_wheel_nest_offset") >= 0) or failed
-	## Nest must not scale the wheel Control (would shrink Sprout with it).
+	## Heavy wood nest poses via _nest_pose (offset + draw-only visual); settle resets Control scale to ONE.
+	failed = _check(failed, "nest_pose_helper", main_src.find("func _nest_pose(") >= 0) or failed
+	## Nest must not tween the wheel Control scale as the motion (draw-only nest_visual instead).
 	var nest_i: int = main_src.find("func _nest_wheel()")
 	failed = _check(failed, "nest_fn_exists", nest_i >= 0) or failed
 	if nest_i >= 0:
 		var nest_end: int = main_src.find("\nfunc ", nest_i + 10)
-		var nest_body: String = main_src.substr(nest_i, (nest_end - nest_i) if nest_end > nest_i else 1200)
-		failed = _check(failed, "nest_no_wheel_scale", nest_body.find("wheel_view.scale") < 0) or failed
+		var nest_body: String = main_src.substr(nest_i, (nest_end - nest_i) if nest_end > nest_i else 2500)
+		failed = _check(failed, "nest_uses_draw_visual", nest_body.find("set_nest_visual") >= 0) or failed
+		failed = _check(failed, "nest_no_scale_tween", nest_body.find("tween_property(wheel_view, \"scale\"") < 0) or failed
 	return failed
 
 
