@@ -11704,7 +11704,7 @@
 			"call_name": "Wealth Tax",
 			"card_color": "auto",
 			"count": 1,
-			"defined": "When she enters, if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done.",
+			"defined": "When she enters, after the opening six are in the hand if she started on the wheel (immediately if she enters mid-dungeon), if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done.",
 			"exceptions": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
 			"explainer": "On entry: swap up to 2 Items for higher rarity. While I live, you may only click-Use items at your highest currently usable rarity. Spent Keep and non-click Rares do not lock lower ranks.",
 			"flags": {
@@ -11712,7 +11712,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters, if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done.",
+			"flow": "When she enters, after the opening six are in the hand if she started on the wheel (immediately if she enters mid-dungeon), if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done.",
 			"hp": {
 				"base": 6
 			},

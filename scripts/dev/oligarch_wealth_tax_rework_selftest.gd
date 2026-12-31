@@ -35,6 +35,7 @@ func _initialize() -> void:
 	await _case_enter_two_swaps()
 	await _case_enter_one_legal()
 	await _case_enter_zero_legal()
+	await _case_enter_waits_for_opening_hand()
 	await _case_spin_rare_plus_lower()
 	await _case_spin_three_rares()
 	await _case_spin_passive_rare()
@@ -56,6 +57,10 @@ func _source_locks() -> void:
 		_fail("source: missing oligarch_upgrade kind")
 	elif src.find("func _oligarch_locks_item(") < 0:
 		_fail("source: missing _oligarch_locks_item")
+	elif src.find("func _oligarch_wait_opening_hand(") < 0:
+		_fail("source: missing _oligarch_wait_opening_hand")
+	elif src.find("await _run_pending_oligarch_enters()") < 0:
+		_fail("source: opening six must kick pending Wealth Tax")
 	else:
 		_ok("source_locks")
 	var cat: String = FileAccess.get_file_as_string("res://data/catalog.json")
@@ -264,6 +269,69 @@ func _case_enter_zero_legal() -> void:
 		_fail("enter0: should still mark enter as done")
 		return
 	_ok("enter_zero_legal")
+
+
+func _case_enter_waits_for_opening_hand() -> void:
+	## Starting-wheel Enter during dungeon setup (phase draft, not delve_begin)
+	## must not tax leftovers like Lantern + soup. After the opening six land,
+	## the prompt opens against the full hand.
+	if not _stage_fighting(["tithe_lantern", "pacemaker"]):
+		_fail("wait_open: stage")
+		return
+	var oi: int = _oligarch_seat()
+	main.wheel[oi]["oligarch_gifted"] = false
+	main.in_delve = true
+	main.phase = "draft"
+	main.draft_action = "busy"
+	main.facing_index = -1
+	var stuck_early: String = await lib.act(func() -> void: await main._maybe_oligarch_spawn(oi), 5.0)
+	if stuck_early != "":
+		_fail("wait_open: early spawn stuck %s" % stuck_early)
+		return
+	if main._oligarch_upgrade_open():
+		_fail("wait_open: taxed before the opening six")
+		return
+	if bool(main.wheel[oi].get("oligarch_gifted", false)):
+		_fail("wait_open: enter marked done before the opening six")
+		return
+	for id in ["shield", "crossbow", "helmet", "longbow"]:
+		main.hotbar.append(main._make_item(id))
+	main.draft_action = "delve_begin"
+	var legal_n: int = main._merchant_legal_uids().size()
+	if legal_n < 2:
+		_fail("wait_open: expected a full hand of legal swaps, got %d" % legal_n)
+		return
+	var done := {"v": false}
+	var wrap := func() -> void:
+		await main._run_pending_oligarch_enters()
+		done["v"] = true
+	wrap.call()
+	for _i in 180:
+		if main._oligarch_upgrade_open():
+			break
+		await process_frame
+	if not main._oligarch_upgrade_open():
+		_fail("wait_open: prompt never opened after opening six")
+		return
+	if int(main.pending_feed.get("need", 0)) != 2:
+		_fail("wait_open: need should be 2 after opening six, got %s" % main.pending_feed.get("need"))
+		return
+	var offered: Array = main.pending_feed.get("uids", [])
+	if offered.size() < 2:
+		_fail("wait_open: expected the full hand offered, got %s" % str(offered))
+		return
+	await main._oligarch_upgrade_pick(int(offered[0]))
+	offered = main.pending_feed.get("uids", [])
+	if not offered.is_empty():
+		await main._oligarch_upgrade_pick(int(offered[0]))
+	for _i in 240:
+		if done["v"] and not main._oligarch_upgrade_open():
+			break
+		await process_frame
+	if main._oligarch_upgrade_open():
+		_fail("wait_open: prompt still open after picks")
+		return
+	_ok("enter_waits_for_opening_hand (legal %d)" % legal_n)
 
 
 func _apply_tax() -> String:

@@ -3256,6 +3256,7 @@ func _begin_latest_fight() -> void:
 	_sync_wheel_stats()
 	_refresh()
 	_layout_play_field()
+	await _run_pending_oligarch_enters()
 	_delve_begin_play()
 	await _maybe_auto_spin()
 
@@ -8714,6 +8715,7 @@ func _run_delve_setup() -> void:
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
+		await _run_pending_oligarch_enters()
 		_delve_setup_inflight = false
 		return
 	if _qa_busy():
@@ -8725,9 +8727,11 @@ func _run_delve_setup() -> void:
 		_sort_hotbar()
 		_refresh()
 		_layout_play_field()
+		await _run_pending_oligarch_enters()
 		_delve_setup_inflight = false
 		return
 	await _delve_run_opening_drafts()
+	await _run_pending_oligarch_enters()
 	_delve_setup_inflight = false
 
 
@@ -9521,6 +9525,7 @@ func _delve_begin_play() -> void:
 	_walker_busy = true
 	_refresh()
 	_layout_play_field()
+	await _run_pending_oligarch_enters()
 	await _maybe_leech_takeovers()
 	_walker_busy = false
 	_sort_hotbar()
@@ -18585,6 +18590,8 @@ func _on_spin() -> void:
 			"spin reentry blocked before beggar entering=%s inflight=%s phase=%s gen=%s"
 			% [_spin_entering, _spin_inflight, phase, _spin_gen]
 		)
+		return
+	if _oligarch_upgrade_open():
 		return
 	if _beggar_busy():
 		await _await_beggar()
@@ -27653,9 +27660,34 @@ func _pulse_moves_ui(wiping: bool = false) -> void:
 		await get_tree().create_timer(0.12).timeout
 
 
+func _oligarch_wait_opening_hand() -> bool:
+	## Starting-wheel Enter must wait until the opening six are in the hand.
+	## Mid-dungeon seats (fighting / ready) fire immediately.
+	if phase != "draft":
+		return false
+	return draft_action != "delve_begin"
+
+
+func _run_pending_oligarch_enters() -> void:
+	if _oligarch_wait_opening_hand():
+		return
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "oligarch":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0 or _is_silenced(wheel[i]):
+			continue
+		if bool(wheel[i].get("oligarch_gifted", false)):
+			continue
+		await _maybe_oligarch_spawn(i)
+
+
 func _maybe_oligarch_spawn(index: int) -> void:
 	## Wealth Tax On Enter (Dec 24, 2026): swap up to 2 Items for higher rarity
 	## (Merchant ladder). Flag name stays oligarch_gifted so old saves/snaps still skip.
+	## A starting-wheel Oligarch waits until the opening six are dealt/drafted
+	## (Nathan, 2026-12-31): otherwise the only picks are leftovers like Lantern.
 	if index < 0 or index >= wheel.size():
 		return
 	var m: Dictionary = wheel[index]
@@ -27666,6 +27698,8 @@ func _maybe_oligarch_spawn(index: int) -> void:
 	if _is_silenced(m):
 		return
 	if bool(m.get("oligarch_gifted", false)):
+		return
+	if _oligarch_wait_opening_hand():
 		return
 	m["oligarch_gifted"] = true
 	wheel[index] = m
@@ -44294,6 +44328,8 @@ func _wheel_busy() -> bool:
 	if _delve_loot_wait:
 		return true
 	if _beggar_intro_running:
+		return true
+	if _oligarch_upgrade_open():
 		return true
 	if delve_draft_ui != null and delve_draft_ui.visible:
 		return true
