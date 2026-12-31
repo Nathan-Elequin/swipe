@@ -162,8 +162,13 @@ func count_global_pos() -> Vector2:
 func count_global_rect() -> Rect2:
 	## Round Moves badge around count_global_pos (matches _draw_foot_count radius).
 	var c: Vector2 = count_global_pos()
-	var r: float = 36.0 * maxf(count_pop, 0.01)
+	## Badge grew slightly so the 1.8× boot + number still clear the gold ring on a diagonal.
+	var r: float = _count_badge_r()
 	return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+
+
+func _count_badge_r() -> float:
+	return 48.0 * maxf(count_pop, 0.01)
 
 
 func set_guide(c_local: Vector2, radius: float, n: int, show_n: bool, pad: float = -1.0, sweep: float = -1.0, start_off: float = -1.0) -> void:
@@ -439,7 +444,7 @@ func _tri(a: Vector2, b: Vector2, c: Vector2, col: Color, grow: float) -> void:
 
 
 func _draw_foot_count(pos: Vector2, live: bool) -> void:
-	var r := 36.0 * count_pop
+	var r: float = _count_badge_r()
 	var shadow := Color(0.04, 0.03, 0.02, 0.62 if live else 0.35)
 	draw_circle(pos + Vector2(5, 7), r, shadow)
 	draw_circle(pos + Vector2(5, 7), r * 0.72, shadow)
@@ -453,12 +458,13 @@ func _draw_foot_count(pos: Vector2, live: bool) -> void:
 	if font == null:
 		font = ThemeDB.fallback_font
 	var txt: String = str(maxi(moves_n, 0))
-	var fs := 32
+	## Two-digit counts need a slightly smaller face so the pair still fits.
+	var fs: int = 26 if txt.length() >= 2 else 32
 	var tsz: Vector2 = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	## Diagonal pair sharing the circle center: number upper-left, boot lower-right.
 	## Offset scales with the badge radius so both stay inside the gold ring.
-	var pair: float = r * 0.34
-	var num_at: Vector2 = pos + Vector2(-pair, -pair * 0.9)
+	var pair: float = r * (0.26 if txt.length() >= 2 else 0.30)
+	var num_at: Vector2 = pos + Vector2(-pair, -pair * 0.85)
 	var p: Vector2 = num_at + Vector2(-tsz.x * 0.5, fs * 0.32)
 	for ox in range(-2, 3):
 		for oy in range(-2, 3):
@@ -470,27 +476,17 @@ func _draw_foot_count(pos: Vector2, live: bool) -> void:
 	if pointing < 0:
 		var boot: Texture2D = _boot()
 		if boot != null:
-			## 1.8× the prior 18px pip. Keep the draw box inside the inner face.
+			## 1.8× the prior 18px pip (drawn size). Keep the draw box inside the inner face.
 			var bs := Vector2(BOOT_PIP_BASE_PX, BOOT_PIP_BASE_PX) * BOOT_PIP_SCALE * maxf(count_pop, 0.01)
-			var boot_at: Vector2 = pos + Vector2(pair * 0.95, pair * 0.95)
+			var boot_at: Vector2 = pos + Vector2(pair, pair * 0.9)
 			var bp: Vector2 = boot_at - bs * 0.5
-			## Nudge inward if a corner would leave the inner disc.
-			var inner: float = maxf(8.0, r - 6.0)
-			var corner: Vector2 = bp + bs
-			## Godot 4.7 maxf takes two args only.
-			var farthest: float = maxf(
-				boot_at.distance_to(pos),
-				maxf(
-					(bp + Vector2(bs.x, 0)).distance_to(pos),
-					maxf(
-						(bp + Vector2(0, bs.y)).distance_to(pos),
-						corner.distance_to(pos)
-					)
-				)
-			)
+			## Pull the whole pip inward if a corner would leave the inner disc — do not
+			## shrink below 1.8× (Nathan: keep ~80% larger than the old pip).
+			var inner: float = maxf(8.0, r - 7.0)
+			var farthest: float = _boot_farthest(pos, bp, bs)
 			if farthest > inner:
 				var pull: float = inner / farthest
-				boot_at = pos.lerp(boot_at, pull)
+				boot_at = pos + (boot_at - pos) * pull
 				bp = boot_at - bs * 0.5
 			draw_texture_rect(boot, Rect2(bp, bs), false)
 
@@ -499,3 +495,12 @@ func _boot() -> Texture2D:
 	if _boot_tex == null and ResourceLoader.exists(BOOT_PIP):
 		_boot_tex = load(BOOT_PIP) as Texture2D
 	return _boot_tex
+
+
+## Farthest corner of the boot draw box from the badge center (Godot 4.7 maxf is binary).
+func _boot_farthest(center: Vector2, bp: Vector2, bs: Vector2) -> float:
+	var d0: float = bp.distance_to(center)
+	var d1: float = (bp + Vector2(bs.x, 0.0)).distance_to(center)
+	var d2: float = (bp + Vector2(0.0, bs.y)).distance_to(center)
+	var d3: float = (bp + bs).distance_to(center)
+	return maxf(d0, maxf(d1, maxf(d2, d3)))

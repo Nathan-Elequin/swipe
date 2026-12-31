@@ -1,7 +1,8 @@
 extends SceneTree
 ## Before/after-style captures for dungeon HUD layout tweaks (Nathan Dec 31 2026).
-## Writes to /opt/cursor/artifacts/ and playtest/repot/outbox when OUTBOX is set.
+## Writes to /opt/cursor/artifacts/.
 ## Run: xvfb-run -a godot --path . --rendering-driver opengl3 -s res://scripts/dev/dungeon_hud_layout_shots.gd
+## Must call _sync_move_ui after staging so the Moves circle is visible.
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const ARTIFACTS := "/opt/cursor/artifacts"
@@ -35,7 +36,6 @@ func _run() -> void:
 		"shield", "net", "healing_potion", "smoke_bomb", "longbow",
 		"throwing_knife", "sledgehammer", "echo_bell", "crossbow", "hex",
 	]
-	## Fall back if some ids are missing on this tip.
 	var live_items: Array = []
 	for id in items:
 		if main.items_by_id != null and main.items_by_id.has(id):
@@ -52,17 +52,15 @@ func _run() -> void:
 		push_error("stage failed: %s" % staged)
 		quit(1)
 		return
+
 	main.in_tutorial = false
 	main.in_delve = true
+	main.phase = "fighting"
 	if main._campaign != null:
 		main._campaign_on = true
-	## Prefer a 2×5 hotbar so Copy debug log vs second-row right slot is visible.
 	if main.hotbar_box != null:
 		main.hotbar_box.columns = 5
-	## Make Moves count visible with a readable number.
-	main.moves_left = 4
-	if main.wheel_view != null and main.wheel_view.has_method("set_moves"):
-		main.wheel_view.set_moves(main.moves_left, main._moves_max())
+
 	## Goal moon on so the biome strip docks beside it.
 	if main.playtest_goal_icon != null and main.playtest_goal_icon.has_method("apply_state"):
 		main.playtest_goal_icon.apply_state(1, false, false, false, false)
@@ -70,10 +68,16 @@ func _run() -> void:
 		if main.playtest_goal_icon.has_method("layout_corner"):
 			main.playtest_goal_icon.layout_corner()
 	main.dungeon_index = 1
+
+	## Moves = 4 (primary verification). Must sync move UI — setting moves_left alone is not enough.
+	await _stage_moves(4)
+
 	main._sync_log_panel()
 	main._layout_play_field()
 	main._sync_combat_outer_chrome()
-	## Force copy-hand layout refresh after hotbar geometry settles.
+	## Re-sync after layout so arrow guides match the settled wheel.
+	await _stage_moves(4)
+
 	var copy = main.get_node_or_null("CopyHand")
 	if copy == null:
 		copy = main.find_child("CopyHand", true, false)
@@ -83,9 +87,45 @@ func _run() -> void:
 		await process_frame
 	main._layout_play_field()
 	main._sync_combat_outer_chrome()
+	await _stage_moves(4)
 	for _k in 6:
 		await process_frame
 
+	_print_layout(4)
+	print("EXPECT fight-full Moves=4: Moves circle left of wheel with count 4 + enlarged boot; strip by moon; Copy debug clear of hotbar")
+	await _capture("dungeon-hud-01-fight-full")
+	await _capture_moves_crop("dungeon-hud-02-moves-circle-2x", 4)
+	await _capture_bottom_right("dungeon-hud-03-copy-debug-vs-hotbar")
+	await _capture_top_left("dungeon-hud-04-moon-and-title")
+
+	## Second pass: two-digit Moves must still fit the diagonal pair.
+	await _stage_moves(10)
+	for _m in 8:
+		await process_frame
+	_print_layout(10)
+	print("EXPECT fight-full Moves=10: same circle with two-digit count still inside the gold ring")
+	await _capture("dungeon-hud-05-fight-full-moves-10")
+	await _capture_moves_crop("dungeon-hud-06-moves-circle-10-2x", 10)
+
+	print("DUNGEON_HUD_LAYOUT_SHOTS_OK")
+	quit(0)
+
+
+func _stage_moves(n: int) -> void:
+	main.moves_left = n
+	main.in_delve = true
+	main.phase = "fighting"
+	if main.has_method("_sync_move_ui"):
+		main._sync_move_ui()
+	elif main.has_method("_place_move_arrows"):
+		main._place_move_arrows()
+	if main.wheel_view != null and main.wheel_view.has_method("set_moves"):
+		main.wheel_view.set_moves(main.moves_left, main._moves_max())
+	for _i in 4:
+		await process_frame
+
+
+func _print_layout(expect_n: int) -> void:
 	if main.combat_biome_strip != null and main.playtest_goal_icon != null:
 		var moon_g: Rect2 = main.playtest_goal_icon.ring_global_rect() if main.playtest_goal_icon.has_method("ring_global_rect") else main.playtest_goal_icon.get_global_rect()
 		var strip_g: Rect2 = main.combat_biome_strip.get_global_rect()
@@ -99,20 +139,22 @@ func _run() -> void:
 			main.hotbar_box.get_global_rect(),
 			dbg.get_global_rect().intersects(main.hotbar_box.get_global_rect()),
 		])
-	print("EXPECT fight-full: Verdant Hollow strip left of center next to moon; Moves circle with large boot; Copy debug log stacked above Copy my hand, clear of hotbar")
-	await _capture("dungeon-hud-01-fight-full")
-
-	## Crop of Moves circle at ~2× zoom into artifacts.
-	await _capture_moves_crop("dungeon-hud-02-moves-circle-2x")
-
-	## Bottom-right chrome crop: debug / hand / feedback vs hotbar.
-	await _capture_bottom_right("dungeon-hud-03-copy-debug-vs-hotbar")
-
-	## Top-left: moon + biome strip.
-	await _capture_top_left("dungeon-hud-04-moon-and-title")
-
-	print("DUNGEON_HUD_LAYOUT_SHOTS_OK")
-	quit(0)
+	## Undo vs hotbar — note only; do not change layout in this PR.
+	if main.btn_undo != null and main.hotbar_box != null:
+		var ur: Rect2 = main.btn_undo.get_global_rect()
+		var hr: Rect2 = main.hotbar_box.get_global_rect()
+		print("LAYOUT undo=%s hotbar=%s undo_hotbar_overlap=%s visible=%s" % [
+			ur, hr, ur.intersects(hr), main.btn_undo.visible,
+		])
+	if main.btn_move_left != null:
+		var gr: Rect2 = main.btn_move_left.count_global_rect() if main.btn_move_left.has_method("count_global_rect") else Rect2()
+		print("LAYOUT Moves=%d visible=%s show_count=%s moves_n=%s count_rect=%s" % [
+			expect_n,
+			main.btn_move_left.visible,
+			main.btn_move_left.show_count if "show_count" in main.btn_move_left else "?",
+			main.btn_move_left.moves_n if "moves_n" in main.btn_move_left else "?",
+			gr,
+		])
 
 
 func _capture(stem: String) -> void:
@@ -131,29 +173,34 @@ func _capture(stem: String) -> void:
 		print("wrote ", path)
 
 
-func _capture_moves_crop(stem: String) -> void:
+func _capture_moves_crop(stem: String, expect_n: int) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	if img == null:
 		return
 	var r := Rect2i()
-	if main.btn_move_left != null and main.btn_move_left.has_method("count_global_rect"):
-		var gr: Rect2 = main.btn_move_left.count_global_rect()
-		print("LAYOUT moves_circle=%s visible=%s" % [gr, main.btn_move_left.visible])
-		var pad := 48
-		r = Rect2i(
-			maxi(0, int(gr.position.x) - pad),
-			maxi(0, int(gr.position.y) - pad),
-			maxi(96, int(gr.size.x) + pad * 2),
-			maxi(96, int(gr.size.y) + pad * 2)
-		)
-	## Fallback: left-of-wheel band where the Moves badge usually sits at 1680×1040.
-	if r.size.x < 8 and main.wheel_view != null:
-		var wr: Rect2 = main.wheel_view.get_global_rect()
-		r = Rect2i(int(wr.position.x) - 20, int(wr.position.y + wr.size.y * 0.45), 160, 160)
-	if r.size.x < 8:
-		r = Rect2i(420, 520, 160, 160)
+	if main.btn_move_left == null or not main.btn_move_left.visible:
+		push_error("moves crop: btn_move_left hidden at Moves=%d" % expect_n)
+		return
+	if not bool(main.btn_move_left.show_count):
+		push_error("moves crop: show_count false at Moves=%d" % expect_n)
+		return
+	if int(main.btn_move_left.moves_n) != expect_n:
+		push_error("moves crop: moves_n=%s want %d" % [str(main.btn_move_left.moves_n), expect_n])
+	var gr: Rect2 = main.btn_move_left.count_global_rect()
+	print("LAYOUT moves_circle Moves=%d rect=%s" % [expect_n, gr])
+	if gr.size.x < 8.0 or gr.size.y < 8.0:
+		push_error("moves crop: empty count_global_rect at Moves=%d" % expect_n)
+		return
+	## Tight pad around the badge — do not expand into neighboring card stars.
+	var pad := 20
+	r = Rect2i(
+		maxi(0, int(gr.position.x) - pad),
+		maxi(0, int(gr.position.y) - pad),
+		maxi(72, int(gr.size.x) + pad * 2),
+		maxi(72, int(gr.size.y) + pad * 2)
+	)
 	r = r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
 	if r.size.x < 8 or r.size.y < 8:
 		return

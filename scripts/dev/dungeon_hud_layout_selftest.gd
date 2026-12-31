@@ -35,10 +35,13 @@ func _check_moves_boot() -> void:
 	_check("boot scale 1.8", is_equal_approx(ARROW.BOOT_PIP_SCALE, 1.8))
 	_check("boot base 18", is_equal_approx(ARROW.BOOT_PIP_BASE_PX, 18.0))
 	var src := FileAccess.get_file_as_string("res://scripts/ui/move_arrow.gd")
-	_check("diagonal pair offset", src.find("var pair: float = r * 0.34") >= 0)
-	_check("number upper-left", src.find("Vector2(-pair, -pair * 0.9)") >= 0)
-	_check("boot lower-right", src.find("Vector2(pair * 0.95, pair * 0.95)") >= 0)
+	_check("diagonal pair offset", src.find("var pair: float = r * (0.26 if txt.length() >= 2 else 0.30)") >= 0)
+	_check("number upper-left", src.find("Vector2(-pair, -pair * 0.85)") >= 0)
+	_check("boot lower-right", src.find("Vector2(pair, pair * 0.9)") >= 0)
+	_check("two-digit font shrink", src.find("var fs: int = 26 if txt.length() >= 2 else 32") >= 0)
+	_check("badge room for 1.8 boot", src.find("return 48.0 * maxf(count_pop, 0.01)") >= 0)
 	_check("boot uses BOOT_PIP_SCALE", src.find("BOOT_PIP_SCALE") >= 0)
+	_check("boot stays full size", src.find("_boot_farthest") >= 0)
 
 
 func _check_biome_strip_beside_moon() -> void:
