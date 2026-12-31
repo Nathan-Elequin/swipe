@@ -3,6 +3,7 @@ id: REQ-20261231-workshop-feedback-box
 status: open
 priority: normal
 branch: cursor/workshop-feedback-box-f63a
+tip_sha: 2765209e88204dfa04092a894d08853e2530db9d
 created: 2026-12-31T04:20:00Z
 created_by: cloud-agent
 viewport: 1680x1040
