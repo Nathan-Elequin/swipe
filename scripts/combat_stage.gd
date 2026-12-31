@@ -81,6 +81,8 @@ var _afterimages: Array = [] ## {x, a}
 var _held_tex: Texture2D
 ## Top-left of the idle strip's crop in the source 48x48 canvas; INF = not known.
 var _idle_origin: Vector2 = Vector2.INF
+## True while an action strip (handoff/exit) replaces the idle body on-screen.
+var _idle_body_hidden: bool = false
 
 
 func setup(p_art) -> void:
@@ -157,8 +159,11 @@ func show_monster(id: String, p_tier: int = 1, look_id: String = "") -> void:
 	_squash = Vector2.ONE
 	_shadow_bloom = 0.0
 	_afterimages.clear()
+	_idle_body_hidden = false
 	modulate = Color.WHITE
 	visible = true
+	if _sprite != null:
+		_sprite.visible = true
 	pivot_offset = size * 0.5
 	_recompute_strip_fit()
 	_place_sprite()
@@ -328,8 +333,10 @@ func mouth_global() -> Vector2:
 func hide_stage() -> void:
 	visible = false
 	card_id = ""
+	_idle_body_hidden = false
 	if _sprite:
 		_sprite.texture = null
+		_sprite.visible = true
 	_idle.clear()
 	_run.clear()
 	_watch_tex = null
@@ -340,6 +347,37 @@ func hide_stage() -> void:
 	_strip_region = Rect2()
 	_strip_scale = 1.0
 	_strip_fit_size = Vector2.ZERO
+
+
+## Hide/show the idle portrait while an action strip plays in its place.
+## Does not hide the stage Control (callouts / plinth layout stay).
+func set_idle_body_hidden(hidden: bool) -> void:
+	_idle_body_hidden = hidden
+	if _sprite != null and is_instance_valid(_sprite):
+		_sprite.visible = not hidden
+	queue_redraw()
+	if _fx != null and is_instance_valid(_fx):
+		_fx.queue_redraw()
+
+
+func is_idle_body_hidden() -> bool:
+	return _idle_body_hidden
+
+
+## Scale an action strip (native_px square) so it matches the idle body's drawn height.
+## Call before set_idle_body_hidden(true) so size.y is still the live idle plate.
+func idle_body_draw_scale(native_px: float = 48.0) -> float:
+	if native_px <= 0.01:
+		return 4.0
+	if _sprite != null and is_instance_valid(_sprite) and _sprite.size.y > 0.5:
+		return _sprite.size.y / native_px
+	if _strip_scale > 0.01:
+		return _strip_scale
+	return 4.0
+
+
+func idle_body_flip_h() -> bool:
+	return _sprite != null and is_instance_valid(_sprite) and _sprite.flip_h
 
 
 func take_hit(heavy: bool = false) -> void:
@@ -998,6 +1036,8 @@ func foot_local() -> Vector2:
 
 
 func _draw() -> void:
+	if _idle_body_hidden:
+		return
 	if _plinth_w <= 0.0 or _sprite == null:
 		return
 	var shadow_w: float = _sprite.size.x * (1.0 + _shadow_bloom * 0.55)
