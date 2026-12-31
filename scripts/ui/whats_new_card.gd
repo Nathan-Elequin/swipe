@@ -19,7 +19,24 @@ var _btn_close: Button
 
 
 ## Every note, newest first: [{id, title, lines, you_asked}].
+## Optional gazette fields (nib_intro, bartleby_letter, draft) are ignored here so
+## the What's New panel stays the short newest-only list it has always been.
 static func notes() -> Array:
+	var full: Array = notes_for_gazette()
+	var out: Array = []
+	for n in full:
+		out.append({
+			"id": n.get("id", ""),
+			"title": n.get("title", ""),
+			"lines": n.get("lines", []),
+			"you_asked": n.get("you_asked", []),
+		})
+	return out
+
+
+## Full notes for the Workbench Gazette, including optional fields.
+## Newest first. Missing optional fields are empty / false (backward-compatible).
+static func notes_for_gazette() -> Array:
 	if _cache_loaded:
 		return _cache
 	_cache_loaded = true
@@ -35,22 +52,26 @@ static func notes() -> Array:
 	for n in raw:
 		if typeof(n) != TYPE_DICTIONARY:
 			continue
-		var id: String = str((n as Dictionary).get("id", "")).strip_edges()
+		var d: Dictionary = n as Dictionary
+		var id: String = str(d.get("id", "")).strip_edges()
 		var lines: Array = []
-		var raw_lines: Variant = (n as Dictionary).get("lines", [])
+		var raw_lines: Variant = d.get("lines", [])
 		if typeof(raw_lines) == TYPE_ARRAY:
 			for l in raw_lines:
 				var s: String = str(l).strip_edges()
 				if s != "":
 					lines.append(s)
-		var asked: Array = you_asked_lines(n as Dictionary)
+		var asked: Array = you_asked_lines(d)
 		if id == "" or (lines.is_empty() and asked.is_empty()):
 			continue
 		_cache.append({
 			"id": id,
-			"title": str((n as Dictionary).get("title", "")).strip_edges(),
+			"title": str(d.get("title", "")).strip_edges(),
 			"lines": lines,
 			"you_asked": asked,
+			"nib_intro": str(d.get("nib_intro", "")).strip_edges(),
+			"bartleby_letter": str(d.get("bartleby_letter", "")).strip_edges(),
+			"draft": bool(d.get("draft", false)),
 		})
 	return _cache
 

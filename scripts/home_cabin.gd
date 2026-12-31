@@ -83,6 +83,7 @@ const LEVER_PROGRESS := preload("res://scripts/lever_progress.gd")
 const DAILY := preload("res://scripts/daily_mountain.gd")
 const CHEAT_CODES := preload("res://scripts/cabin/cheat_codes.gd")
 const BRAG := preload("res://scripts/cabin/brag_meter.gd")
+const GAZETTE := preload("res://scripts/ui/gazette_card.gd")
 const HANDOUT_CODES := preload("res://scripts/cabin/handout_codes.gd")
 const HOMECOMING_SCR := preload("res://scripts/cabin/homecoming.gd")
 const NIB_HOST := preload("res://scripts/cabin/nib_host.gd")
@@ -154,6 +155,8 @@ var last_route: String = ""
 var radio_station: int = 0
 var gear_worn: Dictionary = {"head": "", "eyes": "", "belt": ""}
 var letters_read: Array = []
+## Workbench Gazette: id of the newest issue the player has opened (same cabin save).
+var gazette_last_read: String = ""
 var bestiary_read: Array = []
 var will_read: bool = false
 ## Cabin slice 2: Will points the player has already seen at the Front Room ledger
@@ -252,6 +255,8 @@ var _journal
 var _will
 var _drawer
 var _card
+## Workbench Gazette (What's New parchment with Prev/Next).
+var _gazette
 ## Co-Designer Credits dedicated cabin room (Visual Picker redesign).
 var _codesigner
 var _editor_strip: VBoxContainer
@@ -1097,6 +1102,32 @@ func trunk_has_unread() -> bool:
 		if pct >= need and not letters_read.has(str(letter.get("id", ""))):
 			return true
 	return false
+
+
+## True when the newest Gazette issue is newer than the last one opened on this save.
+func gazette_has_unread() -> bool:
+	var latest: String = GAZETTE.latest_id()
+	if latest == "":
+		return false
+	return gazette_last_read != latest
+
+
+func mark_gazette_read(issue_id: String = "") -> void:
+	var id: String = issue_id.strip_edges()
+	if id == "":
+		id = GAZETTE.latest_id()
+	if id == "":
+		return
+	## Always remember the newest issue the player has opened (ribbon tracks latest).
+	var latest: String = GAZETTE.latest_id()
+	if latest != "" and (gazette_last_read == "" or id == latest):
+		gazette_last_read = latest
+	elif gazette_last_read == "":
+		gazette_last_read = id
+	_save()
+	var shop = _rooms.get("workshop", null)
+	if shop != null and shop.has_method("refresh_gazette_ribbon"):
+		shop.refresh_gazette_ribbon()
 
 
 func intro_pending() -> bool:
@@ -4405,6 +4436,7 @@ func _apply_defaults() -> void:
 	radio_station = 0
 	gear_worn = {"head": "", "eyes": "", "belt": ""}
 	letters_read = []
+	gazette_last_read = ""
 	bestiary_read = []
 	will_read = false
 	will_ledger_seen = -1
@@ -4529,8 +4561,10 @@ func _read_v2(parsed: Dictionary) -> void:
 	if typeof(gw) == TYPE_DICTIONARY:
 		gear_worn = {"head": str(gw.get("head", "")), "eyes": str(gw.get("eyes", "")), "belt": str(gw.get("belt", ""))}
 	letters_read = []
+	gazette_last_read = ""
 	for l in parsed.get("letters_read", []):
 		letters_read.append(str(l))
+	gazette_last_read = str(parsed.get("gazette_last_read", "")).strip_edges()
 	bestiary_read = []
 	for b in parsed.get("bestiary_read", []):
 		bestiary_read.append(str(b))
@@ -4654,6 +4688,7 @@ func _save() -> void:
 	data["radio_station"] = radio_station
 	data["gear_worn"] = gear_worn
 	data["letters_read"] = letters_read
+	data["gazette_last_read"] = gazette_last_read
 	data["bestiary_read"] = bestiary_read
 	data["will_read"] = will_read
 	data["will_ledger_seen"] = will_ledger_seen
@@ -5315,6 +5350,7 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 		geode_on_mantel = false
 		will_read = false
 		letters_read = []
+		gazette_last_read = ""
 		rug_secret_found = false
 		milestones_said = []
 		counters = {"delves": 1, "homecomings": 1, "hauls": 1, "losses": 0}
@@ -5332,6 +5368,7 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 		geode_on_mantel = true
 		will_read = true
 		letters_read = []
+		gazette_last_read = ""
 		for letter in lore.get("letters", []):
 			if typeof(letter) != TYPE_DICTIONARY:
 				continue
@@ -5350,6 +5387,7 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 		geode_on_mantel = false
 		will_read = false
 		letters_read = []
+		gazette_last_read = ""
 		rug_secret_found = false
 		milestones_said = [25, 50, 75]
 		counters = {"delves": 8, "homecomings": 8, "hauls": 8, "losses": 0}
@@ -5362,6 +5400,7 @@ func _apply_dev_cabin_floor(kind: String) -> void:
 		geode_on_mantel = false
 		will_read = false
 		letters_read = []
+		gazette_last_read = ""
 		rug_secret_found = false
 		milestones_said = [25]
 		counters = {"delves": 3, "homecomings": 3, "hauls": 3, "losses": 0}
@@ -5635,6 +5674,20 @@ func _build_overlays() -> void:
 		_overlay_name = ""
 	)
 	_overlays.add_child(_card)
+	_gazette = GAZETTE.new()
+	_gazette.setup()
+	_gazette.closed.connect(func() -> void:
+		_overlay_name = ""
+		hide_hover_tag()
+		var shop_g = _rooms.get("workshop", null)
+		if shop_g != null and shop_g.has_method("refresh_gazette_ribbon"):
+			shop_g.refresh_gazette_ribbon()
+	)
+	_gazette.issue_opened.connect(func(issue_id: String) -> void:
+		mark_gazette_read(issue_id)
+	)
+	## Full-screen What's New parchment — sits above cabin overlays.
+	add_child(_gazette)
 	_codesigner = preload("res://scripts/cabin/room_codesigner.gd").new()
 	_codesigner.setup(self, catalog, art)
 	_codesigner.closed.connect(func() -> void:
@@ -6753,6 +6806,9 @@ func _tidy_blocking() -> void:
 	elif _overlay_name == "designed_with" and (_card == null or not _card.visible) \
 			and (_codesigner == null or not _codesigner.visible):
 		_overlay_name = ""
+	elif _overlay_name == "gazette" and (_gazette == null or not _gazette.is_open()):
+		## Never leave the corner What's new / Feedback tags stuck off after Close.
+		_overlay_name = ""
 
 
 ## Clears only in-flight interaction locks. Does not touch key_ring_seen,
@@ -6792,6 +6848,8 @@ func _cabin_overlay_visible() -> bool:
 	if _drawer != null and _drawer.visible:
 		return true
 	if _card != null and _card.visible:
+		return true
+	if _gazette != null and _gazette.is_open():
 		return true
 	if _codesigner != null and _codesigner.visible:
 		return true
@@ -6873,6 +6931,8 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 			## Same busy / cutscene gate as other hotspots (_busy above). Mid-tutorial
 			## and scripted beats already return early, so Matchup stays unavailable then.
 			matchup_wanted.emit()
+		"Gazette":
+			_open_gazette()
 		"Ladder":
 			_on_room_door(room, "Ladder")
 		"Bed":
@@ -7650,6 +7710,27 @@ func _play_dummy_tilt() -> void:
 		hs.set_idle_tex(idle)
 
 
+func _open_gazette() -> void:
+	KIT.cue(sfx, &"cabin.scroll")
+	hide_hover_tag()
+	if _gazette == null:
+		_gazette = GAZETTE.new()
+		_gazette.setup()
+		_gazette.closed.connect(func() -> void:
+			_overlay_name = ""
+			hide_hover_tag()
+			var shop_g = _rooms.get("workshop", null)
+			if shop_g != null and shop_g.has_method("refresh_gazette_ribbon"):
+				shop_g.refresh_gazette_ribbon()
+		)
+		_gazette.issue_opened.connect(func(issue_id: String) -> void:
+			mark_gazette_read(issue_id)
+		)
+		add_child(_gazette)
+	_overlay_name = "gazette"
+	_gazette.open_latest()
+
+
 func _open_brag() -> void:
 	KIT.cue(sfx, &"cabin.brag")
 	var p: Vector2i = cabinet_progress()
@@ -7956,6 +8037,10 @@ func _close_top_overlay() -> bool:
 	if _codesigner != null and _codesigner.visible and visible and _int_root != null and _int_root.visible \
 			and _current_room == "workshop" and is_inside_tree():
 		_leave_designed_with()
+		return true
+	if _gazette != null and _gazette.is_open():
+		_gazette.close_card()
+		_overlay_name = ""
 		return true
 	for o in [_codesigner, _journal, _will, _drawer, _card, _radio]:
 		if o and o.visible:

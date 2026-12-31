@@ -992,6 +992,27 @@
     "hover": null,
     "z": 4,
     "note": "Matchup Mode: small wooden card table on the workshop floor between bench and Dummy (composed in room_workshop)"
+   },
+   {
+    "node": "Gazette",
+    "file": null,
+    "origin": [
+     234,
+     147
+    ],
+    "size": [
+     12,
+     20
+    ],
+    "hotspot": [
+     234,
+     147,
+     12,
+     20
+    ],
+    "hover": null,
+    "z": 5,
+    "note": "Workbench Gazette: taller folded paper on bench top in the door–Brag gap (post-flip x 174–186); plaque composed below on the bench front; room_workshop"
    }
   ],
   "loft": [
