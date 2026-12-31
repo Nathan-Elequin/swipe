@@ -111,15 +111,15 @@ func _initialize() -> void:
 	if ability.strip_edges() != "On Spin, Attack 8 to the highest HP Monster and Discard this.":
 		_fail("ability text mismatch: %s" % ability)
 
-	## Source lock: Wave 2 Boulder fires after Poison/Hex, before Boomerang and Oligarch.
+	## Source lock: Poison/Hex, then other On Spin (Boomerang, Oligarch), then The Boulder.
 	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
 	var boom_i: int = src.find("await _apply_boomerang_on_spin()")
 	var boulder_i: int = src.find("await _apply_big_boulder_on_spin()")
 	var olig_i: int = src.find("await _apply_oligarch_on_spin(spin_token)")
 	if olig_i < 0:
 		olig_i = src.find("await _apply_oligarch_on_spin()")
-	if boom_i < 0 or boulder_i < 0 or olig_i < 0 or not (boulder_i < boom_i and boom_i < olig_i):
-		_fail("On-Spin order must be Poison/Hex → The Boulder → Boomerang → Oligarch")
+	if boom_i < 0 or boulder_i < 0 or olig_i < 0 or not (boom_i < olig_i and olig_i < boulder_i):
+		_fail("On-Spin order must be Poison/Hex → Boomerang → Oligarch → The Boulder")
 	else:
 		_ok("on_spin_order")
 
@@ -132,7 +132,7 @@ func _initialize() -> void:
 	await _case_needleback_thorns()
 	await _case_zero_living_keeps()
 	await _case_two_boulders_sequential()
-	await _case_facing_kill_skips_oligarch()
+	await _case_facing_kill_after_oligarch()
 
 	if fails.is_empty():
 		print("BIG_BOULDER_OK")
@@ -354,8 +354,8 @@ func _case_two_boulders_sequential() -> void:
 	_ok("two_boulders_sequential")
 
 
-func _case_facing_kill_skips_oligarch() -> void:
-	## Facing Oligarch is highest HP. Boulder kills him → skip Wealth Tax (Catapult stays).
+func _case_facing_kill_after_oligarch() -> void:
+	## Wealth Tax is an enemy On Spin, so it can still fire. The Boulder uses itself after.
 	if not lib.stage(["oligarch", "wizard", "skeleton", "bandit", "ogre", "zombie"], "oligarch", ["big_boulder", "catapult"]):
 		_fail("oligarch: stage")
 		return
@@ -363,9 +363,10 @@ func _case_facing_kill_skips_oligarch() -> void:
 	main.hp = 6
 	main.blk = 0
 	main._refresh()
+	await main._apply_oligarch_on_spin()
 	var skip: bool = await _fire_boulders()
 	if not skip:
-		_fail("oligarch: killing facing should return skip=true")
+		_fail("oligarch: Boulder should Defeat facing Oligarch after Wealth Tax")
 		return
 	if _alive("oligarch"):
 		_fail("oligarch: facing Oligarch should be Defeated")
@@ -373,19 +374,10 @@ func _case_facing_kill_skips_oligarch() -> void:
 	if _monster_seat_open("oligarch"):
 		_fail("oligarch: facing corpse should leave the wheel")
 		return
-	if lib.uid_of("catapult") < 0:
-		_fail("oligarch: Catapult missing before Wealth Tax check")
-		return
-	## Wealth Tax must NOT run when skip is honored by _on_spin. Call only if not skip.
-	if not skip:
-		await main._apply_oligarch_on_spin()
-	## Catapult must still be in hand (Oligarch did not force-use it).
-	if lib.uid_of("catapult") < 0:
-		_fail("oligarch: Wealth Tax should have been skipped (Catapult was force-used)")
-		return
-	## Also assert the live _on_spin guard string exists.
 	var src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
-	if src.find("skip_oligarch_tax") < 0:
-		_fail("oligarch: _on_spin missing skip_oligarch_tax guard")
+	var olig_i: int = src.find("await _apply_oligarch_on_spin(spin_token)")
+	var boulder_i: int = src.find("await _apply_big_boulder_on_spin()")
+	if olig_i < 0 or boulder_i < 0 or not (olig_i < boulder_i):
+		_fail("oligarch: The Boulder must use itself after Oligarch On Spin")
 		return
-	_ok("facing_kill_skips_oligarch")
+	_ok("facing_kill_after_oligarch")

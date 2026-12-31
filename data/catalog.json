@@ -4317,7 +4317,16 @@
 			"ops": {
 				"kind": "chakram"
 			},
-			"pending_fields": {},
+			"pending_fields": {
+				"ability": {
+					"from": "Block equal to all Attack damage you've dealt since your last Spin",
+					"to": "Block equal to all Attack damage you've dealt since your last Spin."
+				},
+				"explainer": {
+					"from": "(Block = Attack damage dealt since last Spin). Starts at 0.",
+					"to": "(Block = Attack damage dealt since last Spin)."
+				}
+			},
 			"poc": false,
 			"pool": 3,
 			"priority": 2,
@@ -6510,14 +6519,24 @@
 			"ops": {
 				"kind": "warhorn"
 			},
+			"pending_fields": {
+				"ability": {
+					"from": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
+					"to": "Give +3 Attack to Any Monster, then gain Block equal to their Attack."
+				},
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
+			"review_note": "rewrote ability text: \"Give +3 Attack to Any Monster, then gain Block equal to their Attack.\"",
+			"status": "todo",
 			"tier": 2,
 			"type": "I"
 		},
@@ -12694,19 +12713,19 @@
 			"type": "M"
 		},
 		{
-			"ability": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack.",
+			"ability": "On Spin, I Gain +2 HP and Attack. When you Lose HP, -3 HP and Attack.",
 			"atk": {
-				"base": 3
+				"base": 1
 			},
-			"atk_base": 3,
+			"atk_base": 1,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Fairweather",
 			"card_color": "",
 			"count": 1,
-			"defined": "On every real Spin while alive on the wheel and not Silenced: Heal the player 1 (not over max). If that Heal added HP, Gain +2 max HP, +2 current HP, and +2 Attack (sticky). Silence freezes it. Move is not a Spin.",
+			"defined": "On every real Spin while I am alive on the wheel and not Silenced: Gain +2 max HP, +2 current HP, and +2 Attack (sticky fairweather_bonus / fairweather_hp_bonus; stacks). Whenever the player actually Loses HP (amount > 0 after Block — fully Blocked 0-damage hits do not count), while I am alive and not Silenced: lose 3 current HP and 3 max HP (can kill me through the normal death flow) and -3 Attack (floors at 0). Silence / Bag of Holding disables both halves but keeps stats already gained or lost. Move is not a Spin. Undo restores my exact HP, max HP, alive state, and Attack.",
 			"exceptions": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Stats 3 Attack / 4 HP. Call Fairweather.",
-			"explainer": "On every Spin while she lives and is not Silenced, she Heals you 1. If that Heal actually adds HP, she Gains +2 HP and +2 Attack.",
+			"explainer": "On every Spin while she lives and is not Silenced, she Gains +2 HP and +2 Attack. Whenever you Lose HP, she loses 3 HP and 3 Attack (Attack never goes below 0). Silence freezes both halves.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -12714,12 +12733,12 @@
 			},
 			"flow": "On every real Spin while alive on the wheel and not Silenced: Heal the player 1 (not over max). If that Heal added HP, Gain +2 max HP, +2 current HP, and +2 Attack (sticky). Silence freezes it. Move is not a Spin.",
 			"hp": {
-				"base": 4
+				"base": 2
 			},
-			"hp_base": 4,
+			"hp_base": 2,
 			"hp_formula": "",
 			"id": "fairweather",
-			"locked_at": "2026-12-25",
+			"locked_at": "2026-12-31",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -12741,19 +12760,20 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Spin: Heal 1; if Heal lands, +2 HP and Attack",
+			"log_hint": "Spin: +2 HP and Attack; when you Lose HP: -3 HP and Attack",
 			"mode_pool": "all",
 			"name": "Fairweather",
 			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Stats 3 Attack / 4 HP. Call Fairweather.",
 			"ops": {},
+			"pending_fields": {},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
-			"reminder": "On Spin: Heal you 1. If I do: +2 HP and Attack.",
+			"reminder": "On Spin: +2 HP and Attack. When you Lose HP: -3 HP and Attack",
 			"review": "finished",
 			"review_note": "",
-			"status": "live",
+			"status": "todo",
 			"tier": 1,
 			"type": "M"
 		},
@@ -12810,6 +12830,12 @@
 			"name": "Oddjob",
 			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Oddity = odd Attack damage only + On Spin HP reset to 4.",
 			"ops": {},
+			"pending_fields": {
+				"atk_base": {
+					"from": 5,
+					"to": 3
+				}
+			},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,

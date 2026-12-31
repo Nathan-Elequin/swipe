@@ -1,6 +1,7 @@
 extends SceneTree
-## Hex (and other Defeats that never lower HP) must still Defeat the monster,
-## after this Spin's other On Spin effects and before any bonus Spin.
+## Hex Defeats after Poison and skips the rest of this Spin's On Spin
+## (facing enemy, wheel, player autos, The Boulder). Held-Defeat still
+## applies once the stack is closed. The Boot during an open stack is held.
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 var lib
 var fails: int = 0
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	await _hex_case("goblin", ["goblin", "bandit", "bushido", "bear_trap", "skeleton", "slime"])
 	await _hex_fairweather()
 	await _hex_sandbag()
+	await _hex_cultist_crystal()
 	await _boot_case()
 	await _boot_during_stack()
 	print("FAILS=", fails)
@@ -79,14 +81,17 @@ func _hex_fairweather() -> void:
 	var lines := _lines(text)
 	var fw := -1
 	var defeated := -1
+	var hex_fire := -1
 	for i in lines.size():
+		if hex_fire < 0 and lines[i].find("defeat") >= 0:
+			hex_fire = i
 		if fw < 0 and lines[i].find("Fairweather") >= 0 and lines[i].find("+2 HP") >= 0:
 			fw = i
 		if defeated < 0 and lines[i].begins_with("Defeated"):
 			defeated = i
 	_check(lib.seat_of("fairweather") < 0, "Hex defeated Fairweather")
-	_check(fw >= 0, "Fairweather On Spin happened")
-	_check(fw >= 0 and defeated >= 0 and fw < defeated, "Fairweather On Spin before Hex Defeat")
+	_check(fw < 0, "Fairweather On Spin skipped after Hex")
+	_check(defeated >= 0, "Hex Defeat logged")
 
 func _hex_sandbag() -> void:
 	var main: Node = lib.main
@@ -114,9 +119,42 @@ func _hex_sandbag() -> void:
 			flee = i
 	_check(lib.seat_of("sandbag") < 0, "Hex defeated Sandbag")
 	_check(defeated >= 0, "Sandbag Defeat logged")
-	if flee >= 0 and defeated >= 0:
-		_check(defeated < flee, "Hex Defeat before Sandbag flee")
+	_check(flee < 0, "Sandbag flee skipped after Hex")
 	_check(not main._on_spin_stack_open, "sandbag stack closed")
+
+func _hex_cultist_crystal() -> void:
+	## Dump case: Hex at 0 onto Cultist must skip Blood Pact, Crystal Warden Freeze,
+	## and Snowball Slow Roller.
+	var main: Node = lib.main
+	lib.stage(["cultist", "snowball", "crystal_warden", "bandit", "goblin", "slime"], "cultist", ["hex"])
+	main.in_delve = true
+	_prime_hex()
+	lib.log_clear()
+	await lib.spin_onto("cultist")
+	for i in 120:
+		await process_frame
+	var text: String = lib.log_text()
+	print("HEX CULTIST CRYSTAL LOG")
+	print(text)
+	var lines := _lines(text)
+	var first: PackedStringArray = []
+	var you: int = 0
+	for line in lines:
+		if line == "You Spin":
+			you += 1
+			if you >= 2:
+				break
+		if you == 1:
+			first.append(line)
+	var seg := "\n".join(first)
+	_check(lib.seat_of("cultist") < 0, "Hex defeated Cultist")
+	_check(seg.find("Blood Pact") < 0, "Cultist Blood Pact skipped after Hex")
+	_check(seg.find("freeze") < 0 and seg.find("Rock of Ages") < 0, "Crystal Warden Freeze skipped after Hex")
+	_check(seg.find("Slow Roller") < 0, "Snowball Slow Roller skipped after Hex")
+	_check(not main._on_spin_stack_open, "cultist stack closed")
+	_check(not main._on_spin_held_slay, "cultist held Defeat consumed")
+	_check(not main._slay_busy, "cultist slay not stuck")
+
 
 func _boot_case() -> void:
 	var main: Node = lib.main

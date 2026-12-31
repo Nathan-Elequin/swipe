@@ -49,20 +49,14 @@
 			"note": "Rock of Ages Pool 4 Elite shipped"
 		},
 		"fairweather": {
-			"at": "2026-12-25T12:00:00Z",
+			"at": "2026-12-31T17:16:09Z",
 			"fields": [
-				"name",
-				"ability",
-				"call_name",
 				"atk_base",
-				"hp_base",
-				"pool",
-				"tier",
-				"status"
+				"hp_base"
 			],
 			"id": "fairweather",
 			"kind": "monster",
-			"note": "Fairweather Pool 2 Minion shipped"
+			"note": "Editor Save: 1 Attack / 2 HP"
 		},
 		"item:abacus": 1796972035.76,
 		"item:ale_flagon": 1797546278,
@@ -76,6 +70,19 @@
 		"item:blight_flight": {
 			"at": "2026-12-24",
 			"note": "Wave 2 Batch C"
+		},
+		"item:blightblade": {
+			"at": "2026-12-29T21:51:57Z",
+			"fields": [
+				"ability",
+				"explainer",
+				"ops",
+				"pool",
+				"tier",
+				"rarity",
+				"status"
+			],
+			"note": "Blightblade locked Nathan 2026-12-29"
 		},
 		"item:blood_chalice": 1792470000,
 		"item:blood_pact": 1792438800,
@@ -188,7 +195,7 @@
 			"note": "On Spin: Poison = missing HP; Unplayable Keep"
 		},
 		"item:wand_of_nope": 1797545368,
-		"item:warhorn": 1798389504,
+		"item:warhorn": 1798737071,
 		"item:wastebasket": 1796971731.5631,
 		"item:wrecking_ball": 1797546872,
 		"loner": {
@@ -266,6 +273,7 @@
 		"monster:dire_wolf": 1792230000,
 		"monster:druid": 1792430840,
 		"monster:eel": 1792470000,
+		"monster:fairweather": 1798737369,
 		"monster:fairy": 1793690400,
 		"monster:fungal_colony": 1797620799.56136,
 		"monster:gargoyle": 1794184946,
@@ -423,19 +431,6 @@
 			"id": "wallflower",
 			"kind": "monster",
 			"note": "Bashful Pool 2 Minion shipped"
-		},
-		"item:blightblade": {
-			"at": "2026-12-29T21:51:57Z",
-			"fields": [
-				"ability",
-				"explainer",
-				"ops",
-				"pool",
-				"tier",
-				"rarity",
-				"status"
-			],
-			"note": "Blightblade locked Nathan 2026-12-29"
 		}
 	},
 	"id": "boss-rush-recent-edits",
@@ -559,5 +554,5 @@
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
-	"updated": "2026-12-29T22:50:34"
+	"updated": "2026-12-31T17:16:09"
 }

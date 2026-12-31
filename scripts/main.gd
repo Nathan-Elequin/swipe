@@ -18860,10 +18860,11 @@ func _on_spin() -> void:
 	if sfx != null and sfx.has_method("spin_chain_begin"):
 		sfx.spin_chain_begin()
 	_cleanup_domino_fx()
-	# Facing Poison first, then player Poison, then other On Spin. Neighbors
+	# Facing Poison first, then player Poison, then Hex. Neighbors
 	# never pay Poison until they are facing. A facing Poison Defeat skips
-	# player Poison and other On Spin (Hydra, Frog, Plague, …). Hex / Marble /
-	# Spinning Top still count this Spin. Last monster is a win.
+	# player Poison, Hex, and other On Spin (Hydra, Frog, Plague, …). A Hex
+	# Defeat skips the rest of On Spin the same way. Marble / Spinning Top
+	# still count this Spin. Last monster is a win.
 	var facing_poison_ended: bool = await _pay_facing_poison_then_count_spin()
 	if facing_poison_ended:
 		## Poison already Defeated the landing. Close the On Spin stack *before*
@@ -18902,31 +18903,37 @@ func _on_spin() -> void:
 			return
 	_on_spin_causal_armed = false
 	# Hex fires after Poison, never on a corpse Poison already Defeated.
+	# If Hex Defeats, skip facing / wheel On Spin, player autos, and The Boulder.
 	var hex_defeated: bool = await _step_hexs()
 	if hex_defeated:
-		## Hex Defeats without lowering HP. The Defeat is held until this Spin's
-		## other On Spin effects finish, then applied before any bonus Spin.
 		await _bleed_end()
-		if hp <= 0 or phase != "fighting":
-			_undo_arm()
+		_undo_arm()
+		_spin_inflight = false
+		_walker_busy = false
+		if wheel_view != null:
+			wheel_view.busy = false
+		if cascade_ticker != null and cascade_ticker.has_method("end"):
+			cascade_ticker.end()
+		if chain_strip != null:
+			chain_strip.finish()
+		if combat_pace != null and combat_pace.has_method("finish_chain"):
+			combat_pace.finish_chain()
+		_cleanup_domino_fx()
+		_restore_cascade_time_scale()
+		_clear_fight_input_lock()
+		_end_on_spin_stack()
+		_on_spin_flee_pending = false
+		if hp <= 0:
 			await _unlock_if_fighting()
-			_end_on_spin_stack()
-			_on_spin_flee_pending = false
-			await _flush_held_on_spin_slay()
 			return
-	## Wave 2: The Boulder resolves after Poison + Hex, before everything else.
-	var skip_oligarch_tax: bool = false
-	if phase == "fighting":
-		skip_oligarch_tax = await _apply_big_boulder_on_spin()
-		if phase != "fighting":
-			_undo_arm()
-			_spin_inflight = false
+		await _flush_held_on_spin_slay()
+		if _seat_is_dead_monster(facing_index):
+			await _force_clear_dead_facing()
+		else:
 			await _unlock_if_fighting()
-			_end_on_spin_stack()
-			await _flush_held_on_spin_slay()
-			_on_spin_flee_pending = false
-			return
-	## Nebula: after Poison / Hex / Boulder, before enemy on-Spin.
+		return
+	## Nebula: after Poison / Hex, before enemy on-Spin. The Boulder waits until
+	## every other On Spin has finished, then uses itself as the first item.
 	if phase == "fighting":
 		await _apply_nebula_on_spin()
 		if phase != "fighting":
@@ -19166,8 +19173,8 @@ func _on_spin() -> void:
 		await _apply_boomerang_on_spin()
 	if phase == "fighting":
 		await _apply_venom_veins_on_spin()
-	## Boulder already resolved after Hex (Wave 2). Oligarch next.
-	if phase == "fighting" and not skip_oligarch_tax and _spin_gen == spin_token:
+	## Oligarch Wealth Tax is an enemy On Spin. The Boulder waits until after.
+	if phase == "fighting" and _spin_gen == spin_token:
 		await _apply_oligarch_on_spin(spin_token)
 	## If On Spin (or a nested resolve) already ended the fight, hand off
 	## cleanly: do not fall into Imp / echo with facing_index already cleared.
@@ -19182,6 +19189,28 @@ func _on_spin() -> void:
 	## Every On Spin effect of this Spin has resolved. Bonus Spins may start now.
 	_end_on_spin_stack()
 	await _flush_held_on_spin_slay()
+	## The Boulder uses itself after all other On Spin, as the first item of this fight.
+	if phase == "fighting" and _facing_can_act() and _spin_gen == spin_token:
+		await _apply_big_boulder_on_spin()
+		if phase != "fighting":
+			_undo_arm()
+			_spin_inflight = false
+			await _unlock_if_fighting()
+			_on_spin_flee_pending = false
+			return
+		if _seat_is_dead_monster(facing_index):
+			_undo_stack.append(_capture_run())
+			_redo_stack.clear()
+			_undo_inflight = false
+			_unspin_armed = false
+			_store_last_faced_hp()
+			_refresh()
+			_spin_inflight = false
+			await _force_clear_dead_facing()
+			_undo_arm()
+			await _unlock_if_fighting()
+			_on_spin_flee_pending = false
+			return
 	if _on_spin_flee_pending:
 		_on_spin_flee_pending = false
 		if phase == "fighting" and await _flee_spin():
@@ -28059,8 +28088,8 @@ func _pick_highest_hp_enemy() -> int:
 	return int(tied[rng.randi() % tied.size()])
 
 
-## The Boulder On-Spin: Attack 8 to highest HP, Discard. Returns true when the
-## facing enemy was Defeated by any boulder this Spin (skip Oligarch Wealth Tax).
+## The Boulder after On Spin: Attack 8 to highest HP, Discard. Returns true when
+## the facing enemy was Defeated by any boulder this landing.
 func _apply_big_boulder_on_spin() -> bool:
 	if phase != "fighting":
 		return false
