@@ -1253,6 +1253,9 @@ var _locked_wheel_vp := Vector2.ZERO
 ## Seat indices vacated in the fight resolution that emptied the dungeon (kill order for Heavy wood collapse).
 var _clear_final_kills: Array[int] = []
 var _fight_vacate_order: Array[int] = []
+## Monsters seeded into this dungeon at start (wheel clockwise-from-top, then reserve).
+## Snapshot AFTER _upgrade_two_openers(); used by the victory seal etchings.
+var victory_seed_ids: Array = []
 var _hub_spin_busy: bool = false
 var _hub_spin_base_pos := Vector2.ZERO
 var _biome_wipe: ColorRect
@@ -4495,21 +4498,14 @@ func _play_clear_parade(in_place: bool = false) -> void:
 		wheel_view.hub_parade_hide = false
 		wheel_view.hub_flip = false
 		wheel_view.fold = 0.0
-		## Prefer the pre-vacate wood-only atlas. Recapture only if somehow missing
-		## (empty seats → warm fallback bake, never monster chrome).
+		## Prefer the pre-vacate wood-only atlas as the seal flip's front face.
+		## Recapture only if somehow missing (never monster chrome).
 		var have_atlas: bool = wheel_view.has_method("has_wood_atlas") and wheel_view.has_wood_atlas()
 		if (not have_atlas) and wheel_view.has_method("capture_live_wood_atlas"):
 			await wheel_view.capture_live_wood_atlas()
-		## Heavy wood: configure crack order from the final resolution vacates.
-		if wheel_view.has_method("configure_wood_collapse"):
-			var kills: Array[int] = _clear_final_kills.duplicate()
-			if kills.is_empty():
-				## Fallback: treat every empty seat as prior; no weighty single crack.
-				for i in wheel.size():
-					if str(wheel[i].get("kind", "")) != "monster":
-						pass
-			var dur: float = wheel_view.wood_collapse_duration_for(kills.size()) if wheel_view.has_method("wood_collapse_duration_for") else 1.90
-			wheel_view.configure_wood_collapse(kills, dur)
+		## Victory seal replaces Heavy wood collapse for the end-of-dungeon beat.
+		## Wheel must not move or resize before the exit; spin duration stays 1.56.
+		wheel_view.fold = 0.0
 		wheel_view.queue_redraw()
 	var parade := preload("res://scripts/cabin/clear_parade.gd").new()
 	parade.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -4540,6 +4536,8 @@ func _play_clear_parade(in_place: bool = false) -> void:
 		wheel_view.hub_sprout_on = saved
 		wheel_view.hub_flip = false
 		wheel_view.fold = 0.0
+		if wheel_view.has_method("hide_victory_seal"):
+			wheel_view.hide_victory_seal()
 		if wheel_view.has_method("clear_wood_atlas_hold"):
 			wheel_view.clear_wood_atlas_hold()
 		wheel_view.queue_redraw()
@@ -14345,6 +14343,9 @@ func _outing_seed_dungeon() -> void:
 	if combat_pace != null and combat_pace.has_method("reset"):
 		combat_pace.reset()
 	_reset_frequent_passive_portraits()
+	## Victory seal etchings: snapshot every seeded monster (not only Boss-rank).
+	## Must run even when no outing is open (non-campaign / selftest).
+	_snapshot_victory_seeds()
 	if not _outing_open():
 		return
 	var ids: Array = []
@@ -14359,6 +14360,36 @@ func _outing_seed_dungeon() -> void:
 			ids.append(did)
 	_outing["seeded_bosses"] = ids
 	_outing["boss_credit"] = []
+
+
+## Capture the dungeon's opening cast for the victory seal ring.
+## Order: 6 wheel seats clockwise from top, then delve_deck reserve in dealt order.
+## Uses _seeded_id so transformed monsters still count as what they were dealt as.
+func _snapshot_victory_seeds() -> void:
+	victory_seed_ids.clear()
+	var seats: Array[int] = []
+	for i in wheel.size():
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str((wheel[i] as Dictionary).get("kind", "")) != "monster":
+			continue
+		seats.append(i)
+	if wheel_view != null and wheel_view.has_method("_order_seats_clockwise_from_top"):
+		seats = wheel_view._order_seats_clockwise_from_top(seats)
+	for i in seats:
+		victory_seed_ids.append(_seeded_id(wheel[i]))
+	for card in delve_deck:
+		var did: String = _deck_card_id(card)
+		if did != "":
+			victory_seed_ids.append(did)
+
+
+func _victory_seal_pool_id() -> String:
+	if _endless_run():
+		return "endless"
+	if _campaign_on and _campaign != null:
+		return str(CAMPAIGN_SHELL.current_biome_id(_campaign.rules, _campaign.state))
+	return "b1"
 
 
 ## Who this monster was dealt as: itself, unless something turned it into another.
