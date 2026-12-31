@@ -4904,8 +4904,8 @@ const NEST_TOTAL_S := 0.47 ## fall+squash+bg shake; seat slams are separate
 const STONE_SLAM_GAP_S := 0.25
 const STONE_SLAM_FLIGHT_S := 0.13
 const STONE_SLAM_INERTIA_S := 0.18
-const STONE_SLAM_TILT_DEG := 8.0
-const STONE_SLAM_OFFSET_PX := 4.0
+const STONE_SLAM_TILT_DEG := 10.0
+const STONE_SLAM_OFFSET_PX := 5.0
 const STONE_SLAM_BG_JOLT_PX := 2.0
 const STONE_SLAM_BG_SHAKE_PX := 5.0
 ## Dev/capture: seat index + msec for each slam launch (cleared at schedule start).

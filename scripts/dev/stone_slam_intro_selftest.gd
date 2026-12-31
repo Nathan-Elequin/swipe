@@ -28,6 +28,13 @@ func _run() -> void:
 	failed = _check(failed, "inertia_helper", main_src.find("func _stone_slam_start_inertia") >= 0)
 	failed = _check(failed, "set_nest_outline_only", main_src.find("set_nest_outline_only(true)") >= 0)
 
+	var cap_src := FileAccess.get_file_as_string("res://scripts/dev/stone_slam_intro_capture.gd")
+	failed = _check(failed, "fixed_crop_x0", cap_src.find("CROP_X0 := 493") >= 0)
+	failed = _check(failed, "fixed_crop_y1", cap_src.find("CROP_Y1 := 660") >= 0)
+	failed = _check(failed, "min_gif_assert", cap_src.find("MIN_GIF_W := 400") >= 0 and cap_src.find("MIN_GIF_H := 400") >= 0)
+	failed = _check(failed, "assert_gif_dims_fn", cap_src.find("func _assert_gif_dims") >= 0)
+	failed = _check(failed, "contact_sheet", cap_src.find("SHEET_STEM") >= 0)
+
 	if failed:
 		print("STONE_SLAM_INTRO_SELFTEST_FAIL")
 		quit(1)
