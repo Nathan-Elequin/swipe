@@ -925,6 +925,55 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.hot.gazette",
+			"text": "Workbench Gazette",
+			"where": "Workshop folded newspaper — hover label + plaque"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "gazette.masthead",
+			"text": "The Workbench Gazette",
+			"where": "Gazette parchment masthead"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "gazette.issue",
+			"text": "Issue {n} · {date} — {title}",
+			"where": "Gazette issue line under the masthead. {n} issue number newest=highest, {date} note id, {title} note title"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "gazette.prev",
+			"text": "Prev",
+			"where": "Gazette: older issue"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "gazette.next",
+			"text": "Next",
+			"where": "Gazette: newer issue"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "gazette.close",
+			"text": "Close",
+			"where": "Gazette close button"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
+			"key": "gazette.bartleby.title",
+			"text": "A letter from Bartleby",
+			"where": "Gazette optional letter section heading"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.designed_with.title",
 			"text": "Designed with Friends",
 			"where": "Designed with cabinet card headline"

@@ -1,5 +1,5 @@
 extends "res://scripts/cabin/cabin_room.gd"
-## Workshop: dummy, Brag-o-Meter, patents, ladder.
+## Workshop: dummy, Brag-o-Meter, patents, ladder, Workbench Gazette.
 ## Cabin slice 2: the door to Designed with Friends has a lit stone frame and a hanging
 ## sign with its name, and the small cabinet under the patents carries a brass label, so
 ## the way into the hall is easy to spot.
@@ -19,6 +19,7 @@ var brag_gear: AnimatedSprite2D
 var dw_sign: Control
 var dw_frame: Control
 var lamp: TextureRect
+var gazette_ribbon: Control
 
 
 func _build_special() -> void:
@@ -43,6 +44,7 @@ func _build_special() -> void:
 		)
 	_build_designed_with_entry()
 	_build_matchup_table()
+	_build_gazette()
 	_build_cozy()
 
 
@@ -247,6 +249,82 @@ func _draw_matchup_card_table(node: Control) -> void:
 		node.draw_rect(Rect2(c, Vector2(4, 4)), Color("c4a574"))
 
 
+## Folded newspaper on the workbench (placeholder drawn shape; Pixel does final art).
+## Sits between Designed with Friends door and Brag-o-Meter — clear of Matchup table.
+func _build_gazette() -> void:
+	var hs = spots.get("Gazette", null)
+	if not (hs is CabinHotspot):
+		return
+	var paper: CabinHotspot = hs as CabinHotspot
+	paper.tag_key = "cabin.hot.gazette"
+	paper.texture = null
+	var art := Control.new()
+	art.name = "Newspaper"
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.z_index = 0
+	art.draw.connect(func() -> void: _draw_gazette_paper(art))
+	paper.add_child(art)
+	## Red unread ribbon — loft trunk uses fx/new_tag.png; keep a drawn marker so we
+	## do not depend on a second PNG for this placeholder.
+	gazette_ribbon = Control.new()
+	gazette_ribbon.name = "UnreadRibbon"
+	gazette_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gazette_ribbon.z_index = 2
+	gazette_ribbon.position = Vector2(paper.size.x - 18.0, -6.0)
+	gazette_ribbon.size = Vector2(16, 22)
+	gazette_ribbon.draw.connect(func() -> void: _draw_unread_ribbon(gazette_ribbon))
+	paper.add_child(gazette_ribbon)
+	if paper._hit != null:
+		paper.move_child(paper._hit, paper.get_child_count() - 1)
+	_add_plaque("Gazette", "cabin.hot.gazette", paper.position.x + paper.size.x * 0.5, paper.position.y - 18.0)
+	refresh_gazette_ribbon()
+
+
+func _draw_gazette_paper(node: Control) -> void:
+	var w: float = node.size.x
+	var h: float = node.size.y
+	## Soft shadow on the bench.
+	node.draw_rect(Rect2(4, h - 6.0, w - 6.0, 6.0), Color(0.05, 0.03, 0.02, 0.4))
+	## Folded stack: cream pages, dark oak edge, a thin red masthead stripe.
+	node.draw_rect(Rect2(2, 4, w - 4.0, h - 8.0), Color("1a100a"))
+	node.draw_rect(Rect2(4, 6, w - 8.0, h - 12.0), Color("e8dcc4"))
+	node.draw_rect(Rect2(4, 6, w - 8.0, 8.0), Color("8a2a22"))
+	## Fold crease.
+	node.draw_rect(Rect2(w * 0.5 - 1.0, 8.0, 2.0, h - 16.0), Color("c4b49a"))
+	## A few ink lines so it reads as print, not a blank card.
+	for i in 3:
+		var y: float = 22.0 + float(i) * 10.0
+		node.draw_rect(Rect2(10, y, w * 0.35, 3.0), Color(0.23, 0.14, 0.08, 0.55))
+		node.draw_rect(Rect2(w * 0.55, y, w * 0.3, 3.0), Color(0.23, 0.14, 0.08, 0.45))
+	## Brass corner pin.
+	node.draw_rect(Rect2(8, h - 14.0, 4, 4), Color("c4a574"))
+
+
+func _draw_unread_ribbon(node: Control) -> void:
+	var w: float = node.size.x
+	var h: float = node.size.y
+	## Small hanging red ribbon / marker.
+	node.draw_rect(Rect2(4, 0, w - 8.0, h - 6.0), Color("a01818"))
+	node.draw_rect(Rect2(4, 0, w - 8.0, 4.0), Color("d04040"))
+	## Swallowtail tip.
+	var tip := PackedVector2Array([
+		Vector2(4, h - 6.0),
+		Vector2(w * 0.5, h),
+		Vector2(w - 4.0, h - 6.0),
+	])
+	node.draw_colored_polygon(tip, Color("a01818"))
+
+
+func refresh_gazette_ribbon() -> void:
+	if gazette_ribbon == null:
+		return
+	var unread := false
+	if cabin != null and cabin.has_method("gazette_has_unread"):
+		unread = bool(cabin.gazette_has_unread())
+	gazette_ribbon.visible = unread
+
+
 func _build_designed_with_entry() -> void:
 	var door = spots.get("CodesignerDoor", null)
 	if door is CabinHotspot:
@@ -351,3 +429,7 @@ func _refresh_doors() -> void:
 	var mt = spots.get("MatchupTable", null)
 	if mt is CabinHotspot:
 		mt.tag_key = "cabin.hot.matchup"
+	var gz = spots.get("Gazette", null)
+	if gz is CabinHotspot:
+		gz.tag_key = "cabin.hot.gazette"
+	refresh_gazette_ribbon()
