@@ -1,14 +1,14 @@
 extends Control
 class_name ModeChoiceOverlay
 ## Anchored Tabletop Choice Tray (Visual Picker Option A, compacted Dec 25 2026).
-## Slim dark-oak + brass tray anchored above the active hotbar seat (Net / Knife / Magnet)
+## Slim dark-oak + brass tray pinned above the active hotbar seat (Net / Knife / Magnet)
 ## with a brass caret pointing at that slot. Header = icon + item name only.
-## Rows = boxed 1/2/3 keycap + concise choice label. No rarity plaque, no prompt,
+## Rows = boxed 1/2/3 keycap + concise choice label. Every chooser uses the stacked
+## `rows` layout (no side-by-side knife tray). No rarity plaque, no prompt,
 ## no pip dots, no instructional sublines. Theme/StyleBox + Labels + TextureRect +
 ## Tweens only. Not ItemCard clones. Copy and choice mechanics are owned by Main.
 
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
-const FREE := preload("res://scripts/ui/free_space.gd")
 const Tray := preload("res://scripts/ui/choice_tray_chrome.gd")
 
 signal option_picked(opt: Dictionary)
@@ -17,15 +17,12 @@ signal cancelled
 const COL_BADGE_THROW := Color("C41E1E")
 const COL_BADGE_KEEP := Color("2F9E5B")
 
-const PANEL_W_KNIFE := 268.0
 const PANEL_W_ROWS := 236.0
-const TARGET_KNIFE := Vector2(120.0, 96.0)
 const TARGET_ROW := Vector2(220.0, 34.0)
-const GAP := 6.0
 const PAD := 8.0
 const CARET_H := 10.0
-const ICON_TILE := 40.0
 const ANCHOR_GAP := 6.0
+const VIEW_MARGIN := 8.0
 
 var _scrim: ColorRect
 var _panel_host: Control
@@ -36,15 +33,15 @@ var _head_icon: TextureRect
 var _title: Label
 var _targets_host: Control
 var _options: Array = []
-var _layout: String = "rows" ## "knife" | "rows"
+## Always stacked rows (Knife / Net / Magnet share one tray structure).
+var _layout: String = "rows"
 var _icon_tex: Texture2D
 var _anchor_global: Rect2 = Rect2()
-## Prefer seating above the selected hotbar slot; FreeSpace still clears the wheel.
+## Kept for call-site / selftest stability; pin-above-card ignores FreeSpace seats.
 var prefer_left: bool = false
 var prefer_near_anchor: bool = true
 var placed_left: bool = false
 var _avoid_rects: Array = []
-var _avoid_disks: Array = []
 var _hand_rect: Rect2 = Rect2()
 var _wheel_hub: Vector2 = Vector2.ZERO
 var _wheel_rim: float = 0.0
@@ -93,20 +90,21 @@ func clear() -> void:
 		_panel_host.scale = Vector2.ONE
 
 
-## `layout`: "knife" (2 side-by-side) or "rows" (stacked Net / Magnet).
+## `layout` kept for call-site stability; every tray uses stacked `rows`.
 ## `rows`: [{ "label": String, "opt": Dictionary, "badge": "throw"|"keep"|"", ... }, ...]
-## `avoid_rects` / `avoid_disks` / `hand` / wheel hub+rim keep the tray off
-## the hand row, hub/Resolve/Take, and the active lower wheel (shared FreeSpace rule).
-## `prompt` / `tier` kept for call-site stability; compact tray does not show them.
+## Pin above the starter card (hand row stays clear). May overlap combat log,
+## monster callout, and the wheel's lower rim. Hub Spin/Take/Resolve stay locked
+## while this panel is open, so overlapping them is fine.
+## `prompt` / `tier` / `avoid_disks` kept for call-site stability.
 func show_choice(
 	title: String,
 	_prompt: String,
-	layout: String,
+	_layout_arg: String,
 	rows: Array,
 	icon: Texture2D,
 	starter_global: Rect2,
 	avoid_rects: Array = [],
-	avoid_disks: Array = [],
+	_avoid_disks: Array = [],
 	hand: Rect2 = Rect2(),
 	wheel_hub: Vector2 = Vector2.ZERO,
 	wheel_rim: float = 0.0,
@@ -114,11 +112,10 @@ func show_choice(
 ) -> void:
 	if not is_inside_tree():
 		return
-	_layout = layout if layout == "knife" else "rows"
+	_layout = "rows"
 	_icon_tex = icon
 	_anchor_global = starter_global
 	_avoid_rects = avoid_rects.duplicate()
-	_avoid_disks = avoid_disks.duplicate()
 	_hand_rect = hand
 	_wheel_hub = wheel_hub
 	_wheel_rim = wheel_rim
@@ -189,7 +186,7 @@ func _build_chrome() -> void:
 	_panel_host = Control.new()
 	_panel_host.name = "PanelHost"
 	_panel_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel_host.pivot_offset = Vector2(PANEL_W_KNIFE * 0.5, 40.0)
+	_panel_host.pivot_offset = Vector2(PANEL_W_ROWS * 0.5, 40.0)
 	add_child(_panel_host)
 
 	_panel = PanelContainer.new()
@@ -268,38 +265,25 @@ func _rebuild_targets() -> void:
 	for c in _targets_host.get_children():
 		_targets_host.remove_child(c)
 		c.queue_free()
-	if _layout == "knife":
-		var row := HBoxContainer.new()
-		row.name = "KnifeRow"
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", int(GAP))
-		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_targets_host.custom_minimum_size = Vector2(PANEL_W_KNIFE - PAD * 2.0, TARGET_KNIFE.y)
-		_targets_host.add_child(row)
-		for i in _options.size():
-			row.add_child(_make_knife_target(i, _options[i]))
-		for child in row.get_children():
-			_target_panels.append(child)
-	else:
-		var col := VBoxContainer.new()
-		col.name = "RowStack"
-		col.add_theme_constant_override("separation", 4)
-		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var n: int = _options.size()
-		_targets_host.custom_minimum_size = Vector2(
-			PANEL_W_ROWS - PAD * 2.0,
-			TARGET_ROW.y * float(n) + 4.0 * float(maxi(n - 1, 0))
-		)
-		_targets_host.add_child(col)
-		for i2 in n:
-			col.add_child(_make_row_target(i2, _options[i2]))
-		for child2 in col.get_children():
-			_target_panels.append(child2)
+	var col := VBoxContainer.new()
+	col.name = "RowStack"
+	col.add_theme_constant_override("separation", 4)
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var n: int = _options.size()
+	_targets_host.custom_minimum_size = Vector2(
+		PANEL_W_ROWS - PAD * 2.0,
+		TARGET_ROW.y * float(n) + 4.0 * float(maxi(n - 1, 0))
+	)
+	_targets_host.add_child(col)
+	for i2 in n:
+		col.add_child(_make_row_target(i2, _options[i2]))
+	for child2 in col.get_children():
+		_target_panels.append(child2)
 
 
-func _wire_row_hover(panel: PanelContainer, index: int, knife: bool) -> void:
-	var normal := Tray.knife_tile_style("normal") if knife else Tray.row_style("normal")
-	var hot := Tray.knife_tile_style("hover") if knife else Tray.row_style("hover")
+func _wire_row_hover(panel: PanelContainer, index: int) -> void:
+	var normal := Tray.row_style("normal")
+	var hot := Tray.row_style("hover")
 	panel.add_theme_stylebox_override("panel", normal)
 	panel.mouse_entered.connect(func() -> void:
 		panel.add_theme_stylebox_override("panel", hot)
@@ -315,90 +299,6 @@ func _wire_row_hover(panel: PanelContainer, index: int, knife: bool) -> void:
 	)
 
 
-func _make_knife_target(index: int, row: Dictionary) -> Control:
-	var panel := PanelContainer.new()
-	panel.name = "KnifeTarget%d" % index
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	panel.custom_minimum_size = TARGET_KNIFE
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_wire_row_hover(panel, index, true)
-
-	var host := Control.new()
-	host.name = "TargetHost"
-	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_child(host)
-
-	var wrap := VBoxContainer.new()
-	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrap.alignment = BoxContainer.ALIGNMENT_CENTER
-	wrap.add_theme_constant_override("separation", 4)
-	wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	host.add_child(wrap)
-
-	wrap.add_child(_make_keycap(index + 1))
-
-	var icon_host := Control.new()
-	icon_host.custom_minimum_size = Vector2(ICON_TILE, ICON_TILE)
-	icon_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_host.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	wrap.add_child(icon_host)
-
-	var tile := PanelContainer.new()
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tile.add_theme_stylebox_override("panel", Tray.icon_tile_style())
-	icon_host.add_child(tile)
-
-	var icon := TextureRect.new()
-	icon.texture = _icon_tex
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_left = 4.0
-	icon.offset_top = 4.0
-	icon.offset_right = -4.0
-	icon.offset_bottom = -4.0
-	tile.add_child(icon)
-
-	var badge_id: String = str(row.get("badge", ""))
-	if badge_id != "":
-		var badge := TextureRect.new()
-		badge.texture = _badge_keep if badge_id == "keep" else _badge_throw
-		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		badge.stretch_mode = TextureRect.STRETCH_KEEP
-		badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.custom_minimum_size = Vector2(20, 20)
-		badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		badge.anchor_left = 1.0
-		badge.anchor_top = 1.0
-		badge.anchor_right = 1.0
-		badge.anchor_bottom = 1.0
-		badge.offset_left = -22.0
-		badge.offset_top = -22.0
-		badge.offset_right = -2.0
-		badge.offset_bottom = -2.0
-		icon_host.add_child(badge)
-
-	## Concise single-line label (existing choice text — no instructional subline).
-	var primary := Label.new()
-	primary.text = str(row.get("primary", row.get("label", "?")))
-	primary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	primary.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	primary.autowrap_mode = TextServer.AUTOWRAP_OFF
-	primary.clip_text = true
-	Tray.dress_row_label(primary, 14)
-	wrap.add_child(primary)
-
-	return panel
-
-
 func _make_row_target(index: int, row: Dictionary) -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "RowTarget%d" % index
@@ -406,7 +306,7 @@ func _make_row_target(index: int, row: Dictionary) -> Control:
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	panel.custom_minimum_size = TARGET_ROW
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_wire_row_hover(panel, index, false)
+	_wire_row_hover(panel, index)
 
 	var host := Control.new()
 	host.name = "TargetHost"
@@ -456,55 +356,41 @@ func _make_keycap(n: int) -> Control:
 func _place_over_starter() -> void:
 	if _panel_host == null:
 		return
-	var panel_w: float = PANEL_W_KNIFE if _layout == "knife" else PANEL_W_ROWS
+	var panel_w: float = PANEL_W_ROWS
 	## Force a layout pass so size is known before anchoring.
 	_panel.reset_size()
 	var panel_h: float = _panel.get_combined_minimum_size().y
 	if panel_h < 48.0:
-		panel_h = (TARGET_KNIFE.y + 40.0) if _layout == "knife" else (_targets_host.custom_minimum_size.y + 40.0)
+		panel_h = _targets_host.custom_minimum_size.y + 40.0
 	var vp := get_viewport_rect().size
 	## Host includes the brass caret under the oak tray.
 	var host_sz := Vector2(panel_w, panel_h + CARET_H)
-	var blocks: Array = _avoid_rects.duplicate()
-	if _hand_rect.size.x >= 8.0:
-		blocks.append(_hand_rect)
-	## Starter seat stays clickable for cancel — do not treat it as a hard avoid.
-	var hub: Vector2 = _wheel_hub
-	var rim: float = _wheel_rim
-	if hub == Vector2.ZERO or rim <= 0.0:
-		hub = Vector2(vp.x * 0.5, vp.y * 0.42)
-		rim = minf(vp.x, vp.y) * 0.28
-	var disks: Array = _avoid_disks.duplicate()
-	if disks.is_empty():
-		disks.append({"c": hub, "r": rim})
-	var cands: Array = []
-	## Locked Option A: prefer directly above the triggering hotbar slot first.
-	if prefer_near_anchor and _anchor_global.size.x > 4.0:
-		cands.append(Vector2(
-			clampf(_anchor_global.get_center().x - host_sz.x * 0.5, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
-			clampf(_anchor_global.position.y - host_sz.y - ANCHOR_GAP, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
-		))
-		## Slight left / right slide if the above seat is blocked by the wheel.
-		cands.append(Vector2(
-			clampf(_anchor_global.position.x - host_sz.x - 8.0, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
-			clampf(_anchor_global.position.y - host_sz.y - ANCHOR_GAP, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
-		))
-		cands.append(Vector2(
-			clampf(_anchor_global.end.x + 8.0, 8.0, maxf(8.0, vp.x - host_sz.x - 8.0)),
-			clampf(_anchor_global.position.y - host_sz.y - ANCHOR_GAP, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
-		))
-	## Shared FreeSpace gutters (wheel sides / top) as fallbacks.
-	for c in FREE.choice_candidates(vp, host_sz, _anchor_global, _hand_rect, hub, rim):
-		cands.append(c)
-	var left_seat := Vector2.INF
-	if prefer_left:
-		left_seat = Vector2(
-			maxf(8.0, hub.x - rim - host_sz.x - 12.0),
-			clampf(hub.y - host_sz.y * 0.5, 8.0, maxf(8.0, vp.y - host_sz.y - 8.0))
-		)
-		cands.append(left_seat)
-	var at: Vector2 = FREE.place(vp, host_sz, cands, blocks, disks)
-	placed_left = prefer_left and at.x + host_sz.x <= hub.x - rim * 0.5
+	var margin: float = VIEW_MARGIN
+	## Pin directly above the starter card, centered on it.
+	var at := Vector2(
+		_anchor_global.get_center().x - host_sz.x * 0.5,
+		_anchor_global.position.y - host_sz.y - ANCHOR_GAP
+	)
+	## Hand row is the only hard avoid — keep the tray's bottom above it.
+	var hand: Rect2 = _hand_rect
+	if hand.size.x < 8.0:
+		for block_v in _avoid_rects:
+			if typeof(block_v) == TYPE_RECT2 and (block_v as Rect2).size.x >= 8.0:
+				hand = block_v
+				break
+	if hand.size.x >= 8.0:
+		at.y = mini(at.y, hand.position.y - host_sz.y - ANCHOR_GAP)
+	## Clamp inside the viewport; left/right cards slide the tray sideways.
+	at.x = clampf(at.x, margin, maxf(margin, vp.x - host_sz.x - margin))
+	at.y = clampf(at.y, margin, maxf(margin, vp.y - host_sz.y - margin))
+	## After clamp, if we still cover the hand, push up again when there is room.
+	if hand.size.x >= 8.0:
+		var tray := Rect2(at, host_sz)
+		if tray.intersects(hand):
+			var clear_y: float = hand.position.y - host_sz.y - ANCHOR_GAP
+			if clear_y >= margin:
+				at.y = clear_y
+	placed_left = false
 	_panel_host.position = at
 	_panel_host.size = host_sz
 	_panel.position = Vector2.ZERO
@@ -515,13 +401,7 @@ func _place_over_starter() -> void:
 	var caret_x: float = clampf(starter_mid_x - at.x - 9.0, 4.0, maxf(4.0, panel_w - 22.0))
 	_caret.position = Vector2(caret_x, panel_h - 1.0)
 	_caret.size = Vector2(18.0, CARET_H)
-	## Keep caret when the tray sits above / near the slot; hide only for a far left-of-wheel seat.
-	var above_slot: bool = (
-		_anchor_global.size.x > 4.0
-		and at.y + host_sz.y <= _anchor_global.position.y + 4.0
-		and absf(at.x + host_sz.x * 0.5 - _anchor_global.get_center().x) < host_sz.x * 0.75
-	)
-	_caret.visible = above_slot or not placed_left
+	_caret.visible = true
 
 
 ## True when the oak tray (throw / nick / net rows) owns this click.

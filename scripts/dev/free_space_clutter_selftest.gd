@@ -125,8 +125,9 @@ func _run() -> void:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	failed = _check("src.key_play_uses_free_space", key_src.find("free_space.gd") >= 0) or failed
 	failed = _check("src.key_play_banner_candidates", key_src.find("banner_candidates") >= 0) or failed
-	failed = _check("src.choice_uses_free_space", choice_src.find("free_space.gd") >= 0) or failed
-	failed = _check("src.choice_candidates", choice_src.find("choice_candidates") >= 0) or failed
+	## Mode-choice trays pin above the starter card; FreeSpace stays for banners / fly tips.
+	failed = _check("src.choice_pins_above_card", choice_src.find("VIEW_MARGIN") >= 0 and choice_src.find("prefer_near_anchor") >= 0) or failed
+	failed = _check("src.choice_dropped_freespace_hunt", choice_src.find("choice_candidates") < 0 and choice_src.find("free_space.gd") < 0) or failed
 	failed = _check("src.main_place_fly_free_space", main_src.find("free_space.gd") >= 0) or failed
 	failed = _check("src.main_tip_candidates", main_src.find("tip_candidates") >= 0) or failed
 	failed = _check("src.main_nib_talk_block", main_src.find("_fly_nib_talk_rect") >= 0) or failed
