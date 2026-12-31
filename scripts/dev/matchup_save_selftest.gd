@@ -182,9 +182,15 @@ func _run() -> void:
 	mode2._show_menu_kind("item")
 	await process_frame
 	var found_continue := false
-	for c in mode2._menu_body.get_children():
-		if c is Button and str((c as Button).text).find("Continue") >= 0:
+	var stack: Array = mode2._menu_body.get_children()
+	while not stack.is_empty():
+		var n = stack.pop_back()
+		if n is Button and str((n as Button).text).find("Continue") >= 0:
 			found_continue = true
+			break
+		if n is Node:
+			for ch in (n as Node).get_children():
+				stack.append(ch)
 	_check("menu shows Continue", found_continue)
 
 	## Esc while board open must be consumed (no pause leak) — smoke via _input.
