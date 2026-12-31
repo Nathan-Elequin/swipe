@@ -1031,6 +1031,8 @@ var _walker_busy: bool = false
 ## Wave 2 Batch C-2: mini-sprite courier walk to/from hotbar (Beggar / Juggernaut / Oligarch).
 ## While true, hold the right callout so it does not sit over the moving sprite.
 var _courier_walk_busy: bool = false
+## Bounty Hunter handoff/exit strip: hide idle body and block `_refresh_face` from re-showing her.
+var _bounty_action_fx_busy: bool = false
 var _hold_holes: int = 0
 var _item_hold: bool = false
 ## One click waits in line: a click on an item while the last one is still resolving
@@ -35368,6 +35370,9 @@ func _walker_restore(index: int) -> void:
 		wheel_view.portrait_away = -1
 	if combat_stage != null and phase == "fighting" and facing_index == index and facing_index >= 0:
 		combat_stage.visible = true
+		## A prior action-strip hide must not leave her body invisible after walk-back.
+		if combat_stage.has_method("set_idle_body_hidden"):
+			combat_stage.set_idle_body_hidden(false)
 	_walker_busy = false
 
 
@@ -35806,7 +35811,8 @@ func _play_scaredcrow_flee_fx() -> void:
 
 
 func _play_bounty_hunter_action_fx(stem: String, hold_sec: float = 0.9) -> void:
-	## Handoff / exit action strips (48px plates). Additive VFX — rules unchanged.
+	## Handoff / exit action strips (48px plates). Replaces idle body while playing.
+	## Exit keeps her hidden so `_begin_slay` can remove the seat without a flash of idle.
 	if _qa_instant():
 		return
 	if OS.has_feature("editor") and logic_qa != null and bool(logic_qa.busy):
@@ -35819,21 +35825,101 @@ func _play_bounty_hunter_action_fx(stem: String, hold_sec: float = 0.9) -> void:
 	if frames.is_empty():
 		return
 	var center: Vector2 = Vector2.ZERO
-	if combat_stage != null and combat_stage.visible:
+	var over_stage: bool = combat_stage != null and is_instance_valid(combat_stage) and combat_stage.visible
+	if over_stage:
 		center = combat_stage.body_center_global()
 	if center == Vector2.ZERO and facing_index >= 0:
 		center = _slice_from(facing_index)
 	if center == Vector2.ZERO or not center.is_finite():
 		return
+	## Keep the idle body (and its wheel seat twin) from stacking under the strip.
+	var restore_idle: bool = stem.find("exit") < 0
+	var hide_state: Dictionary = _bounty_hunter_hide_idle_for_action(over_stage)
+	var draw_scale: float = float(hide_state.get("draw_scale", 4.0))
+	var flip: bool = bool(hide_state.get("flip_h", false))
 	var fps: float = 7.0 if stem.find("handoff") >= 0 else 6.5
-	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, 4.0, fps, false, 46)
+	var spr: AnimatedSprite2D = FX_ONESHOT.play(self, frames, center, draw_scale, fps, false, 46, true, flip)
+	## Always restore on early null / freed stage — never leave her invisible by mistake.
 	if spr == null:
+		_bounty_hunter_restore_idle_after_action(hide_state, true)
 		return
 	var t0: float = Time.get_ticks_msec() / 1000.0
 	while is_instance_valid(spr) and spr.is_playing():
 		if (Time.get_ticks_msec() / 1000.0) - t0 > hold_sec:
 			break
 		await get_tree().process_frame
+	_bounty_hunter_restore_idle_after_action(hide_state, restore_idle)
+
+
+## Snapshot + hide combat-stage idle / wheel seat under a bounty action strip.
+## Mirrors `_walker_depart`: hide the stage and block `_refresh_face` from
+## bringing her back mid-strip (`_bounty_action_fx_busy`).
+func _bounty_hunter_hide_idle_for_action(over_stage: bool) -> Dictionary:
+	var state: Dictionary = {
+		"hid_stage": false,
+		"hid_stage_visible": false,
+		"hid_wheel": false,
+		"prev_away": -1,
+		"seat": facing_index,
+		"draw_scale": 4.0,
+		"flip_h": false,
+		"locked_refresh": false,
+	}
+	## Block `_refresh_face` → `_show_fight_portrait` while she is hidden.
+	if not _bounty_action_fx_busy:
+		_bounty_action_fx_busy = true
+		state["locked_refresh"] = true
+	if over_stage and combat_stage != null and is_instance_valid(combat_stage):
+		if combat_stage.has_method("idle_body_draw_scale"):
+			state["draw_scale"] = float(combat_stage.idle_body_draw_scale(48.0))
+		if combat_stage.has_method("idle_body_flip_h"):
+			state["flip_h"] = bool(combat_stage.idle_body_flip_h())
+		if combat_stage.has_method("set_idle_body_hidden"):
+			combat_stage.set_idle_body_hidden(true)
+			state["hid_stage"] = true
+		## Also hide the stage Control so layout redraws cannot paint her.
+		if combat_stage.visible:
+			combat_stage.visible = false
+			state["hid_stage_visible"] = true
+	var seat: int = int(state.get("seat", -1))
+	if seat >= 0 and wheel_view != null and is_instance_valid(wheel_view):
+		state["prev_away"] = int(wheel_view.portrait_away)
+		state["prev_hide_portraits"] = wheel_view.hide_portraits.duplicate()
+		wheel_view.portrait_away = seat
+		var hides: Array = wheel_view.hide_portraits.duplicate()
+		if not hides.has(seat):
+			hides.append(seat)
+		wheel_view.hide_portraits = hides
+		state["hid_wheel"] = true
+	return state
+
+
+## Undo `_bounty_hunter_hide_idle_for_action`. `restore_idle=false` leaves her hidden (exit→slay).
+func _bounty_hunter_restore_idle_after_action(state: Dictionary, restore_idle: bool) -> void:
+	if state.is_empty():
+		return
+	if bool(state.get("locked_refresh", false)):
+		_bounty_action_fx_busy = false
+	if not restore_idle:
+		## Exit strip: keep body/seat hidden; slay / hide_stage clears them.
+		return
+	if bool(state.get("hid_stage", false)) and combat_stage != null and is_instance_valid(combat_stage):
+		if combat_stage.has_method("set_idle_body_hidden"):
+			combat_stage.set_idle_body_hidden(false)
+	if bool(state.get("hid_stage_visible", false)) and combat_stage != null and is_instance_valid(combat_stage):
+		if phase == "fighting" and facing_index == int(state.get("seat", -1)):
+			combat_stage.visible = true
+	if bool(state.get("hid_wheel", false)) and wheel_view != null and is_instance_valid(wheel_view):
+		var seat: int = int(state.get("seat", -1))
+		## Only clear if we still own the away mark (a walker may have taken over).
+		if int(wheel_view.portrait_away) == seat:
+			wheel_view.portrait_away = int(state.get("prev_away", -1))
+		if state.has("prev_hide_portraits"):
+			wheel_view.hide_portraits = state["prev_hide_portraits"]
+		else:
+			var hides2: Array = wheel_view.hide_portraits.duplicate()
+			hides2.erase(seat)
+			wheel_view.hide_portraits = hides2
 
 
 func _play_bounty_complete_fx(uid: int) -> void:
@@ -51443,7 +51529,8 @@ func _refresh_face() -> void:
 	if face_box == null:
 		return
 	## Wave 2 Batch C-2: do not rebuild/show the callout over a mini sprite walking to the hotbar.
-	if _courier_walk_busy:
+	## Bounty action strips: same hold — `_show_fight_portrait` would un-hide her mid-FX.
+	if _courier_walk_busy or _bounty_action_fx_busy:
 		return
 	if _callout_exiting and phase != "slaying":
 		_end_callout_exit()
