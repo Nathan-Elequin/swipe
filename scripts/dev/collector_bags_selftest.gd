@@ -43,6 +43,29 @@ func _run() -> void:
 		"ability has no lose 3 HP tax",
 		cat_txt.find("When you Defeat any other enemy, I Bag it for you, lose 3 HP, and lose 2 Attack.") < 0
 	) or failed
+	failed = _check(
+		failed,
+		"dump leftover bag skips wood atlas",
+		main_src.find("func _hand_will_refill_empty_wheel") >= 0
+		and main_src.find("func _resume_live_wheel_after_hand_dump") >= 0
+	) or failed
+	var delve_i: int = main_src.find("func _delve_after_fight")
+	if delve_i >= 0:
+		var delve_fn: String = main_src.substr(delve_i, 4200)
+		failed = _check(
+			failed,
+			"last-kill capture skips when bag remains",
+			delve_fn.find("if not _hand_will_refill_empty_wheel()") >= 0
+			and delve_fn.find("capture_live_wood_atlas") >= 0
+		) or failed
+	var bag_i: int = main_src.find("func _try_release_bag")
+	if bag_i >= 0:
+		var bag_fn: String = main_src.substr(bag_i, 1800)
+		failed = _check(
+			failed,
+			"bag dump clears wood atlas hold",
+			bag_fn.find("_resume_live_wheel_after_hand_dump") >= 0
+		) or failed
 	if failed:
 		print("collector_bags_selftest: FAIL")
 		quit(1)

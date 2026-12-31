@@ -11151,8 +11151,11 @@ func _delve_after_fight() -> void:
 		if int(s_chk.get("hp", 0)) > 0 and not bool(s_chk.get("crossbowed", false)):
 			survivors_after += 1
 	if survivors_after == 0 and wheel_view != null and wheel_view.has_method("capture_live_wood_atlas"):
-		_hide_clear_resolve_chrome()
-		await wheel_view.capture_live_wood_atlas()
+		## A leftover Bag / Cube Curse still dumps onto this wheel. The wood-only
+		## atlas hold would hide that monster (Collector dying mid-bag dump).
+		if not _hand_will_refill_empty_wheel():
+			_hide_clear_resolve_chrome()
+			await wheel_view.capture_live_wood_atlas()
 	## Now resolve rewards + vacate (panel clears with each death).
 	for si3 in to_kill:
 		if _undo_stale(token):
@@ -11195,7 +11198,9 @@ func _delve_after_fight() -> void:
 			if typeof(wheel[i]) == TYPE_DICTIONARY:
 				wheel[i]["delve_hole"] = false
 		## No idle empty-wheel hold — hide chrome and start collapse immediately.
-		_hide_clear_resolve_chrome()
+		## Skip when a Bag / Cube is about to sit back down (live fight continues).
+		if not _hand_will_refill_empty_wheel():
+			_hide_clear_resolve_chrome()
 	_sync_wheel_stats()
 	await _maybe_leech_takeovers()
 	phase = "ready"
@@ -11205,6 +11210,7 @@ func _delve_after_fight() -> void:
 		## Final resolution kills (defeat beats already finished above). Earlier empties follow in collapse.
 		_clear_final_kills = _fight_vacate_order.duplicate()
 		if await _try_release_bag():
+			_resume_live_wheel_after_hand_dump()
 			_refresh()
 			await _maybe_auto_spin()
 			_walker_busy = false
@@ -11212,6 +11218,7 @@ func _delve_after_fight() -> void:
 				call_deferred("_tutorial_after_fight")
 			return
 		if await _try_release_cube():
+			_resume_live_wheel_after_hand_dump()
 			_refresh()
 			await _maybe_auto_spin()
 			_walker_busy = false
@@ -25191,6 +25198,25 @@ func _bag_is_loaded(it: Dictionary) -> bool:
 	return not (it["bagged"] as Dictionary).is_empty()
 
 
+func _hand_will_refill_empty_wheel() -> bool:
+	## Last wheel monster is gone, but a loaded Bag or Cube Curse still sits the
+	## captive back down. Treat that as a fight continuing, not dungeon clear.
+	return not _find_loaded_bag().is_empty() or not _find_cube_curse().is_empty()
+
+
+func _resume_live_wheel_after_hand_dump() -> void:
+	## Wood-only clear atlas / Sprout parade hide the dumped monster until Rest.
+	_dungeon_clear_pending = false
+	_clear_resolving = false
+	if wheel_view != null and is_instance_valid(wheel_view):
+		if wheel_view.has_method("clear_wood_atlas_hold"):
+			wheel_view.clear_wood_atlas_hold()
+		wheel_view.hub_parade_hide = false
+		wheel_view.fold = 0.0
+		wheel_view.wood_chrome_suppress = false
+	_restore_clear_resolve_chrome()
+
+
 func _find_loaded_bag() -> Dictionary:
 	var best: Dictionary = {}
 	var best_x: float = INF
@@ -25325,6 +25351,7 @@ func _try_release_bag() -> bool:
 	var seat: int = _seat_released_bag(snap)
 	_hotbar_sig = ""
 	phase = "ready"
+	_resume_live_wheel_after_hand_dump()
 	if wheel_view and seat >= 0:
 		_stamp_atk_variants()
 		wheel_view.set_slices(wheel, -1, "none")
@@ -25459,6 +25486,7 @@ func _try_release_cube() -> bool:
 	var seat: int = _seat_released_bag(seated)
 	_hotbar_sig = ""
 	phase = "ready"
+	_resume_live_wheel_after_hand_dump()
 	if wheel_view and seat >= 0:
 		_stamp_atk_variants()
 		wheel_view.set_slices(wheel, -1, "none")
