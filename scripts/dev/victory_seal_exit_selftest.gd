@@ -66,6 +66,8 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "no_tier_word", face_src.to_lower().find("tier") < 0)
 	failed = _check(failed, "no_swipe_word", face_src.to_lower().find("swipe") < 0)
 	failed = _check(failed, "no_boss_rush_word", face_src.to_lower().find("boss-rush") < 0 and face_src.to_lower().find("boss_rush") < 0)
+	failed = _check(failed, "victory_exit_blank_flag", wheel_src.find("var victory_exit_blank") >= 0)
+	failed = _check(failed, "draw_blanks_on_exit", wheel_src.find("if victory_exit_blank:") >= 0)
 
 	## Assets present.
 	for slug in ["verdant_hollow", "crystal_cavern", "ashen_crypt", "cinder_forge", "shadow_abyss", "endless"]:
@@ -177,9 +179,39 @@ func _runtime_layout() -> bool:
 				centers_ok = false
 		failed = _check(failed, "icon_centers_on_ring", centers_ok) or failed
 
-	## fold stays 0 before / during early seal.
-	failed = _check(failed, "fold_stays_zero", main.wheel_view.fold < 0.001) or failed
+	## Mid-hold: all 10 icons visible with textures (none missing under Sprout —
+	## etchings sit on the band at r=221, Sprout is hub-sized at center).
+	var visible_icons := 0
+	var textured_icons := 0
+	if face != null and "icons" in face:
+		for spr3 in face.icons:
+			if spr3 == null or not is_instance_valid(spr3):
+				continue
+			if spr3.visible and float(spr3.modulate.a) > 0.5:
+				visible_icons += 1
+			if spr3.texture != null:
+				textured_icons += 1
+	failed = _check(failed, "ten_icons_textured", textured_icons == 10) or failed
+	failed = _check(failed, "ten_icons_lit_at_hold", visible_icons == 10) or failed
+
+	## After seal opens, base wheel blanks (no disc/rim/+ seats/hub hearts).
+	main.wheel_view.set_victory_seal_t(0.30)
+	await process_frame
+	failed = _check(failed, "blank_after_seal_open", main.wheel_view.victory_exit_blank) or failed
+	## After grind completes + hide, blank stays (Pixel #1091).
+	main.wheel_view.set_victory_seal_t(2.20)
+	await process_frame
 	main.wheel_view.hide_victory_seal()
+	await process_frame
+	failed = _check(failed, "blank_after_seal_hide", main.wheel_view.victory_exit_blank) or failed
+	failed = _check(failed, "no_seal_node_after_hide", not main.wheel_view.has_victory_seal()) or failed
+
+	## fold stays 0 for the whole seal path (no wood-collapse resize).
+	failed = _check(failed, "fold_stays_zero", main.wheel_view.fold < 0.001) or failed
+	## Sprout draw size stays hub-sized (crouch squash is overlay scale, not hub_px).
+	failed = _check(failed, "sprout_still_137",
+		absf(main.wheel_view.hub_sprout_draw_px() - HUB_PX) < 0.6
+	) or failed
 	return failed
 
 

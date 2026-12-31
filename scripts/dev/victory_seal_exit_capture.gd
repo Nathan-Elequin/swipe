@@ -88,6 +88,10 @@ func _run() -> void:
 		main._snapshot_victory_seeds()
 	print("VICTORY_SEAL_SEEDS %s" % str(main.victory_seed_ids))
 	print("VICTORY_SEAL_POOL %s" % str(main._victory_seal_pool_id() if main.has_method("_victory_seal_pool_id") else "?"))
+	## Capture mode: real campaign delve boot + nest, then injected play_slay death
+	## anims + real clear_parade (no forced Sprout poses). Not a full player-input
+	## clear of every seat — frame 1 is a real death anim on a real campaign wheel.
+	print("VICTORY_SEAL_CAPTURE_MODE campaign_delve+injected_slay+real_clear_parade")
 
 	await _capture_seal_exit(abs_out)
 
@@ -181,10 +185,19 @@ func _capture_seal_exit(abs_out: String) -> void:
 	_recording = false
 	if RenderingServer.frame_post_draw.is_connected(_on_frame_shot):
 		RenderingServer.frame_post_draw.disconnect(_on_frame_shot)
+	## After the seal grind, the base wheel must stay blank (no empty disc).
+	if not bool(main.wheel_view.get("victory_exit_blank")):
+		push_error("victory_exit_blank false after clear_parade — empty wheel would linger")
+		_failed = true
+	else:
+		print("VICTORY_SEAL_BLANK_AFTER_EXIT 1")
 	if is_instance_valid(parade):
 		parade.queue_free()
 	if main.wheel_view.has_method("hide_victory_seal"):
 		main.wheel_view.hide_victory_seal()
+	if not bool(main.wheel_view.get("victory_exit_blank")):
+		push_error("victory_exit_blank cleared by hide_victory_seal")
+		_failed = true
 
 	var kept := 0
 	for fi2 in _frame_imgs.size():

@@ -120,11 +120,18 @@ def relief(m, rgb=None, detail=False):
     return out
 
 
+## Card ids that reuse another monster's wheel sprite (catalog notes).
+SPRITE_ALIASES = {
+	"three_seeker": "triclops",  # Uses the Triclops sprite.
+}
+
+
 def sprite_path(repo, mid):
-    for cand in [f'assets/dungeon/anim/wheel/{mid}_wheel_base.png',
-                 f'assets/dungeon/anim/wheel/{mid}_wheel_idle_f0.png',
-                 f'assets/dungeon/anim/wheel/{mid}_wheel_breathe_f0.png',
-                 f'assets/dungeon/extra/{mid}.png']:
+    stem = SPRITE_ALIASES.get(mid, mid)
+    for cand in [f'assets/dungeon/anim/wheel/{stem}_wheel_base.png',
+                 f'assets/dungeon/anim/wheel/{stem}_wheel_idle_f0.png',
+                 f'assets/dungeon/anim/wheel/{stem}_wheel_breathe_f0.png',
+                 f'assets/dungeon/extra/{stem}.png']:
         p = os.path.join(repo, cand)
         if os.path.exists(p):
             return p

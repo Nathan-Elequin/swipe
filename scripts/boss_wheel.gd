@@ -278,6 +278,11 @@ const VICTORY_SEAL_DIR := "res://assets/ui/wheel/victory_seal/"
 var _victory_seal: Control = null
 var victory_seal_t: float = 0.0
 var _victory_seal_sfx: Dictionary = {}
+## After the seal face opens (and after it grinds away), draw nothing of the
+## base wheel — no dark disc, gold rim, + seats, hub, or HP hearts. Matches the
+## old heavy-wood end state (wheel fully gone, only background). Cleared when
+## hub_parade_hide drops for the next dungeon.
+var victory_exit_blank: bool = false
 var busy: bool = false
 var hub_blk: int = -1
 var hub_ghost: int = -1
@@ -1332,6 +1337,7 @@ func set_slices(next: Array, face: int, mode: String = "none") -> void:
 	## Next dungeon: hub_parade_hide is false, so fold resets to 0 as before.
 	if not hub_parade_hide:
 		fold = 0.0
+		victory_exit_blank = false
 	if held_close:
 		# Keep the closed layout until the seat is actually gone, then drop
 		# collapse on the new n-1 equal wedges so the wheel does not pop
@@ -1852,7 +1858,14 @@ func clear_wood_atlas_hold() -> void:
 ## Victory seal face: biome plate + upright stone-relief etchings of seeded monsters.
 ## Plate is a separate node (never baked into the wood atlas). Sprout stays hub-sized on top.
 func show_victory_seal(plate: Texture2D, seed_ids: Array) -> void:
-	hide_victory_seal()
+	## Do not call hide_victory_seal() — that would clear victory_exit_blank mid-setup.
+	if _victory_seal != null and is_instance_valid(_victory_seal):
+		_victory_seal.queue_free()
+	_victory_seal = null
+	victory_seal_t = 0.0
+	_victory_seal_sfx.clear()
+	_wood_shake = Vector2.ZERO
+	victory_exit_blank = false
 	var face = preload("res://scripts/cabin/victory_seal_face.gd").new()
 	face.name = "VictorySealFace"
 	## Above wood polys / dust (z≈39) and the pip ring; Sprout overlay is on CanvasLayer 40.
@@ -1871,6 +1884,8 @@ func show_victory_seal(plate: Texture2D, seed_ids: Array) -> void:
 	## Keep wood look under the seal while the front face is visible; fold stays 0.
 	fold = 0.0
 	wood_atlas_hold = _wood_atlas != null
+	if _pip_ring != null and is_instance_valid(_pip_ring):
+		_pip_ring.visible = false
 	queue_redraw()
 
 
@@ -1881,6 +1896,15 @@ func hide_victory_seal() -> void:
 	victory_seal_t = 0.0
 	_victory_seal_sfx.clear()
 	_wood_shake = Vector2.ZERO
+	## Keep blanking the base wheel after the seal is gone (Pixel review #1091).
+	## Next dungeon clears this via set_slices when hub_parade_hide is false.
+	victory_exit_blank = true
+	wood_atlas_hold = false
+	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
+		_wood_poly_layer.visible = false
+	if _pip_ring != null and is_instance_valid(_pip_ring):
+		_pip_ring.visible = false
+	queue_redraw()
 
 
 func has_victory_seal() -> bool:
@@ -1898,11 +1922,16 @@ func set_victory_seal_t(t: float) -> void:
 	if _victory_seal.has_method("apply_t"):
 		var shake: Vector2 = _victory_seal.apply_t(victory_seal_t)
 		_wood_shake = shake
-	## Seal side open: release wood-atlas hold so empty seats cannot show through.
-	if victory_seal_t >= 0.25 and wood_atlas_hold:
-		wood_atlas_hold = false
+	## Seal side open: release wood-atlas hold and blank the base wheel so the
+	## grind reveals only background (no empty disc / + seats / hub hearts).
+	if victory_seal_t >= 0.25:
+		victory_exit_blank = true
+		if wood_atlas_hold:
+			wood_atlas_hold = false
 		if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
 			_wood_poly_layer.visible = false
+		if _pip_ring != null and is_instance_valid(_pip_ring):
+			_pip_ring.visible = false
 	_drive_victory_seal_sfx(victory_seal_t)
 	queue_redraw()
 
@@ -4579,6 +4608,15 @@ func _draw() -> void:
 	# Nest squash uses Control.scale (set_nest_visual), not draw_set_transform.
 	if fold > 0.001:
 		_draw_fold(c, radius)
+		return
+	## Victory seal exit: once the seal face is open (and after it grinds away),
+	## draw nothing of the base wheel — background only. Seal node (child) still
+	## paints itself; Sprout lives on the clear_parade overlay.
+	if victory_exit_blank:
+		if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
+			_wood_poly_layer.visible = false
+		if _pip_ring != null and is_instance_valid(_pip_ring):
+			_pip_ring.visible = false
 		return
 	## Collapse over — hide any leftover wood wedge polys.
 	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):

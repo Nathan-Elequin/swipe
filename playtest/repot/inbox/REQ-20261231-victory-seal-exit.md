@@ -21,6 +21,8 @@ End-of-dungeon Heavy wood collapse is replaced by Concept D: disc flips to that 
 - Icons light one-by-one (~0.06s), brief gold glint, hold, then seal slams/grinds down with crunchy stone SFX (no bouncy pops).
 - No player-facing text on the seal (no Tier / Swipe / boss-rush).
 - Works for a single last kill and for 2–3+ killed in one resolution.
+- After the seal grinds away: no empty wheel left (no dark disc, gold rim, + seats, hub circle, or hub HP hearts) — background only, like the old heavy-wood end state.
+- All 10 etchings lit on the flat band (none missing under Sprout/rim).
 
 ## Screenshots required
 
@@ -29,12 +31,14 @@ End-of-dungeon Heavy wood collapse is replaced by Concept D: disc flips to that 
 | 01 | delve wheel | Verdant clear, mid seal hold (all 10 icons lit) | seal plate + upright etchings on stone band; Sprout hub-sized on emblem | 01-seal-hold.png |
 | 02 | delve wheel | same clear, seal grinding away / Sprout proud | seal sliding down; Sprout proud pose still ~137px | 02-seal-grind-proud.png |
 | 03 | delve wheel | just before exit starts (post last death) | wheel rect unchanged vs combat; no premature shrink | 03-pre-exit-lock.png |
+| 04 | delve wheel | after seal fully gone, Sprout mid jump / particles | no empty disc/rim/+ seats/hub hearts — background only | 04-post-seal-blank.png |
 
 ## Pass criteria
 
 - Shots at 1680×1040.
 - Seal reads as the biome plate (not wood collapse wedges).
-- Sprout never visibly shrinks during the flip.
+- Sprout never visibly shrinks during the flip (crouch squash on the overlay is OK).
+- Post-seal frames show no leftover empty wheel.
 
 ## Outbox path
 
