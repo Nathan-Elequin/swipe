@@ -12,11 +12,12 @@ const SPEED_STEP := 1.5
 const RIBBON_LINE := "Congratulations, you broke the game!"
 const PARCHMENT_LINE := "You deserve a prize: Here, how about you just win this dungeon?"
 
-## Swappable art stems (Pixel may replace later). Empty → UI falls back to existing plates.
+## Swappable art stems (Pixel may replace later). Missing → banner composes a
+## folded-tail ribbon at runtime and uses the existing parchment nine-slice.
 const RIBBON_TEX := "res://assets/ui/stalemate/ribbon.png"
 const PARCHMENT_TEX := "res://assets/ui/stalemate/parchment.png"
 const RIBBON_FALLBACK := "res://assets/dungeon/home/ui/nameplate_9.png"
-const PARCHMENT_FALLBACK := "res://assets/dungeon/home/ui/tooltip_parchment_9.png"
+const PARCHMENT_FALLBACK := "res://assets/ui/panel/parchment_panel_9.png"
 
 
 ## Speed multiplier for a streak count. 1–3 → 1.0; 4 → 1.5; 5 → 2.25; …

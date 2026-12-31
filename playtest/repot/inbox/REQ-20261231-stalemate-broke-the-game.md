@@ -6,7 +6,7 @@ branch: cursor/stalemate-broke-the-game-7072
 created: 2026-12-31T21:50:00Z
 created_by: cloud-agent
 viewport: 1680x1040
-entry: playtest hub → Middle Progress → any dungeon with Freeze Ray + last Scurry Mouse (or force via selftest shots)
+entry: playtest hub → Middle Progress → any dungeon with Freeze Ray + last Scurry Mouse (or force via stalemate_break_shots.gd)
 ---
 
 # Soft-lock secret ending — ribbon + parchment
@@ -27,8 +27,18 @@ Spin-10 stalemate ending UI: ribbon banner and scrawled parchment over the fight
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | fight | spin-10 stalemate ending settled | ribbon + parchment both readable | 01-ribbon-parchment.png |
-| 02 | cabin journal | Bests page after badge earned | "Broke the game" line visible | 02-journal-badge.png |
+| a | fight | mid-streak ~spin 5, wheel visible | combat screen + wheel | a-mid-streak-spin5.png |
+| b | fight | ribbon fully lowered | "Congratulations, you broke the game!" legible | b-ribbon-lowered.png |
+| c | fight | parchment unfolded | "You deserve a prize: Here, how about you just win this dungeon?" legible | c-parchment-unfolded.png |
+| d | fight | lantern-style defeat | Monsters defeated / sweep | d-monsters-defeated.png |
+| e | clear | post-clear | clear / rewards chrome | e-post-clear.png |
+| f | cabin journal | Bests page after badge | "Broke the game" | f-journal-bests.png |
+
+## Agent-captured shots (xvfb + opengl3)
+
+Cloud: `xvfb-run -a -s "-screen 0 1680x1040x24" godot --path . --rendering-driver opengl3 --resolution 1680x1040 -s res://scripts/dev/stalemate_break_shots.gd`
+
+Cherry: re-shoot on F5 if llvmpipe frames look off.
 
 ## Pass criteria
 

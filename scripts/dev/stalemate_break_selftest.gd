@@ -227,65 +227,18 @@ func _ending_banner_and_clear() -> int:
 
 
 func _capture_shot(filename: String) -> void:
+	## Logic selftest only — real verification frames come from
+	## scripts/dev/stalemate_break_shots.gd (xvfb + opengl3). Do not write
+	## blank ColorRect plates into the repot outbox.
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SHOT_DIR))
 	var path: String = "%s/%s" % [SHOT_DIR, filename]
 	var abs_path: String = ProjectSettings.globalize_path(path)
-	## Headless DisplayServer often has no root texture — render the banner into a SubViewport.
-	var img: Image = await _render_banner_shot()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img: Image = root.get_viewport().get_texture().get_image() if root.get_viewport() != null else null
 	if img == null:
-		print("  shot skipped (no image): ", filename)
+		print("  shot skipped (no viewport image — run stalemate_break_shots.gd under xvfb): ", filename)
 		return
 	var err: Error = img.save_png(abs_path)
 	print("  shot ", abs_path, " err=", err)
 	img.save_png("/opt/cursor/artifacts/%s" % filename)
-	## Also under the repo outbox path for repot.
-	DirAccess.make_dir_recursive_absolute("playtest/repot/outbox/REQ-20261231-stalemate-broke-the-game/shots")
-	img.save_png("playtest/repot/outbox/REQ-20261231-stalemate-broke-the-game/shots/01-ribbon-parchment.png")
-
-
-func _render_banner_shot() -> Image:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1680, 1040)
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.transparent_bg = false
-	root.add_child(vp)
-	var bg := ColorRect.new()
-	bg.color = Color("1a120c")
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	vp.add_child(bg)
-	var banner = STALEMATE_BANNER.new()
-	vp.add_child(banner)
-	banner.setup()
-	banner.visible = true
-	banner._ribbon_label.text = STALEMATE.RIBBON_LINE
-	banner._paper_label.text = STALEMATE.PARCHMENT_LINE
-	banner._ribbon.position.y = 28.0
-	banner._paper.modulate.a = 1.0
-	banner._paper.scale = Vector2.ONE
-	banner._dim.modulate.a = 1.0
-	for _f in 12:
-		await process_frame
-	var tex: ViewportTexture = vp.get_texture()
-	var img: Image = tex.get_image() if tex != null else null
-	vp.queue_free()
-	if img != null:
-		return img
-	## Dummy renderer (cloud headless) often returns null — still write a plate so
-	## CI leaves a readable artifact; Cherry repot shoots the live banner.
-	return _compose_banner_fallback()
-
-
-func _compose_banner_fallback() -> Image:
-	var img := Image.create(1680, 1040, false, Image.FORMAT_RGBA8)
-	img.fill(Color("120a08"))
-	## Ribbon plate.
-	for y in range(28, 108):
-		for x in range(420, 1260):
-			var edge: bool = x <= 422 or x >= 1258 or y <= 30 or y >= 106
-			img.set_pixel(x, y, Color("e8c36a") if edge else Color("7a1d16"))
-	## Parchment plate.
-	for y in range(220, 440):
-		for x in range(480, 1200):
-			var edge2: bool = x <= 482 or x >= 1198 or y <= 222 or y >= 438
-			img.set_pixel(x, y, Color("3a2414") if edge2 else Color("e8d4a8"))
-	return img

@@ -7,39 +7,40 @@ Consecutive no-HP-loss spins on the same Monster `seat_uid` now count a stalemat
 ## Files
 
 - `scripts/stalemate_break.gd` — streak/speed math + copy constants + swappable art paths
-- `scripts/ui/stalemate_break_banner.gd` — ribbon/parchment UI (falls back to nameplate / tooltip parchment)
+- `scripts/ui/stalemate_break_banner.gd` — folded-tail ribbon (runtime geometry + gold trim) + parchment_panel_9 + Grenze scrawl
 - `scripts/main.gd` — hooks on Spin land, HP loss, flee/leave, time scale
 - `scripts/home_cabin.gd` — `broke_the_game` save flag
 - `scripts/cabin/journal_overlay.gd` — Bests mark
-- `scripts/dev/stalemate_break_selftest.gd` — headless coverage
+- `scripts/dev/stalemate_break_selftest.gd` — headless logic coverage
+- `scripts/dev/stalemate_break_shots.gd` — xvfb + opengl3 real-frame capture (a–f)
 - `assets/ui/stalemate/` — swappable art folder (Pixel can drop `ribbon.png` / `parchment.png`)
 - `playtest/repot/inbox/REQ-20261231-stalemate-broke-the-game.md` — Cherry local shots
+- `playtest/repot/outbox/REQ-20261231-stalemate-broke-the-game/` — captured frames + RESULT.md
 
 ## Tests
 
 `godot --headless --path . --script res://scripts/dev/stalemate_break_selftest.gd` → `STALEMATE_BREAK_OK`
 
-- Spins 1–3 speed 1.0; spin 4 ×1.5; spin 9 ~×11.39
-- HP loss resets streak + speed
-- Freeze Ray Block + Mouse Scurry: no HP loss
-- Spin 10 ending: badge set, speed restored, Monsters cleared via Lantern path
+`xvfb-run -a -s "-screen 0 1680x1040x24" godot --path . --rendering-driver opengl3 --resolution 1680x1040 -s res://scripts/dev/stalemate_break_shots.gd` → `STALEMATE_BREAK_SHOTS_OK`
 
-## Screenshots
+## Screenshots (real renderer)
 
-- `/opt/cursor/artifacts/spin10_ribbon_parchment.png` (composed stand-in; live F5 shot is the repot request)
-- Headless Godot also writes `user://stalemate_break_shots/spin10_ribbon_parchment.png` (plate fallback when the dummy renderer has no texture)
+Under `playtest/repot/outbox/REQ-20261231-stalemate-broke-the-game/shots/`:
 
-## Fanfare note
+- `a-mid-streak-spin5.png` — combat mid-streak, wheel visible
+- `b-ribbon-lowered.png` — ribbon fully down, copy legible
+- `c-parchment-unfolded.png` — parchment + prize line legible
+- `d-monsters-defeated.png` — defeat sweep / empty seats
+- `e-post-clear.png` — post-clear rest area
+- `f-journal-bests.png` — Journal Bests shows Broke the game
 
-No trumpet SFX in the project. Ending uses `confirm_big`.
+Also mirrored under `/opt/cursor/artifacts/`.
 
-## Warhorn gold box (not coded this PR)
+## Fanfare + speed
 
-Ability text updated to Nathan’s rework sentence. Behavior still the old picker/+3 until Paper Fight answers. Questions are in `design/paper-fight/pending/warhorn-rework.md`.
+- No trumpet SFX in the project. Ending uses `confirm_big` (verified via session_log spy: `FANFARE_CUE=confirm_big`).
+- After clear: `_stalemate_speed_mult=1.0`, `Engine.time_scale=0.675`.
 
-## Open questions (Warhorn only)
+## Warhorn (ignored this follow-up)
 
-1. Neighbors of the faced Monster only (no picker), or still click a Monster first?
-2. If one Neighbor seat is empty/dead, does Warhorn still play, and is that side 0?
-3. Is Block from Attack values after the +2, or before?
-4. Is the +2 sticky for the rest of the dungeon (like today’s +3), or only this fight?
+Ability text was updated earlier; behavior still waiting on Paper Fight. Not part of this verification pass.
