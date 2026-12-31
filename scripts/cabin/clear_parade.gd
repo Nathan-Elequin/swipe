@@ -1,14 +1,17 @@
 extends Node
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const BossWheel := preload("res://scripts/boss_wheel.gd")
 ## Dungeon-clear resolve v3: wheel fold → proud hold → jump → wipe → Rope Exit.
 ## Burrow mouth/curtain/mound/arrive/dust/burst/embers are not used on this path.
 ## sprout_victory faces right and is never mirrored. No wax seal.
 ## No VICTORY_MARKS dance loop — one proud still, then crouch→jump.
 
 const TOTAL := 2.80
-const HERO_TL := Vector2(-48, -50)
-const HERO_SIZE := 96.0
-const SCALE_HUB := 1.5
+## Gear sheets stay 96 native; hub Sprout is 64 native drawn at hub_sprout_draw_px().
+const GEAR_NATIVE := 96.0
+## Was hard-coded 1.5 (96px) from the pre–Wave-2 hub. Gameplay hub is ~137px
+## (HUB_SPROUT_SCALE 2.145 → hub_sprout_draw_px()). Keep Sprout that size for the
+## whole fold / proud / jump — do not pop back to the old 96px overlay.
 const SCALE_ROPE := 2.0
 
 const T_CHROME_END := 0.20
@@ -60,8 +63,20 @@ var _g_fall := 0.0
 var _victory: Array = []
 var _gear_victory: Array = []
 var _rope_exit = null
+## Drawn hub scale for 64px Sprout frames (matches boss_wheel.hub_sprout_draw_px()).
+var _scale_hub: float = 2.140625
 ## Endless: fold + arms-up, then stop. No crouch, jump, wipe, or Rope Exit.
 var in_place: bool = false
+
+
+## Exact gameplay hub Sprout scale (texture px → on-screen px).
+static func hub_sprout_scale() -> float:
+	return BossWheel.hub_sprout_draw_px() / BossWheel.HUB_SPROUT_NATIVE
+
+
+## On-screen size of hub Sprout during core gameplay (and this overlay while on hub).
+static func hub_sprout_draw_px() -> float:
+	return BossWheel.hub_sprout_draw_px()
 
 
 func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false) -> void:
@@ -100,7 +115,14 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 		wheel.fold = 0.0
 		wheel.hub_flip = false
 		wheel.queue_redraw()
-	_feet0 = hub + HERO_TL
+	## Match hub Sprout rect exactly (size + top-left) so handoff does not pop smaller.
+	_scale_hub = hub_sprout_scale()
+	if wheel != null and wheel.has_method("hub_sprout_rect_local"):
+		var sprout_r: Rect2 = wheel.hub_sprout_rect_local()
+		_feet0 = wheel.get_global_transform() * sprout_r.position
+	else:
+		var sz: float = hub_sprout_draw_px()
+		_feet0 = (hub + Vector2(-sz * 0.5, -sz * 0.5)).round()
 	_hub_x = _feet0.x
 	_victory = _sprout_victory(art)
 	_gear_victory = _gear_sets(art, wheel, "victory")
@@ -209,18 +231,18 @@ func _pose(t: float) -> void:
 	_hero.flip_h = false
 	_hero.visible = true
 	var pos := _feet0
-	var sc := Vector2(SCALE_HUB, SCALE_HUB)
+	var sc := Vector2(_scale_hub, _scale_hub)
 	var frame_i := 0
 	if t < T_PROUD_START:
 		## A0 handoff — f0 on hub spot through the fold.
 		frame_i = 0
 		pos = _feet0
-		sc = Vector2(SCALE_HUB, SCALE_HUB)
+		sc = Vector2(_scale_hub, _scale_hub)
 	elif t < T_CROUCH_START:
 		## B proud hold — one still, no dance loop.
 		frame_i = _proud_frame()
 		pos = _feet0
-		sc = Vector2(SCALE_HUB, SCALE_HUB)
+		sc = Vector2(_scale_hub, _scale_hub)
 	elif t < T_CROUCH_END:
 		## C1 crouch squash on f0.
 		frame_i = 0
@@ -228,7 +250,7 @@ func _pose(t: float) -> void:
 		u = 1.0 - (1.0 - u) * (1.0 - u)  # OUT_QUAD
 		var sy: float = lerpf(1.0, 0.86, u)
 		var sx: float = lerpf(1.0, 1.08, u)
-		sc = Vector2(SCALE_HUB * sx, SCALE_HUB * sy)
+		sc = Vector2(_scale_hub * sx, _scale_hub * sy)
 		pos = _feet_pivot(_feet0, sc)
 	elif t < T_JUMP_UP_END:
 		## C2 jump up −40 px, f2 stretch.
@@ -237,7 +259,7 @@ func _pose(t: float) -> void:
 		u = 1.0 - (1.0 - u) * (1.0 - u)
 		pos = Vector2(_feet0.x, lerpf(_feet0.y, _feet0.y - 40.0, u))
 		var sy: float = lerpf(1.0, 1.06, u)
-		sc = Vector2(SCALE_HUB, SCALE_HUB * sy)
+		sc = Vector2(_scale_hub, _scale_hub * sy)
 	elif t < T_SWAP:
 		## C3 fall off bottom (f2). Under wipe.
 		## Front-loaded vs pure t² so freeze_at 1.95 lands Sprout in the lower third
@@ -252,11 +274,11 @@ func _pose(t: float) -> void:
 		var y_off: float = _vh + 16.0
 		var y: float = lerpf(y_up, y_off, dist)
 		pos = Vector2(_feet0.x, y)
-		sc = Vector2(SCALE_HUB, SCALE_HUB)
+		sc = Vector2(_scale_hub, _scale_hub)
 		if _hero != null:
 			_hero.z_index = 4
 	else:
-		## E1 fall-in from top → land. Above wipe. Scale 1.5→2.0.
+		## E1 fall-in from top → land. Above wipe. Scale hub→rope (Rope Exit land size).
 		frame_i = mini(2, _victory.size() - 1) if not _victory.is_empty() else 0
 		if _hero != null:
 			_hero.z_index = 12
@@ -270,7 +292,7 @@ func _pose(t: float) -> void:
 		## OUT_QUAD catch from v_exit.
 		var ease_u: float = 1.0 - (1.0 - u) * (1.0 - u)
 		pos = Vector2(lerpf(_hub_x, land.x, ease_u), lerpf(y0, land.y, ease_u))
-		sc = Vector2(lerpf(SCALE_HUB, SCALE_ROPE, ease_u), lerpf(SCALE_HUB, SCALE_ROPE, ease_u))
+		sc = Vector2(lerpf(_scale_hub, SCALE_ROPE, ease_u), lerpf(_scale_hub, SCALE_ROPE, ease_u))
 		if t >= T_LAND:
 			## E2 land squash then rebound; handoff on squash frame (option A).
 			frame_i = 0
@@ -295,13 +317,16 @@ func _pose(t: float) -> void:
 		_hero.texture = _victory[clampi(frame_i, 0, _victory.size() - 1)]
 	_hero.scale = sc
 	_hero.position = pos
-	## Gear is native 96×96 (matches hub 96 rect). Hold frame 2 on jump/fall.
+	## Gear sheets are 96 native; stretch into the same drawn box as hub Sprout.
 	var gear_fi := frame_i
 	if t >= T_CROUCH_END and t < T_LAND:
 		gear_fi = 2
 	if _hero.visible:
-		## Scale gear so its drawn size tracks the hero rect (hero 64×1.5 = 96).
-		var gsc := Vector2(sc.x / SCALE_HUB, sc.y / SCALE_HUB)
+		## Drawn hero = 64 * sc; gear scale = drawn / 96 so overlays match the hub rect.
+		var gsc := Vector2(
+			sc.x * BossWheel.HUB_SPROUT_NATIVE / GEAR_NATIVE,
+			sc.y * BossWheel.HUB_SPROUT_NATIVE / GEAR_NATIVE
+		)
 		_sync_gear(_gear_victory, gear_fi, pos, gsc)
 	else:
 		for g in _gear:
@@ -310,9 +335,9 @@ func _pose(t: float) -> void:
 
 
 func _feet_pivot(top_left: Vector2, sc: Vector2) -> Vector2:
-	## Keep feet planted while scale changes. sprout_victory is 64×64; hub scale 1.5 → 96.
-	var native := 64.0
-	var base_drawn := Vector2(native * SCALE_HUB, native * SCALE_HUB)
+	## Keep feet planted while scale changes. sprout_victory is 64×64.
+	var native := BossWheel.HUB_SPROUT_NATIVE
+	var base_drawn := Vector2(native * _scale_hub, native * _scale_hub)
 	var new_drawn := Vector2(native * sc.x, native * sc.y)
 	var feet: Vector2 = top_left + Vector2(base_drawn.x * 0.5, base_drawn.y)
 	return Vector2(feet.x - new_drawn.x * 0.5, feet.y - new_drawn.y)
@@ -528,7 +553,7 @@ func _fire_clear_burst() -> void:
 func _clear_burst_async() -> void:
 	if JuiceUi.reduce_motion_enabled(self):
 		if _hero != null and is_instance_valid(_hero):
-			_hero.scale = Vector2(SCALE_HUB, SCALE_HUB)
+			_hero.scale = Vector2(_scale_hub, _scale_hub)
 		return
 	var tree := get_tree()
 	if tree != null:
@@ -541,7 +566,7 @@ func _clear_burst_async() -> void:
 	if _gold_flash != null and is_instance_valid(_gold_flash):
 		JuiceUi.gold_flash(self, _gold_flash, 0.18, 0.18)
 	if _hero != null and is_instance_valid(_hero):
-		JuiceUi.punch_scale(self, _hero, 1.12, 0.07, 0.10, SCALE_HUB)
+		JuiceUi.punch_scale(self, _hero, 1.12, 0.07, 0.10, _scale_hub)
 
 
 func _teardown() -> void:
@@ -615,8 +640,8 @@ func _first(frames: Array) -> Texture2D:
 
 func _make_hero(tex: Texture2D, pos: Vector2, z: int) -> Sprite2D:
 	var sp := _make_raw(tex, pos, z)
-	## sprout_victory is 64×64; hub draws at 96 → scale 1.5 (L6).
-	sp.scale = Vector2(SCALE_HUB, SCALE_HUB)
+	## sprout_victory is 64×64; scale matches boss_wheel hub_sprout_draw_px().
+	sp.scale = Vector2(_scale_hub, _scale_hub)
 	return sp
 
 
