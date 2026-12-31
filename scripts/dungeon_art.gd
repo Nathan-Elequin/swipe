@@ -300,6 +300,7 @@ const ITEM_PNG := {
 	"venom_veins": "res://assets/dungeon/items/venom_veins.png",
 	"croc_duster": "res://assets/dungeon/items/croc_duster.png",
 	"warhorn": "res://assets/dungeon/items/warhorn.png",
+	"ballistic_knife_vest": "res://assets/dungeon/items/ballistic_knife_vest.png",
 	"rubber_vest": "res://assets/dungeon/items/rubber_vest.png",
 	"kiss_of_death": "res://assets/dungeon/items/kiss_of_death.png",
 	"shardplate": "res://assets/dungeon/items/shardplate.png",
