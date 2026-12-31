@@ -591,7 +591,8 @@ func _sync_hatch() -> void:
 			_hatch.visible = false
 		return
 	if _hatch == null:
-		# Clipper must be a parent Control: clip_contents clips children, not this node's own draw.
+		# Parent clip_contents clips children. HatchDraw also sets canvas-item clip so
+		# its own diagonal lines cannot spill past the plate (Freeze and Wealth Tax share this).
 		_hatch = Control.new()
 		_hatch.name = "UnplayableHatch"
 		_hatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -602,14 +603,35 @@ func _sync_hatch() -> void:
 		var drawer := Control.new()
 		drawer.name = "HatchDraw"
 		drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		drawer.clip_contents = true
 		drawer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		drawer.draw.connect(_draw_card_hatch)
 		drawer.resized.connect(drawer.queue_redraw)
 		_hatch.add_child(drawer)
+	_pin_hatch_to_plate()
 	_hatch.visible = true
 	var drawer_n: Node = _hatch.get_node_or_null("HatchDraw")
 	if drawer_n is Control:
-		(drawer_n as Control).queue_redraw()
+		var drawer_c: Control = drawer_n as Control
+		## Clip this node's own draw (clip_contents alone does not).
+		RenderingServer.canvas_item_set_clip(drawer_c.get_canvas_item(), true)
+		drawer_c.queue_redraw()
+
+
+func _pin_hatch_to_plate() -> void:
+	## Hatch must match the overlay host plate — never grow with frost aura / shake leftovers.
+	if _hatch == null:
+		return
+	var host: Control = _overlay_host()
+	if host == null:
+		return
+	if _hatch.get_parent() != host:
+		_hatch.reparent(host)
+	## Anchors only (no manual size) so opposite-anchor layout does not warn/override.
+	_hatch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var drawer_n: Node = _hatch.get_node_or_null("HatchDraw")
+	if drawer_n is Control:
+		(drawer_n as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _draw_card_hatch() -> void:
@@ -618,28 +640,52 @@ func _draw_card_hatch() -> void:
 	var drawer: Control = _hatch.get_node_or_null("HatchDraw") as Control
 	if drawer == null:
 		drawer = _hatch
+	## Own-draw clip: diagonal strokes start outside the plate and must not leak.
+	RenderingServer.canvas_item_set_clip(drawer.get_canvas_item(), true)
 	var w: float = drawer.size.x
 	var h: float = drawer.size.y
 	if w < 2.0 or h < 2.0:
 		return
+	var plate := Rect2(Vector2.ZERO, Vector2(w, h))
 	if card_id == "spider_egg" and not (_petrified and not _petrify_dummy) and not spent:
 		drawer.draw_rect(Rect2(0, 0, w, h * 0.42), Color(1, 1, 1, 0.06))
 		drawer.draw_rect(Rect2(0, h * 0.58, w, h * 0.42), Color(0, 0, 0, 0.28))
 		var egg_ink := Color(0.92, 0.78, 0.72, 0.18)
 		var ex: float = -h
 		while ex < w + h:
-			drawer.draw_line(Vector2(ex, h), Vector2(ex + h * 0.65, 0.0), egg_ink, 1.0)
+			_draw_hatch_line_clipped(drawer, Vector2(ex, h), Vector2(ex + h * 0.65, 0.0), egg_ink, 1.0, plate)
 			ex += 6.0
 		return
-	# Same wash as Used / Unplayable so Petrify reads as a locked plate (Throwing Knife
-	# face glyphs used to punch through the lighter 0.12 wash).
+	# Same wash as Used / Unplayable so Freeze / Wealth Tax share one locked plate.
 	var wash_a: float = 0.22
-	drawer.draw_rect(Rect2(0, 0, w, h), Color(COL_UNPLAYABLE.r, COL_UNPLAYABLE.g, COL_UNPLAYABLE.b, wash_a))
+	drawer.draw_rect(plate, Color(COL_UNPLAYABLE.r, COL_UNPLAYABLE.g, COL_UNPLAYABLE.b, wash_a))
 	var ink := Color(0.10, 0.08, 0.07, 0.36)
 	var x: float = -h
 	while x < w + h:
-		drawer.draw_line(Vector2(x, h), Vector2(x + h * 0.58, 0.0), ink, 1.5)
+		_draw_hatch_line_clipped(drawer, Vector2(x, h), Vector2(x + h * 0.58, 0.0), ink, 1.5, plate)
 		x += 8.0
+
+
+func _draw_hatch_line_clipped(
+	drawer: Control, from: Vector2, to: Vector2, col: Color, width: float, plate: Rect2
+) -> void:
+	## Keep hatch strokes inside the plate rect (same extent for Freeze and Wealth Tax).
+	var clipped: PackedVector2Array = Geometry2D.clip_polyline_with_polygon(
+		PackedVector2Array([from, to]),
+		PackedVector2Array([
+			plate.position,
+			plate.position + Vector2(plate.size.x, 0.0),
+			plate.position + plate.size,
+			plate.position + Vector2(0.0, plate.size.y),
+		])
+	)
+	if clipped.size() >= 2:
+		for i in range(clipped.size() - 1):
+			drawer.draw_line(clipped[i], clipped[i + 1], col, width)
+		return
+	## Fallback if clip returns empty for a short on-edge segment: skip (no leak).
+	if plate.has_point(from) and plate.has_point(to):
+		drawer.draw_line(from, to, col, width)
 
 
 func _sync_lock_shade() -> void:
