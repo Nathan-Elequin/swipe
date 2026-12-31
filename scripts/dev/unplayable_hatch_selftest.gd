@@ -177,7 +177,10 @@ func _check_card_states() -> void:
 	var ic_src := FileAccess.get_file_as_string("res://scripts/item_card.gd")
 	_check("freeze_aura_draw_kept", ic_src.find("func _draw_readable_frost(") >= 0)
 	_check("freeze_frame_asset_kept", ic_src.find("frozen_card_frame_d_172x148.png") >= 0)
-	_check("hatch_draw_clips_lines", ic_src.find("func _draw_hatch_line_clipped(") >= 0)
+	## Clip is canvas-item clip + draw_line (script polyline clip emptied every stroke).
+	_check("hatch_draw_uses_canvas_clip", ic_src.find("canvas_item_set_clip") >= 0)
+	_check("hatch_draw_uses_draw_line", ic_src.find("drawer.draw_line(Vector2(x, h)") >= 0)
+	_check("hatch_draw_avoids_broken_polyline_clip", ic_src.find("func _draw_hatch_line_clipped(") < 0)
 	_check("hatch_pins_to_plate", ic_src.find("func _pin_hatch_to_plate(") >= 0)
 
 	## Spent — still hatched (shared path).
