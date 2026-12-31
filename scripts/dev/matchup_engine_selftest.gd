@@ -102,6 +102,66 @@ func _run() -> void:
 		placed += (rows[r2] as Array).size()
 	failed = _check("rows_cover", placed == 12) or failed
 
+	## Close win moves mid-run ratings less than a normal win; flag on pick; omitted = false.
+	eng.start_full("item", 1, ["p1", "p2", "p3", "p4"], {}, 42)
+	var pair_n: Dictionary = eng.next_pair()
+	var left_n: String = str(pair_n.get("left", ""))
+	var right_n: String = str(pair_n.get("right", ""))
+	var before_w: float = eng.rating_of(left_n)
+	var before_l: float = eng.rating_of(right_n)
+	var normal_pick: Dictionary = eng.record(left_n, 5, false)
+	failed = _check("normal_no_close_key", not normal_pick.has("close") or not bool(normal_pick.get("close", false))) or failed
+	var delta_normal_w: float = absf(eng.rating_of(left_n) - before_w)
+	var delta_normal_l: float = absf(eng.rating_of(right_n) - before_l)
+	eng.start_full("item", 1, ["p1", "p2", "p3", "p4"], {}, 42)
+	var pair_c: Dictionary = eng.next_pair()
+	var left_c: String = str(pair_c.get("left", ""))
+	var right_c: String = str(pair_c.get("right", ""))
+	var before_cw: float = eng.rating_of(left_c)
+	var before_cl: float = eng.rating_of(right_c)
+	var close_pick: Dictionary = eng.record(left_c, 5, true)
+	failed = _check("close_flag_set", bool(close_pick.get("close", false))) or failed
+	var delta_close_w: float = absf(eng.rating_of(left_c) - before_cw)
+	var delta_close_l: float = absf(eng.rating_of(right_c) - before_cl)
+	failed = _check("close_moves_winner_less", delta_close_w < delta_normal_w - 0.01) or failed
+	failed = _check("close_moves_loser_less", delta_close_l < delta_normal_l - 0.01) or failed
+	## Old picks without close still resume.
+	eng.start_full("item", 1, ["p1", "p2", "p3", "p4"], {}, 55)
+	var pair_old: Dictionary = eng.next_pair()
+	var old_rec: Dictionary = eng.record(str(pair_old.get("left", "")), 3)
+	old_rec.erase("close")
+	eng._picks[eng._picks.size() - 1] = old_rec
+	var pend_old: Dictionary = eng.next_pair()
+	var eng_old = Eng.new()
+	var ok_old: bool = eng_old.resume_full(
+		"item", 1, ["p1", "p2", "p3", "p4"], {}, 55, eng.session(), [old_rec], pend_old
+	)
+	failed = _check("resume_without_close", ok_old) or failed
+	failed = _check("resume_old_no_close", not bool((eng_old.picks()[0] as Dictionary).get("close", false))) or failed
+
+	## Resume after N picks restores the same pending pair (same seed).
+	eng.start_full("item", 1, ids, {}, 777)
+	var seed_r: int = int(eng.seed_value())
+	var sess_r: String = str(eng.session())
+	var saved_picks: Array = []
+	for _k in 4:
+		var pr: Dictionary = eng.next_pair()
+		var rec: Dictionary = eng.record(str(pr.get("left", "")), 9)
+		rec["extra_flag"] = 1
+		eng._picks[eng._picks.size() - 1] = rec
+		saved_picks.append(rec)
+	var pending_r: Dictionary = eng.next_pair()
+	var eng_r = Eng.new()
+	var resumed: bool = eng_r.resume_full(
+		"item", 1, ids, {}, seed_r, sess_r, saved_picks, pending_r
+	)
+	failed = _check("resume_ok", resumed) or failed
+	failed = _check("resume_completed", eng_r.completed() == 4) or failed
+	var pend_r: Dictionary = eng_r.pending_pair()
+	failed = _check("resume_left", str(pend_r.get("left", "")) == str(pending_r.get("left", ""))) or failed
+	failed = _check("resume_right", str(pend_r.get("right", "")) == str(pending_r.get("right", ""))) or failed
+	failed = _check("resume_extra_flag", int((eng_r.picks()[0] as Dictionary).get("extra_flag", 0)) == 1) or failed
+
 	## Noisy synthetic player on a real group size — smoke that budget finishes.
 	failed = _sim_smoke(Eng, failed) or failed
 

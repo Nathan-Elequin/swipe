@@ -14,6 +14,8 @@ signal tutorial_popin_wanted
 signal road_skip_wanted
 signal quit_wanted
 signal comment_wanted(card_id: String)
+## Workshop Matchup table — opens Matchup Mode without leaving the cabin.
+signal matchup_wanted
 ## Fired when a walk-in homecoming finishes and the player has cabin control again.
 ## kind matches open_cabin kind ("win" | "loss" | "tutorial" | …).
 signal arrive_settled(kind: String)
@@ -6867,6 +6869,10 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 			_open_patents()
 		"DesignedWith", "CodesignerDoor":
 			_open_designed_with()
+		"MatchupTable":
+			## Same busy / cutscene gate as other hotspots (_busy above). Mid-tutorial
+			## and scripted beats already return early, so Matchup stays unavailable then.
+			matchup_wanted.emit()
 		"Ladder":
 			_on_room_door(room, "Ladder")
 		"Bed":

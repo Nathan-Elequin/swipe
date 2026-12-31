@@ -88,7 +88,7 @@ func _ready() -> void:
 		_apply_preview_mode()
 	## Stub defaults so the game boots usable without Spin wiring.
 	if _option_ids.is_empty():
-		set_options([&"new_game", &"settings", &"feedback"])
+		set_options([&"new_game", &"settings", &"matchup", &"feedback"])
 	set_progress(BIOME.snapshot())
 
 
@@ -114,7 +114,7 @@ func set_options(ids: Array) -> void:
 		return
 	var show_start := false
 	var show_tut := false
-	## Exactly 3 menu rows from the first three non-start_over ids.
+	## Up to 4 parchment rows from the first non-link ids (start_over / tutorial stay links).
 	var row_ids: Array[StringName] = []
 	for id in _option_ids:
 		if id == &"start_over":
@@ -125,12 +125,14 @@ func set_options(ids: Array) -> void:
 			continue
 		if id == &"continue" or id == &"descent":
 			show_start = true
-		if row_ids.size() < 3:
+		if row_ids.size() < _rows.size():
 			row_ids.append(id)
-	while row_ids.size() < 3:
-		row_ids.append(&"settings")
-	for i in range(3):
-		_configure_row(i, row_ids[i])
+	for i in range(_rows.size()):
+		if i < row_ids.size():
+			_configure_row(i, row_ids[i])
+			(_rows[i]["row"] as Control).visible = true
+		else:
+			(_rows[i]["row"] as Control).visible = false
 	if _start_over:
 		_start_over.visible = show_start and not preview_mode
 		_start_underline.visible = false
@@ -537,14 +539,15 @@ func _add_menu() -> void:
 	_menu.size = Storybook.MENU_RECT.size
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_menu)
-	## Title rows stay goblin / gargoyle / lich (biome defaults for b1 / b2 / b5).
+	## Title rows: goblin / gargoyle / lich / goblin again (b1 / b2 / b5 / b1).
 	var presenters := [
 		{"idle": PRESENTERS.for_biome("verdant"), "present": PRESENTERS.for_biome("verdant"), "native": 48},
 		{"idle": PRESENTERS.for_biome("crystal"), "present": PRESENTERS.for_biome("crystal"), "native": 48},
 		{"idle": PRESENTERS.for_biome("shadow"), "present": PRESENTERS.for_biome("shadow"), "native": 64},
+		{"idle": PRESENTERS.for_biome("verdant"), "present": PRESENTERS.for_biome("verdant"), "native": 48},
 	]
 	var row_pitch: float = Storybook.MENU_ROW_H + Storybook.MENU_ROW_GAP
-	for i in range(3):
+	for i in range(presenters.size()):
 		var row := Control.new()
 		row.name = "Row_%d" % i
 		row.position = Vector2(0, row_pitch * float(i))
@@ -629,10 +632,11 @@ func _configure_row(i: int, id: StringName) -> void:
 	var info: Dictionary = _rows[i]
 	info["id"] = id
 	var tag: Button = info["tag"]
-	## Pixel visual keys: title.menu.{continue,new_game,settings,feedback}
+	## Pixel visual keys: title.menu.{continue,new_game,settings,matchup,feedback}
 	var sid := String(id)
 	var key := "title.menu.%s" % sid
-	tag.text = COPY.text(key, "Resume descent" if sid == "descent" else "")
+	var fallback := "Matchup" if sid == "matchup" else ("Resume descent" if sid == "descent" else "")
+	tag.text = COPY.text(key, fallback)
 	tag.visible = true
 	info["row"].visible = true
 
@@ -1390,7 +1394,7 @@ func _apply_preview_mode() -> void:
 		_title_word.scale = Vector2.ONE
 	if _nib:
 		_nib.position.y = _nib_base_y
-	set_options([&"new_game", &"settings", &"feedback"])
+	set_options([&"new_game", &"settings", &"matchup", &"feedback"])
 	set_progress(BIOME.snapshot())
 	for info in _rows:
 		var spr: AnimatedSprite2D = info.get("presenter")

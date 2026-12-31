@@ -971,6 +971,27 @@
     "hover": "props/designed_cabinet_hover.png",
     "z": 3,
     "note": "Designed with cabinet: cards made with playtesters (B04; stand-in art from tools/art/make_designed_cabinet.py)"
+   },
+   {
+    "node": "MatchupTable",
+    "file": null,
+    "origin": [
+     96,
+     172
+    ],
+    "size": [
+     52,
+     40
+    ],
+    "hotspot": [
+     96,
+     172,
+     52,
+     40
+    ],
+    "hover": null,
+    "z": 4,
+    "note": "Matchup Mode: small wooden card table on the workshop floor between bench and Dummy (composed in room_workshop)"
    }
   ],
   "loft": [

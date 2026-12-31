@@ -1310,6 +1310,10 @@ var playtest_hub
 var playtest_feedback
 var playtest_tier
 var matchup_mode
+var matchup_layer: CanvasLayer
+## Snapshot so close restores title pause / Feedback / cabin exactly.
+var _matchup_resume_paused: bool = false
+var _matchup_resume_feedback: bool = false
 var playtest_inbox
 var playtest_telemetry
 var playtest_commitment
@@ -2490,6 +2494,8 @@ func _build_ui() -> void:
 	home_cabin.road_skip_wanted.connect(_road_skip_to_cabin)
 	home_cabin.quit_wanted.connect(_quit_game)
 	home_cabin.comment_wanted.connect(func(id: String) -> void: _open_playtest_comment("item", id))
+	if home_cabin.has_signal("matchup_wanted"):
+		home_cabin.matchup_wanted.connect(_open_matchup_mode)
 	if home_cabin.has_signal("arrive_settled"):
 		home_cabin.arrive_settled.connect(_on_cabin_arrive_settled)
 	home_cabin.attach_editor(self)
@@ -15999,7 +16005,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
-		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) and _can_peek_campaign_map():
+		## Matchup chord before plain M map-peek (Ctrl+Shift+M must not open the map).
+		## Title-screen pause is handled by playtest_hub (PROCESS_MODE_ALWAYS).
+		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) and key.ctrl_pressed \
+				and key.shift_pressed and not key.alt_pressed:
+			if matchup_mode == null or not is_instance_valid(matchup_mode) or not matchup_mode.visible:
+				_open_matchup_mode()
+			get_viewport().set_input_as_handled()
+			return
+		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) \
+				and not key.ctrl_pressed and not key.shift_pressed and _can_peek_campaign_map():
 			_peek_campaign_map()
 			get_viewport().set_input_as_handled()
 			return
@@ -16084,12 +16099,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (chord_d or f11) and ReleaseConfig.developer_commands():
 			var on: bool = DevChrome.toggle()
 			print("dev_chrome ", "on" if on else "off")
-			get_viewport().set_input_as_handled()
-			return
-		## Dev Matchup Mode: Ctrl+Shift+M (authoring / editor). Also on Developer Test.
-		if _authoring() and key.keycode == KEY_M and key.ctrl_pressed and key.shift_pressed \
-				and not key.alt_pressed:
-			_open_matchup_mode()
 			get_viewport().set_input_as_handled()
 			return
 		## Editor-only commitment debug (DevChrome on): Ctrl+Shift+1/2/3 set tier;
@@ -16298,11 +16307,15 @@ func _build_playtest() -> void:
 	playtest_hub.start_over_confirmed.connect(_playtest_start_over)
 	if playtest_hub.has_signal("tutorial_wanted"):
 		playtest_hub.tutorial_wanted.connect(_playtest_title_tutorial)
+	if playtest_hub.has_signal("matchup_wanted"):
+		playtest_hub.matchup_wanted.connect(_open_matchup_mode)
 	playtest_feedback = PLAYTEST_FEEDBACK.new()
 	add_child(playtest_feedback)
 	playtest_feedback.setup()
 	playtest_feedback.send_wanted.connect(_on_playtest_note)
 	playtest_feedback.tier_wanted.connect(_open_playtest_tier)
+	if playtest_feedback.has_signal("matchup_wanted"):
+		playtest_feedback.matchup_wanted.connect(_open_matchup_mode)
 	playtest_feedback.closed.connect(_music_restore_hub_if_shown)
 	playtest_tier = PLAYTEST_TIER.new()
 	add_child(playtest_tier)
@@ -17310,8 +17323,10 @@ func _open_playtest_tier() -> void:
 	playtest_tier.open_list(items_by_id, monsters_by_id, art, _buckets_revealed)
 
 
-## Matchup Mode (dev). Loads scripts/matchup/matchup_mode.gd by path so sibling
-## modules can land later without blocking this shell.
+## Matchup Mode. Loads scripts/matchup/matchup_mode.gd by path so sibling
+## modules can land later without blocking this shell. Hosted on a high
+## CanvasLayer with PROCESS_MODE_ALWAYS so it paints above title CanvasLayers
+## and still runs while the title tree is paused.
 func _ensure_matchup_mode() -> void:
 	if matchup_mode != null and is_instance_valid(matchup_mode):
 		return
@@ -17322,18 +17337,378 @@ func _ensure_matchup_mode() -> void:
 	var scr: Script = load(PATH) as Script
 	if scr == null:
 		return
+	if matchup_layer == null or not is_instance_valid(matchup_layer):
+		matchup_layer = CanvasLayer.new()
+		matchup_layer.name = "MatchupLayer"
+		## Above Feedback / hub and the Playtest Goal moon (220); below photo mode (240).
+		matchup_layer.layer = 230
+		matchup_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(matchup_layer)
 	matchup_mode = scr.new()
-	add_child(matchup_mode)
+	matchup_layer.add_child(matchup_mode)
 	if matchup_mode.has_signal("closed"):
 		matchup_mode.closed.connect(_on_matchup_mode_closed)
+	if matchup_mode.has_method("set_card_factory"):
+		matchup_mode.set_card_factory(Callable(self, "_matchup_card_factory"))
 
 
 func _open_matchup_mode() -> void:
+	## Already open: do not re-snapshot pause / Feedback or re-open the shell.
+	if matchup_mode != null and is_instance_valid(matchup_mode) and matchup_mode.visible:
+		return
+	## Snapshot return context before pausing / hiding Feedback.
+	var tree := get_tree()
+	_matchup_resume_paused = tree != null and tree.paused
+	_matchup_resume_feedback = playtest_feedback != null and playtest_feedback.visible
+	if _matchup_resume_feedback:
+		playtest_feedback.visible = false
+	## Pause the game underneath so mid-delve / cabin never advance while open.
+	## Title is already paused — we restore that exact state on close.
+	if tree != null:
+		tree.paused = true
 	_ensure_matchup_mode()
 	if matchup_mode == null:
+		if tree != null:
+			tree.paused = _matchup_resume_paused
+		if _matchup_resume_feedback and playtest_feedback != null:
+			playtest_feedback.show_again()
+		_matchup_resume_feedback = false
 		return
+	## Goal moon lives on CanvasLayer 220 — hide while Matchup (layer 230) is up
+	## so it never draws over the table or steals clicks.
+	if playtest_goal_icon != null:
+		playtest_goal_icon.visible = false
+	if matchup_mode.has_method("set_card_factory"):
+		matchup_mode.set_card_factory(Callable(self, "_matchup_card_factory"))
 	if matchup_mode.has_method("open_mode"):
-		matchup_mode.open_mode(items_by_id, monsters_by_id, art)
+		matchup_mode.open_mode(items_by_id, monsters_by_id, art, Callable(self, "_matchup_card_factory"))
+	if matchup_layer != null:
+		matchup_layer.visible = true
+
+
+## Matchup Mode: reuse the live Pick 2 draft card (items) / matching monster relic plate.
+## Must not fire draft/combat — listeners are stripped; matchup wires picks itself.
+func _matchup_card_factory(kind: String, card: Dictionary) -> Control:
+	if typeof(card) != TYPE_DICTIONARY or card.is_empty():
+		return null
+	var k: String = str(kind).strip_edges().to_lower()
+	if k == "item" or k == "items":
+		return _matchup_make_item_card(card)
+	if k == "monster" or k == "monsters":
+		return _matchup_make_monster_card(card)
+	return null
+
+
+## Same offer path as Pick 2: `_make_item` + `_stamp_pack` + `_delve_draft_card`.
+## Temporarily clears home_cabin so `note_seen` does not mutate collection state.
+func _matchup_offer_item(id: String) -> Dictionary:
+	if id == "" or not items_by_id.has(id):
+		return {}
+	var cabin = home_cabin
+	home_cabin = null
+	var it: Dictionary = _make_item(id)
+	home_cabin = cabin
+	_stamp_pack(it, _pack_tier_for(id, items_by_id, 1), "draft")
+	return it
+
+
+func _matchup_make_item_card(card: Dictionary) -> Control:
+	var id: String = str(card.get("id", "")).strip_edges()
+	if id == "":
+		return null
+	var it: Dictionary = _matchup_offer_item(id)
+	if it.is_empty():
+		return null
+	var view: Control = _delve_draft_card(it)
+	_matchup_sanitize_card(view)
+	## Pick button requires playable; body click also emits `picked`. Matchup guards double-fire.
+	if view.has_method("set_playable"):
+		view.set_playable(true)
+	## Let ItemCard `_fit_showcase_height` grow to full Long ability — Matchup equalizes after.
+	_matchup_prepare_plate(view, 210.0)
+	return view
+
+
+## Matchup plates must show full text. Never clip; height grows to content; pair equalize + scale later.
+func _matchup_prepare_plate(card: Control, min_w: float = 210.0) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	card.clip_contents = false
+	var w: float = maxf(min_w, card.custom_minimum_size.x)
+	## Floor width only — do not cap height (that clipped Shrapnel Gun / Spider Queen / Speed Demon).
+	if card.custom_minimum_size.y < 8.0:
+		card.custom_minimum_size = Vector2(w, 300.0)
+	else:
+		card.custom_minimum_size = Vector2(w, card.custom_minimum_size.y)
+	for n in card.find_children("*", "RichTextLabel", true, false):
+		var rtl := n as RichTextLabel
+		if rtl == null:
+			continue
+		rtl.fit_content = true
+		rtl.scroll_active = false
+		rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if rtl.custom_minimum_size.x < 8.0:
+			rtl.custom_minimum_size = Vector2(maxf(w - 24.0, 160.0), 0.0)
+
+
+func _matchup_make_monster_card(card: Dictionary) -> Control:
+	## Same family as Pick 2 relic slabs: rank ribbon, tinted body, framed art, Pick.
+	var id: String = str(card.get("id", "")).strip_edges()
+	if id == "":
+		return null
+	var src: Dictionary = monsters_by_id.get(id, {}) if typeof(monsters_by_id.get(id, {})) == TYPE_DICTIONARY else {}
+	var name_s: String = _title_case(str(card.get("name", src.get("name", id))))
+	var ability: String = str(card.get("text", src.get("ability", ""))).strip_edges()
+	var group: int = clampi(int(card.get("group", src.get("tier", 1))), 1, 3)
+	var rarity: String = str(card.get("rarity", "")).strip_edges()
+	if rarity == "":
+		rarity = PLAYER_COPY.monster_rank_name(group) if PLAYER_COPY != null else ["", "Minion", "Elite", "Boss"][group]
+	var hp_n: int = _stat_base_from_raw(src, "hp")
+	var atk_n: int = _card_base_atk(id) if src.is_empty() else _stat_base_from_raw(src, "atk")
+	if atk_n <= 0:
+		atk_n = _card_base_atk(id)
+	var tex: Texture2D = null
+	if art != null and art.has_method("monster_still"):
+		tex = art.monster_still(id)
+	if tex == null and card.get("tex") is Texture2D:
+		tex = card.get("tex") as Texture2D
+	var metal: Color = _tier_metal(group)
+	## Wider plate + smaller art leave room for long Ability without clipping.
+	const RELIC_W := 240.0
+	const RELIC_H := 300.0
+	const BODY_W := 216.0
+	const ART_PX := 64.0
+	var shell := PanelContainer.new()
+	shell.name = "MatchupMonster_%s" % id
+	shell.mouse_filter = Control.MOUSE_FILTER_STOP
+	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shell.custom_minimum_size = Vector2(RELIC_W, RELIC_H)
+	shell.size = Vector2(RELIC_W, RELIC_H)
+	shell.clip_contents = false
+	shell.add_user_signal("picked")
+	var fill := Color("3a2418")
+	match group:
+		2:
+			fill = Color("2a3038")
+		3:
+			fill = Color("3a2a14")
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(fill.r, fill.g, fill.b, 0.96)
+	sb.border_color = metal
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
+	shell.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 5)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	shell.add_child(col)
+	## Rank ribbon (Minion / Elite / Boss).
+	var ribbon := PanelContainer.new()
+	ribbon.custom_minimum_size = Vector2(0, 26)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rsb := StyleBoxFlat.new()
+	## Boss ribbon: near-black plate + bright cream type (readable on gold metal).
+	if group >= 3:
+		rsb.bg_color = Color("100e0c")
+	elif group == 2:
+		rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.22)
+	else:
+		rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.20)
+	rsb.border_color = metal
+	rsb.set_border_width_all(2)
+	rsb.set_corner_radius_all(8)
+	rsb.content_margin_left = 10
+	rsb.content_margin_right = 10
+	rsb.content_margin_top = 3
+	rsb.content_margin_bottom = 3
+	ribbon.add_theme_stylebox_override("panel", rsb)
+	var rare := Label.new()
+	rare.text = rarity
+	rare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rare.add_theme_font_size_override("font_size", 16)
+	var ribbon_fg: Color = Color("f0dcc0")
+	if group >= 3:
+		ribbon_fg = Color("fff8dc")
+	elif group == 2:
+		ribbon_fg = Color("f2f6fa")
+	rare.add_theme_color_override("font_color", ribbon_fg)
+	rare.add_theme_color_override("font_outline_color", Color("100e0c"))
+	rare.add_theme_constant_override("outline_size", 1)
+	rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(rare)
+	col.add_child(ribbon)
+	var title := Label.new()
+	title.text = name_s
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.max_lines_visible = 2
+	title.custom_minimum_size = Vector2(BODY_W, 32)
+	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_color_override("font_color", Color("f0e6d8"))
+	title.add_theme_color_override("font_outline_color", Color("100e0c"))
+	title.add_theme_constant_override("outline_size", 3)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(title)
+	## Framed art stage (smaller so long Ability keeps room).
+	var art_host := CenterContainer.new()
+	art_host.custom_minimum_size = Vector2(ART_PX + 8.0, ART_PX + 8.0)
+	art_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(art_host)
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color("100e0cee")
+	fsb.border_color = metal.darkened(0.15)
+	fsb.set_border_width_all(2)
+	fsb.set_corner_radius_all(8)
+	fsb.content_margin_left = 3
+	fsb.content_margin_right = 3
+	fsb.content_margin_top = 3
+	fsb.content_margin_bottom = 3
+	frame.add_theme_stylebox_override("panel", fsb)
+	art_host.add_child(frame)
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(ART_PX, ART_PX)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if tex != null:
+		tr.texture = tex
+	frame.add_child(tr)
+	## HP / Attack with game icons.
+	var stats := HBoxContainer.new()
+	stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("separation", 14)
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(stats)
+	stats.add_child(_matchup_stat_chip(tex_heart if tex_heart != null else _tex("res://assets/icons/heart.svg"), str(hp_n), Color("e8a0a0")))
+	stats.add_child(_matchup_stat_chip(tex_sword if tex_sword != null else _tex("res://assets/icons/sword.svg"), str(atk_n), Color("e07a7a")))
+	var body := RichTextLabel.new()
+	body.name = "MatchupAbility"
+	body.bbcode_enabled = true
+	body.fit_content = true
+	body.scroll_active = false
+	body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	body.custom_minimum_size = Vector2(BODY_W, 0)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_theme_font_size_override("normal_font_size", 14)
+	body.add_theme_color_override("default_color", Color("f0e6d8"))
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if ability != "":
+		body.text = "[center]%s[/center]" % _paint_explainer(ability)
+	col.add_child(body)
+	var pick := Button.new()
+	pick.name = "PickButton"
+	pick.text = PLAYER_COPY.text("picker.pick.quick", "Pick") if PLAYER_COPY != null else "Pick"
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	pick.custom_minimum_size = Vector2(BODY_W, 34)
+	pick.add_theme_font_size_override("font_size", 16)
+	pick.add_theme_color_override("font_color", Color("f4ede3"))
+	pick.add_theme_color_override("font_outline_color", Color("100e0c"))
+	pick.add_theme_constant_override("outline_size", 3)
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(metal.r, metal.g, metal.b, 0.35)
+	psb.border_color = metal
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(8)
+	pick.add_theme_stylebox_override("normal", psb)
+	var phot := psb.duplicate() as StyleBoxFlat
+	phot.bg_color = Color(metal.r, metal.g, metal.b, 0.55)
+	pick.add_theme_stylebox_override("hover", phot)
+	pick.add_theme_stylebox_override("pressed", phot)
+	pick.pressed.connect(func() -> void: shell.emit_signal("picked"))
+	col.add_child(pick)
+	shell.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				shell.emit_signal("picked")
+	)
+	_matchup_sanitize_card(shell)
+	_matchup_prepare_plate(shell, RELIC_W)
+	## Grow shell to ability + pick once labels have a width.
+	if ability != "":
+		body.custom_minimum_size = Vector2(BODY_W, 0)
+		body.reset_size()
+		## Ribbon + title + art + stats + ability + gap + Pick.
+		var need: float = body.get_content_height() + 236.0
+		shell.custom_minimum_size = Vector2(RELIC_W, maxf(RELIC_H, need))
+	return shell
+
+
+func _matchup_stat_chip(icon: Texture2D, value: String, col: Color) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.custom_minimum_size = Vector2(22, 22)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if icon != null:
+		tr.texture = icon
+	row.add_child(tr)
+	var lab := Label.new()
+	lab.text = value
+	lab.add_theme_font_size_override("font_size", 18)
+	lab.add_theme_color_override("font_color", col)
+	lab.add_theme_color_override("font_outline_color", Color("100e0c"))
+	lab.add_theme_constant_override("outline_size", 2)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lab)
+	return row
+
+
+func _stat_base_from_raw(d: Dictionary, which: String) -> int:
+	var key_base: String = "%s_base" % which
+	if d.has(key_base) and str(d.get(key_base, "")).strip_edges() != "":
+		return _matchup_to_int(d.get(key_base, 0))
+	var a: Variant = d.get(which, {})
+	if typeof(a) == TYPE_DICTIONARY and (a as Dictionary).has("base"):
+		return _matchup_to_int((a as Dictionary)["base"])
+	var raw: Variant = d.get(which, 0)
+	if typeof(raw) == TYPE_INT or typeof(raw) == TYPE_FLOAT:
+		return _matchup_to_int(raw)
+	return 0
+
+
+func _matchup_to_int(v: Variant) -> int:
+	if typeof(v) == TYPE_INT:
+		return v
+	if typeof(v) == TYPE_FLOAT:
+		return roundi(float(v))
+	var s := str(v).strip_edges()
+	if s.is_valid_int():
+		return s.to_int()
+	if s.is_valid_float():
+		return roundi(s.to_float())
+	return 0
+
+
+func _matchup_sanitize_card(card: Control) -> void:
+	if card == null or not is_instance_valid(card):
+		return
+	for sig_name in ["hovered", "unhovered", "edit_wanted", "picked", "passed_swipe", "mode_option_picked"]:
+		if not card.has_signal(sig_name):
+			continue
+		for conn in card.get_signal_connection_list(sig_name):
+			var callable: Callable = conn.get("callable", Callable())
+			if callable.is_valid():
+				card.disconnect(sig_name, callable)
+	if card.has_method("set_pass_swipe"):
+		card.set_pass_swipe(false)
+	## Keep Pick button (matches Pick 2 look); matchup reconnects `picked`.
 
 
 ## Ctrl+F9 review stop: open Matchup Mode on the current catalog.
@@ -17342,7 +17717,14 @@ func matchup_mode_review_open() -> void:
 
 
 func _on_matchup_mode_closed() -> void:
-	pass
+	var tree := get_tree()
+	if tree != null:
+		tree.paused = _matchup_resume_paused
+	if _matchup_resume_feedback and playtest_feedback != null:
+		playtest_feedback.show_again()
+	_matchup_resume_feedback = false
+	## Restore goal moon after Matchup hides (apply_state decides if it should show).
+	_sync_commitment_goal_icon()
 
 
 func _on_playtest_tier_closed() -> void:

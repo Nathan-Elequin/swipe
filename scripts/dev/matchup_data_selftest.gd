@@ -69,6 +69,7 @@ func run() -> void:
 	pick_b["round"] = 2
 	pick_b["winner"] = "net"
 	pick_b["loser"] = "boot"
+	pick_b["close"] = true
 
 	## --- Capability probe: never POST until GET ?view=matchups reports matchup_api ---
 	_posts.clear()
@@ -127,6 +128,19 @@ func run() -> void:
 		check(str(body.get("build", "")) != "", "build set")
 		check(str(body.get("player", "")) == "TEST-matchup-player", "player set")
 		check(bool(body.get("is_test", false)) == true, "editor/test marked is_test")
+		var sent_picks: Array = body.get("picks", []) as Array
+		check(sent_picks.size() == 2, "both picks in POST body")
+		var found_close := false
+		var found_plain := false
+		for sp in sent_picks:
+			if typeof(sp) != TYPE_DICTIONARY:
+				continue
+			if bool((sp as Dictionary).get("close", false)):
+				found_close = true
+			else:
+				found_plain = true
+		check(found_close, "close flag sent on pick")
+		check(found_plain, "omitted close still accepted as normal pick")
 		check(typeof(body.get("picks")) == TYPE_ARRAY and (body["picks"] as Array).size() == 2, "batch has both picks")
 		var headers: PackedStringArray = _posts[0]["headers"]
 		var auth_ok := false

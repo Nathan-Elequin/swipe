@@ -3,6 +3,7 @@ extends ColorRect
 
 signal send_wanted(note: String, card_kind: String, card_id: String)
 signal tier_wanted
+signal matchup_wanted
 signal closed
 
 const COPY := preload("res://scripts/player_copy.gd")
@@ -24,6 +25,7 @@ var _busy: bool = false
 var _demo: bool = false
 var _send: Button
 var _tier: Button
+var _matchup: Button
 var _close: Button
 var _panel: PanelContainer
 var _wrap: CenterContainer
@@ -87,6 +89,14 @@ func setup() -> void:
 	GAME_FONTS.dress_body(f2, 14)
 	f2.add_theme_color_override("font_color", PARCHMENT.INK_SOFT)
 	col.add_child(f2)
+	_matchup = Button.new()
+	_matchup.name = "MatchupBtn"
+	_matchup.text = COPY.text("playtest.matchup", "Matchup")
+	_matchup.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_matchup.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	PARCHMENT.dress_button(_matchup, 420.0, false, LEG.FLOOR_BUTTON)
+	_matchup.pressed.connect(_on_matchup)
+	col.add_child(_matchup)
 	_tier = Button.new()
 	_tier.text = COPY.text("playtest.make_tier_list", "Make An Item/Monster Tier List")
 	_tier.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -165,6 +175,8 @@ func set_demo(on: bool) -> void:
 		_send.disabled = on
 	if _tier:
 		_tier.disabled = on
+	if _matchup:
+		_matchup.disabled = on
 	if _close:
 		_close.disabled = on
 
@@ -238,6 +250,12 @@ func _on_tier() -> void:
 	if _demo:
 		return
 	tier_wanted.emit()
+
+
+func _on_matchup() -> void:
+	if _demo:
+		return
+	matchup_wanted.emit()
 
 
 func _on_send() -> void:

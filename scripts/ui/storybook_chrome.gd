@@ -31,10 +31,11 @@ const VISTA_RECT := Rect2(56, 156, 1120, 700)
 const TITLE_RECT := Rect2(56, 36, 1120, 110)
 const TITLE_FONT_PX := 78
 ## Parchment / gilt button stack on the right matte.
-const MENU_RECT := Rect2(1220, 200, 400, 420)
-const MENU_ROW_H := 92.0
-const MENU_ROW_GAP := 18.0
-const TAG_SIZE := Vector2(360, 72)
+## Tall enough for four parchment rows (New/Continue + Settings + Matchup + Feedback).
+const MENU_RECT := Rect2(1220, 180, 400, 460)
+const MENU_ROW_H := 88.0
+const MENU_ROW_GAP := 14.0
+const TAG_SIZE := Vector2(360, 68)
 
 
 ## Outer storybook page / matte (fills most of the viewport).

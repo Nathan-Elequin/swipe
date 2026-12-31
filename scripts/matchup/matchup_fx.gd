@@ -189,49 +189,76 @@ func card_chip(
 
 
 func _full_card(card: Dictionary) -> Control:
-	## One framed PanelContainer sized to its content (no tall empty expand region).
-	const FULL_W := 480.0
-	const ART_PX := 200.0
-	var light_on_dark: bool = ResourceLoader.exists("%scard_frame.png" % ART_DIR)
-	var title_col: Color = CREAM if light_on_dark else INK
-	var body_col: Color = Color("f0e6d8") if light_on_dark else INK_SOFT
-	var stats_col: Color = GOLD if light_on_dark else Color("6a3a18")
+	## Headless / no-factory fallback. Matches Pick-2 relic footprint (210×300).
+	var is_mon: bool = str(card.get("kind", "")).to_lower().begins_with("mon")
+	const FULL_W := 210.0
+	const FULL_H := 300.0
+	var art_px: float = 96.0
+	var group: int = clampi(int(card.get("group", 1)), 1, 3)
+	var metal: Color = GOLD
+	if ResourceLoader.exists("res://scripts/ui/rank_colors.gd"):
+		var RC = load("res://scripts/ui/rank_colors.gd")
+		if RC != null and RC.has_method("metal"):
+			metal = RC.metal(group)
+	var fill := Color("3a2418")
+	match group:
+		2:
+			fill = Color("2a3038")
+		3:
+			fill = Color("3a2a14")
 
 	var shell := PanelContainer.new()
 	shell.name = "MatchupCard_%s" % str(card.get("id", "card"))
 	shell.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	shell.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	shell.custom_minimum_size = Vector2(FULL_W, 0)
-	## Shrink to content — pair equalize sets a shared height after both cards exist.
+	shell.custom_minimum_size = Vector2(FULL_W, FULL_H)
 	shell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	shell.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	shell.clip_contents = true
-	shell.add_theme_stylebox_override("panel", _card_frame_style(false))
+	shell.clip_contents = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(fill.r, fill.g, fill.b, 0.96)
+	sb.border_color = metal
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	shell.add_theme_stylebox_override("panel", sb)
 	shell.set_meta("matchup_card_id", str(card.get("id", "")))
 	shell.set_meta("matchup_compact", false)
 	shell.set_meta("matchup_visual", shell)
 
 	var col := VBoxContainer.new()
 	col.name = "Body"
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 6)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shell.add_child(col)
 
-	var art_box := CenterContainer.new()
-	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_box.custom_minimum_size = Vector2(ART_PX, ART_PX)
-	col.add_child(art_box)
-
-	var art := TextureRect.new()
-	art.name = "Art"
-	art.custom_minimum_size = Vector2(ART_PX, ART_PX)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.texture = _card_art_tex(card)
-	art_box.add_child(art)
+	var rarity_s := str(card.get("rarity", "")).strip_edges()
+	if rarity_s == "":
+		if is_mon:
+			rarity_s = ["", "Minion", "Elite", "Boss"][group]
+		else:
+			rarity_s = ["", "Common", "Uncommon", "Rare"][group]
+	var ribbon := PanelContainer.new()
+	ribbon.custom_minimum_size = Vector2(0, 26)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rsb := StyleBoxFlat.new()
+	rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.22)
+	rsb.border_color = metal
+	rsb.set_border_width_all(2)
+	rsb.set_corner_radius_all(8)
+	ribbon.add_theme_stylebox_override("panel", rsb)
+	var rarity_l := Label.new()
+	rarity_l.text = rarity_s
+	rarity_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rarity_l.add_theme_font_size_override("font_size", 14)
+	rarity_l.add_theme_color_override("font_color", metal.lightened(0.12))
+	rarity_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(rarity_l)
+	col.add_child(ribbon)
 
 	var name_l := Label.new()
 	name_l.name = "Name"
@@ -239,34 +266,29 @@ func _full_card(card: Dictionary) -> Control:
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_l.max_lines_visible = 2
-	name_l.add_theme_font_size_override("font_size", 30)
+	name_l.custom_minimum_size = Vector2(186, 36)
+	name_l.add_theme_font_size_override("font_size", 18)
 	if ResourceLoader.exists(TITLE_FONT):
 		name_l.add_theme_font_override("font", load(TITLE_FONT) as Font)
-	name_l.add_theme_color_override("font_color", title_col)
+	name_l.add_theme_color_override("font_color", CREAM)
 	name_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.55))
 	name_l.add_theme_constant_override("outline_size", 3)
 	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(name_l)
 
-	var rarity_s := str(card.get("rarity", "")).strip_edges()
-	if rarity_s == "":
-		var g: int = clampi(int(card.get("group", 0)), 0, 3)
-		if g > 0:
-			if str(card.get("kind", "")) == "monster":
-				rarity_s = ["", "Minion", "Elite", "Boss"][g]
-			else:
-				rarity_s = ["", "Common", "Uncommon", "Rare"][g]
-	if rarity_s != "":
-		var rarity_l := Label.new()
-		rarity_l.name = "Rarity"
-		rarity_l.text = rarity_s
-		rarity_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rarity_l.add_theme_font_size_override("font_size", 17)
-		rarity_l.add_theme_color_override("font_color", GOLD)
-		rarity_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.5))
-		rarity_l.add_theme_constant_override("outline_size", 2)
-		rarity_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(rarity_l)
+	var art_box := CenterContainer.new()
+	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_box.custom_minimum_size = Vector2(art_px + 8.0, art_px + 8.0)
+	col.add_child(art_box)
+	var art := TextureRect.new()
+	art.name = "Art"
+	art.custom_minimum_size = Vector2(art_px, art_px)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture = _card_art_tex(card)
+	art_box.add_child(art)
 
 	var stats_s := str(card.get("stats", "")).strip_edges()
 	if stats_s != "":
@@ -274,10 +296,8 @@ func _full_card(card: Dictionary) -> Control:
 		stats_l.name = "Stats"
 		stats_l.text = stats_s
 		stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stats_l.add_theme_font_size_override("font_size", maxi(18, LEG.FLOOR_BODY))
-		stats_l.add_theme_color_override("font_color", stats_col)
-		stats_l.add_theme_color_override("font_outline_color", Color("100e0c", 0.5))
-		stats_l.add_theme_constant_override("outline_size", 2)
+		stats_l.add_theme_font_size_override("font_size", maxi(16, LEG.FLOOR_BODY))
+		stats_l.add_theme_color_override("font_color", GOLD)
 		stats_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(stats_l)
 
@@ -288,20 +308,22 @@ func _full_card(card: Dictionary) -> Control:
 		body.bbcode_enabled = true
 		body.fit_content = true
 		body.scroll_active = false
-		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.custom_minimum_size = Vector2(FULL_W - 96.0, 0)
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.custom_minimum_size = Vector2(186.0, 0)
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		body.add_theme_font_size_override("normal_font_size", maxi(22, LEG.FLOOR_CARD_RULES + 4))
-		body.add_theme_color_override("default_color", body_col)
-		body.add_theme_constant_override("line_separation", 4)
-		body.text = UxStyle.paint(ability, true)
+		body.add_theme_font_size_override("normal_font_size", maxi(15, LEG.FLOOR_CARD_RULES))
+		body.add_theme_color_override("default_color", Color("f0e6d8"))
+		body.text = "[center]%s[/center]" % UxStyle.paint(ability, true)
 		col.add_child(body)
 
-	## Keep ability inside the frame padding (above the 9-slice edge).
-	var pad := Control.new()
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.custom_minimum_size = Vector2(0, 18)
-	col.add_child(pad)
+	var pick := Label.new()
+	pick.text = "Pick"
+	pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pick.custom_minimum_size = Vector2(0, 28)
+	pick.add_theme_font_size_override("font_size", 16)
+	pick.add_theme_color_override("font_color", CREAM)
+	pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(pick)
 
 	shell.set_meta("matchup_base_scale", Vector2.ONE)
 	shell.set_meta("matchup_hover_tw", null)
@@ -309,6 +331,7 @@ func _full_card(card: Dictionary) -> Control:
 
 
 ## Stretch both pick cards to the taller content height so tops stay aligned.
+## Keeps each card's own width (Pick 2 relic slabs stay ~210px; FX cards stay wide).
 func equalize_pair(left: Control, right: Control) -> void:
 	if left == null or right == null or not is_instance_valid(left) or not is_instance_valid(right):
 		return
@@ -318,8 +341,19 @@ func equalize_pair(left: Control, right: Control) -> void:
 	h = maxf(h, maxf(left.size.y, right.size.y))
 	if h < 8.0:
 		return
-	left.custom_minimum_size = Vector2(maxf(left.custom_minimum_size.x, 480.0), h)
-	right.custom_minimum_size = Vector2(maxf(right.custom_minimum_size.x, 480.0), h)
+	var lw: float = left.custom_minimum_size.x
+	var rw: float = right.custom_minimum_size.x
+	if lw < 8.0:
+		lw = left.get_combined_minimum_size().x
+	if rw < 8.0:
+		rw = right.get_combined_minimum_size().x
+	## Floor only for the old wide FX plates — never stretch a narrow Pick 2 card.
+	if lw >= 400.0:
+		lw = maxf(lw, 420.0)
+	if rw >= 400.0:
+		rw = maxf(rw, 420.0)
+	left.custom_minimum_size = Vector2(lw, h)
+	right.custom_minimum_size = Vector2(rw, h)
 
 
 func vs_emblem() -> Control:
@@ -412,14 +446,20 @@ func hover(view: Control, on: bool) -> void:
 		return
 	_kill_meta_tween(view, "matchup_hover_tw")
 	_ensure_pivot(visual)
+	## Honor uniform Pick-2 scale so hover lift does not collapse a 1.28× card to 1.0.
+	var base_s: Vector2 = Vector2.ONE
+	if visual.has_meta("matchup_content_scale"):
+		base_s = visual.get_meta("matchup_content_scale")
+	elif view.has_meta("matchup_content_scale"):
+		base_s = view.get_meta("matchup_content_scale")
+	var target: Vector2 = base_s * (HOVER_SCALE if on else 1.0)
 	if JuiceUi.reduce_motion_enabled(self):
-		visual.scale = Vector2.ONE * (HOVER_SCALE if on else 1.0)
+		visual.scale = target
 		if on:
 			sfx("hover")
 		return
 	if on:
 		sfx("hover")
-	var target := Vector2.ONE * (HOVER_SCALE if on else 1.0)
 	var tw := JuiceUi.process_tween(self)
 	if tw == null:
 		visual.scale = target
@@ -429,28 +469,31 @@ func hover(view: Control, on: bool) -> void:
 	tw.tween_property(visual, "scale", target, HOVER_S)
 
 
-func resolve(winner: Control, loser: Control, counter: Control) -> void:
+func resolve(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
 	## Winner slam + loser slides off + +1 token flies to counter. Always returns. ≤ ~0.48s.
+	## close=true → gentler scales, softer cues (Close win).
 	if not is_instance_valid(self):
 		return
-	sfx("pick")
+	sfx("tick" if close else "pick")
 	var reduce := JuiceUi.reduce_motion_enabled(self)
 	if reduce:
-		_resolve_instant(winner, loser, counter)
+		_resolve_instant(winner, loser, counter, close)
 		return
 
 	var w_vis := _visual_of(winner)
 	var l_vis := _visual_of(loser)
 	_ensure_overlay()
 
-	## Winner slam (scale only — layout safe).
+	## Winner slam (scale only — layout safe). Close win is a softer nod.
+	var peak: float = 1.05 if close else 1.12
+	var dip: float = 0.98 if close else 0.96
 	if w_vis != null and is_instance_valid(w_vis):
 		_ensure_pivot(w_vis)
 		var slam := JuiceUi.process_tween(self)
 		if slam != null:
-			slam.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			slam.tween_property(w_vis, "scale", Vector2.ONE * 1.12, 0.10)
-			slam.tween_property(w_vis, "scale", Vector2.ONE * 0.96, 0.08)
+			slam.set_trans(Tween.TRANS_SINE if close else Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			slam.tween_property(w_vis, "scale", Vector2.ONE * peak, 0.10)
+			slam.tween_property(w_vis, "scale", Vector2.ONE * dip, 0.08)
 			slam.tween_property(w_vis, "scale", Vector2.ONE, 0.10)
 
 	## Loser: lift to overlay, slide + fade (does not disturb container).
@@ -458,18 +501,31 @@ func resolve(winner: Control, loser: Control, counter: Control) -> void:
 	if l_vis != null and is_instance_valid(l_vis):
 		loser_proxy = _lift_to_overlay(l_vis)
 		if loser_proxy != null:
-			sfx("whoosh")
+			if not close:
+				sfx("whoosh")
 			var slide := JuiceUi.process_tween(self)
 			if slide != null:
 				var dir: float = 1.0 if _rng.randf() > 0.5 else -1.0
-				var end_pos: Vector2 = loser_proxy.global_position + Vector2(dir * 420.0, 48.0)
-				SmoothMotion.travel(slide.tween_property(loser_proxy, "global_position", end_pos, 0.36))
-				slide.parallel().tween_property(loser_proxy, "modulate:a", 0.0, 0.34)
-				slide.parallel().tween_property(loser_proxy, "rotation_degrees", dir * 12.0, 0.36)
+				var travel: float = 220.0 if close else 420.0
+				var end_pos: Vector2 = loser_proxy.global_position + Vector2(dir * travel, 28.0 if close else 48.0)
+				var slide_s: float = 0.28 if close else 0.36
+				SmoothMotion.travel(slide.tween_property(loser_proxy, "global_position", end_pos, slide_s))
+				slide.parallel().tween_property(loser_proxy, "modulate:a", 0.0, slide_s - 0.02)
+				slide.parallel().tween_property(loser_proxy, "rotation_degrees", dir * (6.0 if close else 12.0), slide_s)
 
-	## +1 token flies to counter.
+	## +1 / soft token flies to counter.
 	var token := _spawn_point_token(winner)
-	if token != null and counter != null and is_instance_valid(counter):
+	if token != null and close:
+		## Quieter Close win stamp — no whoosh, just a soft tick at the end.
+		if counter != null and is_instance_valid(counter) and "text" in counter:
+			counter.text = "~"
+		await _wait_s(0.22)
+		if is_instance_valid(token):
+			sfx("tick")
+			if counter != null and is_instance_valid(counter):
+				_pulse_counter(counter)
+			token.queue_free()
+	elif token != null and counter != null and is_instance_valid(counter):
 		sfx("whoosh")
 		var end := _center_global(counter)
 		var fly := JuiceUi.process_tween(self)
@@ -496,14 +552,15 @@ func resolve(winner: Control, loser: Control, counter: Control) -> void:
 			sfx("tick")
 			token.queue_free()
 	else:
-		await _wait_s(0.36)
+		await _wait_s(0.28 if close else 0.36)
 
 	if loser_proxy != null and is_instance_valid(loser_proxy):
 		loser_proxy.queue_free()
 	if loser != null and is_instance_valid(loser):
 		loser.modulate.a = 0.0
 		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sfx("drop")
+	if not close:
+		sfx("drop")
 
 
 func celebrate(host: Control) -> void:
@@ -825,6 +882,14 @@ func _kill_meta_tween(host: Object, key: String) -> void:
 	host.set_meta(key, null)
 
 
+func _content_scale_of(host: Control, visual: Control) -> Vector2:
+	if visual != null and visual.has_meta("matchup_content_scale"):
+		return visual.get_meta("matchup_content_scale")
+	if host != null and host.has_meta("matchup_content_scale"):
+		return host.get_meta("matchup_content_scale")
+	return Vector2.ONE
+
+
 func _snap_in(c: Control) -> void:
 	if c == null or not is_instance_valid(c):
 		return
@@ -832,7 +897,7 @@ func _snap_in(c: Control) -> void:
 	if visual == null:
 		return
 	visual.modulate.a = 1.0
-	visual.scale = Vector2.ONE
+	visual.scale = _content_scale_of(c, visual)
 	c.modulate.a = 1.0
 
 
@@ -843,15 +908,16 @@ func _prep_pop(c: Control, tw: Tween, delay: float) -> void:
 	if visual == null:
 		return
 	_ensure_pivot(visual)
-	visual.scale = Vector2.ONE * 0.55
+	var base_s: Vector2 = _content_scale_of(c, visual)
+	visual.scale = base_s * 0.55
 	visual.modulate.a = 0.0
 	## Slight lift via position on the Visual (shell keeps layout).
 	visual.position = Vector2(0, -28)
-	var up := tw.tween_property(visual, "scale", Vector2.ONE * 1.08, POP_IN_S * 0.55)
+	var up := tw.tween_property(visual, "scale", base_s * 1.08, POP_IN_S * 0.55)
 	up.set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(visual, "modulate:a", 1.0, POP_IN_S * 0.35).set_delay(delay)
 	tw.tween_property(visual, "position", Vector2.ZERO, POP_IN_S * 0.55).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(visual, "scale", Vector2.ONE, POP_IN_S * 0.35).set_delay(delay + POP_IN_S * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(visual, "scale", base_s, POP_IN_S * 0.35).set_delay(delay + POP_IN_S * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 
 func _finish_pop(c: Control) -> void:
@@ -860,7 +926,7 @@ func _finish_pop(c: Control) -> void:
 	var visual := _visual_of(c)
 	if visual == null:
 		return
-	visual.scale = Vector2.ONE
+	visual.scale = _content_scale_of(c, visual)
 	visual.modulate.a = 1.0
 	visual.position = Vector2.ZERO
 
@@ -971,14 +1037,16 @@ func _center_global(c: Control) -> Vector2:
 	return r.position + r.size * 0.5
 
 
-func _resolve_instant(winner: Control, loser: Control, counter: Control) -> void:
+func _resolve_instant(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
 	if winner != null and is_instance_valid(winner):
 		var wv := _visual_of(winner)
 		if wv:
-			wv.scale = Vector2.ONE
+			wv.scale = _content_scale_of(winner, wv)
 	if loser != null and is_instance_valid(loser):
 		loser.modulate.a = 0.0
 		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if counter != null and is_instance_valid(counter) and "text" in counter:
+		counter.text = "~" if close else "+1"
 	sfx("tick")
 	_pulse_counter(counter)
 

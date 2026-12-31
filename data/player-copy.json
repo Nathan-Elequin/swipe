@@ -918,6 +918,13 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.hot.matchup",
+			"text": "Matchup",
+			"where": "Workshop workbench cards — hover label + plaque"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "cabin.designed_with.title",
 			"text": "Designed with Friends",
 			"where": "Designed with cabinet card headline"
@@ -5243,6 +5250,12 @@
 			"where": "Playtest hub, F2, bottom-right"
 		},
 		{
+			"cat": "Playtest",
+			"key": "playtest.matchup",
+			"text": "Matchup",
+			"where": "F2 Feedback menu — opens Matchup Mode"
+		},
+		{
 			"author_lock": true,
 			"cat": "Playtest",
 			"key": "playtest.hub_title",
@@ -9455,6 +9468,11 @@
 			"where": "Title menu Feedback (alias)"
 		},
 		{
+			"key": "title.menu.matchup",
+			"text": "Matchup",
+			"where": "Title menu Matchup button (opens Matchup Mode)"
+		},
+		{
 			"key": "title.menu.start_over",
 			"text": "Start over",
 			"where": "Title menu Start over (alias)"
@@ -10952,5 +10970,5 @@
 			"where": "Video Settings live preview for Help Level"
 		}
 	],
-	"updated": "2026-12-28T08:05:40Z"
+	"updated": "2026-12-31T00:30:00"
 }

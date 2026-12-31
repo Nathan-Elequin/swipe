@@ -172,6 +172,7 @@ npx wrangler deploy
 The game posts batches of picks and full ranking boards. Editor/F5 Sends are marked test and stay out of Community.
 
 - `POST` `{ kind: "matchups", source, build, player, picks: [Pick] }` → `{ ok: true }`
+  - Pick may include optional `close: true` (Close win → 0.75/0.25 in community BT; omit = normal win). Win/game counts stay integers.
 - `POST` `{ kind: "matchup_board", source, build, player, session, card_kind, card_tier, seeded, rows }` → `{ ok: true }`
 - `GET ?view=matchups&card_kind=item&card_tier=1` → Community (or `{}` when there is no live data)
 - `GET ?view=matchups` → private aggregate dashboard JSON (all live cohorts)

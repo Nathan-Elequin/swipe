@@ -21,6 +21,20 @@ function isTestPayload(payload) {
   );
 }
 
+/** Safe migration for existing D1 tables that predate the close column. */
+async function ensureCloseColumn(env) {
+  try {
+    const info = await env.TIER_DB.prepare("PRAGMA table_info(matchup_picks)").all();
+    const cols = (info.results || []).map((r) => String(r.name || ""));
+    if (cols.includes("close")) return;
+    await env.TIER_DB.prepare(
+      "ALTER TABLE matchup_picks ADD COLUMN close INTEGER NOT NULL DEFAULT 0"
+    ).run();
+  } catch (_) {
+    // Best-effort: new CREATE already has the column; older D1 may lack PRAGMA.
+  }
+}
+
 export async function ensureMatchupTables(env) {
   if (!env.TIER_DB) return;
   await env.TIER_DB.prepare(
@@ -39,9 +53,11 @@ export async function ensureMatchupTables(env) {
       build TEXT,
       player TEXT,
       is_test INTEGER NOT NULL DEFAULT 0,
+      close INTEGER NOT NULL DEFAULT 0,
       UNIQUE(session, round)
     )`
   ).run();
+  await ensureCloseColumn(env);
   await env.TIER_DB.prepare(
     "CREATE INDEX IF NOT EXISTS matchup_picks_cohort ON matchup_picks (kind, card_group, is_test)"
   ).run();
@@ -81,6 +97,7 @@ function normalizePick(raw) {
   if (mode !== "quick" && mode !== "full") return null;
   if (!(round >= 1 && round <= 500)) return null;
   if (!session) return null;
+  const close = raw.close === true || raw.close === 1 || raw.close === "1";
   return {
     winner,
     loser,
@@ -90,6 +107,7 @@ function normalizePick(raw) {
     round,
     session,
     ms: Number.isFinite(ms) && ms >= 0 ? Math.min(Math.floor(ms), 3_600_000) : 0,
+    close: Boolean(close),
   };
 }
 
@@ -113,7 +131,17 @@ function parseRows(raw) {
   return out;
 }
 
-/** Regularized Bradley–Terry ratings. Higher = stronger. Mean-centered near 0. */
+/** Soft outcome for a pick: close win → 0.75 for the winner (0.25 for the loser). */
+export function pickOutcome(p) {
+  if (!p || typeof p !== "object") return 1.0;
+  if (p.close === true || p.close === 1 || p.close === "1") return 0.75;
+  const y = Number(p.y);
+  if (Number.isFinite(y) && y > 0 && y <= 1) return y;
+  return 1.0;
+}
+
+/** Regularized Bradley–Terry ratings. Higher = stronger. Mean-centered near 0.
+ *  Close wins contribute a 0.75/0.25 soft outcome instead of 1/0. */
 export function bradleyTerryRatings(pairs, { iterations = BT_ITERS, prior = BT_PRIOR } = {}) {
   const ids = new Set();
   for (const p of pairs) {
@@ -128,7 +156,9 @@ export function bradleyTerryRatings(pairs, { iterations = BT_ITERS, prior = BT_P
   const opp = Object.fromEntries(players.map((id) => [id, []]));
 
   for (const p of pairs) {
-    wins[p.winner] += 1;
+    const y = pickOutcome(p);
+    wins[p.winner] += y;
+    wins[p.loser] += 1 - y;
     opp[p.winner].push(p.loser);
     opp[p.loser].push(p.winner);
   }
@@ -164,9 +194,12 @@ export function buildCommunity(kind, group, pickRows) {
     const winner = String(row.winner || "").trim();
     const loser = String(row.loser || "").trim();
     if (!winner || !loser || winner === loser) continue;
-    pairsList.push({ winner, loser });
+    const close =
+      row.close === true || row.close === 1 || row.close === "1";
+    pairsList.push({ winner, loser, close });
     if (!cards[winner]) cards[winner] = { wins: 0, games: 0 };
     if (!cards[loser]) cards[loser] = { wins: 0, games: 0 };
+    // Integer win/game counts — a close pick still counts as one win.
     cards[winner].wins += 1;
     cards[winner].games += 1;
     cards[loser].games += 1;
@@ -226,8 +259,8 @@ export async function insertMatchups(env, payload) {
   // UPSERT so a retry of the same (session, round) updates rather than duplicates.
   const stmt = env.TIER_DB.prepare(
     `INSERT INTO matchup_picks
-      (received_at, session, round, kind, card_group, winner, loser, mode, ms, source, build, player, is_test)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (received_at, session, round, kind, card_group, winner, loser, mode, ms, source, build, player, is_test, close)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(session, round) DO UPDATE SET
       received_at = excluded.received_at,
       kind = excluded.kind,
@@ -239,7 +272,8 @@ export async function insertMatchups(env, payload) {
       source = excluded.source,
       build = excluded.build,
       player = excluded.player,
-      is_test = excluded.is_test`
+      is_test = excluded.is_test,
+      close = excluded.close`
   );
   const batch = picks.map((p) =>
     stmt.bind(
@@ -255,7 +289,8 @@ export async function insertMatchups(env, payload) {
       source,
       build,
       player,
-      test
+      test,
+      p.close ? 1 : 0
     )
   );
   await env.TIER_DB.batch(batch);
@@ -328,7 +363,7 @@ export async function communityView(env, cardKind, cardTier) {
   if (!(group >= 1 && group <= 3)) return { error: "card_tier" };
 
   const rows = await env.TIER_DB.prepare(
-    `SELECT winner, loser FROM matchup_picks
+    `SELECT winner, loser, close FROM matchup_picks
      WHERE kind = ? AND card_group = ? AND is_test = 0
      ORDER BY id ASC`
   )
