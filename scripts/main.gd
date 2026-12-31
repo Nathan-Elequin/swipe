@@ -19106,6 +19106,8 @@ func _on_spin() -> void:
 	_clear_settle_click()
 	_on_spin_stack_open = true
 	_on_spin_held_slay = false
+	_on_spin_held_slay_uid = -1
+	_on_spin_held_slay_banner = "slay"
 	_on_spin_flee_pending = false
 	_sync_buttons()
 	_log_user_hid = false
@@ -19855,6 +19857,10 @@ func _begin_slay(banner: String = "slay") -> void:
 		## Cube→Shuriken beat: clear the dead Cube, keep Bandit for the next item.
 		await _tutorial_clear_held_dead()
 		return
+	## A prior deferred arm (nested neighbor kill) is consumed by this real Defeat.
+	_on_spin_held_slay = false
+	_on_spin_held_slay_uid = -1
+	_on_spin_held_slay_banner = "slay"
 	var token: int = _undo_gen
 	var owned_slay: bool = not _slay_busy
 	_slay_busy = true
@@ -20832,6 +20838,14 @@ func _maybe_auto_spin() -> void:
 		return
 	if phase != "ready":
 		return
+	## Never Spin while a Defeat still owes a dungeon-deck fill/collapse.
+	## Double kills (face + God of Empathy off-face) used to arm auto-Spin with
+	## empty seats still pending, which skipped the second draft/place.
+	if in_delve and _has_delve_holes():
+		_trace_resolve("auto-spin wait holes first")
+		await _delve_resolve_holes(0)
+		if phase != "ready":
+			return
 	if _drink_hp_due:
 		_drink_hp_due = false
 		if await _bleed(1):
@@ -44848,10 +44862,18 @@ func _kill_neighbor(index: int) -> void:
 	if in_delve:
 		_delve_vacate(index)
 		_refresh()
-		if not (phase == "fighting" and _should_defer_hole_fill()):
+		var defer_holes: bool = phase == "fighting" and _should_defer_hole_fill()
+		if not defer_holes:
 			await _delve_resolve_holes(index)
 			if phase == "fighting":
 				await _ensure_face_at_six()
+		## When hole fill is deferred (item still resolving / hit-tree / On Spin),
+		## do not nest a facing Defeat here. That used to arm `_on_spin_held_slay`
+		## and then get wiped by auto-Spin without running the facing refill, so a
+		## second death in the same resolve could skip its draft/place. The outer
+		## `_slay_dead_after_watch` / `_run_dead_sweep` closes the face after.
+		if defer_holes:
+			return
 		if not _wick_collapsing and not _flushing_poison_sides and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
 			if not _wick_waiting(facing_index):
 				await _maybe_slay_down(facing_index)
