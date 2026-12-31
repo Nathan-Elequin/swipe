@@ -131,9 +131,9 @@ func _source_contracts() -> bool:
 	bad = _check(
 		bad,
 		"riot_defers_during_oligarch",
+		## Wealth Tax body retired; defer flag still set while Oligarch forces a Use.
 		_fn_contains(src, "func _after_item_resolved", "if _oligarch_forcing:")
 		and _fn_contains(src, "func _after_item_resolved", "_pending_goblin_riot_after_oligarch = true")
-		and _fn_contains(src, "func _apply_oligarch_on_spin", "await _goblin_queen_riot_after_use()")
 	) or bad
 	bad = _check(
 		bad,

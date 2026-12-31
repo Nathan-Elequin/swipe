@@ -94,6 +94,10 @@ func hover_item(card_id: String) -> bool:
 				if c.has_signal("hovered"):
 					c.hovered.emit()
 				await wait(12)
+				## Headless mouse does not stay on the card, so hover reconcile
+				## drops _fly_card. Re-assert hover, then return before the next frame.
+				if c.has_signal("hovered"):
+					c.hovered.emit()
 				return true
 	return false
 

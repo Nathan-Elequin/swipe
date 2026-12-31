@@ -757,7 +757,11 @@ func _matchup_board_capture_and_share() -> void:
 	## Keep board dim lightly so edges stay readable? Contract: just the board —
 	## hide dim too; board panel alone.
 	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	## Headless DisplayServer never emits frame_post_draw.
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+	else:
+		await RenderingServer.frame_post_draw
 	if not is_instance_valid(self):
 		return
 	var img: Image = matchup_board_grab_control_image(_board_root)

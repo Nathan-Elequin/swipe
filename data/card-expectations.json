@@ -66,7 +66,7 @@
 				"face_atk": 3
 			},
 			"name": "three items held when you Spin",
-			"says": "+1 Atk for each Item you hold.",
+			"says": "+1 Attack for each Item you hold.",
 			"scene": {
 				"face": "bandit",
 				"hand": [
@@ -88,7 +88,7 @@
 				"face_atk": 2
 			},
 			"name": "it counts the hand as it is now",
-			"says": "+1 Atk for each Item you hold.",
+			"says": "+1 Attack for each Item you hold.",
 			"scene": {
 				"face": "bandit",
 				"hand": [
@@ -128,7 +128,7 @@
 				"face_hp": 1,
 				"hp": 4
 			},
-			"says": "6 Atk and Lose 2 HP.",
+			"says": "6 Attack and Lose 2 HP.",
 			"scene": {
 				"hand": [
 					"arrow_head"
@@ -165,7 +165,7 @@
 				"face_gone": true
 			},
 			"name": "the monster has fewer HP",
-			"says": "Defeat an enemy with less HP than you",
+			"says": "Defeat a Monster with less HP than you.",
 			"scene": {
 				"face_hp": 2,
 				"hand": [
@@ -186,7 +186,7 @@
 				"has": "da_boot"
 			},
 			"name": "equal HP is not enough",
-			"says": "Defeat an enemy with less HP than you",
+			"says": "Defeat a Monster with less HP than you.",
 			"scene": {
 				"face_hp": 4,
 				"hand": [
@@ -206,7 +206,7 @@
 				"face_hp": 5,
 				"hp": 4
 			},
-			"says": "You and your Enemy lose 2 HP",
+			"says": "You and your Monster lose 2 HP",
 			"scene": {
 				"hand": [
 					"blood_pact"
@@ -225,7 +225,7 @@
 				"face_hp": 4,
 				"hp": 6
 			},
-			"says": "Attack 3. Repeat if the Enemy has more HP than you.",
+			"says": "Attack 3. Repeat if the Monster has more HP than you.",
 			"scene": {
 				"hand": [
 					"cleaver"
@@ -243,7 +243,7 @@
 			"expect": {
 				"blk": 4
 			},
-			"says": "Block equal to the lower HP between you and the Enemy.",
+			"says": "Block equal to the lower HP between you and the Monster.",
 			"scene": {
 				"blk": 0,
 				"hand": [
@@ -276,8 +276,9 @@
 			"card": "throwing_knife",
 			"do": [
 				{
+					"use": "throwing_knife",
 					"choose": 1,
-					"use": "throwing_knife"
+					"choose_id": "nick"
 				}
 			],
 			"expect": {
@@ -420,7 +421,7 @@
 				"has": "venom_veins"
 			},
 			"name": "lose 2 HP, still in hand (On Spin Keep; not HP-lost trigger)",
-			"says": "On Spin: Poison a random Enemy equal to the HP you're missing. Unplayable.",
+			"says": "On Spin: Poison a random Monster equal to the HP you're missing. Unplayable.",
 			"scene": {
 				"hand": [
 					"venom_veins",
@@ -431,7 +432,7 @@
 		},
 		{
 			"card": "wrecking_ball",
-			"says": "Attack 5 repeatedly until Defeating an Enemy. Overkill damage hits you.",
+			"says": "Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you.",
 			"scene": {
 				"hand": [
 					"wrecking_ball"
@@ -516,7 +517,8 @@
 		},
 		{
 			"card": "barkeep",
-			"todo": "Interactive toast prompt — covered by scripts/dev/barkeep_toast_selftest.gd. Replace with a says/does case when the bot can pick drinks."
+			"todo": "Interactive toast prompt — covered by scripts/dev/barkeep_toast_selftest.gd. Replace with a says/does case when the bot can pick drinks.",
+			"says": "When you Spin me, choose to Heal 3 or Gain 3 Poison and I will give my Neighbors the same drink."
 		},
 		{
 			"card": "anchor",
@@ -543,7 +545,7 @@
 		{
 			"card": "croc_duster",
 			"name": "Unplayable Move Poison passive",
-			"says": "Unplayable. When you Move, Poison 2 to the Enemy you left behind.",
+			"says": "Unplayable. When you Move, Poison 2 to the Monster you left behind.",
 			"scene": {
 				"hand": [
 					"croc_duster"
@@ -564,7 +566,7 @@
 		{
 			"card": "rubber_vest",
 			"name": "Flee then landed Monster attacks itself",
-			"says": "Flee, then the next Monster you Spin immediately attacks itself.",
+			"says": "Flee, then the next Monster you Spin Attacks itself.",
 			"scene": {
 				"hand": [
 					"rubber_vest"
@@ -578,12 +580,12 @@
 				}
 			],
 			"expect": {
-				"missing": "rubber_vest"
+				"lacks": "rubber_vest"
 			}
 		},
 		{
 			"card": "shrapnel_gun",
-			"says": "Turn each of your items that Block into a Crossbow or a Longbow, picked at random, dealing damage equal to its Block. Then Draw 1 Item.",
+			"says": "Turn each of your items that Block into a Crossbow or a Longbow, picked at random, with Attack equal to its Block. Then Draw 1 Item.",
 			"scene": {
 				"hand": [
 					"shield",
@@ -619,7 +621,7 @@
 			],
 			"expect": {
 				"face_hp": 7,
-				"face_atk": 6,
+				"face_atk": 5,
 				"face_gone": false,
 				"blk": 0
 			}
@@ -648,7 +650,7 @@
 		},
 		{
 			"card": "shrapnel_crossbow",
-			"says": "Deal 4 Attack to a Neighboring enemy.",
+			"says": "Attack 4 to a Neighboring Monster.",
 			"scene": {
 				"hand": [
 					"shrapnel_crossbow"
@@ -666,7 +668,7 @@
 		},
 		{
 			"card": "shrapnel_longbow",
-			"says": "Deal 5 Attack to the monster directly across from you.",
+			"says": "Attack 5 to the Monster directly across from you.",
 			"scene": {
 				"hand": [
 					"shrapnel_longbow"
@@ -688,12 +690,13 @@
 		},
 		{
 			"card": "blight_flight",
-			"todo": "Covered by scripts/dev/blight_flight_selftest.gd (shrink Keep Discard, solo Flee+Poison tick, multi mark, dungeon reset, assets)."
+			"todo": "Covered by scripts/dev/blight_flight_selftest.gd (shrink Keep Discard, solo Flee+Poison tick, multi mark, dungeon reset, assets).",
+			"says": "Apply 6 Poison and Flee. Keep and Reduce this by 2."
 		},
 		{
 			"card": "scary_mask",
 			"name": "lethal flee costs 1 HP and keeps",
-			"says": "Flee, lose 1 HP, and Keep this.",
+			"says": "If you are facing lethal damage, Flee, Lose 1 HP, and Keep.",
 			"scene": {
 				"hp": 4,
 				"blk": 0,
@@ -729,7 +732,7 @@
 				"lacks": "glass_cannon"
 			},
 			"name": "Attack 8 facing",
-			"says": "Attack 8. If you lose HP, I split in half.",
+			"says": "Attack 8. If you lose HP, this splits in half.",
 			"scene": {
 				"blk": 0,
 				"hand": [
@@ -787,7 +790,7 @@
 			"do": [],
 			"expect": {
 				"face_hp": 9,
-				"face_atk": 1
+				"face_atk": 2
 			}
 		},
 		{
@@ -931,7 +934,7 @@
 		},
 		{
 			"card": "oddjob",
-			"says": "I can only take odd Attack damage. On Spin, reset my HP to 4.",
+			"says": "I can only take odd Attack damage.",
 			"scene": {
 				"face": "oddjob",
 				"hand": [],
@@ -955,7 +958,7 @@
 		},
 		{
 			"card": "fairweather",
-			"says": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack.",
+			"says": "On Spin, I Gain +2 HP and Attack. When you Lose HP, -3 HP and Attack.",
 			"scene": {
 				"face": "fairweather",
 				"hand": [],
@@ -1009,7 +1012,7 @@
 			"scene": {
 				"face": "powder_keg",
 				"hand": [
-					"longbow"
+					"shield"
 				],
 				"hp": 6,
 				"wheel": [
@@ -1019,17 +1022,15 @@
 					"golem",
 					"wizard",
 					"golem"
-				]
+				],
+				"spin": true
 			},
-			"do": [
-				{
-					"atk": 5
-				}
-			],
+			"do": [],
 			"expect": {
-				"face_hp": 0,
+				"face_hp": 3,
 				"face_atk": 2
-			}
+			},
+			"name": "On Spin loses 1 HP"
 		},
 		{
 			"card": "snowball",
@@ -1091,19 +1092,23 @@
 		},
 		{
 			"card": "nebula",
-			"todo": "On Use: Silence facing, randomly Discard 1 other hotbar card, then randomly Swap another remaining same-rarity. Keep (spent this fight). Grey if only Nebula. One other: discard, skip Swap."
+			"todo": "On Use: Silence facing, randomly Discard 1 other hotbar card, then randomly Swap another remaining same-rarity. Keep (spent this fight). Grey if only Nebula. One other: discard, skip Swap.",
+			"says": "Silence your Enemy, then randomly Discard 1 Item and Swap another. Keep."
 		},
 		{
 			"card": "ouroboros_band",
-			"todo": "Unplayable Chaos passive. On Spin (after auto-kills, before enemy On-Spin): cleanse this Band's Infinite mark, pick a different eligible playable non-Frozen item for Infinite; two Bands both fire. Infinite Use: normal Discard + stateful copy inheriting Infinite. At 10 items leftmost Band auto-discards (Recycler can reclaim once)."
+			"todo": "Unplayable Chaos passive. On Spin (after auto-kills, before enemy On-Spin): cleanse this Band's Infinite mark, pick a different eligible playable non-Frozen item for Infinite; two Bands both fire. Infinite Use: normal Discard + stateful copy inheriting Infinite. At 10 items leftmost Band auto-discards (Recycler can reclaim once).",
+			"says": "On Spin, choose an Item to make Infinite. Discard this once you have a full inventory."
 		},
 		{
 			"card": "ballistic_knife_vest",
-			"todo": "Unplayable. Every real Spin including Flee: Gain 1 Ballistic Knives token (Fan Knives hit)."
+			"todo": "Unplayable. Every real Spin including Flee: Gain 1 Ballistic Knives token (Fan Knives hit).",
+			"says": "On Spin, Gain 1 Fan Knives"
 		},
 		{
 			"card": "ballistic_knives",
-			"todo": "Token. Pick 3 monsters, Attack 1 each. 0 soup pips. Grant-only from the vest."
+			"todo": "Token. Pick 3 monsters, Attack 1 each. 0 soup pips. Grant-only from the vest.",
+			"says": "Select 3 Monsters. Attack 1 to each."
 		}
 	],
 	"doc": [

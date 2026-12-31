@@ -2004,10 +2004,15 @@ func capture_live_wood_atlas() -> void:
 	slay_t = 0.0
 	queue_redraw()
 	## Two frames so the wood-only wedge draw lands in the texture.
+	## Headless DisplayServer never emits `frame_post_draw` — awaiting it
+	## deadlocks dungeon clear (last-monster Poison / Bear Trap tip smoke).
 	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+	else:
+		await RenderingServer.frame_post_draw
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
 	var vp := get_viewport()
 	var full: Image = null
 	if vp != null:

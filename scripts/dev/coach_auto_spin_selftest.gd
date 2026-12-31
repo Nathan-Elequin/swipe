@@ -143,17 +143,25 @@ func _is_new_mark_line(text: String) -> bool:
 func _stage() -> void:
 	## Let any Spin from the last case land and settle before staging over it. Staging
 	## on top of a turning wheel leaves the game thinking it is still busy.
-	for i in 3000:
+	## Headless frames outrun fight timers, so settle on the clock.
+	var settle_end: int = Time.get_ticks_msec() + 8000
+	var settled_frames := 0
+	while Time.get_ticks_msec() < settle_end:
 		await process_frame
-		if i > 120 and str(main.phase) != "spinning" and not bool(main._spin_inflight) \
+		settled_frames += 1
+		if settled_frames > 8 and str(main.phase) != "spinning" and not bool(main._spin_inflight) \
 				and not bool(main._walker_busy) and not main._wheel_busy() and not bool(main._auto_spin_lock):
 			break
-	for i in 60:
+	var pad_end: int = Time.get_ticks_msec() + 200
+	while Time.get_ticks_msec() < pad_end:
 		await process_frame
 	var staged: String = main.qa_staging_fight(["goblin", "ogre", "harpy", "wizard"], "ogre", ["shield", "sai"], false)
 	_check("fight staged: " + staged, staged.begins_with("ok"))
-	for i in 20:
+	var fight_end: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < fight_end:
 		await process_frame
+		if str(main.phase) == "fighting" and int(main.facing_index) >= 0:
+			break
 	main.wheel_view.set_meta("qa_instant", false)
 	main._campaign_on = true
 	main.in_delve = true
@@ -165,38 +173,66 @@ func _stage() -> void:
 ## Takes the Ogre's hit for real. Returns "nib" if the speech box opened first,
 ## "spin" if the wheel started turning first, "nothing" if neither happened.
 func _take_hit_and_watch() -> String:
+	var ready_end: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < ready_end:
+		await process_frame
+		if str(main.phase) == "fighting" and int(main.facing_index) >= 0:
+			break
+	## Slash / overlay settle can queue Take, then drop it after 150ms. Wait it out.
+	var settle_end: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < settle_end:
+		await process_frame
+		var slash_busy := false
+		if main.ability_slash != null and is_instance_valid(main.ability_slash):
+			slash_busy = bool(main.ability_slash.visible)
+			if main.ability_slash.has_method("is_busy") and bool(main.ability_slash.is_busy()):
+				slash_busy = true
+		var overlay_busy: bool = main.has_method("overlay_anim_busy") and bool(main.overlay_anim_busy())
+		if not slash_busy and not overlay_busy and not bool(main._walker_busy):
+			break
 	main._on_done()
-	for i in 1500:
+	## Headless process_frame can outrun fight timers, so wait on the clock.
+	var end_ms: int = Time.get_ticks_msec() + 12000
+	var retried := false
+	var started_ms: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() < end_ms:
 		await process_frame
 		var d = main._run_lesson_dialog
 		if d != null and d.is_open():
 			return "nib"
 		if str(main.phase) == "spinning" or bool(main._spin_inflight):
 			return "spin"
+		if not retried and Time.get_ticks_msec() - started_ms > 400 \
+				and str(main.phase) == "fighting" and int(main.facing_index) >= 0:
+			retried = true
+			main._on_done()
 	return "nothing"
 
 
 func _expect_held(what: String) -> void:
 	var held := true
-	for i in 150:
+	var end_ms: int = Time.get_ticks_msec() + 800
+	while Time.get_ticks_msec() < end_ms:
 		await process_frame
 		if str(main.phase) == "spinning" or bool(main._spin_inflight):
 			held = false
 			break
-	_check("the wheel waits for as long as " + what + " is on screen", held and main._run_lesson_dialog.is_open())
+	var dlg = main._run_lesson_dialog
+	_check("the wheel waits for as long as " + what + " is on screen", held and dlg != null and dlg.is_open())
 
 
 func _finish_talk_and_expect_spin(what: String) -> void:
 	var dlg = main._run_lesson_dialog
 	var guard := 0
-	while dlg.is_open() and guard < 6:
+	while dlg != null and dlg.is_open() and guard < 6:
 		guard += 1
 		dlg.advance()
 		for i in 4:
 			await process_frame
-	_check(what + " closes on a click", not dlg.is_open())
+	_check(what + " closes on a click", dlg != null and not dlg.is_open())
 	var spun := false
-	for i in 400:
+	var end_ms: int = Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < end_ms:
 		await process_frame
 		if str(main.phase) == "spinning" or bool(main._spin_inflight):
 			spun = true

@@ -77,7 +77,7 @@ func _run() -> void:
 	_check("hover tip is overlay on board", hover_tip != null and hover_tip.get_parent() == board)
 	if hover_tip != null:
 		_check("hover tip ignores mouse", hover_tip.mouse_filter == Control.MOUSE_FILTER_IGNORE)
-		var board_root: Control = board.get_node_or_null("RankingBoard")
+		var board_root: Control = board.find_child("RankingBoard", true, false) as Control
 		_check("ranking board node exists", board_root != null)
 		var h_before: float = 0.0
 		if board_root != null:

@@ -5568,7 +5568,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "Flee, then the next Monster you Spin immediately attacks itself.",
+			"ability": "Flee, then the next Monster you Spin Attacks itself.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5578,7 +5578,7 @@
 			"count": 1,
 			"defined": "Click during a fight. Used up. Flee (same as Flying Saucer / Hammock / Scary Mask / Blight Flight), including solo last monster. Sets a pending flag. After Flee's auto-Spin lands on the next living monster and its normal on-Spin effects resolve (before Take unlocks), that monster immediately attacks itself via the Pocketwatch monster-hits-monster pipeline (_watch_attack(facing, facing) / _watch_hits → _deal_atk_at): multi-hit monsters bounce every swing into themselves; 0 Attack / Goblin / Blood Diamond / Oddjob rules apply; on-hit HP-loss hooks fire; lethal self-kill runs normal Defeat cleanup. If it survives, the fight stays open and Take still works. Bodyguard / Prism redirect apply normally. Locked Nathan 2026-12-25.",
 			"exceptions": "Pool 2 Crystal Cavern. Uncommon tier 2 Cheese. Flee then self-Attack bounce. Art from Pixel rubber-vest-final.",
-			"explainer": "Flee. The Monster you land on hits itself with its full Attack (every swing).",
+			"explainer": "Flee. The Monster you land on Attacks itself. On-Attack abilities still fire.",
 			"flags": {
 				"art": true,
 				"dev": false,
@@ -5787,7 +5787,7 @@
 			"ops": {
 				"kind": "freeze_ray"
 			},
-			"pool": 2,
+			"pool": 3,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
@@ -9389,8 +9389,8 @@
 			"tier": 1
 		},
 		{
-			"ability": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
-			"atk_base": 5,
+			"ability": "On Spin, I Lose 1 HP. If you are facing me when I am Defeated, I Attack you twice more.",
+			"atk_base": 2,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Short Fuse",
@@ -9399,14 +9399,14 @@
 			"count": 1,
 			"defined": "Whenever Powder Keg takes Attack damage (>0 actual Attack HP loss): if not Silenced, Short Fuse fires once. Slash cut-in (accelerates on chain). Deal 1 Attack damage to each living Neighbor (left then right), then 1 Attack damage to itself, then 1 Attack to you (normal Block path). Lethal Attack hits still fire Short Fuse once before death. Self-damage that leaves or reaches 0 HP still counts as Attack damage and re-triggers until HP was already 0 before the self hit. Neighbor Powder Kegs hit by Short Fuse fire their own Short Fuse. Defeat (_begin_slay / instant Defeat) does not trigger. Silence / Quiet Bell / Nope / silenced state disables Short Fuse. Undo restores wheel HP and player HP/Block.",
 			"exceptions": "Pool 3 Ashen Crypt Minion. Additive. Design traits + Attack damage reaction. Pixel art wired 2026-12-25.",
-			"explainer": "When Powder Keg takes Attack damage, Short Fuse deals 1 damage to both Neighbors, itself, and you. A lethal Attack hit still fires once. Self-damage keeps chaining until Powder Keg is at 0 HP. Neighbor Powder Kegs chain too. Defeat does not trigger it. Silence stops it. Your Block stops the hit to you.",
+			"explainer": "On every Spin I lose 1 HP. Defeated while you face me: two extra Attacks. Take while that happens is three Attacks total. Dying on another seat does nothing extra. Glows at 1 HP.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
 			"flow": "Whenever Powder Keg takes Attack damage (>0 actual Attack HP loss): if not Silenced, Short Fuse fires once. Slash cut-in (accelerates on chain). Deal 1 Attack damage to each living Neighbor (left then right), then 1 Attack damage to itself, then 1 Attack to you (normal Block path). Lethal Attack hits still fire Short Fuse once before death. Self-damage that leaves or reaches 0 HP still counts as Attack damage and re-triggers until HP was already 0 before the self hit. Neighbor Powder Kegs hit by Short Fuse fire their own Short Fuse. Defeat (_begin_slay / instant Defeat) does not trigger. Silence / Quiet Bell / Nope / silenced state disables Short Fuse. Undo restores wheel HP and player HP/Block.",
-			"hp_base": 3,
+			"hp_base": 4,
 			"hp_formula": "",
 			"id": "powder_keg",
 			"kind": "monster",
@@ -10455,7 +10455,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "On Spin, Freeze a random Item. While I'm alive, you may click Frozen Items to permanently turn them into Medium Shards.",
+			"ability": "On Spin, Freeze a random Item. You may click Frozen Items to turn them into Medium Shards.",
 			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
@@ -10463,7 +10463,7 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "On every Spin while I am alive and not Silenced, I Freeze one random Item that is not already Frozen. While I am alive and not Silenced, click any Frozen Item to permanently turn it into a Medium Shard.",
+			"explainer": "On every Spin while I am alive and not Silenced, I Freeze one random Item that is not already Frozen. While I am alive and not Silenced, click any Frozen Item to turn it into a Medium Shard.",
 			"flags": {
 				"art": true,
 				"dev": true,

@@ -243,10 +243,18 @@ func _commander_flee_then_real_defeat() -> int:
 		return _fail("cmd_flee: Flee must not complete Bounty")
 	if bool(main.wheel[main.facing_index].get("defeat_rewards_done", false)):
 		return _fail("cmd_flee: Flee must leave defeat rewards open")
-	main.wheel[main.facing_index]["hp"] = 0
-	if await main._try_commander_flee(main.facing_index):
+	## Flee Spins away — defeat the Commander seat, not whoever is facing now.
+	var cmd_i: int = -1
+	for i in main.wheel.size():
+		if str(main.wheel[i].get("card_id", "")) == "commander":
+			cmd_i = i
+			break
+	if cmd_i < 0:
+		return _fail("cmd_flee: Commander missing after Flee")
+	main.wheel[cmd_i]["hp"] = 0
+	if await main._try_commander_flee(cmd_i):
 		return _fail("cmd_flee: second lethal should not Flee")
-	await main._on_owner_defeated(main.facing_index)
+	await main._on_owner_defeated(cmd_i)
 	b = _first_bounty(main)
 	if b.is_empty() or not bool(b.get("bounty_done", false)):
 		return _fail("cmd_flee: real Defeat after Flee should complete Bounty")

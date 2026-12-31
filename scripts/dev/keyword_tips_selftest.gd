@@ -38,8 +38,8 @@ func _check_defs_roundtrip() -> bool:
 	var before: Dictionary = {}
 	for id in KeywordDefs.all_ids():
 		before[id] = KeywordDefs.entry(id)
-	## Ouroboros Band (#978) added `infinite` (42); the Beggar rework retired `beggar` → 41.
-	failed = _check("defs_count_41", before.size() == 41) or failed
+	## Ouroboros Band (#978) added `infinite`; current keyword-defs.json is 42 rows.
+	failed = _check("defs_count_42", before.size() == 42) or failed
 	failed = _check("defs_save", KeywordDefs.save_all(before)) or failed
 	KeywordDefs.reload(true)
 	for id in KeywordDefs.all_ids():
@@ -55,13 +55,14 @@ func _check_def_of_matches_json() -> bool:
 	## Seed strings that must stay verbatim (Bear Trap now says Attack, audit D02).
 	## Marked, Poison, Swap, Silence: audit D02 (2026-12-20) brought them up to date.
 	var expect := {
-		"bear_trap": "A 2 HP 3 Attack monster that Attacks you when you Move or Spin onto it.",
+		## Bodies match data/keyword-defs.json (Nathan / Script desk Saves).
+		"bear_trap": "A 2 HP 3 Attack Monster that Attacks you when you Move or Spin onto it.",
 		"marked": "Picked out by a card. That card says what happens to it.",
 		## Nathan Save 2026-11-14 (Cherry checkpoint): new Poison body.
 		"poison": "Monsters with Poison lose that much HP when you Spin them, then lose all Poison. If you have Poison, you lose that much HP on your next Spin, then lose all Poison.",
 		"always": "Passive ability (cannot be changed)",
-		"swap": "Trade one thing for another, as the card says. An Item becomes a random Item of the same tier (Common, Uncommon or Rare). HP and Attack trade numbers.",
-		"loaded": "Your next Attack can hit any monster.",
+		"swap": "Trade one thing for another, as the card says. An Item becomes a random Item of the same rarity (Common, Uncommon or Rare). HP and Attack trade numbers.",
+		"loaded": "Your next Attack can hit any Monster.",
 		"flee": "Spin immediately without resolving combat.",
 		"neighbor": "Adjacent on the wheel.",
 		"keep": "Stays in your hand when used (Usable once per Spin)",

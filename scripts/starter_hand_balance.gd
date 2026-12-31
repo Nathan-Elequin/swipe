@@ -22,6 +22,8 @@ const ROLES := {
 	"arrow_head": ["attack"],
 	"bag_of_holding": ["attack"],
 	"bag_of_marbles": ["utility"],
+	"ballistic_knife_vest": ["utility"],
+	"ballistic_knives": ["attack"],
 	"big_boulder": ["attack"],
 	"big_shard": ["attack"],
 	"blight_flight": ["attack", "utility"],

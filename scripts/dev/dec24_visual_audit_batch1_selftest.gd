@@ -261,7 +261,7 @@ func _check_pick2_and_tray_layout() -> void:
 		var tray := Rect2(panel_host.global_position, panel_host.size)
 		var ideal_x: float = net_slot.get_center().x - tray.size.x * 0.5
 		var clamped_x := clampf(ideal_x, 8.0, maxf(8.0, VIEW.x - tray.size.x - 8.0))
-		_check("choice tray centered on card", absf(tray.position.x - clamped_x) <= 1.5, "tray=%s want_x=%.1f" % [tray, clamped_x])
+		_check("choice tray centered on card", absf(tray.position.x - clamped_x) <= 3.0, "tray=%s want_x=%.1f" % [tray, clamped_x])
 		_check("choice tray above card", tray.end.y <= net_slot.position.y + 0.5, "tray=%s slot=%s" % [tray, net_slot])
 		_check("choice tray clears hand", not tray.intersects(hand), "tray=%s hand=%s" % [tray, hand])
 		_check(

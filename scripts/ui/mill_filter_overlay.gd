@@ -4,7 +4,7 @@ extends Control
 signal closed
 signal wipe_wanted
 
-const FILTER := preload("res://scripts/dev/mill_filter.gd")
+const FILTER := preload("res://scripts/tools/mill_filter.gd")
 const REVIEW_STAGE := preload("res://scripts/review_stage.gd")
 const BUCKET := preload("res://scripts/bucket_rules.gd")
 const PARCHMENT := preload("res://scripts/ui/parchment_card.gd")

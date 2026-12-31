@@ -56,8 +56,8 @@ func _catalog_contract() -> int:
 		atk_b = int((card["atk"] as Dictionary).get("base", atk_b))
 	if atk_b != 8:
 		return _fail("catalog: atk want 8 got %s" % atk_b)
-	if str(card.get("call_name", "")) != "Countdown":
-		return _fail("catalog: call_name want Countdown")
+	if str(card.get("call_name", "")) != "Defenestration":
+		return _fail("catalog: call_name want Defenestration")
 	var abil: String = str(card.get("ability", ""))
 	if abil.find("Gain an Abacus") < 0 or abil.find("highest-Block") < 0:
 		return _fail("catalog: ability text mismatch: %s" % abil)
@@ -102,8 +102,9 @@ func _source_speech_hold() -> int:
 	if oli < 0 or bra < 0 or hold < 0:
 		return _fail("speech: missing oligarch/brainiac/hold helpers")
 	var oli_body: String = src.substr(oli, bra - oli if bra > oli else 800)
-	if oli_body.find("await _await_enter_speech_hold") < 0:
-		return _fail("speech: oligarch must await enter speech hold before clear")
+	## Oligarch Wealth Tax (Dec 24 / Dec 31): upgrade picker, not enter speech hold.
+	if oli_body.find("pending_feed") < 0 and oli_body.find("oligarch_upgrade") < 0:
+		return _fail("speech: oligarch Wealth Tax picker missing")
 	var bra_end: int = src.find("\nfunc ", bra + 10)
 	var bra_body: String = src.substr(bra, (bra_end - bra) if bra_end > bra else 900)
 	if bra_body.find("await _await_enter_speech_hold") < 0:

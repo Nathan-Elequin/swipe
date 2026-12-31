@@ -63,7 +63,7 @@ func _catalog_copy() -> bool:
 		"board.ability",
 		str(board_card.get("ability", "")) == "Defeat any three Monsters"
 	) or failed
-	## Peg hover copy uses Grandpa's Lantern (not Tithe / Grandfather).
+	## Peg hover copy is Jam/Nathan Script desk text (not Tithe / Grandfather).
 	var copy: Dictionary = SHELL.read_json("res://data/player-copy.json")
 	var lit := ""
 	var dim := ""
@@ -72,8 +72,8 @@ func _catalog_copy() -> bool:
 			lit = str(row.get("text", ""))
 		elif str(row.get("key", "")) == "cabin.tithe.peg.dim":
 			dim = str(row.get("text", ""))
-	failed = _check(failed, "copy.peg.lit", lit.find("Grandpa's Lantern") >= 0) or failed
-	failed = _check(failed, "copy.peg.dim", dim.find("Grandpa's Lantern") >= 0) or failed
+	failed = _check(failed, "copy.peg.lit", lit.find("Grandpa") >= 0 and lit.find("Defeat") >= 0) or failed
+	failed = _check(failed, "copy.peg.dim", dim.find("Grandpa") >= 0 and dim.find("Defeat") >= 0) or failed
 	failed = _check(failed, "copy.peg.no.tithe.word", lit.find("Tithe") < 0 and dim.find("Tithe") < 0) or failed
 	return failed
 

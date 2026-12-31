@@ -240,7 +240,8 @@ func _process(delta: float) -> void:
 
 func _settle_pos(badge_center: Vector2) -> Vector2:
 	## Sit just under the Moves round badge; do not cover the number.
-	var badge_r := 36.0
+	## Badge radius is 48 (move_arrow._count_badge_r); 36 overlapped the number.
+	var badge_r := 48.0
 	var top: float = badge_center.y + badge_r + DROP_GAP
 	return Vector2(badge_center.x - size.x * 0.5, top)
 

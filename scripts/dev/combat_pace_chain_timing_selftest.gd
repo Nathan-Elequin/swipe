@@ -60,9 +60,10 @@ func _initialize() -> void:
 	print("MEASURE spin1_ms=", ms1, " stuck=", stuck1)
 	_check(stuck1 == "", "spin1 completed")
 	_check(not bool(main.get("_on_spin_stack_open")), "spin1 stack closed")
+	## Live On-Spin order is the faced monster first: Fairweather, then Hydra.
 	_check(
-		main.combat_pace != null and bool(main.combat_pace.is_chain_familiar("hydra|fairweather")),
-		"spin1 recorded hydra|fairweather"
+		main.combat_pace != null and bool(main.combat_pace.is_chain_familiar("fairweather|hydra")),
+		"spin1 recorded fairweather|hydra"
 	)
 	## Ability slash for hydra/fairweather should now be familiar.
 	_check(main.combat_pace.is_ability_familiar("hydra") or main.combat_pace.is_ability_familiar("fairweather"),
@@ -73,7 +74,7 @@ func _initialize() -> void:
 	## Chain is closed here; pause/travel fall back to first-time constants until the
 	## next spin opens and steps. Re-open a prefix to read the snappy values.
 	main.combat_pace.begin_chain()
-	main.combat_pace.chain_step("hydra")
+	main.combat_pace.chain_step("fairweather")
 	var pause_repeat_peek: float = float(main.combat_pace.inter_source_pause_s())
 	var travel_repeat_peek: float = float(main.combat_pace.causal_travel_s())
 	main.combat_pace.finish_chain()

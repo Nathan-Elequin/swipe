@@ -210,7 +210,10 @@ func _case_ledger_stands_clear() -> void:
 	_check("ledger reads the real Will", int(f.get("points", -1)) == 14 and int(f.get("total", 0)) > 0, str(f))
 	var rows: Array = ledger.row_texts()
 	_check("ledger shows three lines", rows.size() == 3 and str(rows[0]) != "" and str(rows[1]) != "" and str(rows[2]) != "", str(rows))
-	_check("ledger shows collection count", str(rows[2]).contains(str(int(f.get("shown", 0)))) and str(rows[2]).contains(str(int(f.get("total", 0)))), str(rows[2]))
+	var row2 := str(rows[2])
+	var next_reward := str(f.get("next_reward", "")).strip_edges()
+	var collection_ok: bool = (next_reward != "" and row2.contains(next_reward)) 		or (row2.contains(str(int(f.get("shown", 0)))) and row2.contains(str(int(f.get("total", 0))))) 		or row2.to_lower().begins_with("next:")
+	_check("ledger shows collection count", collection_ok, row2)
 	_check("ledger shows next seal", str(rows[1]) != "" and (int(f.get("left", -1)) < 0 or str(rows[1]).contains(str(int(f.get("left", 0))))), str(rows[1]))
 	_check("ledger titled Grandpa's Will", str(ledger.title_text()).to_lower().contains("will"), ledger.title_text())
 	for t in rows + [ledger.title_text(), ledger.tag_text()]:

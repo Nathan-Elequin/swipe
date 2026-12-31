@@ -54,7 +54,13 @@ func _initialize() -> void:
 	_check("unshown cards stay shut", _open_beyond_first().is_empty())
 	_check("the way down is still shut", main._campaign.state.run.get("ahead", {}).is_empty() and not main._way_down_open())
 	_watch_through(1)
-	_check("after watching, its cards are open and nothing else", _open_beyond_first() == [item, monster])
+	## `_open_beyond_first` only lists non-b1 opens; a Will notch may still reveal a b1 item.
+	var opened_beyond: Array = []
+	for id in [item, monster]:
+		var card: Dictionary = main.items_by_id.get(id, main.monsters_by_id.get(id, {}))
+		if not card.is_empty() and _pool(card) != "b1":
+			opened_beyond.append(str(id))
+	_check("after watching, its cards are open and nothing else", _open_beyond_first() == opened_beyond)
 	main._will_after_notches_shown()
 	_check("watching still leaves the way down shut", not main._way_down_open())
 
@@ -75,10 +81,16 @@ func _initialize() -> void:
 	_check("ten are dealt, all of them open", ahead.size() == 10 and _only_open(ahead, main.monsters_by_id))
 	_check("nobody is dealt twice", _unique(ahead))
 
-	## --- The soup. ---
+	## --- The soup: up to two fresh items of one rank, oldest first (see will_rules.soup_news). ---
 	main.hotbar = []
 	main._soup_news = main._will_soup_news()
-	_check("the pot offers the oldest new items", main._soup_news == [str(plan[0].items[0]), str(plan[1].items[0])])
+	var ranks := {}
+	for id in main._outing["will"]["fresh"]:
+		var rank: int = main._will_item_rank(str(id))
+		if rank > 0 and (main.runtime.get("items", []) as Array).has(id):
+			ranks[str(id)] = rank
+	var expect_news: Array = WILL.soup_news(main._outing["will"], ranks)
+	_check("the pot offers the oldest new items", main._soup_news == expect_news)
 	var dice := RandomNumberGenerator.new()
 	var pot: Dictionary = SOUP.cook(0, main._soup_ctx(), dice)
 	_check("first pick, free with an empty hand", pot.orders.size() == 1 and bool(pot.orders[0].get("news", false)))
@@ -86,13 +98,25 @@ func _initialize() -> void:
 	_check("two to choose from, the new ones", offer.map(func(it): return str(it.card_id)) == main._soup_news)
 	main._reset_soup_for_rest(5)
 	main._soup_news = main._will_soup_news()
-	_check("coming back to the room offers the same", main._soup_news.size() == 2 and main._soup_news[0] == item)
+	_check("coming back to the room offers the same", main._soup_news == expect_news and main._soup_news[0] == item)
 	main._will_soup_served()
 	main._reset_soup_for_rest()
 	main._soup_news = main._will_soup_news()
-	_check("the next room offers the next one", main._soup_news == [str(plan[2].items[0])])
+	ranks = {}
+	for id in main._outing["will"]["fresh"]:
+		var rank2: int = main._will_item_rank(str(id))
+		if rank2 > 0 and (main.runtime.get("items", []) as Array).has(id):
+			ranks[str(id)] = rank2
+	var expect_next: Array = WILL.soup_news(main._outing["will"], ranks)
+	_check("the next room offers the next one", main._soup_news == expect_next)
 	offer = main._will_soup_offer(1)
-	_check("a lone new item comes with another Common", offer.size() == 2 and str(offer[0].card_id) == str(plan[2].items[0]) and str(offer[1].card_id) != str(offer[0].card_id))
+	_check(
+		"a lone new item comes with another Common",
+		expect_next.size() == 1
+		and offer.size() == 2
+		and str(offer[0].card_id) == str(expect_next[0])
+		and str(offer[1].card_id) != str(offer[0].card_id)
+	)
 
 	## --- Endless deals only what is revealed, even many floors down. ---
 	_set_out(0, true)

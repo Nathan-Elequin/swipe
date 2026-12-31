@@ -197,8 +197,13 @@ func _press_launch(map: Control, pool: String) -> Array:
 	var pins: Node = held.get_node_or_null("Sheet/Pins")
 	if pins == null:
 		return []
-	## Launch affordance = LaunchHit button present (wired in _add_stamp).
-	var hit: Button = pins.get_node_or_null("LaunchHit_%s" % pool) as Button
+	## LaunchHit lives under Sheet/Hits (z-index above Pins), not on Pins itself.
+	var hits: Node = held.get_node_or_null("Sheet/Hits")
+	var hit: Button = null
+	if hits != null:
+		hit = hits.get_node_or_null("LaunchHit_%s" % pool) as Button
+	if hit == null:
+		hit = pins.get_node_or_null("LaunchHit_%s" % pool) as Button
 	if hit == null:
 		return []
 	var seal = pins.get_node_or_null("Stamp_%s" % pool)

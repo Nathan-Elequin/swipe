@@ -41,7 +41,8 @@ func _contracts() -> int:
 	failed += _check("helper_blight_flight_n", src.find("func _blight_flight_n(") >= 0)
 	failed += _check("helper_blight_flight_set_n", src.find("func _blight_flight_set_n(") >= 0)
 	failed += _check("helper_blight_flight_fx", src.find("func _play_blight_flight_fx(") >= 0)
-	failed += _check("use_applies_poison", src.find("_add_monster_poison(blight_face, blight_n)") >= 0)
+	## Apply passes quiet_fx + from-point after the dose (venom layer / juice).
+	failed += _check("use_applies_poison", src.find("_add_monster_poison(blight_face, blight_n, false, blight_from)") >= 0)
 	failed += _check("use_calls_flee", src.find("await _flee_spin()") >= 0 and src.find('"blight_flight":') >= 0)
 	failed += _check("prep_next_dungeon_resets", src.find("_blight_flight_set_n(it, 6)") >= 0)
 	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")

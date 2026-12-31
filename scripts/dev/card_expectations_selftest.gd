@@ -65,14 +65,19 @@ func _case(c: Dictionary) -> void:
 	main.blk = int(scene.get("blk", 0))
 	main.moves_left = 3
 	if bool(scene.get("spin", false)):
+		## Scene hp/blk are the pre-Spin starting numbers.
+		main.hp = int(scene.get("hp", 6))
+		main.blk = int(scene.get("blk", 0))
+		main._refresh()
 		var spin_stuck: String = await lib.spin_onto(face)
 		if spin_stuck != "":
 			lib.fail(label, "the game got stuck on the Spin (%s)" % spin_stuck)
 			return
-		## The Spin may cost HP or Block (Harpy and friends). The scene's numbers win.
-		main.hp = int(scene.get("hp", 6))
-		main.blk = int(scene.get("blk", 0))
-		main._refresh()
+		## Pin only when later steps need a fixed post-Spin baseline (Harpy cost, etc.).
+		if bool(scene.get("pin_hp", false)) or not (c.get("do", []) as Array).is_empty():
+			main.hp = int(scene.get("hp", 6))
+			main.blk = int(scene.get("blk", 0))
+			main._refresh()
 	lib.set_face(int(scene.get("face_hp", -1)), int(scene.get("face_atk", -1)))
 	var faced_uid: int = int(main.wheel[main.facing_index].get("seat_uid", -1)) if main.facing_index >= 0 else -1
 
@@ -86,6 +91,7 @@ func _case(c: Dictionary) -> void:
 				lib.fail(label, "%s is not in the hand" % str(step["use"]))
 				return
 			lib.pick_option = int(step.get("choose", 0))
+			lib.pick_option_id = str(step.get("choose_id", ""))
 			stuck = await lib.act(func() -> void: await main._use_item(uid))
 		elif step.has("end_turn"):
 			stuck = await lib.act(func() -> void: await main._on_done(), 40.0)

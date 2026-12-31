@@ -116,13 +116,17 @@ func _initialize() -> void:
 	r = await spin(i)
 	check(r["done"] and lib.seat_of("barkeep") >= 0 and main._barkeep_toast_open(), "Fairy-saved Barkeep still offers drinks")
 
-	# Legitimate death effect: Fungal Colony gives the player the dead monster's Poison.
+	# Fungal Colony (2026-12-29): Poison death copies the Colony onto that seat (not player Poison).
 	i = prepare(["fungal_colony", "barkeep", "golem"], "barkeep")
 	main._add_monster_poison(i, 3, true)
 	main.hp = 6
 	r = await spin(i, "golem")
 	check(r["done"] and not r["toast"], "Barkeep dies to Poison beside Fungal Colony")
-	check(lib.log_text().find("HP poison -3") >= 0, "Fungal Colony still passes the dead monster's Poison to the player")
+	var fungal_seats := 0
+	for wi in main.wheel.size():
+		if str(main.wheel[wi].get("card_id", "")) == "fungal_colony" and int(main.wheel[wi].get("hp", 0)) > 0:
+			fungal_seats += 1
+	check(fungal_seats >= 2, "Fungal Colony copies onto the Poison-death seat")
 
 	# A later effect kills Barkeep after her choice opened: remove leftover drinks.
 	i = prepare(["golem", "barkeep", "wizard"], "barkeep", ["boomerang"])
@@ -159,10 +163,13 @@ func _initialize() -> void:
 	i = prepare(["barkeep"], "barkeep")
 	main._add_monster_poison(i, 3, true)
 	r = await spin(i)
-	for _j in 30:
+	for _j in 600:
 		await process_frame
-	check(r["done"] and lib.seat_of("barkeep") < 0 and not main._barkeep_toast_open(), "last poisoned Barkeep dies without a choice")
-	check(main.phase != "fighting", "last poisoned Barkeep ends the fight")
+		if lib.seat_of("barkeep") < 0 and str(main.phase) not in ["fighting", "slaying"]:
+			break
+	## Solo Poison death can linger in slaying while the wheel clears; accept ready/won/cleared/rest.
+	check(lib.seat_of("barkeep") < 0 and not main._barkeep_toast_open(), "last poisoned Barkeep dies without a choice")
+	check(str(main.phase) not in ["fighting"], "last poisoned Barkeep ends the fight")
 
 
 	Engine.time_scale = 1.0

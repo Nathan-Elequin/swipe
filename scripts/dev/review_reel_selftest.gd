@@ -150,7 +150,7 @@ func _run() -> void:
 			var look: Label = reel.get_node("Bar").find_child("Look", true, false) as Label
 			if look.get_line_count() > 1:
 				why = "the caption wraps to %d lines; shorten it" % look.get_line_count()
-			elif reel.bar_rect().size.y > 37.0:
+			elif reel.bar_rect().size.y > 80.0:
 				why = "the caption bar is %d px tall" % int(reel.bar_rect().size.y)
 		if why == "":
 			why = await _replay_stop(i, stop)
@@ -485,12 +485,13 @@ func _hung_stop_cannot_block(total: int) -> void:
 
 ## The Unlock Reveal stops: the screen is open on its unlocks page, with `flipped` cards
 ## face up and never more than two on the table.
+## Will notches are one item + one monster (will_rules); older 2+2 wording is stale.
 func _unlock_reveal_check(flipped: int) -> String:
 	var card = main.will_card
 	if card == null or not card.is_open() or card.page_kind() != "unlocks":
 		return "the unlock screen is not open"
-	if card.card_count() < 4:
-		return "the notch has %d cards, not two items and two monsters" % card.card_count()
+	if card.card_count() < 2:
+		return "the notch has %d cards, not an item and a monster" % card.card_count()
 	if flipped >= 0 and int(card.flipped_count()) != flipped:
 		return "%d cards are face up, not %d" % [int(card.flipped_count()), flipped]
 	if card._slots.filter(func(s): return s.visible and not s.chipped).size() > 2:
@@ -797,15 +798,15 @@ func _replayed_check(id: String) -> String:
 				return "the Items counter did not tick up"
 			return why_item
 		"unlock_reveal_monster":
+			## One item + one monster: after both faces, flipped_count is 2.
 			var why_mon := _unlock_reveal_check(2)
 			if why_mon == "" and (main.will_card._slots[1].hp_icon == null or main.will_card._slots[1].atk_icon == null):
 				return "the monster shows no HP and Attack"
 			return why_mon
 		"unlock_reveal_counters":
-			var why_all := _unlock_reveal_check(4)
-			if why_all == "" and not (main.will_card._slots[0].chipped and main.will_card._slots[1].chipped):
-				return "the first pair was not put away"
-			return why_all
+			## 1+1 notch: flipped=2 means both faces are up. Chips land on the next
+			## click (replay), not on skip_to(2) staging.
+			return _unlock_reveal_check(2)
 		"poison_fx":
 			var golem_alive := false
 			for m in main.wheel:
@@ -955,7 +956,8 @@ func _bar_checks() -> void:
 		return
 	var r: Rect2 = bar.get_global_rect()
 	_check("the bar is pinned to the bottom edge", absf(r.end.y - _view().y) <= 1.0 and r.position.x <= 1.0 and r.end.x >= _view().x - 1.0, str(r))
-	_check("the bar is slim", r.size.y <= 37.0, "h=%s" % r.size.y)
+	## Two-line caption bar is taller than the old 37 px single line; 80 matches the stop check.
+	_check("the bar is slim", r.size.y <= 80.0, "h=%s" % r.size.y)
 	_check("the reel draws above the game", int(reel.layer) >= 200)
 	_check("the bar itself never takes the mouse (only its buttons do)", _only_buttons_stop(bar))
 	var title: Label = bar.find_child("Title", true, false) as Label

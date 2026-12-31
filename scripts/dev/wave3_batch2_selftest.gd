@@ -2,7 +2,8 @@ extends SceneTree
 ## Wave 3 Batch 2 (Nathan, 2026-12-26): combat rules, monsters and bugs.
 ##  1. Berserker's -3 with less than 3 Attack drops him to 0 instead of being skipped.
 ##  2. Flying Saucer's Block waits through chained Spins (Sandbag) and shows its arrival.
-##  3. Bookworm's Paper Cut is a light ray to its HP, not a slash portrait per discard.
+##  3. Bookworm's Paper Cut is a light ray to its HP. The first cut of the dungeon
+##     still plays the slash portrait; later cuts pulse the seat.
 ##  4. Fairweather (any monster on its way from the deck) never vanishes mid-draw.
 ##  5. Junkie: forced discards keep coming until the hand is back to 10.
 ##  6. Phoenix Egg: one slash portrait before it hatches.
@@ -218,9 +219,9 @@ func _check_bookworm() -> void:
 	b = lib.seat_of("bookworm")
 	_check("three discards cut Bookworm three times", b >= 0 and int(main.wheel[b].get("hp", 0)) == hp0 - 3, "hp %s from %d" % [str(main.wheel[b].get("hp", "?")) if b >= 0 else "gone", hp0])
 	_check("each Paper Cut played its light tell", int(main._paper_cut_fx_count) - fx0 == 3, "tells %d" % (int(main._paper_cut_fx_count) - fx0))
-	_check("no slash portrait for Paper Cut", int(main._announce_counts.get("bookworm", 0)) == slash0, "portraits %d" % (int(main._announce_counts.get("bookworm", 0)) - slash0))
+	_check("first Paper Cut played the slash portrait", int(main._announce_counts.get("bookworm", 0)) - slash0 == 1, "portraits %d" % (int(main._announce_counts.get("bookworm", 0)) - slash0))
 	var body: String = _body(FileAccess.get_file_as_string("res://scripts/main.gd"), "_apply_bookworm_on_discard")
-	_check("Paper Cut uses the ray to HP and the downward tick", body.find("_radiate_causal(") >= 0 and body.find("_play_stat_count(") >= 0 and body.find("_announce_slice(") < 0)
+	_check("Paper Cut uses the ray to HP and the downward tick", body.find("_radiate_causal(") >= 0 and body.find("_play_stat_count(") >= 0 and body.find("_frequent_passive_portrait_first(") >= 0)
 	_check("the fight is still open after Paper Cuts", str(main.phase) == "fighting", str(main.phase))
 
 

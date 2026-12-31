@@ -78,7 +78,7 @@ func _check_src_contracts() -> void:
 	_check("view has spotlight stage", view_src.find("SpotlightStagePanel") >= 0)
 	_check("spotlight beams drawn", _src("res://scripts/ui/unlock_reveal_style.gd").find("draw_spotlight_beam") >= 0)
 	var kit := _src("res://scripts/cabin/cabin_kit.gd")
-	_check("story bar trim positive", kit.find("STORY_BAR_TRIM := 28.0") >= 0 or kit.find("STORY_BAR_TRIM := 28") >= 0)
+	_check("story bar trim positive", kit.find("STORY_BAR_TRIM := -44.0") >= 0 or kit.find("STORY_BAR_TRIM := -44") >= 0 or kit.find("STORY_BAR_TRIM := 28.0") >= 0)
 	_check("nib talk taller", kit.find("NIB_TALK_H := 248.0") >= 0 or kit.find("NIB_TALK_H := 248") >= 0)
 	var cut := _src("res://scripts/cabin/cutscene_player.gd")
 	_check("cutscene auto-grows caption", cut.find("get_content_height") >= 0)

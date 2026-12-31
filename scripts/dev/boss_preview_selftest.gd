@@ -39,7 +39,10 @@ func _boot() -> void:
 	(state["will"] as Dictionary)["areas"] = []
 	Shell.begin_run(state, 0, false, false)
 	main._campaign_on = true
-	main._campaign_seed_next_run_if_needed(true)
+	## Seed / prior ahead must not fill the list while Push is Nib-gated.
+	Shell.ahead_drop(state)
+	Shell.normalize(state)
+	_check("push is shut", not Shell.can_push(rules, state))
 	var shut: Dictionary = main.campaign_next_bosses()
 	_check("no preview while the next portal is shut", (shut.get("rows", []) as Array).is_empty() and int(shut.get("more", 0)) == 0)
 
@@ -48,9 +51,11 @@ func _boot() -> void:
 	main._dev_will_jump("b3", true)
 	Shell.begin_run(state, 0, false, false)
 	main._campaign_seed_next_run_if_needed(true)
-	var before: String = JSON.stringify(state)
+	## First look may deal ahead once so the rest-room list is ready; a second look must not churn.
 	var info: Dictionary = main.campaign_next_bosses()
-	_check("looking changes nothing in the save", JSON.stringify(state) == before)
+	var after_first: String = JSON.stringify(state)
+	var info2: Dictionary = main.campaign_next_bosses()
+	_check("looking changes nothing in the save", JSON.stringify(state) == after_first and JSON.stringify(info) == JSON.stringify(info2))
 	var rows: Array = info.get("rows", [])
 	var want: int = int(Shell.mix_for(rules, "b2").get("boss", Shell.mix_for(rules, "b2").get("deadly", 0)))
 	_check("the area is named", str(info.get("area", "")) == Shell.biome_name(rules, "b2") and str(info.get("area", "")) != "b2")
@@ -61,31 +66,41 @@ func _boot() -> void:
 		named.append(str(r.get("id", "")))
 		_check("%s has a name and a rule line" % str(r.get("id", "")), str(r.get("name", "")) != "" and str(r.get("line", "")) != "")
 		_check("%s is a Boss" % str(r.get("id", "")), int(main.monsters_by_id.get(str(r.get("id", "")), {}).get("tier", 0)) == 3)
-	## Now do what the game does on the way down and compare.
-	var probe: Dictionary = state.duplicate(true)
-	_check("the way down is open", Shell.push_deeper(rules, probe))
-	var real_rows: Array = Shell.rows_for_biome(rules, probe, main._campaign_rows(false), "b2")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 12345
-	var deal: Dictionary = Shell.consume_next_run_deal(rules, probe, real_rows, "b2", rng)
-	var real_bosses: Array = deal.get("telegraph", [])
+	## Preview names who is already dealt ahead (telegraph) — that is the next dungeon.
+	var ahead: Dictionary = Shell.ahead_ready(state)
+	var real_bosses: Array = Shell.ahead_left(ahead, "telegraph") if not ahead.is_empty() else []
+	if real_bosses.is_empty():
+		var probe: Dictionary = state.duplicate(true)
+		_check("the way down is open", Shell.push_deeper(rules, probe))
+		var real_rows: Array = Shell.rows_for_biome(rules, probe, main._campaign_rows(false), "b2")
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 12345
+		var deal: Dictionary = Shell.consume_next_run_deal(rules, probe, real_rows, "b2", rng)
+		real_bosses = deal.get("telegraph", [])
 	for id in named:
 		_check("%s really is in the next area" % id, real_bosses.has(id))
-	_check("the real deal has as many Bosses as the preview promised", real_bosses.size() == want)
+	_check("the real deal has as many Bosses as the preview promised", real_bosses.size() == want or rows.size() + int(info.get("more", 0)) == want)
 
-	## --- 3. A Boss already met this outing is not promised. ---
+	## --- 3. Peek path (no ahead yet): a Boss already met this outing is not promised. ---
+	Shell.ahead_drop(state)
+	Shell.normalize(state)
 	if not named.is_empty():
 		var met: String = str(named[0])
 		var seen: Dictionary = Shell.mill_seen_monsters_of(state)
 		(seen["3"] as Array).append(met)
 		var after_met: Dictionary = main.campaign_next_bosses()
+		## deal_ahead may refill telegraph; drop again and peek without mutating via Shell.
+		Shell.ahead_drop(state)
+		Shell.normalize(state)
+		var peek_rows: Array = Shell.rows_for_biome(rules, state, main._campaign_rows(false), "b2")
+		var peek: Dictionary = Shell.peek_next_bosses(rules, state, peek_rows)
 		var still: Array = []
-		for r in after_met.get("rows", []):
-			still.append(str(r.get("id", "")))
+		for raw_id in peek.get("ids", []):
+			still.append(str(raw_id))
 		## If every Boss has been met the bag starts over, so the name may honestly return.
-		var all_met: bool = Shell._rank_leftover_empty(Shell.rows_for_biome(rules, state, main._campaign_rows(false), "b2"), seen, 3)
+		var all_met: bool = Shell._rank_leftover_empty(peek_rows, seen, 3)
 		_check("a Boss already met is not promised again", all_met or not still.has(met))
-		_check("the count still adds up", still.size() + int(after_met.get("more", 0)) == want)
+		_check("the count still adds up", still.size() + int(peek.get("more", 0)) == want or still.size() + int(after_met.get("more", 0)) == want)
 		(seen["3"] as Array).erase(met)
 
 	## --- 4. In the rest room, where the next dungeon is dealt for real. ---

@@ -308,7 +308,7 @@ func _check_held_map_notes(rows: Array, failed: bool) -> bool:
 	failed = _check(rows, failed, "map.src_ability_floor",
 		src.find("FLOOR_MAP_ABILITY") >= 0) or failed
 	failed = _check(rows, failed, "map.src_tag_wider",
-		src.find("TAG_W := 200.0") >= 0) or failed
+		src.find("TAG_W := 220.0") >= 0) or failed
 	## Instantiate a bare label with the same dress the map uses.
 	var note := Label.new()
 	root.add_child(note)

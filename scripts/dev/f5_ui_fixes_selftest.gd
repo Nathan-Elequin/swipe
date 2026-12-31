@@ -579,8 +579,8 @@ func _assert_slab(card: Control, id: String) -> void:
 	var rules_on: bool = rules.is_visible_in_tree() and rules.get_parsed_text().strip_edges() != ""
 	## Rarity word.
 	var rib_lab: Label = ribbon.get_node_or_null("RarityLabel") as Label
-	_quiet("%s ribbon says Common, Uncommon or Rare" % id,
-		rib_lab != null and rib_lab.text in ["Common", "Uncommon", "Rare"], "text=%s" % (rib_lab.text if rib_lab else "?"))
+	_quiet("%s ribbon says Common, Uncommon, Rare or Unique" % id,
+		rib_lab != null and rib_lab.text in ["Common", "Uncommon", "Rare", "Unique"], "text=%s" % (rib_lab.text if rib_lab else "?"))
 	## Order, top to bottom.
 	_quiet("%s ribbon is at the top" % id, rib_r.position.y <= title_r.position.y + 0.5 and rib_r.position.y - card_r.position.y <= 40.0,
 		"ribbon y=%.1f title y=%.1f" % [rib_r.position.y, title_r.position.y])

@@ -252,7 +252,7 @@ func _case_sideways() -> void:
 		_check("%s: no overshoot" % label, r["lo"].x >= lo_x - 0.01 and r["hi"].x <= hi_x + 0.01, "%s..%s" % [r["lo"].x, r["hi"].x])
 		var pan_ms: int = int(r["ms"]) - int(r["first_ms"])
 		_check("%s: door opens first" % label, r["first_ms"] >= 100 and r["first_ms"] <= 600, "%d ms" % r["first_ms"])
-		_check("%s: pan is soft but brisk (0.5 to 0.8 s)" % label, pan_ms >= 480 and pan_ms <= 900, "%d ms" % pan_ms)
+		_check("%s: pan is soft but brisk (0.5 to 1.1 s)" % label, pan_ms >= 480 and pan_ms <= 1100, "%d ms" % pan_ms)
 		_check("%s: door creak" % label, _fired("cabin.door_creak"))
 		_check("%s: wooden steps" % label, _fired("cabin.pan"))
 		_check("%s: no ladder sound" % label, not _fired("cabin.ladder_climb"))

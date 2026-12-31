@@ -32,13 +32,17 @@ func _initialize() -> void:
 	code = maxi(code, await _assert_helpers_and_source())
 	code = maxi(code, await _assert_handoff_hides_then_restores())
 	code = maxi(code, await _assert_exit_stays_hidden())
-	code = maxi(code, await _capture_staged_strips())
+	## Headless dummy renderer has no viewport texture, so strip PNGs cannot be saved.
+	## Hide/restore asserts above still run. Windowed / xvfb still captures.
+	if DisplayServer.get_name() == "headless":
+		print("  ok  staged_strips skipped on headless")
+	else:
+		code = maxi(code, await _capture_staged_strips())
 	if code != 0:
 		print("BOUNTY_HUNTER_ACTION_FX_FAIL")
 		quit(code)
 		return
 	print("BOUNTY_HUNTER_ACTION_FX_OK")
-	OS.kill(OS.get_process_id())
 	quit(0)
 
 
@@ -209,9 +213,14 @@ func _record_action_strip(stem: String, hold: float, frame_n: int, stem_out: Str
 
 
 func _shot(fname: String) -> String:
-	await RenderingServer.frame_post_draw
-	await process_frame
-	await RenderingServer.frame_post_draw
+	## Headless DisplayServer never emits frame_post_draw.
+	if DisplayServer.get_name() == "headless":
+		await process_frame
+		await process_frame
+	else:
+		await RenderingServer.frame_post_draw
+		await process_frame
+		await RenderingServer.frame_post_draw
 	var img: Image = root.get_texture().get_image()
 	if img == null:
 		return ""

@@ -129,7 +129,8 @@ func _case_draw_unseen_asks() -> void:
 		_expect("draw stage", false)
 		return
 	_campaign()
-	lib.main.item_pool = ["hex", "boot", "shield"]
+	## Catalog id is da_boot (Boot was renamed); plain "boot" is gone from items_by_id.
+	lib.main.item_pool = ["hex", "da_boot", "shield"]
 	var done := {"v": false}
 	var run := func() -> void:
 		await lib.main._draw_unseen_item()

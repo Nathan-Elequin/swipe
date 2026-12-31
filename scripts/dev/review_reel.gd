@@ -1496,11 +1496,15 @@ func _cabin_open(room: String) -> String:
 	## show_menu waits on any talk the cabin starts; do not wait with it.
 	c.show_menu(room)
 	var end_ms: int = Time.get_ticks_msec() + 4000
-	while Time.get_ticks_msec() < end_ms and not (c.visible and str(c.get("_current_room")) == room):
+	while Time.get_ticks_msec() < end_ms and is_instance_valid(c) and not (c.visible and str(c.get("_current_room")) == room):
 		await _frames(1)
 		if not _main_ok():
 			return "the game went away"
+		if not is_instance_valid(c):
+			return "the cabin went away"
 	await _frames(6)
+	if not is_instance_valid(c):
+		return "the cabin went away"
 	if not c.visible:
 		return "the cabin did not open"
 	if str(c.get("_current_room")) != room:
@@ -1511,8 +1515,9 @@ func _cabin_open(room: String) -> String:
 
 
 ## The Unlock Reveal screen on a real notch of Grandpa's Will: the first one that brings
-## two items and two monsters and opens no area, so the scroll says how far the next
-## area is. `flipped` (optional) stands the screen on "that many cards are face up" with
+## one item and one monster and opens no area, so the scroll says how far the next
+## area is. Current Will packets are one item + one monster.
+## `flipped` (optional) stands the screen on "that many cards are face up" with
 ## no motion; without it the screen opens the way a player sees it.
 func _scene_unlock_reveal(stop: Dictionary) -> String:
 	if not main.has_method("_will_show_notch") or main._campaign == null:
@@ -1530,11 +1535,11 @@ func _scene_unlock_reveal(stop: Dictionary) -> String:
 	var plan: Array = main._will_plan()
 	var at := -1
 	for i in plan.size():
-		if (plan[i]["items"] as Array).size() >= 2 and (plan[i]["monsters"] as Array).size() >= 2 and str(plan[i]["opens"]) == "":
+		if (plan[i]["items"] as Array).size() >= 1 and (plan[i]["monsters"] as Array).size() >= 1 and str(plan[i]["opens"]) == "":
 			at = i
 			break
 	if at < 0:
-		return "Grandpa's Will has no notch with two items and two monsters"
+		return "Grandpa's Will has no notch with an item and a monster"
 	## In memory only: everything before this notch has been watched. The reel writes
 	## nothing and reloads the game on exit.
 	var will: Dictionary = WILL_RULES.blank()
