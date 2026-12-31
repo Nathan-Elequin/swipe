@@ -218,6 +218,12 @@ func _run() -> void:
 		) or failed
 	failed = _check(
 		failed,
+		"boomerang stamps thrown_spin_gen",
+		main_src.find('it["thrown_spin_gen"] = _spin_gen') >= 0
+		or main_src.find("it[\"thrown_spin_gen\"] = _spin_gen") >= 0
+	) or failed
+	failed = _check(
+		failed,
 		"boomerang apply after sandbag",
 		main_src.find("await _sandbag_after_spin()") >= 0
 		and main_src.find("await _apply_boomerang_on_spin()")

@@ -11978,6 +11978,7 @@ func _make_item(id: String) -> Dictionary:
 		"basilisk_stone": false,
 		"echo_copy": {},
 		"thrown": false,
+		"thrown_spin_gen": -1,
 		"alt_n": 2 if str(ops.get("kind", "")) == "atk_alt_24" else 0,
 		"move_dir": -1 if id == "shuriken" else 0,
 		"shield_face": "atk" if str(ops.get("kind", "")) == "shield_alt" else "",
@@ -22046,6 +22047,10 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			_log("on_item_use", str(it.get("name", "Boomerang")))
 			_log("on_spin", "waiting for the next Spin")
 			it["thrown"] = true
+			## This Spin's On-Spin stack can still be open (Winded, Nitrous, …) and
+			## items stay clickable in phase fighting. Stamp so this Spin does not
+			## fire the 3 — only a later Spin does.
+			it["thrown_spin_gen"] = _spin_gen
 			it["spent"] = false
 			it["keep_after"] = true
 			await _count_item_use()
@@ -27910,6 +27915,7 @@ func _release_boomerang_throws() -> void:
 		if not bool(it.get("thrown", false)):
 			continue
 		it["thrown"] = false
+		it["thrown_spin_gen"] = -1
 		it["spent"] = false
 		it["keep_after"] = false
 
@@ -27924,6 +27930,7 @@ func _remember_discard(snap: Dictionary) -> void:
 	last_discarded_item["spent"] = false
 	last_discarded_item["keep_after"] = false
 	last_discarded_item["thrown"] = false
+	last_discarded_item["thrown_spin_gen"] = -1
 	for e in hotbar:
 		if typeof(e) != TYPE_DICTIONARY:
 			continue
@@ -27939,6 +27946,7 @@ func _clone_discarded_item(snap: Dictionary) -> Dictionary:
 	copy["spent"] = false
 	copy["keep_after"] = false
 	copy["thrown"] = false
+	copy["thrown_spin_gen"] = -1
 	copy.erase("echo_copy")
 	return copy
 
@@ -28006,9 +28014,12 @@ func _apply_boomerang_on_spin() -> void:
 		var it: Dictionary = _find_item(int(uid))
 		if it.is_empty() or not bool(it.get("thrown", false)):
 			continue
+		if int(it.get("thrown_spin_gen", -1)) == _spin_gen:
+			continue
 		## No living facing when the 3 would fire: Keep (clear Thrown), stay in hand.
 		if not living or facing_index < 0 or facing_index >= wheel.size() or int(wheel[facing_index].get("hp", 0)) <= 0:
 			it["thrown"] = false
+			it["thrown_spin_gen"] = -1
 			it["spent"] = false
 			it["keep_after"] = false
 			_log("on_spin", "%s — Keep" % str(it.get("name", "Boomerang")))
@@ -28030,6 +28041,7 @@ func _apply_boomerang_on_spin() -> void:
 		if not died and facing_index >= 0 and facing_index < wheel.size() and int(wheel[facing_index].get("hp", 0)) <= 0:
 			died = true
 		it["thrown"] = false
+		it["thrown_spin_gen"] = -1
 		it["spent"] = true
 		if died:
 			it["keep_after"] = false
@@ -30279,6 +30291,7 @@ func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
 	copy["spent"] = false
 	copy["keep_after"] = false
 	copy["thrown"] = false
+	copy["thrown_spin_gen"] = -1
 	copy["infinite"] = true
 	copy["infinite_band_uid"] = band_uid
 	## Glass Cannon shards never inherit Infinite — callers must not pass shards here.
@@ -32037,6 +32050,9 @@ func _ticker_push_poison(id: String) -> void:
 
 
 func _item_fx_dest(kind: String) -> Vector2:
+	## Arming Boomerang is not a hit. The real throw flies on the next Spin.
+	if kind == "atk_next_spin_keep":
+		return Vector2.INF
 	if kind.begins_with("atk") or kind == "egg_hurt" or kind == "choose":
 		var at: int = _sling_aim if _sling_aim >= 0 else facing_index
 		return _slice_hp_pos(at)
@@ -42542,6 +42558,9 @@ func _play_item_projectile_fx(it: Dictionary, to: Vector2 = Vector2.INF) -> void
 	var cid: String = str(it.get("card_id", "")).strip_edges()
 	## Ofuda flies after bleed to both Neighbors — custom path in _use_ofuda / ofuda_fan_snap.
 	if cid == "ofuda":
+		return
+	## Boomerang: Thrown overlay now; the fly-to-face is `_play_boomerang_throw_fx` on Spin.
+	if cid == "boomerang" or str(_ops_of(it).get("kind", "")) == "atk_next_spin_keep":
 		return
 	## Steel Drum: mallet → Block shatter → shard flight in _use_steel_drum.
 	if cid == "steel_drum":

@@ -44,6 +44,7 @@ func _initialize() -> void:
 	code = maxi(code, await _spent_discard_hooks_echo())
 	code = maxi(code, await _recycler_fire_remembers_discard())
 	code = maxi(code, await _freeze_guards_listeners_keep_ticking())
+	code = maxi(code, await _boomerang_same_spin_does_not_fire())
 	code = maxi(code, await _mimic_silence_blocks_gift())
 	code = maxi(code, _basilisk_release_preserves_freeze_ray())
 	code = maxi(code, _reset_run_clears_spin_locks())
@@ -136,7 +137,9 @@ func _source_contracts() -> int:
 		failed += _check("marble does not skip Frozen", src.substr(mar_idx, 400).find("_item_stoned(it)") < 0)
 	var boom_idx: int = src.find("func _apply_boomerang_on_spin()")
 	if boom_idx >= 0:
-		failed += _check("boomerang does not skip Frozen", src.substr(boom_idx, 900).find("_item_stoned(it)") < 0)
+		var boom_fn: String = src.substr(boom_idx, 900)
+		failed += _check("boomerang does not skip Frozen", boom_fn.find("_item_stoned(it)") < 0)
+		failed += _check("boomerang skips same spin gen", boom_fn.find("thrown_spin_gen") >= 0)
 	var bould_idx: int = src.find("func _apply_big_boulder_on_spin()")
 	if bould_idx >= 0:
 		failed += _check("boulder does not skip Frozen", src.substr(bould_idx, 700).find("_item_stoned(it)") < 0)
@@ -410,6 +413,42 @@ func _freeze_guards_listeners_keep_ticking() -> int:
 	var top: Dictionary = main._find_item(top_uid)
 	if not top.is_empty():
 		failed += _check("frozen top can_use false", not bool(main._item_view(top).get("can_use", true)))
+	return failed
+
+
+func _boomerang_same_spin_does_not_fire() -> int:
+	## Arming during this Spin's On-Spin stack must not throw at the current face.
+	if not lib.stage(
+		["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"golem",
+		["boomerang"]
+	):
+		return _fail("boomerang same-spin: stage")
+	main.hp = 20
+	lib.set_face(10, 1)
+	var boom: Dictionary = {}
+	for it in main.hotbar:
+		if str(it.get("card_id", "")) == "boomerang":
+			boom = it
+			break
+	if boom.is_empty():
+		return _fail("boomerang same-spin: no card")
+	var uid: int = int(boom.get("uid", -1))
+	main._spin_gen = 18
+	boom["thrown"] = true
+	boom["thrown_spin_gen"] = 18
+	boom["keep_after"] = true
+	var hp_before: int = int(main.wheel[main.facing_index].get("hp", 0))
+	await main._apply_boomerang_on_spin()
+	var failed := 0
+	var still: Dictionary = main._find_item(uid)
+	failed += _check("same spin keeps thrown", not still.is_empty() and bool(still.get("thrown", false)))
+	failed += _check("same spin no damage", int(main.wheel[main.facing_index].get("hp", 0)) == hp_before)
+	main._spin_gen = 19
+	await main._apply_boomerang_on_spin()
+	var after: Dictionary = main._find_item(uid)
+	failed += _check("next spin clears thrown", after.is_empty() or not bool(after.get("thrown", false)))
+	failed += _check("next spin deals 3", int(main.wheel[main.facing_index].get("hp", 0)) == hp_before - 3)
 	return failed
 
 
