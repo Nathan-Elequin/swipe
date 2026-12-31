@@ -208,6 +208,7 @@ func _tag_for(node_name: String) -> String:
 		"CodesignerDoor": "cabin.hot.designed_with",
 		"MatchupTable": "cabin.hot.matchup",
 		"Gazette": "cabin.hot.gazette",
+		"FeedbackBox": "cabin.hot.feedback_box",
 		"Ladder": "cabin.hot.door_loft",
 		"Bed": "cabin.hot.bed",
 		"Telescope": "cabin.hot.telescope",

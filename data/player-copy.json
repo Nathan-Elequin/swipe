@@ -932,6 +932,13 @@
 		{
 			"cat": "Cabin",
 			"draft": true,
+			"key": "cabin.hot.feedback_box",
+			"text": "Feedback Box",
+			"where": "Workshop wall feedback box — hover label + plaque"
+		},
+		{
+			"cat": "Cabin",
+			"draft": true,
 			"key": "gazette.masthead",
 			"text": "The Workbench Gazette",
 			"where": "Gazette parchment masthead"

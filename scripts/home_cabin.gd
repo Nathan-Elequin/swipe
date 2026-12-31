@@ -16,6 +16,8 @@ signal quit_wanted
 signal comment_wanted(card_id: String)
 ## Workshop Matchup table — opens Matchup Mode without leaving the cabin.
 signal matchup_wanted
+## Workshop Feedback Box — opens the F2 feedback sheet with no card attached.
+signal feedback_wanted
 ## Fired when a walk-in homecoming finishes and the player has cabin control again.
 ## kind matches open_cabin kind ("win" | "loss" | "tutorial" | …).
 signal arrive_settled(kind: String)
@@ -6933,6 +6935,10 @@ func _on_hotspot(node_name: String, room: String = "main") -> void:
 			matchup_wanted.emit()
 		"Gazette":
 			_open_gazette()
+		"FeedbackBox":
+			## Same busy gate as Matchup / Gazette. Opens general F2 Feedback (no card).
+			hide_hover_tag()
+			feedback_wanted.emit()
 		"Ladder":
 			_on_room_door(room, "Ladder")
 		"Bed":

@@ -1013,6 +1013,27 @@
     "hover": null,
     "z": 5,
     "note": "Workbench Gazette: taller folded paper on bench top in the door–Brag gap (post-flip x 174–186); plaque composed below on the bench front; room_workshop"
+   },
+   {
+    "node": "FeedbackBox",
+    "file": null,
+    "origin": [
+     64,
+     48
+    ],
+    "size": [
+     22,
+     26
+    ],
+    "hotspot": [
+     64,
+     48,
+     22,
+     26
+    ],
+    "hover": null,
+    "z": 5,
+    "note": "Feedback Box: small wooden wall box on upper-right after H-flip (post-flip x ~334, between hanging lamp and Study door); drawn placeholder in room_workshop; opens F2 Feedback with no card"
    }
   ],
   "loft": [
