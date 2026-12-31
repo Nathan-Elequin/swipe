@@ -138,67 +138,113 @@ func _sign_label(text: String, px: int, box: Vector2) -> Label:
 	return lab
 
 
-## Pair of mystery cards on the workbench — opens Matchup Mode. Built from existing
-## UI card art (no new PNG). Hover uses CabinHotspot's normal label path.
+## Sturdy little card table on the workshop floor — opens Matchup Mode.
+## Drawn from existing wood colors + real item sprites (no new PNG).
 func _build_matchup_table() -> void:
 	var hs = spots.get("MatchupTable", null)
 	if not (hs is CabinHotspot):
 		return
 	var table: CabinHotspot = hs as CabinHotspot
 	table.tag_key = "cabin.hot.matchup"
-	## Clear empty TextureRect so composed cards read cleanly.
 	table.texture = null
-	var card_tex: Texture2D = KIT.ui_tex("cards/mystery_card.png")
-	if card_tex == null:
-		card_tex = KIT.ui_tex("draft/draft_leftbehind.png")
-	## Small wood mat under the cards (drawn, not a new asset).
-	var mat := ColorRect.new()
-	mat.name = "MatchupMat"
-	mat.color = Color("3a2418")
-	mat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mat.position = Vector2(4, table.size.y - 28.0)
-	mat.size = Vector2(table.size.x - 8.0, 24.0)
-	mat.z_index = 0
-	table.add_child(mat)
-	var rim := ColorRect.new()
-	rim.name = "MatchupMatRim"
-	rim.color = Color("c4a574")
-	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rim.position = mat.position - Vector2(2, 2)
-	rim.size = mat.size + Vector2(4, 4)
-	rim.z_index = -1
-	table.add_child(rim)
-	if card_tex != null:
-		var left := TextureRect.new()
-		left.name = "CardLeft"
-		left.texture = card_tex
-		left.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		left.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		left.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		left.position = Vector2(6, 0)
-		left.size = Vector2(64, 88)
-		left.rotation_degrees = -8.0
-		left.pivot_offset = left.size * 0.5
-		left.z_index = 1
-		table.add_child(left)
-		var right := TextureRect.new()
-		right.name = "CardRight"
-		right.texture = card_tex
-		right.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		right.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		right.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		right.position = Vector2(52, 4)
-		right.size = Vector2(64, 88)
-		right.rotation_degrees = 10.0
-		right.pivot_offset = right.size * 0.5
-		right.z_index = 2
-		table.add_child(right)
-	## Keep Hit on top for clicks.
+	var wood := Control.new()
+	wood.name = "CardTable"
+	wood.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wood.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wood.z_index = 0
+	wood.draw.connect(func() -> void: _draw_matchup_card_table(wood))
+	table.add_child(wood)
+	## Face-up cards with real item art (boot + potion — Pool 1 staples).
+	var left_tex: Texture2D = _matchup_item_tex("da_boot")
+	var right_tex: Texture2D = _matchup_item_tex("healing_potion")
+	if left_tex == null:
+		left_tex = KIT.load_tex("items/boot.png")
+	if right_tex == null:
+		right_tex = KIT.load_tex("items/healing_potion.png")
+	## Sit the faces on the drawn tabletop (top ~ y = size.y − legs − top + 4).
+	var top_y: float = table.size.y - 36.0 - 22.0 + 4.0
+	var card_h := 72.0
+	var card_y: float = top_y - card_h + 18.0
+	_add_matchup_face_card(table, "CardLeft", left_tex, Vector2(28, card_y), -5.0, 1, Vector2(64, card_h))
+	_add_matchup_face_card(table, "CardRight", right_tex, Vector2(112, card_y + 2.0), 7.0, 2, Vector2(64, card_h))
 	if table._hit != null:
 		table.move_child(table._hit, table.get_child_count() - 1)
-	_add_plaque("MatchupTable", "cabin.hot.matchup", table.position.x + table.size.x * 0.5, table.position.y - 28.0)
+	_add_plaque("MatchupTable", "cabin.hot.matchup", table.position.x + table.size.x * 0.5, table.position.y - 20.0)
+
+
+func _matchup_item_tex(id: String) -> Texture2D:
+	if cabin != null and "tex_by_item" in cabin:
+		var t: Variant = cabin.tex_by_item.get(id, null)
+		if t is Texture2D:
+			return t as Texture2D
+	if cabin != null and "art" in cabin and cabin.art != null and cabin.art.has_method("item_tex"):
+		var a: Variant = cabin.art.item_tex(id)
+		if a is Texture2D:
+			return a as Texture2D
+	var path := "res://assets/dungeon/items/%s.png" % id.replace("da_", "")
+	if id == "da_boot":
+		path = "res://assets/dungeon/items/boot.png"
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+
+func _add_matchup_face_card(host: Control, node_name: String, art: Texture2D, at: Vector2, tilt: float, z: int, plate_sz: Vector2 = Vector2(64, 72)) -> void:
+	var plate := Control.new()
+	plate.name = node_name
+	plate.position = at
+	plate.size = plate_sz
+	plate.pivot_offset = plate.size * 0.5
+	plate.rotation_degrees = tilt
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.z_index = z
+	plate.draw.connect(func() -> void:
+		## Cream face, dark ink edge — reads as a face-up card on the table.
+		plate.draw_rect(Rect2(Vector2.ZERO, plate.size), Color("1a100a"))
+		plate.draw_rect(Rect2(2, 2, plate.size.x - 4.0, plate.size.y - 4.0), Color("f0e6d8"))
+		plate.draw_rect(Rect2(2, 2, plate.size.x - 4.0, 4.0), Color("c4a574"))
+	)
+	host.add_child(plate)
+	if art != null:
+		var spr := TextureRect.new()
+		spr.name = "Art"
+		spr.texture = art
+		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spr.position = Vector2(8, 10)
+		spr.size = Vector2(plate_sz.x - 16.0, plate_sz.y - 18.0)
+		plate.add_child(spr)
+
+
+func _draw_matchup_card_table(node: Control) -> void:
+	var w: float = node.size.x
+	var h: float = node.size.y
+	## Four stout legs on the floor, then a thick top — pixel wood like the bench.
+	var leg_w := 10.0
+	var leg_h := 36.0
+	var top_h := 22.0
+	var top_y: float = h - leg_h - top_h + 4.0
+	var legs: Array = [
+		Vector2(8, h - leg_h),
+		Vector2(w - 18.0, h - leg_h),
+		Vector2(22, h - leg_h + 4.0),
+		Vector2(w - 32.0, h - leg_h + 4.0),
+	]
+	for p in legs:
+		node.draw_rect(Rect2(p, Vector2(leg_w, leg_h)), Color("2a1810"))
+		node.draw_rect(Rect2(p.x + 2.0, p.y, 4.0, leg_h), Color("3a2418"))
+	## Shadow under the top.
+	node.draw_rect(Rect2(4, top_y + top_h - 2.0, w - 8.0, 8.0), Color(0.05, 0.03, 0.02, 0.45))
+	## Tabletop: dark rim, warm wood, light strip on the near edge.
+	node.draw_rect(Rect2(2, top_y, w - 4.0, top_h), Color("1a100a"))
+	node.draw_rect(Rect2(6, top_y + 4.0, w - 12.0, top_h - 6.0), Color("5a3a24"))
+	node.draw_rect(Rect2(6, top_y + 4.0, w - 12.0, 4.0), Color("7a5234"))
+	node.draw_rect(Rect2(6, top_y + top_h - 6.0, w - 12.0, 4.0), Color("3a2418"))
+	## Brass corner studs.
+	for c in [Vector2(10, top_y + 8.0), Vector2(w - 16.0, top_y + 8.0)]:
+		node.draw_rect(Rect2(c, Vector2(4, 4)), Color("c4a574"))
 
 
 func _build_designed_with_entry() -> void:

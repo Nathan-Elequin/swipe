@@ -976,22 +976,22 @@
     "node": "MatchupTable",
     "file": null,
     "origin": [
-     118,
-     168
+     96,
+     172
     ],
     "size": [
-     40,
-     30
+     52,
+     40
     ],
     "hotspot": [
-     118,
-     168,
-     40,
-     30
+     96,
+     172,
+     52,
+     40
     ],
     "hover": null,
     "z": 4,
-    "note": "Matchup Mode: pair of cards on the workbench (art composed in room_workshop from mystery_card)"
+    "note": "Matchup Mode: small wooden card table on the workshop floor between bench and Dummy (composed in room_workshop)"
    }
   ],
   "loft": [

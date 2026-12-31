@@ -26,6 +26,7 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	Engine.max_fps = 60
 	paused = false
+	_clear_matchup_saves()
 	for _i in 40:
 		await process_frame
 
@@ -37,7 +38,6 @@ func _run() -> void:
 	if main.home_cabin != null:
 		main.home_cabin.visible = false
 	main._show_playtest_hub(false)
-	## Force new-game layout (no Continue).
 	if main.playtest_hub != null:
 		main.playtest_hub.open_hub(false, false)
 	for _j in 25:
@@ -53,12 +53,17 @@ func _run() -> void:
 	print("EXPECT title-matchup-continue: Continue, Settings, Matchup, Feedback; Start over link may show; Matchup still a full button")
 	await _capture("matchup-entry-02-title-continue")
 
-	## 3) Matchup opened from title
+	## 3) Matchup menu from title
 	main._open_matchup_mode()
 	for _m in 20:
 		await process_frame
-	print("EXPECT matchup-from-title: Matchup Mode covers the title; Items/Monsters menu readable; no title buttons clickable underneath")
+	print("EXPECT matchup-from-title: Matchup Mode covers the title; Items/Monsters menu readable; purple moon badge not on top")
 	await _capture("matchup-entry-03-open-from-title")
+
+	## 3b) Actual pair from title (cards visible)
+	await _open_full_pair_for_shot()
+	print("EXPECT matchup-pair-from-title: two item cards on the table with VS between; progress bar; Esc Save & quit; no purple moon over cards")
+	await _capture("matchup-entry-03b-pair-from-title")
 	if main.matchup_mode != null:
 		main.matchup_mode._leave()
 		for _c in 10:
@@ -66,11 +71,11 @@ func _run() -> void:
 
 	## 4) Feedback menu with Matchup entry
 	if main.playtest_hub != null and main.playtest_hub.visible:
-		pass ## keep hub under feedback for realism
+		pass
 	main._open_playtest_comment("", "")
 	for _f in 15:
 		await process_frame
-	print("EXPECT feedback-matchup: Feedback paper shows Matchup plank above the ranking maker; Send/Close still present")
+	print("EXPECT feedback-matchup: Feedback paper shows Matchup plank above the note field; Send/Close still present")
 	await _capture("matchup-entry-04-feedback")
 
 	## 5) Matchup from Feedback
@@ -86,10 +91,37 @@ func _run() -> void:
 	if main.playtest_feedback != null:
 		main.playtest_feedback.force_close()
 
-	## 6) Workshop Matchup table
-	if main.playtest_hub != null:
+	## 5b) Mid-delve F2 → Matchup with cards
+	if main.playtest_hub != null and main.playtest_hub.visible:
 		main.playtest_hub.close_hub()
-		for _h in 15:
+		for _h in 12:
+			await process_frame
+	paused = false
+	await lib.stage(["golem", "wizard"], "golem", ["da_boot", "healing_potion"])
+	main.in_delve = true
+	for _d in 10:
+		await process_frame
+	main._open_playtest_comment("", "")
+	for _df in 12:
+		await process_frame
+	main._open_matchup_mode()
+	for _dm in 15:
+		await process_frame
+	await _open_full_pair_for_shot()
+	print("EXPECT matchup-pair-mid-delve: same Matchup pair chrome opened mid-fight via Feedback; delve still underneath; no moon badge over cards")
+	await _capture("matchup-entry-05b-pair-mid-delve")
+	if main.matchup_mode != null:
+		main.matchup_mode._leave()
+		for _dl in 10:
+			await process_frame
+	if main.playtest_feedback != null:
+		main.playtest_feedback.force_close()
+	main.in_delve = false
+
+	## 6) Workshop Matchup table
+	if main.playtest_hub != null and main.playtest_hub.visible:
+		main.playtest_hub.close_hub()
+		for _h2 in 15:
 			await process_frame
 	paused = false
 	var cabin = main.home_cabin
@@ -110,7 +142,7 @@ func _run() -> void:
 		cabin._nav_beat_until_ms = 0
 		for _w in 20:
 			await process_frame
-		print("EXPECT cabin-matchup-table: workshop bench shows a small pair of cards between Dummy and Brag; plaque/hover reads Matchup; clear of ladder/door/patents")
+		print("EXPECT cabin-matchup-table: sturdy wooden card table on the floor between workbench and Dummy; two face-up cards with real item sprites; Matchup plaque; clear of crate/dummy overlap")
 		await _capture("matchup-entry-06-cabin-table")
 
 		cabin._on_hotspot("MatchupTable", "workshop")
@@ -123,7 +155,8 @@ func _run() -> void:
 			await process_frame
 		cabin.stop_story()
 
-	## 7) Close-win polish (veil softer, badge above ribbon)
+	## 7) Close-win polish
+	_clear_matchup_saves()
 	main._open_matchup_mode()
 	for _p in 15:
 		await process_frame
@@ -136,14 +169,11 @@ func _run() -> void:
 			await process_frame
 		if mode.has_method("test_set_shift_held"):
 			mode.test_set_shift_held(true)
-		elif mode.has_method("_set_shift_held"):
-			mode._set_shift_held(true)
-		## Badge only shows while Shift is held AND a card is hovered.
 		if mode.has_method("test_set_hover"):
 			mode.test_set_hover(false, true)
 		for _s in 10:
 			await process_frame
-		print("EXPECT close-win-polish: soft teal Shift veil over the table; Close win badge on the hovered card sits above the Rare ribbon, not covering it")
+		print("EXPECT close-win-polish: soft teal Shift veil over the table; Close win badge on the hovered card sits above the rarity ribbon, not covering it")
 		await _capture("matchup-entry-08-close-win-polish")
 		mode._leave()
 
@@ -151,9 +181,41 @@ func _run() -> void:
 	quit(0)
 
 
+func _open_full_pair_for_shot() -> void:
+	var mode = main.matchup_mode
+	if mode == null:
+		return
+	if mode._fx != null and "reduce_motion" in mode._fx:
+		mode._fx.reduce_motion = true
+	_clear_matchup_saves()
+	mode._show_menu_kind("item")
+	for _a in 8:
+		await process_frame
+	mode._start_run("item", "full", 1, false)
+	for _b in 20:
+		await process_frame
+	if mode.has_method("test_dismiss_popup"):
+		mode.test_dismiss_popup()
+	for _c in 25:
+		await process_frame
+		if not mode._busy and not mode._pair.is_empty() and not mode._popup_open:
+			break
+
+
+func _clear_matchup_saves() -> void:
+	var SaveScr = load("res://scripts/matchup/matchup_save.gd")
+	if SaveScr == null:
+		return
+	for kind in ["item", "monster"]:
+		for g in [1, 2, 3]:
+			if SaveScr.has_method("clear"):
+				SaveScr.clear(kind, g)
+
+
 func _capture(stem: String) -> void:
 	await process_frame
 	await process_frame
+	await RenderingServer.frame_post_draw
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	if img == null:
 		push_error("no image for %s" % stem)

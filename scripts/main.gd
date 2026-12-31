@@ -17340,8 +17340,8 @@ func _ensure_matchup_mode() -> void:
 	if matchup_layer == null or not is_instance_valid(matchup_layer):
 		matchup_layer = CanvasLayer.new()
 		matchup_layer.name = "MatchupLayer"
-		## Above Feedback (z 130) / hub (125); below photo mode (240).
-		matchup_layer.layer = 200
+		## Above Feedback / hub and the Playtest Goal moon (220); below photo mode (240).
+		matchup_layer.layer = 230
 		matchup_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(matchup_layer)
 	matchup_mode = scr.new()
@@ -17353,6 +17353,9 @@ func _ensure_matchup_mode() -> void:
 
 
 func _open_matchup_mode() -> void:
+	## Already open: do not re-snapshot pause / Feedback or re-open the shell.
+	if matchup_mode != null and is_instance_valid(matchup_mode) and matchup_mode.visible:
+		return
 	## Snapshot return context before pausing / hiding Feedback.
 	var tree := get_tree()
 	_matchup_resume_paused = tree != null and tree.paused
@@ -17371,6 +17374,10 @@ func _open_matchup_mode() -> void:
 			playtest_feedback.show_again()
 		_matchup_resume_feedback = false
 		return
+	## Goal moon lives on CanvasLayer 220 — hide while Matchup (layer 230) is up
+	## so it never draws over the table or steals clicks.
+	if playtest_goal_icon != null:
+		playtest_goal_icon.visible = false
 	if matchup_mode.has_method("set_card_factory"):
 		matchup_mode.set_card_factory(Callable(self, "_matchup_card_factory"))
 	if matchup_mode.has_method("open_mode"):
@@ -17716,6 +17723,8 @@ func _on_matchup_mode_closed() -> void:
 	if _matchup_resume_feedback and playtest_feedback != null:
 		playtest_feedback.show_again()
 	_matchup_resume_feedback = false
+	## Restore goal moon after Matchup hides (apply_state decides if it should show).
+	_sync_commitment_goal_icon()
 
 
 func _on_playtest_tier_closed() -> void:
