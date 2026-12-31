@@ -19586,6 +19586,11 @@ func _begin_slay(banner: String = "slay") -> void:
 		if facing_index < 0 or facing_index >= wheel.size():
 			_slay_busy = false
 			return
+	## Commander Flee is not a real Defeat. Do rewards only after he stays dead.
+	if await _try_commander_flee(facing_index):
+		if owned_slay:
+			_slay_busy = false
+		return
 	await _on_owner_defeated(facing_index)
 	if _undo_stale(token) or hp <= 0:
 		if owned_slay:
@@ -19614,10 +19619,6 @@ func _begin_slay(banner: String = "slay") -> void:
 			_slay_busy = false
 		return
 	if await _try_triclops_bail(facing_index):
-		if owned_slay:
-			_slay_busy = false
-		return
-	if await _try_commander_flee(facing_index):
 		if owned_slay:
 			_slay_busy = false
 		return
@@ -19807,6 +19808,8 @@ func _resolve_then_continue(skip_attack: bool, token: int = -1) -> void:
 		return
 	_trace_resolve("continue skip=%s" % skip_attack)
 	if skip_attack or (facing_index >= 0 and int(wheel[facing_index].get("hp", 0)) <= 0):
+		if await _try_commander_flee(facing_index):
+			return
 		await _on_owner_defeated(facing_index)
 		if _undo_stale(token) or hp <= 0:
 			return
@@ -19818,10 +19821,6 @@ func _resolve_then_continue(skip_attack: bool, token: int = -1) -> void:
 		if _undo_stale(token):
 			return
 		if await _try_triclops_bail(facing_index):
-			return
-		if _undo_stale(token):
-			return
-		if await _try_commander_flee(facing_index):
 			return
 		if _undo_stale(token):
 			return
@@ -32231,6 +32230,7 @@ func _try_commander_flee(index: int) -> bool:
 	var shown_flee: int = int(s.get("hp", 0))
 	var new_hp: int = _commander_flee_hp(s)
 	s["fled_once"] = true
+	s["defeat_rewards_done"] = false
 	s["crossbowed"] = false
 	s.erase("flee_before")
 	s.erase("hp_pre_hit")
@@ -38029,14 +38029,14 @@ func _hydra_defeat_as_item(index: int) -> void:
 			return
 		await _begin_slay()
 		return
+	if await _try_commander_flee(index):
+		return
 	await _on_owner_defeated(index)
 	if hp <= 0:
 		return
 	if await _try_phoenix_cycle(index):
 		return
 	if await _try_triclops_bail(index):
-		return
-	if await _try_commander_flee(index):
 		return
 	if index < 0 or index >= wheel.size():
 		return

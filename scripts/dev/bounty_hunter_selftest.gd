@@ -22,6 +22,7 @@ func _initialize() -> void:
 	code = maxi(code, await _no_complete_on_bag())
 	code = maxi(code, await _no_complete_on_eject())
 	code = maxi(code, await _no_complete_on_flee())
+	code = maxi(code, await _commander_flee_then_real_defeat())
 	code = maxi(code, await _use_facing_her_defeats())
 	code = maxi(code, await _use_elsewhere_draws())
 	code = maxi(code, await _persists_after_she_dies())
@@ -216,6 +217,40 @@ func _no_complete_on_flee() -> int:
 	if chunk.find("_complete_bounties_for_name") >= 0:
 		return _fail("flee: _flee_spin must not complete Bounties")
 	print("  ok  no_complete_on_flee")
+	return 0
+
+
+func _commander_flee_then_real_defeat() -> int:
+	## First lethal is Flee, not Defeat. Bounty must stay open until the real kill.
+	if not lib.stage(
+		["commander", "golem", "wizard", "golem", "wizard", "golem"],
+		"commander",
+		[]
+	):
+		return _fail("cmd_flee: could not stage")
+	var main: Node = lib.main
+	var it: Dictionary = main._make_item("bounty")
+	it["bounty_target_name"] = str(main.wheel[main.facing_index].get("name", "Commander"))
+	it["bounty_target_id"] = "commander"
+	it["bounty_done"] = false
+	it["name"] = "Bounty: %s" % it["bounty_target_name"]
+	main.hotbar.append(it)
+	main.wheel[main.facing_index]["hp"] = 0
+	if not await main._try_commander_flee(main.facing_index):
+		return _fail("cmd_flee: first lethal should Flee")
+	var b: Dictionary = _first_bounty(main)
+	if b.is_empty() or bool(b.get("bounty_done", false)):
+		return _fail("cmd_flee: Flee must not complete Bounty")
+	if bool(main.wheel[main.facing_index].get("defeat_rewards_done", false)):
+		return _fail("cmd_flee: Flee must leave defeat rewards open")
+	main.wheel[main.facing_index]["hp"] = 0
+	if await main._try_commander_flee(main.facing_index):
+		return _fail("cmd_flee: second lethal should not Flee")
+	await main._on_owner_defeated(main.facing_index)
+	b = _first_bounty(main)
+	if b.is_empty() or not bool(b.get("bounty_done", false)):
+		return _fail("cmd_flee: real Defeat after Flee should complete Bounty")
+	print("  ok  commander_flee_then_real_defeat")
 	return 0
 
 
