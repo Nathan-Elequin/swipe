@@ -168,7 +168,48 @@ func _run() -> void:
 	await _assert_card_hatch("tithe_lantern", false, "unique exempt")
 	for id in ["kiss_of_death", "spinning_top", "tesla_coil", "scary_mask", "grief_jar", "signpost", "shield", "helmet"]:
 		await _assert_card_hatch(id, true, "below Rare bar")
-	await _capture("oligarch-hatch-02-after-spin", design_abs)
+	## Pixel-level: hatch-on vs hatch-off delta on locked plates; free Rare delta ~0.
+	await process_frame
+	RenderingServer.force_draw()
+	await process_frame
+	var frame_on: Image = get_root().get_viewport().get_texture().get_image()
+	if frame_on == null:
+		_fail("no frame for stroke count")
+	else:
+		await _capture_card_crop_3x(frame_on, "signpost", design_abs)
+		await _capture_card_crop_3x(frame_on, "kiss_of_death", design_abs)
+		await _capture("oligarch-hatch-02-after-spin", design_abs)
+		## Force hatch off on locked seats, keep Rare untouched, then diff stroke ink.
+		for id in ["signpost", "kiss_of_death"]:
+			var c: Control = _card_for(id)
+			if c != null and c.has_method("set_condition_unplayable"):
+				c.set_condition_unplayable(false)
+		for _f in 8:
+			await process_frame
+		RenderingServer.force_draw()
+		await process_frame
+		var frame_off: Image = get_root().get_viewport().get_texture().get_image()
+		var rare_delta: int = _count_hatch_ink_delta(frame_on, frame_off, _card_for("blight_flight"))
+		var sign_delta: int = _count_hatch_ink_delta(frame_on, frame_off, _card_for("signpost"))
+		var kiss_delta: int = _count_hatch_ink_delta(frame_on, frame_off, _card_for("kiss_of_death"))
+		print("stroke_delta rare=", rare_delta, " signpost=", sign_delta, " kiss=", kiss_delta)
+		if rare_delta > 40:
+			_fail("blight_flight free Rare hatch delta should be ~0 got %d" % rare_delta)
+		else:
+			_ok("rare_stroke_delta=%d" % rare_delta)
+		if sign_delta < 120:
+			_fail("signpost locked hatch delta needs strokes (>=120) got %d" % sign_delta)
+		else:
+			_ok("signpost_stroke_delta=%d" % sign_delta)
+		if kiss_delta < 120:
+			_fail("kiss_of_death locked hatch delta needs strokes (>=120) got %d" % kiss_delta)
+		else:
+			_ok("kiss_stroke_delta=%d" % kiss_delta)
+		## Restore hatch for the cleared-phase shots below.
+		main._sync_hotbar()
+		main._refresh()
+		for _r in 8:
+			await process_frame
 
 	## Clear: silence Oligarch (same as Defeat for aura — hatch must lift).
 	for i in main.wheel.size():
@@ -249,6 +290,60 @@ func _hatch_layer_ok(card: Control) -> bool:
 	if hatch.get_parent() != chrome:
 		return false
 	return true
+
+
+func _count_hatch_ink_delta(on_img: Image, off_img: Image, card: Control) -> int:
+	## Pixels that got darker when hatch was on — isolates stroke+wash from plate art.
+	if on_img == null or off_img == null or card == null:
+		return 0
+	var r: Rect2 = card.get_global_rect()
+	if r.size.x < 8.0 or r.size.y < 8.0:
+		return 0
+	var hits := 0
+	var y: int = int(r.position.y + 4.0)
+	var y1: int = int(r.position.y + r.size.y - 4.0)
+	var x0: int = int(r.position.x + 4.0)
+	var x1: int = int(r.position.x + r.size.x - 4.0)
+	while y <= y1:
+		var x: int = x0
+		while x <= x1:
+			if (
+				x >= 0 and y >= 0
+				and x < on_img.get_width() and y < on_img.get_height()
+				and x < off_img.get_width() and y < off_img.get_height()
+			):
+				var a: Color = on_img.get_pixel(x, y)
+				var b: Color = off_img.get_pixel(x, y)
+				## Hatch ink/wash darkens; require a real drop, not noise.
+				if b.v - a.v >= 0.045 and a.v < 0.55:
+					hits += 1
+			x += 1
+		y += 1
+	return hits
+
+
+func _capture_card_crop_3x(img: Image, id: String, design_abs: String) -> void:
+	var card: Control = _card_for(id)
+	if img == null or card == null:
+		_fail("crop missing card %s" % id)
+		return
+	var r: Rect2 = card.get_global_rect()
+	var x0: int = maxi(0, int(r.position.x) - 2)
+	var y0: int = maxi(0, int(r.position.y) - 2)
+	var ww: int = mini(img.get_width() - x0, int(r.size.x) + 4)
+	var hh: int = mini(img.get_height() - y0, int(r.size.y) + 4)
+	if ww < 8 or hh < 8:
+		_fail("crop too small for %s" % id)
+		return
+	var crop: Image = img.get_region(Rect2i(x0, y0, ww, hh))
+	crop.resize(ww * 3, hh * 3, Image.INTERPOLATE_NEAREST)
+	var stem := "oligarch-hatch-02-%s-3x" % id
+	var art := "%s/%s.png" % [ARTIFACTS, stem]
+	var des := "%s/%s.png" % [design_abs, stem]
+	crop.save_png(art)
+	crop.save_png(des)
+	print("WROTE ", art)
+	print("WROTE ", des)
 
 
 func _assert_card_hatch(id: String, want: bool, why: String) -> void:

@@ -646,54 +646,31 @@ func _draw_card_hatch() -> void:
 	var drawer: Control = _hatch.get_node_or_null("HatchDraw") as Control
 	if drawer == null:
 		drawer = _hatch
-	## Own-draw clip: diagonal strokes start outside the plate and must not leak.
+	## Clip own draw to the plate. Do NOT polyline-clip diagonals in script —
+	## that path returned empty for every off-plate stroke (wash only). Canvas-item
+	## clip + parent clip_contents keep lines inside.
 	RenderingServer.canvas_item_set_clip(drawer.get_canvas_item(), true)
 	var w: float = drawer.size.x
 	var h: float = drawer.size.y
 	if w < 2.0 or h < 2.0:
 		return
-	var plate := Rect2(Vector2.ZERO, Vector2(w, h))
 	if card_id == "spider_egg" and not (_petrified and not _petrify_dummy) and not spent:
 		drawer.draw_rect(Rect2(0, 0, w, h * 0.42), Color(1, 1, 1, 0.06))
 		drawer.draw_rect(Rect2(0, h * 0.58, w, h * 0.42), Color(0, 0, 0, 0.28))
 		var egg_ink := Color(0.92, 0.78, 0.72, 0.18)
 		var ex: float = -h
 		while ex < w + h:
-			_draw_hatch_line_clipped(drawer, Vector2(ex, h), Vector2(ex + h * 0.65, 0.0), egg_ink, 1.0, plate)
+			drawer.draw_line(Vector2(ex, h), Vector2(ex + h * 0.65, 0.0), egg_ink, 1.0)
 			ex += 6.0
 		return
-	# Same wash language as Used / Unplayable (Freeze + Wealth Tax). Opacity is a
-	# touch heavier than the first shared pass so purple / blue plates still read
-	# the lock without frost helping.
-	var wash_a: float = 0.34
-	drawer.draw_rect(plate, Color(COL_UNPLAYABLE.r, COL_UNPLAYABLE.g, COL_UNPLAYABLE.b, wash_a))
-	var ink := Color(0.10, 0.08, 0.07, 0.52)
+	# Same wash + 8px diagonal as #1078 reference (Freeze / Wealth Tax / spent).
+	var wash_a: float = 0.22
+	drawer.draw_rect(Rect2(0, 0, w, h), Color(COL_UNPLAYABLE.r, COL_UNPLAYABLE.g, COL_UNPLAYABLE.b, wash_a))
+	var ink := Color(0.10, 0.08, 0.07, 0.36)
 	var x: float = -h
 	while x < w + h:
-		_draw_hatch_line_clipped(drawer, Vector2(x, h), Vector2(x + h * 0.58, 0.0), ink, 1.5, plate)
+		drawer.draw_line(Vector2(x, h), Vector2(x + h * 0.58, 0.0), ink, 1.5)
 		x += 8.0
-
-
-func _draw_hatch_line_clipped(
-	drawer: Control, from: Vector2, to: Vector2, col: Color, width: float, plate: Rect2
-) -> void:
-	## Keep hatch strokes inside the plate rect (same extent for Freeze and Wealth Tax).
-	var clipped: PackedVector2Array = Geometry2D.clip_polyline_with_polygon(
-		PackedVector2Array([from, to]),
-		PackedVector2Array([
-			plate.position,
-			plate.position + Vector2(plate.size.x, 0.0),
-			plate.position + plate.size,
-			plate.position + Vector2(0.0, plate.size.y),
-		])
-	)
-	if clipped.size() >= 2:
-		for i in range(clipped.size() - 1):
-			drawer.draw_line(clipped[i], clipped[i + 1], col, width)
-		return
-	## Fallback if clip returns empty for a short on-edge segment: skip (no leak).
-	if plate.has_point(from) and plate.has_point(to):
-		drawer.draw_line(from, to, col, width)
 
 
 func _sync_lock_shade() -> void:

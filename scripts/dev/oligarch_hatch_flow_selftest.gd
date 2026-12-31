@@ -70,6 +70,13 @@ func _source_locks() -> void:
 		_fail("source: Chrome must raise z_index so hatch paints above card art")
 	else:
 		_ok("source_chrome_above_art")
+	## #1079 polyline clip emptied every stroke — live hotbar must use draw_line.
+	if ic.find("func _draw_hatch_line_clipped(") >= 0:
+		_fail("source: broken polyline hatch clip helper must stay gone")
+	elif ic.find("drawer.draw_line(Vector2(x, h)") < 0:
+		_fail("source: hatch must draw_line diagonals like #1078")
+	else:
+		_ok("source_hatch_draw_line")
 
 
 func _hatch_visible(card: Control) -> bool:
