@@ -5,7 +5,7 @@ const BossWheel := preload("res://scripts/boss_wheel.gd")
 ## Burrow mouth/curtain/mound/arrive/dust/burst/embers are not used on this path.
 ## sprout_victory faces right and is never mirrored. No wax seal.
 ## No VICTORY_MARKS dance loop — one proud still, then crouch→jump.
-## Collapse is empty wedges only (no monster portraits) — dungeon already emptied.
+## Collapse pieces UV a wood-only atlas (portraits/HP/badges/pointer suppressed).
 
 ## Gear sheets stay 96 native; hub Sprout is 64 native drawn at hub_sprout_draw_px().
 const GEAR_NATIVE := 96.0
@@ -132,12 +132,10 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_drop_sfx_fired.clear()
 	_weighty_shake_fired = false
 	var collapse_s: float = 1.90
-	if wheel != null:
-		if not _collapse_kills.is_empty() and wheel.has_method("configure_wood_collapse"):
-			collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size()) if wheel.has_method("wood_collapse_duration_for") else 1.90
-			wheel.configure_wood_collapse(_collapse_kills, collapse_s)
-		elif "wood_collapse_duration" in wheel:
-			collapse_s = float(wheel.wood_collapse_duration)
+	if wheel != null and "wood_collapse_duration" in wheel:
+		collapse_s = float(wheel.wood_collapse_duration)
+	if not _collapse_kills.is_empty() and wheel != null and wheel.has_method("wood_collapse_duration_for"):
+		collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size())
 	_retarget_timings(collapse_s)
 	var t0 := Time.get_ticks_msec()
 	_layer = CanvasLayer.new()
@@ -167,6 +165,14 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 		wheel.fold = 0.0
 		wheel.hub_flip = false
 		wheel.queue_redraw()
+		## Prefer pre-vacate wood-only atlas (no monster chrome). Recapture only if missing.
+		var have_atlas: bool = wheel.has_method("has_wood_atlas") and wheel.has_wood_atlas()
+		if (not have_atlas) and wheel.has_method("capture_live_wood_atlas"):
+			await wheel.capture_live_wood_atlas()
+		if not _collapse_kills.is_empty() and wheel.has_method("configure_wood_collapse"):
+			collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size()) if wheel.has_method("wood_collapse_duration_for") else collapse_s
+			wheel.configure_wood_collapse(_collapse_kills, collapse_s)
+			_retarget_timings(collapse_s)
 	## Match hub Sprout rect exactly (size + top-left) so handoff does not pop smaller.
 	_scale_hub = hub_sprout_scale()
 	if wheel != null and wheel.has_method("hub_sprout_rect_local"):
@@ -180,6 +186,11 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_gear_victory = _gear_sets(art, wheel, "victory")
 	_hero = _make_hero(_first(_victory), _feet0, 4)
 	_pin_gear(_feet0, _gear_victory)
+	## Overlay owns Sprout now — hide the wheel hub copy (no gap: hero already exists).
+	if wheel != null and is_instance_valid(wheel):
+		wheel.hub_sprout_on = false
+		wheel.hub_parade_hide = true
+		wheel.queue_redraw()
 	_build_wipe()
 	_build_aura(hub)
 	_build_clear_burst_fx(hub)
@@ -432,6 +443,8 @@ func _do_swap(t: float) -> void:
 	_land_tl = _resolve_land()
 	if _wheel != null and is_instance_valid(_wheel):
 		_wheel.fold = 0.0
+		if _wheel.has_method("clear_wood_atlas_hold"):
+			_wheel.clear_wood_atlas_hold()
 
 
 func _apply_chrome_fade(t: float) -> void:

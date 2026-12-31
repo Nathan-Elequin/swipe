@@ -68,7 +68,12 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "empty_fill_collapse", wheel_src.find("EMPTY_FILL") >= 0 and wheel_src.find("Heavy wood") >= 0) or failed
 	failed = _check(failed, "wheel_dust_puff_helper", wheel_src.find("func spawn_wheel_dust_puff") >= 0) or failed
 	failed = _check(failed, "wheel_splinter_helper", wheel_src.find("func spawn_wheel_splinters") >= 0) or failed
-	failed = _check(failed, "textured_wedge_uv", wheel_src.find("func _draw_wood_wedge_textured") >= 0 or wheel_src.find("_bake_wood_atlas") >= 0) or failed
+	failed = _check(failed, "textured_wedge_uv", wheel_src.find("func _draw_wood_wedge_textured") >= 0 or wheel_src.find("capture_live_wood_atlas") >= 0) or failed
+	failed = _check(failed, "live_atlas_capture", wheel_src.find("func capture_live_wood_atlas") >= 0) or failed
+	failed = _check(failed, "shared_break_edges", wheel_src.find("func _build_wood_break_edges") >= 0) or failed
+	failed = _check(failed, "hub_drop", wheel_src.find("wood_hub_drop") >= 0) or failed
+	failed = _check(failed, "nest_fall_readable", main_src.find("const NEST_FALL_END := 0.40") >= 0) or failed
+	failed = _check(failed, "slices_for_view_hold", main_src.find("func _slices_for_wheel_view") >= 0) or failed
 	failed = _check(failed, "no_gold_flash_shrink", FileAccess.get_file_as_string("res://scripts/cabin/clear_parade.gd").find("punch_scale(self, _hero") < 0) or failed
 	## Pixel painted FX present.
 	failed = _check(failed, "dust_puff_sheet", ResourceLoader.exists("res://assets/fx/wheel/dust_puff_sheet.png")) or failed
