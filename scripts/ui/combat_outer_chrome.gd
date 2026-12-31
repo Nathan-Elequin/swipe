@@ -31,6 +31,8 @@ const STRIP_H := 44.0
 const STRIP_PAD_X := 18.0
 const STRIP_TOP := 6.0
 const STRIP_SEP := 6
+## Gap between the playtest moon / goal ring and the biome strip (Nathan Dec 31 2026).
+const STRIP_BESIDE_GAP := 8.0
 ## Soft torchlit edge — keep the center clear so gameplay stays readable.
 const VIGNETTE_EDGE_A := 0.42
 const VIGNETTE_INNER := 0.58
@@ -207,9 +209,15 @@ static func refresh_biome_strip(plate: PanelContainer, biome_name: String, dunge
 	plate.reset_size()
 
 
-## Tuck the strip under the top edge of `host`. Prefer centered; if `avoid` (host-local
-## wheel rect) would overlap, slide into the left or right gutter. Never grows top_need.
-static func place_biome_strip(plate: PanelContainer, host: Control, avoid: Rect2 = Rect2()) -> void:
+## Tuck the strip under the top edge of `host`. Prefer just right of `beside`
+## (host-local moon / goal ring) when given; otherwise top-center. If `avoid`
+## (host-local wheel rect) would overlap, slide into a clear gutter. Never grows top_need.
+static func place_biome_strip(
+	plate: PanelContainer,
+	host: Control,
+	avoid: Rect2 = Rect2(),
+	beside: Rect2 = Rect2()
+) -> void:
 	if plate == null or host == null or not plate.visible:
 		return
 	var sz: Vector2 = host.size
@@ -219,15 +227,30 @@ static func place_biome_strip(plate: PanelContainer, host: Control, avoid: Rect2
 	var want: Vector2 = plate.get_combined_minimum_size()
 	want.x = clampf(want.x, 160.0, minf(420.0, sz.x - 24.0))
 	want.y = maxf(want.y, STRIP_H * 0.85)
-	## Prefer top-center; fall back to a side gutter so we never cover the wheel.
-	var x: float = (sz.x - want.x) * 0.5
 	var y: float = STRIP_TOP
+	var x: float
+	if beside.size.x > 8.0:
+		## Sit comfortably next to the playtest moon — small gap, no overlap.
+		x = beside.position.x + beside.size.x + STRIP_BESIDE_GAP
+		## Keep long area names inside the host; shrink width before sliding past the right edge.
+		var max_w: float = maxf(120.0, sz.x - x - 4.0)
+		if want.x > max_w:
+			want.x = max_w
+		x = clampf(x, VIEW_FRAME.LOG_BTN_GAP, maxf(VIEW_FRAME.LOG_BTN_GAP, sz.x - want.x - 4.0))
+	else:
+		## No moon: prefer top-center.
+		x = (sz.x - want.x) * 0.5
 	var proposed := Rect2(Vector2(x, y), want)
 	## Grow the avoid rect slightly so a strip that only clips the wheel rim still slides.
 	var avoid_pad := avoid.grow(8.0) if avoid.size.x > 8.0 else avoid
 	if avoid.size.x > 8.0 and proposed.intersects(avoid_pad):
 		## Left gutter: sit clear left of the wheel, still under the top edge.
 		var left_x: float = maxf(VIEW_FRAME.LOG_BTN_GAP, avoid.position.x - want.x - 12.0)
+		## Prefer staying just right of the moon when that still clears the wheel.
+		if beside.size.x > 8.0:
+			var moon_x: float = beside.position.x + beside.size.x + STRIP_BESIDE_GAP
+			if moon_x + want.x <= avoid.position.x - 8.0 and moon_x >= 4.0:
+				left_x = moon_x
 		if left_x >= 4.0 and left_x + want.x <= avoid.position.x - 8.0:
 			x = left_x
 		else:

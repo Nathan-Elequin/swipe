@@ -75,6 +75,22 @@ func _unit_chrome() -> void:
 	_check("strip.clear_of_wheel", not OUTER.overlaps_wheel(Rect2(plate.position, plate.size), fake_wheel, 2.0))
 	if failed:
 		print("strip.debug pos=%s size=%s avoid=%s" % [plate.position, plate.size, fake_wheel])
+	## Beside the playtest moon: dock just right of the ring with a small gap.
+	var moon := Rect2(Vector2(16, 16), Vector2(78, 78))
+	OUTER.place_biome_strip(plate, host, Rect2(), moon)
+	await process_frame
+	var expect_x: float = moon.position.x + moon.size.x + OUTER.STRIP_BESIDE_GAP
+	_check("strip.beside_moon", absf(plate.position.x - expect_x) <= 1.5)
+	_check("strip.not_on_moon", plate.position.x >= moon.end.x + OUTER.STRIP_BESIDE_GAP - 1.0)
+	_check(
+		"strip.beside_clears_wheel",
+		not OUTER.overlaps_wheel(Rect2(plate.position, plate.size), fake_wheel, 2.0)
+	)
+	## Re-place with moon + wheel that would collide if centered — still clear of both.
+	OUTER.place_biome_strip(plate, host, fake_wheel, moon)
+	await process_frame
+	_check("strip.moon_and_wheel_clear", not OUTER.overlaps_wheel(Rect2(plate.position, plate.size), fake_wheel, 2.0))
+	_check("strip.moon_and_wheel_off_moon", plate.position.x + 0.5 >= moon.end.x or plate.position.x + plate.size.x <= moon.position.x)
 
 	## Vignette: ignore mouse, named, radial warm edge.
 	var vig: TextureRect = OUTER.make_stage_vignette()

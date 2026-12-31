@@ -47041,7 +47041,17 @@ func _sync_combat_outer_chrome() -> void:
 	var avoid := Rect2()
 	if wheel_view != null and wheel_view.is_visible_in_tree():
 		avoid = Rect2(wheel_view.position, wheel_view.size)
-	COMBAT_OUTER_CHROME.place_biome_strip(combat_biome_strip, play_field, avoid)
+	## Dock just right of the playtest moon / goal ring when it is showing.
+	var beside := Rect2()
+	if playtest_goal_icon != null and playtest_goal_icon.visible \
+			and playtest_goal_icon.has_method("ring_global_rect"):
+		var moon_g: Rect2 = playtest_goal_icon.ring_global_rect()
+		var inv: Transform2D = play_field.get_global_transform().affine_inverse()
+		## Transform both corners so letterbox / play_field scale stay correct.
+		var a: Vector2 = inv * moon_g.position
+		var b: Vector2 = inv * moon_g.end
+		beside = Rect2(a, b - a)
+	COMBAT_OUTER_CHROME.place_biome_strip(combat_biome_strip, play_field, avoid, beside)
 
 
 ## The picture floating numbers carry next (see boss_wheel.set_floater_source). null clears.
