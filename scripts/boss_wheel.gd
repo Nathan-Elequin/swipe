@@ -1792,34 +1792,32 @@ func clear_wood_atlas_hold() -> void:
 	queue_redraw()
 
 
-## Snapshot the BossWheel with chrome suppressed (wood wedges + rim only).
-## Call while seats still hold their fill colors (before vacate) so pieces never
-## carry monster portraits / HP / badges. fold must be 0.
+## Snapshot the BossWheel with wedge chrome suppressed (wood fills + rim only).
+## Live hub + Sprout still draw on every capture frame; the hub disc is punched
+## out of the atlas so wedges never cover it and live hub redraws on top.
+## Call while seats still hold their fill colors (before vacate). fold must be 0.
 func capture_live_wood_atlas() -> void:
 	fold = 0.0
 	wood_hub_drop = 0.0
 	_wood_hub_gone = false
 	nest_visual_active = false
 	nest_visual_scale = Vector2.ONE
-	## HARD RULE: wood-only draw for the collapse atlas.
+	## HARD RULE: wood-only wedges for the collapse atlas.
+	## Do NOT hide hub/Sprout — they stay live every frame; atlas punches the hub.
 	var prev_suppress: bool = wood_chrome_suppress
-	var prev_sprout: bool = hub_sprout_on
-	var prev_parade: bool = hub_parade_hide
 	var prev_face: int = facing_index
 	var prev_hover: int = hover_index
 	var prev_sel: int = selected_index
 	var prev_slay: int = slay_index
 	var prev_slay_t: float = slay_t
 	wood_chrome_suppress = true
-	hub_sprout_on = false
-	hub_parade_hide = true
 	facing_index = -1
 	hover_index = -1
 	selected_index = -1
 	slay_index = -1
 	slay_t = 0.0
 	queue_redraw()
-	## Two frames so the wood-only draw lands in the texture.
+	## Two frames so the wood-only wedge draw lands in the texture.
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	await get_tree().process_frame
@@ -1831,14 +1829,14 @@ func capture_live_wood_atlas() -> void:
 		if vtex != null:
 			full = vtex.get_image()
 	if full == null or full.get_width() < 8:
-		_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
+		_restore_wood_capture_state(prev_suppress, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
 		_bake_wood_atlas_fallback()
 		wood_atlas_hold = _wood_atlas != null
 		return
 	var gr: Rect2 = get_global_rect()
 	var vsize: Vector2 = vp.get_visible_rect().size
 	if vsize.x < 1.0 or vsize.y < 1.0:
-		_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
+		_restore_wood_capture_state(prev_suppress, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
 		_bake_wood_atlas_fallback()
 		wood_atlas_hold = _wood_atlas != null
 		return
@@ -1850,13 +1848,13 @@ func capture_live_wood_atlas() -> void:
 	)
 	r = r.intersection(Rect2i(0, 0, full.get_width(), full.get_height()))
 	if r.size.x < 16 or r.size.y < 16:
-		_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
+		_restore_wood_capture_state(prev_suppress, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
 		_bake_wood_atlas_fallback()
 		wood_atlas_hold = _wood_atlas != null
 		return
 	var crop: Image = full.get_region(r)
 	_finalize_wood_atlas_image(crop)
-	_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
+	_restore_wood_capture_state(prev_suppress, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
 	## Hold the wood look so vacated empties never flash dark before fold rises.
 	wood_atlas_hold = _wood_atlas != null
 	queue_redraw()
@@ -1864,8 +1862,6 @@ func capture_live_wood_atlas() -> void:
 
 func _restore_wood_capture_state(
 	prev_suppress: bool,
-	prev_sprout: bool,
-	prev_parade: bool,
 	prev_face: int,
 	prev_hover: int,
 	prev_sel: int,
@@ -1873,8 +1869,6 @@ func _restore_wood_capture_state(
 	prev_slay_t: float
 ) -> void:
 	wood_chrome_suppress = prev_suppress
-	hub_sprout_on = prev_sprout
-	hub_parade_hide = prev_parade
 	facing_index = prev_face
 	hover_index = prev_hover
 	selected_index = prev_sel
@@ -1882,16 +1876,25 @@ func _restore_wood_capture_state(
 	slay_t = prev_slay_t
 
 
+## Live hub disc + Sprout/hearts on top of the punched atlas hole.
+## Atlas must never cover the hub — call this after every atlas/intact draw.
+func _draw_live_hub_over_atlas(c: Vector2, radius: float) -> void:
+	draw_circle(c, radius * HUB_FRAC, HUB)
+	draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
+	_draw_hub_block(c, radius)
+
+
 func _finalize_wood_atlas_image(crop: Image) -> void:
 	if crop == null or crop.get_width() < 16:
 		_bake_wood_atlas_fallback()
 		return
 	## Punch the hub disc transparent so live hub / Sprout draw on top.
+	## Slightly oversized vs HUB_FRAC so Sprout feet / hearts never stick in wedges.
 	var side: int = mini(crop.get_width(), crop.get_height())
 	var cx: float = float(crop.get_width()) * 0.5
 	var cy: float = float(crop.get_height()) * 0.5
 	var rad: float = float(side) * 0.5 - 2.0
-	var hub_r: float = rad * HUB_FRAC
+	var hub_r: float = rad * HUB_FRAC * 1.08
 	var goldish := 0
 	var woodish := 0
 	var opaque := 0
@@ -4419,18 +4422,16 @@ func _draw() -> void:
 	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
 		_wood_poly_layer.visible = false
 	## Hold the wood-only atlas after capture so vacated seats never flash dark.
+	## Atlas hub is punched transparent — always redraw live hub + Sprout on top.
 	if wood_atlas_hold and _wood_atlas != null and not wood_chrome_suppress:
 		_draw_wood_intact_disc(c, radius)
-		_draw_fold_hub(c, radius)
+		_draw_live_hub_over_atlas(c, radius)
 		return
 	if slices.is_empty():
 		draw_arc(c, radius, 0.0, TAU, 72, Color("3a322b"), 2.0, true)
 		if not wood_chrome_suppress:
 			_draw_pointer(c, radius)
-			_draw_hub_block(c, radius)
-		else:
-			draw_circle(c, radius * HUB_FRAC, HUB)
-			draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
+		_draw_live_hub_over_atlas(c, radius)
 		return
 	var n: int = slices.size()
 	var starts: PackedFloat32Array = _starts()
@@ -4440,12 +4441,13 @@ func _draw() -> void:
 			top.append(i)
 		else:
 			_draw_slice(c, radius, starts[i], starts[i] + _span(i), i)
+	draw_arc(c, radius, 0.0, TAU, 80, RING, 3.0, true)
+	## Wood-only capture: wedges + rim, then LIVE hub/Sprout (never skip the hub).
+	if wood_chrome_suppress:
+		_draw_live_hub_over_atlas(c, radius)
+		return
 	draw_circle(c, radius * HUB_FRAC, HUB)
 	draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
-	draw_arc(c, radius, 0.0, TAU, 80, RING, 3.0, true)
-	## Wood-only capture: wedges + hub disc + rim. No pointer, portraits, HP, badges, intent.
-	if wood_chrome_suppress:
-		return
 	if _tally_ring_bright > 0.01:
 		var gold := Color("e8c36a")
 		gold.a = 0.35 + 0.55 * _tally_ring_bright

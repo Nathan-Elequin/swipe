@@ -4476,8 +4476,10 @@ func _play_clear_parade(in_place: bool = false) -> void:
 	var saved := true
 	if wheel_view:
 		saved = wheel_view.hub_sprout_on
-		wheel_view.hub_sprout_on = false
-		wheel_view.hub_parade_hide = true
+		## Keep live hub + Sprout through atlas capture / hold. clear_parade hides
+		## the wheel hub only after its overlay hero is ready (no black-hole frame).
+		wheel_view.hub_sprout_on = true
+		wheel_view.hub_parade_hide = false
 		wheel_view.hub_flip = false
 		wheel_view.fold = 0.0
 		## Prefer the pre-vacate wood-only atlas. Recapture only if somehow missing

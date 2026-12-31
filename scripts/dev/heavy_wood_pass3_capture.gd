@@ -227,16 +227,21 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 	main._clear_final_kills = kills.duplicate()
 
 	## Wood-only snapshot WHILE seat fills still exist (HARD RULE: no monster chrome).
+	## Hub + Sprout stay live on every frame (including capture); atlas punches the hub.
 	main.wheel_view.fold = 0.0
 	main.wheel_view.hub_sprout_on = true
 	main.wheel_view.hub_parade_hide = false
+	if main.wheel_view.has_method("play_hero"):
+		main.wheel_view.play_hero("idle", 0)
 	main.wheel_view.queue_redraw()
 	await process_frame
 	if main.wheel_view.has_method("capture_live_wood_atlas"):
 		await main.wheel_view.capture_live_wood_atlas()
-	## Hold frame of the wood atlas (matches pieces) before fold rises.
+	## Hold frame of the wood atlas (matches pieces) before fold rises — hub must be live.
 	main.wheel_view.hub_sprout_on = true
 	main.wheel_view.hub_parade_hide = false
+	if main.wheel_view.has_method("play_hero"):
+		main.wheel_view.play_hero("idle", 0)
 	main._hide_clear_resolve_chrome()
 	main.wheel_view.queue_redraw()
 	await process_frame
@@ -258,7 +263,7 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 	if main.wheel_view.has_method("play_hero"):
 		main.wheel_view.play_hero("idle", 0)
 	await process_frame
-	## Confirm hold still matches wood (no dark frame).
+	## Confirm hold still matches wood with live hub (no black hole).
 	_shot_wheel(dir, fi)
 	fi += 1
 	var dur: float = main.wheel_view.wood_collapse_duration_for(kills.size())

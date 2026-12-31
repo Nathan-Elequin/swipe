@@ -186,6 +186,11 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_gear_victory = _gear_sets(art, wheel, "victory")
 	_hero = _make_hero(_first(_victory), _feet0, 4)
 	_pin_gear(_feet0, _gear_victory)
+	## Overlay owns Sprout now — hide the wheel hub copy (no gap: hero already exists).
+	if wheel != null and is_instance_valid(wheel):
+		wheel.hub_sprout_on = false
+		wheel.hub_parade_hide = true
+		wheel.queue_redraw()
 	_build_wipe()
 	_build_aura(hub)
 	_build_clear_burst_fx(hub)
