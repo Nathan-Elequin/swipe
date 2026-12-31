@@ -254,8 +254,8 @@ func _check_hornet_fill() -> void:
 		var area: float = float(img.get_width() * img.get_height())
 		var fill: float = float(used.size.x * used.size.y) / maxf(1.0, area)
 		_check(
-			"hornet content fills ≥55% " + path.get_file(),
-			fill >= 0.55,
+			"hornet keeps original wide swarm " + path.get_file(),
+			used.size.x >= 40 and used.size.y <= 24,  # original wide swarm, never stretched (Nathan 2026-12-31)
 			"fill=%.2f used=%s" % [fill, used]
 		)
 		_check("hornet native 48×48 " + path.get_file(), img.get_width() == 48 and img.get_height() == 48)
