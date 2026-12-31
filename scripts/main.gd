@@ -8541,11 +8541,31 @@ func _oligarch_highest_clickable_tier() -> int:
 
 
 func _oligarch_locks_item(it: Dictionary) -> bool:
+	## Click block: only seats that could fire without the tax.
 	if not _oligarch_aura_active():
 		return false
 	if not _oligarch_clickable_without_tax(it):
 		return false
 	if _item_is_unique(it):
+		return false
+	var hi: int = _oligarch_highest_clickable_tier()
+	if hi < 0:
+		return false
+	return _stored_item_tier(it) < hi
+
+
+func _oligarch_tax_greys_item(it: Dictionary) -> bool:
+	## Hatch / grey while Oligarch lives: every hotbar seat under the highest
+	## currently-clickable rarity — including situational seats that are not
+	## can_use right now (Spinning Top, Tesla Coil, Scary Mask off-lethal).
+	## Unique and Thrown stay out. Click blocking still uses `_oligarch_locks_item`.
+	if not _oligarch_aura_active():
+		return false
+	if it.is_empty() or bool(it.get("spent", false)):
+		return false
+	if _item_is_unique(it):
+		return false
+	if bool(it.get("thrown", false)):
 		return false
 	var hi: int = _oligarch_highest_clickable_tier()
 	if hi < 0:
@@ -11417,7 +11437,8 @@ func _item_look(it: Dictionary) -> Dictionary:
 		unplayable = true
 	if kind == "bounty" and not bool(it.get("bounty_done", false)):
 		unplayable = true
-	if _oligarch_locks_item(it):
+	## Wealth Tax grey/hatch uses the full below-bar band (not only click-locks).
+	if _oligarch_tax_greys_item(it):
 		unplayable = true
 	var look_tier: int = _tier_of(look_it)
 	var cursed: bool = _item_is_curse(look_it)
@@ -28640,6 +28661,10 @@ func _apply_oligarch_on_spin(spin_token: int = -1) -> void:
 	## petrify — still one claim per Spin).
 	_oligarch_taxed_spin_gen = _spin_gen
 	## Freeze tax retired 2026-12-29: lock is live unplayable, not Frozen.
+	## Push hatch / can_click at the tax beat. Land refresh may have run before
+	## Freeze Ray (and other On Spin) changed can_use / the tax bar; unlock only
+	## full-refreshes when a deferred refresh was already queued.
+	_sync_hotbar()
 	return
 	## Facing monster is set by now so live `can_use` is accurate.
 	var playable: Array = []
