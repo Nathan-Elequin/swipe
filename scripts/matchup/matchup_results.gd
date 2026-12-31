@@ -11,6 +11,7 @@ signal back
 
 const COPY := preload("res://scripts/player_copy.gd")
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const Live := preload("res://scripts/matchup/matchup_live.gd")
 
 ## Crowd data below this many total picks is treated as too thin to compare.
 const MIN_CROWD_PICKS := 5
@@ -236,7 +237,10 @@ func _ensure_backdrop() -> void:
 			move_child(bg, 0)
 
 
-func _style_host_panel(panel: PanelContainer) -> void:
+func _style_host_panel(panel: Variant) -> void:
+	panel = Live.control(panel)
+	if panel == null:
+		return
 	if _fx != null and _fx.has_method("style_panel"):
 		_fx.style_panel(panel)
 		return
@@ -276,7 +280,10 @@ func _make_action(label: String, primary: bool, on_press: Callable) -> Button:
 
 
 ## tab.png: 192x64 blank tab, dark interior, 9-slice L/R 20 · T/B 16. Light text. Nearest.
-func _dress_tab(b: Button) -> void:
+func _dress_tab(b: Variant) -> void:
+	b = Live.button(b)
+	if b == null:
+		return
 	var tab_tex := _optional_tex("res://assets/matchup/tab.png")
 	if tab_tex != null:
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -312,7 +319,10 @@ func _tab_stylebox(tex: Texture2D) -> StyleBoxTexture:
 	return wb
 
 
-func _dress_button(b: Button, primary: bool) -> void:
+func _dress_button(b: Variant, primary: bool) -> void:
+	b = Live.button(b)
+	if b == null:
+		return
 	if _fx != null and _fx.has_method("style_button"):
 		_fx.style_button(b, primary)
 		return
@@ -354,7 +364,8 @@ func _paint_tabs() -> void:
 	_mark_tab(_tab_crowd, _active_tab == "crowd")
 
 
-func _mark_tab(b: Button, on: bool) -> void:
+func _mark_tab(b: Variant, on: bool) -> void:
+	b = Live.button(b)
 	if b == null:
 		return
 	b.set_pressed_no_signal(on)
@@ -473,12 +484,15 @@ func _stagger_reveal(rows: Array, token: int) -> void:
 	var reduce: bool = JuiceUi.reduce_motion_enabled(self)
 	if reduce or rows.is_empty():
 		for r in rows:
-			if r is CanvasItem:
-				(r as CanvasItem).modulate.a = 1.0
+			var item := Live.canvas_item(r)
+			if item != null:
+				item.modulate.a = 1.0
 		return
 	## Quick stagger: ~0.05s between cards, short fade.
 	for i in range(rows.size()):
-		var row: CanvasItem = rows[i]
+		var row := Live.canvas_item(rows[i])
+		if row == null:
+			continue
 		var delay: float = 0.05 * float(i)
 		var tw: Tween = JuiceUi.process_tween(self)
 		if tw == null:

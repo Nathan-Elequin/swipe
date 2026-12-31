@@ -10,6 +10,7 @@ const SmoothMotion := preload("res://scripts/fx/smooth_motion.gd")
 const UxStyle := preload("res://scripts/ux_style.gd")
 const LEG := preload("res://scripts/ui/text_legibility.gd")
 const PARCH := preload("res://scripts/ui/parchment_card.gd")
+const Live := preload("res://scripts/matchup/matchup_live.gd")
 
 const ART_DIR := "res://assets/matchup/"
 const TABLE_FALLBACK := "res://assets/ui/title/title_table.png"
@@ -332,8 +333,10 @@ func _full_card(card: Dictionary) -> Control:
 
 ## Stretch both pick cards to the taller content height so tops stay aligned.
 ## Keeps each card's own width (Pick 2 relic slabs stay ~210px; FX cards stay wide).
-func equalize_pair(left: Control, right: Control) -> void:
-	if left == null or right == null or not is_instance_valid(left) or not is_instance_valid(right):
+func equalize_pair(left: Variant, right: Variant) -> void:
+	left = Live.control(left)
+	right = Live.control(right)
+	if left == null or right == null:
 		return
 	left.reset_size()
 	right.reset_size()
@@ -440,11 +443,12 @@ func pop_in(left: Variant = null, right: Variant = null, emblem: Variant = null)
 	_finish_pop(emblem)
 
 
-func hover(view: Control, on: bool) -> void:
-	if view == null or not is_instance_valid(view):
+func hover(view: Variant, on: bool) -> void:
+	view = Live.control(view)
+	if view == null:
 		return
 	var visual: Control = _visual_of(view)
-	if visual == null or not is_instance_valid(visual):
+	if visual == null:
 		return
 	_kill_meta_tween(view, "matchup_hover_tw")
 	_ensure_pivot(visual)
@@ -471,9 +475,10 @@ func hover(view: Control, on: bool) -> void:
 	tw.tween_property(visual, "scale", target, HOVER_S)
 
 
-func resolve(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
+func resolve(winner: Variant = null, loser: Variant = null, counter: Variant = null, close: bool = false) -> void:
 	## Winner slam + loser slides off + +1 token flies to counter. Always returns. ≤ ~0.48s.
 	## close=true → gentler scales, softer cues (Close win).
+	## Args are Variant so leaving Matchup mid-tween cannot trip a typed-Control check.
 	if not is_instance_valid(self):
 		return
 	sfx("tick" if close else "pick")
@@ -558,20 +563,22 @@ func resolve(winner: Control, loser: Control, counter: Control, close: bool = fa
 
 	if loser_proxy != null and is_instance_valid(loser_proxy):
 		loser_proxy.queue_free()
-	if loser != null and is_instance_valid(loser):
+	loser = Live.control(loser)
+	if loser != null:
 		loser.modulate.a = 0.0
 		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not close:
 		sfx("drop")
 
 
-func celebrate(host: Control) -> void:
+func celebrate(host: Variant = null) -> void:
 	## Finish flourish — burst + chime. Safe if host is missing.
 	if not is_instance_valid(self):
 		return
 	sfx("done")
-	var anchor: Control = host if host != null and is_instance_valid(host) else _ensure_overlay()
-	if anchor == null or not is_instance_valid(anchor):
+	var live_host := Live.control(host)
+	var anchor: Control = live_host if live_host != null else _ensure_overlay()
+	if anchor == null:
 		return
 	if JuiceUi.reduce_motion_enabled(self):
 		return
@@ -669,15 +676,17 @@ func sfx(name: String) -> void:
 	_play_file_fallback(key)
 
 
-func style_button(b: Button, primary: bool = false) -> void:
-	if b == null or not is_instance_valid(b):
+func style_button(b: Variant, primary: bool = false) -> void:
+	b = Live.button(b)
+	if b == null:
 		return
 	PARCH.dress_button(b, 160.0, primary, -1)
 	JuiceUi.hook_button(b)
 
 
-func style_panel(p: Control) -> void:
-	if p == null or not is_instance_valid(p):
+func style_panel(p: Variant) -> void:
+	p = Live.control(p)
+	if p == null:
 		return
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if p is PanelContainer:
@@ -685,7 +694,7 @@ func style_panel(p: Control) -> void:
 	elif p is Panel:
 		(p as Panel).add_theme_stylebox_override("panel", _panel_style())
 	elif p is Button:
-		style_button(p as Button, false)
+		style_button(p, false)
 
 
 # --- internals ---------------------------------------------------------------
@@ -851,33 +860,23 @@ func _placeholder_art(kind: String) -> Texture2D:
 	return _neutral_fallback_art(kind)
 
 
-## Validity first — `x is Control` errors on a previously freed instance.
-func _as_live_control(raw: Variant) -> Control:
-	if raw == null or typeof(raw) != TYPE_OBJECT:
-		return null
-	if not is_instance_valid(raw):
-		return null
-	if raw is Control:
-		return raw as Control
-	return null
-
-
 func _visual_of(view: Variant) -> Control:
-	var host := _as_live_control(view)
+	var host := Live.control(view)
 	if host == null:
 		return null
 	if host.has_meta("matchup_visual"):
-		var vis := _as_live_control(host.get_meta("matchup_visual"))
+		var vis := Live.control(host.get_meta("matchup_visual"))
 		if vis != null:
 			return vis
-	var child_c := _as_live_control(host.get_node_or_null("Visual"))
+	var child_c := Live.control(host.get_node_or_null("Visual"))
 	if child_c != null:
 		return child_c
 	return host
 
 
-func _ensure_pivot(c: Control) -> void:
-	if c == null or not is_instance_valid(c):
+func _ensure_pivot(c: Variant) -> void:
+	c = Live.control(c)
+	if c == null:
 		return
 	if c.size == Vector2.ZERO:
 		c.reset_size()
@@ -885,27 +884,30 @@ func _ensure_pivot(c: Control) -> void:
 		c.pivot_offset = c.size * 0.5
 
 
-func _kill_meta_tween(host: Object, key: String) -> void:
-	if host == null or not is_instance_valid(host):
+func _kill_meta_tween(host: Variant, key: String) -> void:
+	host = Live.object(host)
+	if host == null:
 		return
 	if not host.has_meta(key):
 		return
 	var raw: Variant = host.get_meta(key, null)
-	if raw is Tween and is_instance_valid(raw):
+	if typeof(raw) == TYPE_OBJECT and is_instance_valid(raw) and raw is Tween:
 		(raw as Tween).kill()
 	host.set_meta(key, null)
 
 
-func _content_scale_of(host: Control, visual: Control) -> Vector2:
+func _content_scale_of(host: Variant, visual: Variant) -> Vector2:
+	visual = Live.control(visual)
 	if visual != null and visual.has_meta("matchup_content_scale"):
 		return visual.get_meta("matchup_content_scale")
+	host = Live.control(host)
 	if host != null and host.has_meta("matchup_content_scale"):
 		return host.get_meta("matchup_content_scale")
 	return Vector2.ONE
 
 
 func _snap_in(c: Variant) -> void:
-	var host := _as_live_control(c)
+	var host := Live.control(c)
 	if host == null:
 		return
 	var visual := _visual_of(host)
@@ -917,7 +919,7 @@ func _snap_in(c: Variant) -> void:
 
 
 func _prep_pop(c: Variant, tw: Tween, delay: float) -> void:
-	var host := _as_live_control(c)
+	var host := Live.control(c)
 	if host == null or tw == null:
 		return
 	var visual := _visual_of(host)
@@ -937,7 +939,7 @@ func _prep_pop(c: Variant, tw: Tween, delay: float) -> void:
 
 
 func _finish_pop(c: Variant) -> void:
-	var host := _as_live_control(c)
+	var host := Live.control(c)
 	if host == null:
 		return
 	var visual := _visual_of(host)
@@ -960,9 +962,10 @@ func _ensure_overlay() -> Control:
 	return _overlay
 
 
-func _lift_to_overlay(visual: Control) -> Control:
+func _lift_to_overlay(visual: Variant) -> Control:
 	## Clone a free-flying proxy so the layout shell can stay put.
-	if visual == null or not is_instance_valid(visual):
+	visual = Live.control(visual)
+	if visual == null:
 		return null
 	_ensure_overlay()
 	var proxy := visual.duplicate() as Control
@@ -980,7 +983,7 @@ func _lift_to_overlay(visual: Control) -> Control:
 
 
 func _token_fly_step(t: float, token: Variant) -> void:
-	token = _as_live_control(token)
+	token = Live.control(token)
 	if token == null:
 		return
 	var start: Vector2 = token.get_meta("fly_start", token.global_position)
@@ -993,7 +996,7 @@ func _token_fly_step(t: float, token: Variant) -> void:
 	token.scale = Vector2.ONE * lerpf(1.15, 0.75, u)
 
 
-func _spawn_point_token(from: Control) -> Control:
+func _spawn_point_token(from: Variant) -> Control:
 	_ensure_overlay()
 	var token := Control.new()
 	token.name = "PointToken"
@@ -1028,14 +1031,15 @@ func _spawn_point_token(from: Control) -> Control:
 	token.add_child(lab)
 
 	_overlay.add_child(token)
-	var origin := _center_global(from) if from != null and is_instance_valid(from) else Vector2(640, 360)
+	var origin := _center_global(from) if Live.control(from) != null else Vector2(640, 360)
 	token.global_position = origin - token.size * 0.5
 	token.scale = Vector2.ONE * 1.2
 	return token
 
 
-func _pulse_counter(counter: Control) -> void:
-	if counter == null or not is_instance_valid(counter):
+func _pulse_counter(counter: Variant) -> void:
+	counter = Live.control(counter)
+	if counter == null:
 		return
 	if JuiceUi.reduce_motion_enabled(self):
 		return
@@ -1046,24 +1050,28 @@ func _pulse_counter(counter: Control) -> void:
 		pass
 
 
-func _center_global(c: Control) -> Vector2:
-	if c == null or not is_instance_valid(c):
+func _center_global(c: Variant) -> Vector2:
+	var host := Live.control(c)
+	if host == null:
 		return Vector2.ZERO
-	var r := c.get_global_rect()
+	var r := host.get_global_rect()
 	if r.size == Vector2.ZERO:
-		return c.global_position
+		return host.global_position
 	return r.position + r.size * 0.5
 
 
-func _resolve_instant(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
-	if winner != null and is_instance_valid(winner):
+func _resolve_instant(winner: Variant, loser: Variant, counter: Variant, close: bool = false) -> void:
+	winner = Live.control(winner)
+	if winner != null:
 		var wv := _visual_of(winner)
 		if wv:
 			wv.scale = _content_scale_of(winner, wv)
-	if loser != null and is_instance_valid(loser):
+	loser = Live.control(loser)
+	if loser != null:
 		loser.modulate.a = 0.0
 		loser.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if counter != null and is_instance_valid(counter) and "text" in counter:
+	counter = Live.control(counter)
+	if counter != null and "text" in counter:
 		counter.text = "~" if close else "+1"
 	sfx("tick")
 	_pulse_counter(counter)
@@ -1089,7 +1097,10 @@ func _spawn_spark(center: Vector2, i: int) -> void:
 	tw.set_parallel(true)
 	tw.tween_property(spark, "global_position", end, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(spark, "modulate:a", 0.0, 0.35)
-	tw.chain().tween_callback(spark.queue_free)
+	tw.chain().tween_callback(func() -> void:
+		if is_instance_valid(spark):
+			spark.queue_free()
+	)
 
 
 func _wait_s(sec: float) -> void:

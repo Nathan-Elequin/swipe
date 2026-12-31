@@ -7,6 +7,7 @@ signal board_changed(rows: Dictionary)
 signal finished(rows: Dictionary)
 signal back
 
+const Live := preload("res://scripts/matchup/matchup_live.gd")
 const ROW_KEYS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const MATCHUP_ART := "res://assets/matchup/"
 const BOARD_TEX := "res://assets/ui/trophy_board/rank_board_9.png"
@@ -61,6 +62,8 @@ func open_board(kind: String, group: int, rows: Dictionary, catalog, fx) -> void
 	## Wait for layout so _board_root.width is real before sizing chips to fill it.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if not is_instance_valid(self):
+		return
 	_rebuild_chips()
 	if _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("whoosh")
@@ -202,7 +205,10 @@ func _matchup_board_build_ui() -> void:
 	actions.add_child(_make_btn("Back", false, _on_back_pressed))
 
 
-func _style_board_panel(pan: PanelContainer) -> void:
+func _style_board_panel(pan: Variant) -> void:
+	pan = Live.control(pan)
+	if pan == null:
+		return
 	var tex: Texture2D = null
 	if ResourceLoader.exists(BOARD_TEX):
 		var loaded = load(BOARD_TEX)
@@ -369,7 +375,10 @@ func _make_btn(text: String, primary: bool, cb: Callable) -> Button:
 
 
 ## tab.png: blank tab, dark interior → light text. 9-slice L20 T16 R20 B16.
-static func matchup_board_dress_tab_button(b: Button, primary: bool) -> bool:
+static func matchup_board_dress_tab_button(b: Variant, primary: bool) -> bool:
+	b = Live.button(b)
+	if b == null:
+		return false
 	var path := "%stab.png" % MATCHUP_ART
 	if not ResourceLoader.exists(path):
 		return false
@@ -400,7 +409,10 @@ static func matchup_board_dress_tab_button(b: Button, primary: bool) -> bool:
 	return true
 
 
-func _matchup_board_flat_button(b: Button, primary: bool) -> void:
+func _matchup_board_flat_button(b: Variant, primary: bool) -> void:
+	b = Live.button(b)
+	if b == null:
+		return
 	var up := StyleBoxFlat.new()
 	up.bg_color = Color("5a3a24") if primary else Color("2a1c14")
 	up.border_color = Color("e8c36a") if primary else Color("c4a574")
@@ -555,7 +567,7 @@ func _on_chip_dropped(row_id: String, card_id: String, insert_at: int) -> void:
 
 
 func _pulse_row(row_id: String) -> void:
-	var host: Control = _row_hosts.get(row_id)
+	var host := Live.control(_row_hosts.get(row_id))
 	if host == null:
 		return
 	if ResourceLoader.exists("res://scripts/fx/juice_ui.gd"):
@@ -569,29 +581,32 @@ func _pulse_row(row_id: String) -> void:
 	tw.tween_property(host, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func _on_chip_hovered(card_id: String, chip: Control) -> void:
+func _on_chip_hovered(card_id: String, chip: Variant) -> void:
 	var card: Dictionary = _lookup_card(card_id)
 	_hover_name.text = str(card.get("name", card_id))
 	_hover_stats.text = str(card.get("stats", ""))
 	_hover_stats.visible = _hover_stats.text != ""
 	_hover_text.text = str(card.get("text", ""))
 	_hover_text.visible = _hover_text.text != ""
-	_hover_panel.visible = true
+	if Live.control(_hover_panel) != null:
+		_hover_panel.visible = true
+	chip = Live.control(chip)
 	if _fx != null and _fx.has_method("hover"):
 		_fx.hover(chip, true)
 	if _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("hover")
 
 
-func _on_chip_unhovered(chip: Control) -> void:
+func _on_chip_unhovered(chip: Variant) -> void:
 	_hide_hover()
 	if _fx != null and _fx.has_method("hover"):
-		_fx.hover(chip, false)
+		_fx.hover(Live.control(chip), false)
 
 
 func _hide_hover() -> void:
-	if _hover_panel != null:
-		_hover_panel.visible = false
+	var hp := Live.control(_hover_panel)
+	if hp != null:
+		hp.visible = false
 
 
 func _on_chip_drag_started() -> void:
@@ -619,24 +634,29 @@ func _on_capture_pressed() -> void:
 	_status.add_theme_color_override("font_color", Color("d8cbb8"))
 	_status.text = "Capturing…"
 	await _matchup_board_capture_and_share()
-	_capture_busy = false
+	if is_instance_valid(self):
+		_capture_busy = false
 
 
 func _matchup_board_capture_and_share() -> void:
 	## Hide chrome so the image is just the ranking board.
 	var prev_vis: Dictionary = {}
 	for c in _chrome:
-		if c != null and is_instance_valid(c) and c is CanvasItem:
-			prev_vis[c] = (c as CanvasItem).visible
-			(c as CanvasItem).visible = false
+		var item := Live.canvas_item(c)
+		if item != null:
+			prev_vis[item] = item.visible
+			item.visible = false
 	## Keep board dim lightly so edges stay readable? Contract: just the board —
 	## hide dim too; board panel alone.
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	if not is_instance_valid(self):
+		return
 	var img: Image = matchup_board_grab_control_image(_board_root)
 	for c2 in prev_vis.keys():
-		if c2 != null and is_instance_valid(c2):
-			(c2 as CanvasItem).visible = bool(prev_vis[c2])
+		var item := Live.canvas_item(c2)
+		if item != null:
+			item.visible = bool(prev_vis[c2])
 	if img == null or img.is_empty():
 		_status.add_theme_color_override("font_color", Color("e07a3d"))
 		_status.text = "Could not capture the ranking board."
@@ -649,10 +669,11 @@ func _matchup_board_capture_and_share() -> void:
 
 
 ## Crop the control's rect from the root viewport image.
-static func matchup_board_grab_control_image(ctrl: Control) -> Image:
-	if ctrl == null or not is_instance_valid(ctrl) or not ctrl.is_inside_tree():
+static func matchup_board_grab_control_image(ctrl: Variant) -> Image:
+	var host := Live.control(ctrl)
+	if host == null or not host.is_inside_tree():
 		return null
-	var vp := ctrl.get_viewport()
+	var vp := host.get_viewport()
 	if vp == null:
 		return null
 	var tex: ViewportTexture = vp.get_texture()
@@ -664,7 +685,7 @@ static func matchup_board_grab_control_image(ctrl: Control) -> Image:
 	var vis: Rect2 = vp.get_visible_rect()
 	if vis.size.x <= 1.0 or vis.size.y <= 1.0:
 		return full
-	var gr: Rect2 = ctrl.get_global_rect()
+	var gr: Rect2 = host.get_global_rect()
 	var sx: float = float(full.get_width()) / vis.size.x
 	var sy: float = float(full.get_height()) / vis.size.y
 	var region := Rect2i(
@@ -785,7 +806,7 @@ class MatchupBoardChip extends PanelContainer:
 	func setup(
 		p_id: String,
 		card: Dictionary,
-		fx_chip: Control = null,
+		fx_chip: Variant = null,
 		chip_w: float = 120.0,
 		icon_px: float = 72.0
 	) -> void:
@@ -794,7 +815,7 @@ class MatchupBoardChip extends PanelContainer:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		## FX card_chip is already one framed chip — do not nest a second frame/name.
-		if fx_chip != null and is_instance_valid(fx_chip):
+		if typeof(fx_chip) == TYPE_OBJECT and is_instance_valid(fx_chip) and fx_chip is Control:
 			var empty := StyleBoxEmpty.new()
 			add_theme_stylebox_override("panel", empty)
 			fx_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE

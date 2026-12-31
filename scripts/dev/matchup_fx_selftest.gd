@@ -134,6 +134,16 @@ func _run() -> void:
 	orphan_l.free()
 	orphan_r.free()
 	orphan_e.free()
+	## Already-freed refs into every public node-arg API (typed Control used to error here).
+	fx.hover(orphan_l, true)
+	fx.equalize_pair(orphan_l, orphan_r)
+	await fx.resolve(orphan_l, orphan_r, orphan_e)
+	fx.celebrate(orphan_l)
+	fx.style_panel(orphan_l)
+	var dead_btn := Button.new()
+	dead_btn.free()
+	fx.style_button(dead_btn, true)
+	_check("public_api_freed_args", true)
 
 	## Freed mid-await: closing Matchup during the pop tween used to error
 	## `_finish_pop` with "previously freed is not a subclass of Control".
@@ -154,6 +164,19 @@ func _run() -> void:
 	, CONNECT_ONE_SHOT)
 	await fx.pop_in(die_l, die_r, die_e)
 	_check("pop_in_freed_during_await", true)
+
+	var res_w := Control.new()
+	var res_l := Control.new()
+	root.add_child(res_w)
+	root.add_child(res_l)
+	create_timer(0.05).timeout.connect(func() -> void:
+		if is_instance_valid(res_w):
+			res_w.free()
+		if is_instance_valid(res_l):
+			res_l.free()
+	, CONNECT_ONE_SHOT)
+	await fx.resolve(res_w, res_l, counter, false)
+	_check("resolve_freed_during_await", true)
 
 	## Celebrate + style helpers.
 	fx.celebrate(bg)

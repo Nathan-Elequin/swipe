@@ -22,6 +22,7 @@ const TOAST_S := 1.35
 const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const RANK_COLORS_PATH := "res://scripts/ui/rank_colors.gd"
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
+const Live := preload("res://scripts/matchup/matchup_live.gd")
 ## Cool teal veil while Shift arms a Close win — sits over the table behind the cards.
 ## Softened ~⅓ from the first Close-win pass so the table stays readable.
 const CLOSE_TINT := Color(0.18, 0.72, 0.78, 0.39)
@@ -902,6 +903,8 @@ func _show_next_pair() -> void:
 	_prompt_lab.text = PROMPT
 	_paint_pair()
 	await _run_pop_in()
+	if not is_instance_valid(self):
+		return
 	if _popup_open:
 		_busy = true
 
@@ -934,11 +937,12 @@ func _paint_pair() -> void:
 	_attach_close_badge(_right_view, right_badge)
 	var lb := _slot_body(_left_slot)
 	var rb := _slot_body(_right_slot)
-	lb.add_child(_left_view)
-	rb.add_child(_right_view)
-	## Keep both slot bodies the same size so tops align.
-	lb.custom_minimum_size = _left_view.custom_minimum_size
-	rb.custom_minimum_size = _right_view.custom_minimum_size
+	if lb != null:
+		lb.add_child(_left_view)
+		lb.custom_minimum_size = _left_view.custom_minimum_size
+	if rb != null:
+		rb.add_child(_right_view)
+		rb.custom_minimum_size = _right_view.custom_minimum_size
 	for c in _emblem.get_children():
 		c.queue_free()
 	var emb: Control = _fx_vs_emblem()
@@ -956,9 +960,8 @@ func _build_pair_card(card: Dictionary) -> Control:
 	var from_factory := false
 	if card_factory.is_valid():
 		var made: Variant = card_factory.call(_kind, card)
-		if made is Control:
-			built = made as Control
-			from_factory = true
+		built = Live.control(made)
+		from_factory = built != null
 	if built == null:
 		built = _fx_card_view(card, false)
 		from_factory = false
@@ -995,13 +998,14 @@ func _build_pair_card(card: Dictionary) -> Control:
 	return host
 
 
-func _wire_card_pick(view: Control, is_left: bool) -> void:
-	if view == null or not is_instance_valid(view):
+func _wire_card_pick(view: Variant, is_left: bool) -> void:
+	view = Live.control(view)
+	if view == null:
 		return
 	var target: Control = view
-	var visual: Variant = view.get_meta("matchup_visual", null) if view.has_meta("matchup_visual") else null
-	if visual is Control:
-		target = visual as Control
+	var visual := Live.control(view.get_meta("matchup_visual", null) if view.has_meta("matchup_visual") else null)
+	if visual != null:
+		target = visual
 	target.mouse_filter = Control.MOUSE_FILTER_STOP
 	target.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	## Real ItemCard / monster plates emit `picked`. Fallback FX cards use gui_input.
@@ -1062,7 +1066,9 @@ func _make_close_badge() -> Control:
 	return badge
 
 
-func _attach_close_badge(host: Control, badge: Control) -> void:
+func _attach_close_badge(host: Variant, badge: Variant) -> void:
+	host = Live.control(host)
+	badge = Live.control(badge)
 	if host == null or badge == null:
 		return
 	## Host is sized to the scaled plate — badge sits on the top edge.
@@ -1081,8 +1087,9 @@ func _attach_close_badge(host: Control, badge: Control) -> void:
 	host.add_child(badge)
 
 
-func _ensure_close_rim(host: Control) -> Panel:
-	if host == null or not is_instance_valid(host):
+func _ensure_close_rim(host: Variant) -> Panel:
+	host = Live.control(host)
+	if host == null:
 		return null
 	var rim := Panel.new()
 	rim.name = "CloseRim"
@@ -1166,10 +1173,15 @@ func _refresh_close_tags() -> void:
 func _run_pop_in() -> void:
 	## Headless / Reduce Motion: skip juicy pop so selftests stay snappy. Awaited path always returns.
 	if not _skip_fx_waits() and _fx != null and _fx.has_method("pop_in"):
-		await _fx.pop_in(_left_view, _right_view, _emblem.get_child(0) if _emblem.get_child_count() > 0 else _emblem)
+		var emblem_n: Variant = Live.control(_emblem)
+		var emb := Live.control(_emblem)
+		if emb != null and emb.get_child_count() > 0:
+			emblem_n = emb.get_child(0)
+		await _fx.pop_in(_left_view, _right_view, emblem_n)
 	elif _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("pop")
-	_busy = false
+	if is_instance_valid(self):
+		_busy = false
 
 
 func _finish_run() -> void:
@@ -1279,9 +1291,10 @@ func _save_and_quit_run() -> void:
 		_persist_run_save()
 		_show_toast("Progress saved — come back anytime")
 		## Brief beat so the toast is readable, then close.
-		if not _skip_fx_waits():
+		if not _skip_fx_waits() and is_inside_tree():
 			await get_tree().create_timer(0.55).timeout
-		_leave()
+		if is_instance_valid(self):
+			_leave()
 		return
 	_leave()
 
@@ -1422,8 +1435,8 @@ func _try_pick(left_wins: bool) -> void:
 	var winner: String = str(_pair.get("left" if left_wins else "right", ""))
 	var loser: String = str(_pair.get("right" if left_wins else "left", ""))
 	var ms: int = maxi(0, Time.get_ticks_msec() - _pick_ms)
-	var win_view: Control = _left_view if left_wins else _right_view
-	var lose_view: Control = _right_view if left_wins else _left_view
+	var win_view: Variant = _left_view if left_wins else _right_view
+	var lose_view: Variant = _right_view if left_wins else _left_view
 	if not close_pick and _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("pick")
 	## Headless / Reduce Motion: skip juicy resolve so selftests and web-safe paths stay snappy.
@@ -1431,10 +1444,15 @@ func _try_pick(left_wins: bool) -> void:
 		if _fx != null and _fx.has_method("resolve"):
 			await _fx.resolve(win_view, lose_view, _point_lab, close_pick)
 		else:
-			_point_lab.text = "+1" if not close_pick else "~"
-			await get_tree().create_timer(0.2).timeout
+			if Live.control(_point_lab) != null:
+				_point_lab.text = "+1" if not close_pick else "~"
+			if is_inside_tree():
+				await get_tree().create_timer(0.2).timeout
 	else:
-		_point_lab.text = "+1" if not close_pick else "~"
+		if Live.control(_point_lab) != null:
+			_point_lab.text = "+1" if not close_pick else "~"
+	if not is_instance_valid(self):
+		return
 	var pick: Dictionary = _engine_record(winner, ms, close_pick)
 	if pick.is_empty():
 		pick = {
@@ -1454,7 +1472,8 @@ func _try_pick(left_wins: bool) -> void:
 	## Save after every full-run pick (pair slot cleared until next offer).
 	if _mode == "full":
 		_persist_run_save()
-	_point_lab.text = ""
+	if Live.control(_point_lab) != null:
+		_point_lab.text = ""
 	_show_next_pair()
 
 
@@ -1505,7 +1524,7 @@ func _hover_slot(is_left: bool, on: bool) -> void:
 		_hover_left = on
 	else:
 		_hover_right = on
-	var view: Control = _left_view if is_left else _right_view
+	var view := Live.control(_left_view if is_left else _right_view)
 	if view == null:
 		return
 	## Shift: show badge/rim only — never muddy the card face with a tint.
@@ -1543,16 +1562,18 @@ func _apply_backdrop() -> void:
 
 
 func _equalize_pair_cards() -> void:
-	if _left_view == null or _right_view == null:
+	if not is_instance_valid(self):
 		return
-	if not is_instance_valid(_left_view) or not is_instance_valid(_right_view):
+	var left := Live.control(_left_view)
+	var right := Live.control(_right_view)
+	if left == null or right == null:
 		return
-	var lv: Control = _left_view.get_meta("matchup_visual", _left_view) as Control
-	var rv: Control = _right_view.get_meta("matchup_visual", _right_view) as Control
+	var lv := Live.control(left.get_meta("matchup_visual", left) if left.has_meta("matchup_visual") else left)
+	var rv := Live.control(right.get_meta("matchup_visual", right) if right.has_meta("matchup_visual") else right)
 	if lv == null:
-		lv = _left_view
+		lv = left
 	if rv == null:
-		rv = _right_view
+		rv = right
 	## Full content height for each plate (no clip). Shared height = taller card.
 	_matchup_unwrap_plate_for_measure(lv)
 	_matchup_unwrap_plate_for_measure(rv)
@@ -1586,10 +1607,10 @@ func _equalize_pair_cards() -> void:
 		plate.scale = Vector2(sc, sc)
 		plate.set_meta("matchup_content_scale", Vector2(sc, sc))
 	var shared := Vector2(inner_w * sc, inner_h * sc)
-	_left_view.custom_minimum_size = shared
-	_right_view.custom_minimum_size = shared
-	_left_view.set_meta("matchup_content_scale", Vector2(sc, sc))
-	_right_view.set_meta("matchup_content_scale", Vector2(sc, sc))
+	left.custom_minimum_size = shared
+	right.custom_minimum_size = shared
+	left.set_meta("matchup_content_scale", Vector2(sc, sc))
+	right.set_meta("matchup_content_scale", Vector2(sc, sc))
 	var lb := _slot_body(_left_slot)
 	var rb := _slot_body(_right_slot)
 	if lb != null:
@@ -1600,8 +1621,9 @@ func _equalize_pair_cards() -> void:
 		rb.size = shared
 
 
-func _matchup_unwrap_plate_for_measure(plate: Control) -> void:
-	if plate == null or not is_instance_valid(plate):
+func _matchup_unwrap_plate_for_measure(plate: Variant) -> void:
+	plate = Live.control(plate)
+	if plate == null:
 		return
 	plate.clip_contents = false
 	plate.scale = Vector2.ONE
@@ -1617,8 +1639,9 @@ func _matchup_unwrap_plate_for_measure(plate: Control) -> void:
 	plate.reset_size()
 
 
-func _matchup_plate_natural_h(plate: Control) -> float:
-	if plate == null or not is_instance_valid(plate):
+func _matchup_plate_natural_h(plate: Variant) -> float:
+	plate = Live.control(plate)
+	if plate == null:
 		return 300.0
 	var h: float = maxf(plate.custom_minimum_size.y, plate.size.y)
 	h = maxf(h, plate.get_combined_minimum_size().y)
@@ -1644,28 +1667,28 @@ func _matchup_plate_natural_h(plate: Control) -> float:
 
 func _matchup_arena_avail() -> Vector2:
 	## Space between header and footer for the two-card arena.
-	if _left_slot != null and is_instance_valid(_left_slot):
-		var arena: Node = _left_slot.get_parent()
-		if arena is Control:
-			var ac := arena as Control
-			if ac.size.y > 8.0:
-				return ac.size
-			var host: Node = ac.get_parent()
-			if host is Control and (host as Control).size.y > 8.0:
-				return (host as Control).size
+	var left_slot := Live.control(_left_slot)
+	if left_slot != null:
+		var arena := Live.control(left_slot.get_parent())
+		if arena != null:
+			if arena.size.y > 8.0:
+				return arena.size
+			var host := Live.control(arena.get_parent())
+			if host != null and host.size.y > 8.0:
+				return host.size
 	if _layer_play != null and is_instance_valid(_layer_play) and _layer_play.size.y > 8.0:
 		## Rough fallback: play layer minus tracker/prompt/footer chrome.
 		return Vector2(maxi(_layer_play.size.x - 80.0, 400.0), maxf(_layer_play.size.y - 220.0, 320.0))
 	return Vector2(1200.0, 560.0)
 
 
-func _sync_host_size(host: Control) -> void:
-	if host == null or not is_instance_valid(host):
+func _sync_host_size(host: Variant) -> void:
+	host = Live.control(host)
+	if host == null:
 		return
-	var visual: Variant = host.get_meta("matchup_visual", null) if host.has_meta("matchup_visual") else null
-	if not (visual is Control):
+	var card := Live.control(host.get_meta("matchup_visual", null) if host.has_meta("matchup_visual") else null)
+	if card == null:
 		return
-	var card: Control = visual as Control
 	var sc: float = maxf(card.scale.x, 1.0)
 	var base: Vector2 = card.custom_minimum_size
 	if base.x < 8.0 or base.y < 8.0:
@@ -2233,6 +2256,8 @@ func _on_popup_continue() -> void:
 	else:
 		_busy = true
 		await _run_pop_in()
+		if not is_instance_valid(self):
+			return
 
 
 func _hide_popup() -> void:
@@ -2525,7 +2550,10 @@ func _make_group_panel(kind: String, group: int) -> Control:
 	return pan
 
 
-func _hook_menu_tile(pan: Control, cb: Callable) -> void:
+func _hook_menu_tile(pan: Variant, cb: Callable) -> void:
+	pan = Live.control(pan)
+	if pan == null:
+		return
 	pan.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
@@ -2536,8 +2564,9 @@ func _hook_menu_tile(pan: Control, cb: Callable) -> void:
 	pan.mouse_exited.connect(func() -> void: _menu_tile_hover(pan, false))
 
 
-func _menu_tile_hover(pan: Control, on: bool) -> void:
-	if pan == null or not is_instance_valid(pan):
+func _menu_tile_hover(pan: Variant, on: bool) -> void:
+	pan = Live.control(pan)
+	if pan == null:
 		return
 	if JuiceUi.reduce_motion_enabled(self):
 		pan.modulate = Color(1.06, 1.04, 0.96, 1.0) if on else Color.WHITE
@@ -2555,9 +2584,9 @@ func _stagger_menu_entrance() -> void:
 		return
 	var i := 0
 	for c in _menu_body.get_children():
-		if not (c is Control):
+		var node := Live.control(c)
+		if node == null:
 			continue
-		var node: Control = c as Control
 		node.modulate.a = 0.0
 		node.pivot_offset = Vector2(node.size.x * 0.5, node.size.y * 0.5)
 		node.scale = Vector2(0.94, 0.94)
@@ -2582,24 +2611,34 @@ func _mk_btn(text: String, primary: bool, cb: Callable) -> Button:
 	return b
 
 
-func _style_panel(p: Control) -> void:
+func _style_panel(p: Variant) -> void:
+	p = Live.control(p)
+	if p == null:
+		return
 	if _fx != null and _fx.has_method("style_panel"):
 		_fx.style_panel(p)
 	else:
 		_FallbackFx.static_style_panel(p)
 
 
-func _slot_body(slot: Control) -> Control:
-	var body: Node = slot.get_node_or_null("Body")
-	if body is Control:
-		return body as Control
-	if slot.get_child_count() > 0 and slot.get_child(0) is Control:
-		return slot.get_child(0) as Control
+func _slot_body(slot: Variant) -> Control:
+	slot = Live.control(slot)
+	if slot == null:
+		return null
+	var body := Live.control(slot.get_node_or_null("Body"))
+	if body != null:
+		return body
+	if slot.get_child_count() > 0:
+		var first := Live.control(slot.get_child(0))
+		if first != null:
+			return first
 	return slot
 
 
-func _clear_slot(slot: Control) -> void:
+func _clear_slot(slot: Variant) -> void:
 	var body := _slot_body(slot)
+	if body == null:
+		return
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
@@ -2630,6 +2669,8 @@ class _FallbackData extends Node:
 
 
 class _FallbackFx extends Node:
+	const Live := preload("res://scripts/matchup/matchup_live.gd")
+
 	func backdrop() -> Control:
 		var c := ColorRect.new()
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2648,10 +2689,9 @@ class _FallbackFx extends Node:
 			return
 		var nodes: Array = []
 		for raw in [left, right, emblem]:
-			if raw == null or typeof(raw) != TYPE_OBJECT or not is_instance_valid(raw):
-				continue
-			if raw is Control:
-				nodes.append(raw)
+			var n := Live.control(raw)
+			if n != null:
+				nodes.append(n)
 		for n in nodes:
 			n.pivot_offset = n.size * 0.5
 			n.scale = Vector2(0.85, 0.85)
@@ -2662,36 +2702,41 @@ class _FallbackFx extends Node:
 		if is_inside_tree() and get_tree() != null:
 			await get_tree().create_timer(0.18).timeout
 
-	func hover(view: Control, on: bool) -> void:
+	func hover(view: Variant, on: bool) -> void:
+		view = Live.control(view)
 		if view == null:
 			return
 		view.modulate = Color(1.08, 1.05, 0.95, 1.0) if on else Color.WHITE
 
-	func resolve(winner: Control, loser: Control, counter: Control, close: bool = false) -> void:
+	func resolve(winner: Variant = null, loser: Variant = null, counter: Variant = null, close: bool = false) -> void:
+		counter = Live.control(counter)
 		if counter != null:
 			counter.text = "~" if close else "+1"
 		if DisplayServer.get_name() == "headless":
 			return
+		winner = Live.control(winner)
 		if winner != null:
 			var tw: Tween = winner.create_tween()
 			var peak: float = 1.04 if close else 1.08
 			tw.tween_property(winner, "scale", Vector2(peak, peak), 0.08)
 			tw.tween_property(winner, "scale", Vector2.ONE, 0.1)
+		loser = Live.control(loser)
 		if loser != null:
 			var tw2: Tween = loser.create_tween()
 			tw2.tween_property(loser, "modulate:a", 0.35, 0.15)
-		await get_tree().create_timer(0.18 if close else 0.22).timeout
+		if is_inside_tree() and get_tree() != null:
+			await get_tree().create_timer(0.18 if close else 0.22).timeout
 
-	func celebrate(_host: Control) -> void:
+	func celebrate(_host: Variant = null) -> void:
 		pass
 
 	func sfx(_name: String) -> void:
 		pass
 
-	func style_button(b: Button, primary: bool = false) -> void:
+	func style_button(b: Variant, primary: bool = false) -> void:
 		static_style_button(b, primary)
 
-	func style_panel(p: Control) -> void:
+	func style_panel(p: Variant) -> void:
 		static_style_panel(p)
 
 	static func static_card_view(card: Dictionary, compact: bool = false) -> Control:
@@ -2742,7 +2787,10 @@ class _FallbackFx extends Node:
 		lab.add_theme_color_override("font_color", Color("e8c36a"))
 		return lab
 
-	static func static_style_button(b: Button, primary: bool = false) -> void:
+	static func static_style_button(b: Variant, primary: bool = false) -> void:
+		b = Live.button(b)
+		if b == null:
+			return
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("3a3220") if primary else Color("241c18")
 		sb.border_color = Color("e8c36a") if primary else Color("6a5f52")
@@ -2758,8 +2806,9 @@ class _FallbackFx extends Node:
 		b.add_theme_color_override("font_color", Color("e8c36a") if primary else Color("d8cbb8"))
 		b.add_theme_font_size_override("font_size", 18)
 
-	static func static_style_panel(p: Control) -> void:
-		if not (p is PanelContainer):
+	static func static_style_panel(p: Variant) -> void:
+		p = Live.control(p)
+		if p == null or not (p is PanelContainer):
 			return
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("1c1814")

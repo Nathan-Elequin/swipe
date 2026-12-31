@@ -41,13 +41,13 @@ class FakeFx:
 		l.custom_minimum_size = Vector2(64 if compact else 96, 80)
 		return l
 
-	func style_button(_b: Button, _primary: bool = false) -> void:
+	func style_button(_b: Variant, _primary: bool = false) -> void:
 		styled_buttons += 1
 
-	func style_panel(_p: Control) -> void:
+	func style_panel(_p: Variant) -> void:
 		styled_panels += 1
 
-	func celebrate(_host: Control) -> void:
+	func celebrate(_host: Variant = null) -> void:
 		celebrated += 1
 
 	func sfx(name: String) -> void:
