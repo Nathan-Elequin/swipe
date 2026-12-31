@@ -59,6 +59,33 @@ export async function saveDoc(
   return next;
 }
 
+/** Wipe shared board back to clean seed (keeps real lantern/finale/tutorial content). */
+export async function resetToSeed(): Promise<StoryboardDoc> {
+  const seed = buildSeedDoc();
+  const next = normalizeDoc({
+    ...seed,
+    version: 1,
+    updatedAt: new Date().toISOString(),
+  });
+  const current = await sql<{ data: StoryboardDoc }>(
+    "select data from storyboard_docs where id = $1",
+    [DOC_ID],
+  );
+  if (current[0]?.data) {
+    await sql(
+      "insert into storyboard_history (doc_id, label, snapshot) values ($1, $2, $3::jsonb)",
+      [DOC_ID, "before-reset-to-seed", JSON.stringify(current[0].data)],
+    );
+  }
+  await sql(
+    `insert into storyboard_docs (id, data, updated_at)
+     values ($1, $2::jsonb, now())
+     on conflict (id) do update set data = excluded.data, updated_at = now()`,
+    [DOC_ID, JSON.stringify(next)],
+  );
+  return next;
+}
+
 export async function undoDoc(): Promise<StoryboardDoc | null> {
   const hist = await sql<{ id: string; snapshot: StoryboardDoc }>(
     `select id, snapshot from storyboard_history

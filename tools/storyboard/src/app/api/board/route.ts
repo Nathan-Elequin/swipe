@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadDoc, saveDoc, undoDoc } from "@/lib/board";
+import { loadDoc, resetToSeed, saveDoc, undoDoc } from "@/lib/board";
 import type { StoryboardDoc } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,14 @@ export async function PUT(request: Request) {
     doc?: StoryboardDoc;
     label?: string;
     undo?: boolean;
+    reset?: boolean;
   };
+  if (body.reset) {
+    const seeded = await resetToSeed();
+    return NextResponse.json(seeded, {
+      headers: { "cache-control": "private, no-store" },
+    });
+  }
   if (body.undo) {
     const restored = await undoDoc();
     if (!restored) {
