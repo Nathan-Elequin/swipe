@@ -1,5 +1,5 @@
 extends "res://scripts/cabin/cabin_room.gd"
-## Workshop: dummy, Brag-o-Meter, patents, ladder.
+## Workshop: dummy, Brag-o-Meter, patents, ladder, Workbench Gazette.
 ## Cabin slice 2: the door to Designed with Friends has a lit stone frame and a hanging
 ## sign with its name, and the small cabinet under the patents carries a brass label, so
 ## the way into the hall is easy to spot.
@@ -19,6 +19,7 @@ var brag_gear: AnimatedSprite2D
 var dw_sign: Control
 var dw_frame: Control
 var lamp: TextureRect
+var gazette_ribbon: Control
 
 
 func _build_special() -> void:
@@ -43,6 +44,7 @@ func _build_special() -> void:
 		)
 	_build_designed_with_entry()
 	_build_matchup_table()
+	_build_gazette()
 	_build_cozy()
 
 
@@ -247,6 +249,121 @@ func _draw_matchup_card_table(node: Control) -> void:
 		node.draw_rect(Rect2(c, Vector2(4, 4)), Color("c4a574"))
 
 
+## Folded newspaper on the workbench (placeholder drawn shape; Pixel does final art).
+## On the bench top in the door–Brag gap (post-flip solid frame ends 174; Brag left
+## 186). Taller paper so it reads at a glance without covering either. Always-on
+## plaque sits BELOW the paper on the bench front edge — never over Brag's dials,
+## the door, its plaque, or its glow.
+func _build_gazette() -> void:
+	var hs = spots.get("Gazette", null)
+	if not (hs is CabinHotspot):
+		return
+	var paper: CabinHotspot = hs as CabinHotspot
+	paper.tag_key = "cabin.hot.gazette"
+	paper.texture = null
+	var art := Control.new()
+	art.name = "Newspaper"
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.z_index = 0
+	art.draw.connect(func() -> void: _draw_gazette_paper(art))
+	paper.add_child(art)
+	## Unread ribbon on the paper's top-right corner (inside the paper bounds).
+	## Never on/above the plaque text.
+	gazette_ribbon = Control.new()
+	gazette_ribbon.name = "UnreadRibbon"
+	gazette_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gazette_ribbon.z_index = 1
+	var ribbon_sz := Vector2(10, 12)
+	gazette_ribbon.size = ribbon_sz
+	gazette_ribbon.position = Vector2(
+		maxi(2.0, paper.size.x - ribbon_sz.x - 2.0),
+		2.0
+	)
+	gazette_ribbon.draw.connect(func() -> void: _draw_unread_ribbon(gazette_ribbon))
+	paper.add_child(gazette_ribbon)
+	if paper._hit != null:
+		paper.move_child(paper._hit, paper.get_child_count() - 1)
+	## Smaller always-on plaque, directly under the paper on the bench front.
+	var plaque_gap: float = 4.0
+	var plaque: Control = _add_plaque(
+		"Gazette",
+		"cabin.hot.gazette",
+		paper.position.x + paper.size.x * 0.5,
+		paper.position.y + paper.size.y + plaque_gap,
+		Vector2.ZERO,
+		12
+	)
+	if plaque != null:
+		## Pin under the paper (bench front edge), centered on the paper.
+		plaque.position.y = paper.position.y + paper.size.y + plaque_gap
+		plaque.position.x = paper.position.x + paper.size.x * 0.5 - plaque.size.x * 0.5
+		## Clear the door solid frame + soft glow (~183 native) and the hanging sign.
+		var door_clear_x: float = 184.0 * PX
+		if plaque.position.x < door_clear_x:
+			plaque.position.x = door_clear_x
+		if dw_sign != null:
+			var sign_right: float = dw_sign.position.x + dw_sign.size.x
+			if plaque.position.x < sign_right + 4.0:
+				plaque.position.x = sign_right + 4.0
+		## Never cover Brag — keep entirely below Brag's body, and prefer left of it.
+		var brag = spots.get("BragOMeter", null)
+		if brag != null:
+			var brag_left: float = brag.position.x
+			var brag_bottom: float = brag.position.y + brag.size.y
+			## Bench-front Y wins over squeezing into the narrow door–Brag X gap.
+			if plaque.position.y < brag_bottom + 2.0:
+				plaque.position.y = brag_bottom + 2.0
+			if plaque.position.x + plaque.size.x > brag_left - 2.0:
+				plaque.position.x = maxf(door_clear_x, brag_left - plaque.size.x - 2.0)
+			## If still wider than the gap, stay below Brag and clear of the door glow.
+			if plaque.position.x + plaque.size.x > brag_left:
+				plaque.position.x = door_clear_x
+				if plaque.position.y < brag_bottom + 2.0:
+					plaque.position.y = brag_bottom + 2.0
+	refresh_gazette_ribbon()
+
+
+func _draw_gazette_paper(node: Control) -> void:
+	var w: float = node.size.x
+	var h: float = node.size.y
+	## Soft shadow on the bench top.
+	node.draw_rect(Rect2(4, h - 5.0, w - 5.0, 5.0), Color(0.05, 0.03, 0.02, 0.4))
+	## Folded stack: cream pages, dark oak edge. Masthead is dark oak (not red).
+	node.draw_rect(Rect2(2, 3, w - 4.0, h - 6.0), Color("1a100a"))
+	node.draw_rect(Rect2(4, 5, w - 8.0, h - 10.0), Color("e8dcc4"))
+	node.draw_rect(Rect2(4, 5, w - 8.0, 7.0), Color("5a3a24"))
+	## Fold crease.
+	node.draw_rect(Rect2(w * 0.5 - 1.0, 8.0, 2.0, h - 16.0), Color("c4b49a"))
+	## Ink lines so it reads as print at a glance.
+	for i in 3:
+		var y: float = 18.0 + float(i) * 10.0
+		if y + 3.0 >= h - 8.0:
+			break
+		node.draw_rect(Rect2(8, y, w * 0.34, 3.0), Color(0.23, 0.14, 0.08, 0.55))
+		node.draw_rect(Rect2(w * 0.55, y, w * 0.3, 3.0), Color(0.23, 0.14, 0.08, 0.45))
+	## Brass corner pin (bottom-left — top-right is reserved for the unread ribbon).
+	node.draw_rect(Rect2(8, h - 14.0, 4, 4), Color("c4a574"))
+
+
+func _draw_unread_ribbon(node: Control) -> void:
+	var w: float = node.size.x
+	var h: float = node.size.y
+	## Small red marker tucked on the paper's corner — never drawn on the plaque.
+	node.draw_rect(Rect2(1, 1, w - 2.0, h - 2.0), Color("a01818"))
+	node.draw_rect(Rect2(1, 1, w - 2.0, 3.0), Color("d04040"))
+	node.draw_rect(Rect2(w - 4.0, 1, 3.0, h - 2.0), Color("7a1010"))
+
+
+func refresh_gazette_ribbon() -> void:
+	if gazette_ribbon == null:
+		return
+	var unread := false
+	if cabin != null and cabin.has_method("gazette_has_unread"):
+		unread = bool(cabin.gazette_has_unread())
+	gazette_ribbon.visible = unread
+
+
 func _build_designed_with_entry() -> void:
 	var door = spots.get("CodesignerDoor", null)
 	if door is CabinHotspot:
@@ -351,3 +468,7 @@ func _refresh_doors() -> void:
 	var mt = spots.get("MatchupTable", null)
 	if mt is CabinHotspot:
 		mt.tag_key = "cabin.hot.matchup"
+	var gz = spots.get("Gazette", null)
+	if gz is CabinHotspot:
+		gz.tag_key = "cabin.hot.gazette"
+	refresh_gazette_ribbon()
