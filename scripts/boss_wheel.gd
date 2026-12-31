@@ -228,6 +228,8 @@ const WOOD_CRACK_GROW_S := 0.25
 const WOOD_HUB_DROP_S := 0.32
 const SEAT_POP_STAGGER_S := 0.075
 const SEAT_POP_DUR_S := 0.20
+## Stone-slam intro: seat flies in from outside along its radial dir.
+const STONE_SLAM_DIST_PX := 220.0
 const WOOD_DUST_DIR := "res://assets/fx/wheel/"
 const WOOD_DUST_FALLBACK_F0 := "res://assets/dungeon/home/fx/dust_puff_f0.png"
 const WOOD_DUST_FPS := 14.0
@@ -236,8 +238,14 @@ const WOOD_CRACK_LIGHT := Color(0.62, 0.54, 0.42, 1.0)
 ## Nest visual squash/stretch (draw-only — Control rect stays gameplay size).
 var nest_visual_scale: Vector2 = Vector2.ONE
 var nest_visual_active: bool = false
+## Outline-only nest: rim ring + hub (+ Sprout). No wedges / seats.
+var nest_outline_only: bool = false
 ## Per-seat pop-in 0..1 (1 = fully seated). Empty = no pop anim.
 var seat_pop: Dictionary = {}
+## Stone-slam flight 0..1 (0 = outside, 1 = seated). Whole wedge+chrome.
+var seat_slam: Dictionary = {}
+## Monster-sprite inertia after slam impact: {off: Vector2, tilt: float}.
+var seat_inertia: Dictionary = {}
 ## Final-resolution kill seats (crack first); others follow as emptied earlier.
 var wood_kill_order: Array[int] = []
 var wood_collapse_duration: float = WOOD_COLLAPSE_BASE_S
@@ -1641,6 +1649,9 @@ func pulse_arrive(index: int) -> void:
 func reset_nest_visual() -> void:
 	nest_visual_scale = Vector2.ONE
 	nest_visual_active = false
+	nest_outline_only = false
+	seat_slam.clear()
+	seat_inertia.clear()
 	## Clear Control-scale nest squash (Sprout draws via normal hub path).
 	pivot_offset = Vector2.ZERO
 	scale = Vector2.ONE
@@ -1650,6 +1661,44 @@ func reset_nest_visual() -> void:
 		clear_wood_atlas_hold()
 	else:
 		queue_redraw()
+
+
+func set_nest_outline_only(on: bool) -> void:
+	nest_outline_only = on
+	queue_redraw()
+
+
+func clear_seat_slam_state() -> void:
+	seat_slam.clear()
+	seat_inertia.clear()
+	queue_redraw()
+
+
+## Radial mid-angle for seat i (live rot). Used for slam flight direction.
+func seat_mid_angle(i: int) -> float:
+	var starts: PackedFloat32Array = _starts()
+	if i < 0 or i >= starts.size():
+		return -PI * 0.5
+	return starts[i] + _span(i) * 0.5
+
+
+## Outward unit dir for seat i (12 o'clock ≈ UP).
+func seat_outward_dir(i: int) -> Vector2:
+	return Vector2.from_angle(seat_mid_angle(i))
+
+
+func _slam_ease(u: float) -> float:
+	## Hard ease-in: slow start, slam home.
+	u = clampf(u, 0.0, 1.0)
+	return u * u * u
+
+
+func _slam_offset_for(i: int) -> Vector2:
+	if not seat_slam.has(i):
+		return Vector2.ZERO
+	var u: float = _slam_ease(float(seat_slam[i]))
+	var dist: float = STONE_SLAM_DIST_PX * (1.0 - u)
+	return seat_outward_dir(i) * dist
 
 
 func set_nest_visual(sc: Vector2, active: bool) -> void:
@@ -1722,7 +1771,8 @@ func play_heavy_seat_pops(indices: Array = []) -> void:
 
 
 func _order_seats_clockwise_from_top(seats: Array[int]) -> Array[int]:
-	## Top = -PI/2; clockwise = decreasing angle in Godot.
+	## Top = -PI/2. Godot 2D angles increase clockwise, so clockwise-from-top
+	## is ascending mid from -PI/2 (12 → 3 → 6 → 9).
 	var scored: Array = []
 	var starts: PackedFloat32Array = _starts() if not slices.is_empty() else PackedFloat32Array()
 	for i in seats:
@@ -1731,7 +1781,7 @@ func _order_seats_clockwise_from_top(seats: Array[int]) -> Array[int]:
 			mid = starts[i] + _span(i) * 0.5
 		else:
 			mid = float(i) * (TAU / float(maxi(seats.size(), 1))) + rot
-		var from_top: float = fposmod((-PI * 0.5) - mid, TAU)
+		var from_top: float = fposmod(mid - (-PI * 0.5), TAU)
 		scored.append({"i": i, "a": from_top})
 	scored.sort_custom(func(a, b) -> bool: return float(a["a"]) < float(b["a"]))
 	var out: Array[int] = []
@@ -2927,7 +2977,12 @@ func _spoke_rest(i: int) -> Dictionary:
 	var push: Vector2 = Vector2.ZERO
 	if i == slay_index and collapse > 0.0:
 		push = dir * collapse * _radius() * 0.42
-	var origin: Vector2 = c + dir * (lift * 8.0) + push
+	## Stone-slam: whole spoke flies in from outside along radial dir.
+	var slam_off: Vector2 = Vector2.ZERO
+	if seat_slam.has(i):
+		var u: float = _slam_ease(float(seat_slam[i]))
+		slam_off = dir * (STONE_SLAM_DIST_PX * (1.0 - u))
+	var origin: Vector2 = c + dir * (lift * 8.0) + push + slam_off
 	var r: float = _radius() + lift * 12.0
 	var sz: Vector2 = _seat_sprite_size(i)
 	var w: float = sz.x
@@ -2939,9 +2994,9 @@ func _spoke_rest(i: int) -> Dictionary:
 			# Fit table is the equal-n rest pose. During close, keep each
 			# sprite on the live wedge ray so portraits ride the growing seats.
 			var rad: float = ((table[i] as Vector2) - c).length()
-			feet = c + dir * rad + dir * (lift * 8.0) + push
+			feet = c + dir * rad + dir * (lift * 8.0) + push + slam_off
 		else:
-			feet = table[i] + dir * (lift * 8.0) + push
+			feet = table[i] + dir * (lift * 8.0) + push + slam_off
 	else:
 		feet = origin + dir * (r * 0.60)
 	if _breathe_bob(i):
@@ -4427,6 +4482,11 @@ func _draw() -> void:
 		_draw_wood_intact_disc(c, radius)
 		_draw_live_hub_over_atlas(c, radius)
 		return
+	## Stone-slam nest: rim + hub only while the outline falls into place.
+	if nest_outline_only:
+		draw_arc(c, radius, 0.0, TAU, 80, RING, 3.0, true)
+		_draw_live_hub_over_atlas(c, radius)
+		return
 	if slices.is_empty():
 		draw_arc(c, radius, 0.0, TAU, 72, Color("3a322b"), 2.0, true)
 		if not wood_chrome_suppress:
@@ -4854,6 +4914,10 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		half_span *= sc
 		a0 = mid_ang - half_span
 		a1 = mid_ang + half_span
+	## Stone-slam flight: translate whole wedge from outside → seat (hard ease-in).
+	if seat_slam.has(i):
+		var su: float = _slam_ease(float(seat_slam[i]))
+		origin = origin + dir * (STONE_SLAM_DIST_PX * (1.0 - su))
 	## Wood-only capture: keep seat fill colors, drop face/hover lifts that read as chrome.
 	var fill: Color = _fill_for(s, false if wood_chrome_suppress else (is_face or is_sel), false if wood_chrome_suppress else is_hover)
 	if (not wood_chrome_suppress) and _flash.has(i):
@@ -6128,6 +6192,15 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 	var dest := sprite_rect
 	if dest.size.x < 1.0 or dest.size.y < 1.0:
 		dest = Rect2(Vector2(feet.x - w * 0.5, feet.y - h), Vector2(w, h))
+	## Slam inertia: sprite only (segment already stopped). Offset + tilt in travel dir.
+	var inn_off := Vector2.ZERO
+	var inn_tilt := 0.0
+	if seat_inertia.has(_i):
+		var inn: Dictionary = seat_inertia[_i]
+		inn_off = inn.get("off", Vector2.ZERO)
+		inn_tilt = float(inn.get("tilt", 0.0))
+		dest.position += inn_off
+		feet += inn_off
 	var shadow_at := Vector2(dest.position.x + dest.size.x * 0.5, dest.end.y)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	draw_colored_polygon(_shadow_pts(shadow_at, dest.size.x * 0.9, 10.0), SHADOW_COL)
@@ -6138,7 +6211,12 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 	if card_id == MAGNET_ID and magnet_flip_h(_i):
 		flip = not flip
 	var src := Rect2(0, 0, tex.get_width(), tex.get_height())
-	if flip:
+	## Pivot at feet for inertia lean; flip still mirrors about the shadow axis.
+	if absf(inn_tilt) > 0.001:
+		draw_set_transform(feet, inn_tilt, Vector2(-1.0 if flip else 1.0, 1.0))
+		dest = Rect2(dest.position - feet, dest.size)
+		shadow_at = Vector2(dest.position.x + dest.size.x * 0.5, dest.end.y)
+	elif flip:
 		draw_set_transform(Vector2(2.0 * shadow_at.x, 0.0), 0.0, Vector2(-1.0, 1.0))
 	var outline := Color(OUTLINE_PX.r, OUTLINE_PX.g, OUTLINE_PX.b, dim)
 	var ring: float = WHEEL_SPRITE_SCALE
@@ -6150,7 +6228,7 @@ func _draw_wheel_sprite(_i: int, sp: Dictionary, s: Dictionary, dim: float) -> v
 		mod = Color(0, 0, 0, dim)
 	draw_texture_rect_region(tex, dest, src, mod)
 	_draw_held_item(_i, s, dest, mod, outline)
-	if flip:
+	if flip or absf(inn_tilt) > 0.001:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# R2-B #79: petrified stone glint every 2.8s (per-index). RM: none.
 	var stone: bool = bool(s.get("petrified", false)) or int(s.get("petrify_n", 0)) > 0
