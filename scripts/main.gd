@@ -1788,7 +1788,7 @@ func _load_textures() -> void:
 		"spinning_top": _tex("res://assets/icons/rotate.svg"),
 		"venom_veins": _tex("res://assets/icons/droplet.svg"),
 		"croc_duster": _tex("res://assets/icons/droplet.svg"),
-		"ballistic_knife_vest": tex_shield,
+		"ballistic_knife_vest": _tex("res://assets/dungeon/items/ballistic_knife_vest.png"),
 		"ballistic_knives": _tex("res://assets/icons/swords.svg"),
 		"warhorn": tex_shield,
 		"rubber_vest": _tex("res://assets/icons/swords.svg"),
