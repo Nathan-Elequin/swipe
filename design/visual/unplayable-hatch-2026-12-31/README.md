@@ -3,8 +3,7 @@
 Staged visual for the shared gray hatch on every unplayable hotbar seat.
 
 - `before_freeze_vs_wealthtax.png` — Nathan's real playthrough (Ice Queen Freeze vs Oligarch Wealth Tax).
-- `after_staged_hotbar.png` — staged edit of that hotbar crop: the same Wealth Tax hatch drawn onto the Frozen seats. Not a real playthrough.
+- `after_staged_hotbar.png` — staged edit of that hotbar crop: the Wealth Tax hatch drawn onto Frozen seats, clipped to the same chrome plate (158×140) as Sling / Quiet Bell. Ice aura stays outside the hatch. Not a real playthrough.
 - `before_after.png` — both stacked.
 
-Code: `ItemCard._wants_unplayable_hatch()` plus `main` wiring `_item_look.unplayable` into `set_condition_unplayable` for Frozen too.
-Selftest: `scripts/dev/unplayable_hatch_selftest.gd`.
+Code: `ItemCard._wants_unplayable_hatch()`, `_pin_hatch_to_plate()`, `_draw_hatch_line_clipped()`, canvas-item clip on `HatchDraw`. Selftest asserts the hatch global rect stays inside the card after layout.

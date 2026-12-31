@@ -96,6 +96,41 @@ func _hatch_visible(card: Control) -> bool:
 	return (hatch as CanvasItem).visible
 
 
+func _hatch_node(card: Control) -> Control:
+	return card.find_child("UnplayableHatch", true, false) as Control
+
+
+func _assert_hatch_inside_card(label: String, card: Control) -> void:
+	## Hatch global rect must stay inside the card plate after layout (no Freeze leak).
+	var hatch: Control = _hatch_node(card)
+	if hatch == null or not hatch.visible:
+		_check("%s_hatch_present_for_bounds" % label, false)
+		return
+	var card_r: Rect2 = card.get_global_rect()
+	var hatch_r: Rect2 = hatch.get_global_rect()
+	## Allow 0.5px float noise; reject any spill past the card.
+	var inside: bool = (
+		hatch_r.position.x >= card_r.position.x - 0.5
+		and hatch_r.position.y >= card_r.position.y - 0.5
+		and hatch_r.end.x <= card_r.end.x + 0.5
+		and hatch_r.end.y <= card_r.end.y + 0.5
+	)
+	_check("%s_hatch_inside_card" % label, inside)
+	if not inside:
+		print(
+			"  bounds card=%s hatch=%s"
+			% [card_r, hatch_r]
+		)
+	## Frozen and Wealth Tax must share the same hatch plate size (chrome-sized).
+	var chrome: Control = card.find_child("Chrome", true, false) as Control
+	if chrome != null:
+		_check(
+			"%s_hatch_matches_chrome" % label,
+			hatch.size.is_equal_approx(chrome.size)
+			and hatch.global_position.is_equal_approx(chrome.global_position)
+		)
+
+
 func _check_card_states() -> void:
 	## Playable — no hatch.
 	var playable: Control = _make_card(1, "breastplate", "Breastplate")
@@ -117,8 +152,9 @@ func _check_card_states() -> void:
 	await _await_layout(tax)
 	_check("wealth_tax_hatch", _hatch_visible(tax))
 	_check("wealth_tax_wants_true", bool(tax.call("_wants_unplayable_hatch")))
+	_assert_hatch_inside_card("wealth_tax", tax)
 
-	## Frozen (Ice Queen / Gargoyle / …) — hatch on top of freeze aura.
+	## Frozen (Ice Queen / Gargoyle / …) — hatch on top of freeze aura, clipped to plate.
 	var frozen: Control = _make_card(3, "longbow", "Longbow")
 	if frozen == null:
 		return
@@ -129,10 +165,20 @@ func _check_card_states() -> void:
 	_check("frozen_hatch", _hatch_visible(frozen))
 	_check("frozen_wants_true", bool(frozen.call("_wants_unplayable_hatch")))
 	_check("frozen_still_petrified", bool(frozen.get("_petrified")))
+	_assert_hatch_inside_card("frozen", frozen)
+	## Freeze and Wealth Tax hatch plates must match in size (pixel-identical extent).
+	var tax_h: Control = _hatch_node(tax)
+	var fro_h: Control = _hatch_node(frozen)
+	_check(
+		"frozen_hatch_extent_matches_wealth_tax",
+		tax_h != null and fro_h != null and tax_h.size.is_equal_approx(fro_h.size)
+	)
 	## Freeze readable frost draw path stays (aura / frame language unchanged).
 	var ic_src := FileAccess.get_file_as_string("res://scripts/item_card.gd")
 	_check("freeze_aura_draw_kept", ic_src.find("func _draw_readable_frost(") >= 0)
 	_check("freeze_frame_asset_kept", ic_src.find("frozen_card_frame_d_172x148.png") >= 0)
+	_check("hatch_draw_clips_lines", ic_src.find("func _draw_hatch_line_clipped(") >= 0)
+	_check("hatch_pins_to_plate", ic_src.find("func _pin_hatch_to_plate(") >= 0)
 
 	## Spent — still hatched (shared path).
 	var used: Control = _make_card(4, "lantern", "Lantern")
@@ -142,6 +188,7 @@ func _check_card_states() -> void:
 	used.set_live("1", "", false)
 	await _await_layout(used)
 	_check("spent_hatch", _hatch_visible(used))
+	_assert_hatch_inside_card("spent", used)
 
 	## Bushido dummy stone — not a lock hatch.
 	var dummy: Control = _make_card(5, "sai", "Sai")
