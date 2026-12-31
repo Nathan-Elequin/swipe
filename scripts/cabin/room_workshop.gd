@@ -1,5 +1,5 @@
 extends "res://scripts/cabin/cabin_room.gd"
-## Workshop: dummy, Brag-o-Meter, patents, ladder, Workbench Gazette.
+## Workshop: dummy, Brag-o-Meter, patents, ladder, Workbench Gazette, Feedback Box.
 ## Cabin slice 2: the door to Designed with Friends has a lit stone frame and a hanging
 ## sign with its name, and the small cabinet under the patents carries a brass label, so
 ## the way into the hall is easy to spot.
@@ -45,7 +45,9 @@ func _build_special() -> void:
 	_build_designed_with_entry()
 	_build_matchup_table()
 	_build_gazette()
+	## After cozy: lamp + Study door plaque exist so Feedback Box clearance can use them.
 	_build_cozy()
+	_build_feedback_box()
 
 
 ## Cabin slice 3: the lamp sways on its rod, sawdust hangs over the bench, the vise
@@ -364,6 +366,89 @@ func refresh_gazette_ribbon() -> void:
 	gazette_ribbon.visible = unread
 
 
+## Small wooden feedback box on the upper-right wall (post-flip), near the hanging lamp.
+## Placeholder drawn shape; Pixel does final art. Always-on plaque sits under the box —
+## clear of the lamp, Study door, Dummy, Matchup table, and Gazette.
+func _build_feedback_box() -> void:
+	var hs = spots.get("FeedbackBox", null)
+	if not (hs is CabinHotspot):
+		return
+	var box: CabinHotspot = hs as CabinHotspot
+	box.tag_key = "cabin.hot.feedback_box"
+	box.texture = null
+	var art := Control.new()
+	art.name = "WoodBox"
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.z_index = 0
+	art.draw.connect(func() -> void: _draw_feedback_box(art))
+	box.add_child(art)
+	if box._hit != null:
+		box.move_child(box._hit, box.get_child_count() - 1)
+	## Always-on plaque under the box. Keep clear of the lamp body and Study door plaque.
+	var plaque_gap: float = 6.0
+	var plaque: Control = _add_plaque(
+		"FeedbackBox",
+		"cabin.hot.feedback_box",
+		box.position.x + box.size.x * 0.5,
+		box.position.y + box.size.y + plaque_gap,
+		Vector2.ZERO,
+		12
+	)
+	if plaque != null:
+		plaque.position.y = box.position.y + box.size.y + plaque_gap
+		plaque.position.x = box.position.x + box.size.x * 0.5 - plaque.size.x * 0.5
+		## Never cover the hanging lamp (room px).
+		if lamp != null:
+			var lamp_r := Rect2(lamp.position, lamp.size)
+			var plaque_r := Rect2(plaque.position, plaque.size)
+			if plaque_r.intersects(lamp_r):
+				plaque.position.y = lamp.position.y + lamp.size.y + 4.0
+		## Stay left of the Study door hit and its name plaque.
+		var door = spots.get("BackDoor", null)
+		if door != null:
+			var door_left: float = door.position.x
+			if door._hit != null:
+				door_left = door.position.x + door._hit.position.x
+			if plaque.position.x + plaque.size.x > door_left - 4.0:
+				plaque.position.x = door_left - plaque.size.x - 4.0
+		var door_plaque: Control = cozy.get("PlaqueBackDoor", null) as Control
+		if door_plaque != null:
+			var dp_r := Rect2(door_plaque.position, door_plaque.size)
+			var pr := Rect2(plaque.position, plaque.size)
+			if pr.intersects(dp_r):
+				plaque.position.y = minf(plaque.position.y, door_plaque.position.y - plaque.size.y - 4.0)
+
+
+func _draw_feedback_box(node: Control) -> void:
+	var w: float = node.size.x
+	var h: float = node.size.y
+	## Soft wall shadow.
+	node.draw_rect(Rect2(3, 4, w - 4.0, h - 4.0), Color(0.05, 0.03, 0.02, 0.4))
+	## Outer oak frame + warm wood face (same cabin palette as Matchup / Gazette).
+	node.draw_rect(Rect2(0, 0, w, h), Color("1a100a"))
+	node.draw_rect(Rect2(3, 3, w - 6.0, h - 6.0), Color("5a3a24"))
+	node.draw_rect(Rect2(3, 3, w - 6.0, 5.0), Color("7a5234"))
+	node.draw_rect(Rect2(3, h - 8.0, w - 6.0, 5.0), Color("3a2418"))
+	## Mail slot (dark oak slit) so it reads as a feedback drop-box.
+	var slot_w: float = maxf(18.0, w * 0.55)
+	var slot_x: float = (w - slot_w) * 0.5
+	var slot_y: float = h * 0.38
+	node.draw_rect(Rect2(slot_x - 2.0, slot_y - 2.0, slot_w + 4.0, 10.0), Color("1a100a"))
+	node.draw_rect(Rect2(slot_x, slot_y, slot_w, 6.0), Color("2a1810"))
+	node.draw_rect(Rect2(slot_x, slot_y, slot_w, 2.0), Color("c4a574"))
+	## Brass corner studs + a tiny hinged latch hint on the right.
+	for c in [
+		Vector2(8, 8),
+		Vector2(w - 12.0, 8),
+		Vector2(8, h - 12.0),
+		Vector2(w - 12.0, h - 12.0),
+	]:
+		node.draw_rect(Rect2(c, Vector2(4, 4)), Color("c4a574"))
+	node.draw_rect(Rect2(w - 14.0, h * 0.55, 6.0, 10.0), Color("c4a574"))
+	node.draw_rect(Rect2(w - 12.0, h * 0.55 + 3.0, 2.0, 4.0), Color("1a100a"))
+
+
 func _build_designed_with_entry() -> void:
 	var door = spots.get("CodesignerDoor", null)
 	if door is CabinHotspot:
@@ -471,4 +556,7 @@ func _refresh_doors() -> void:
 	var gz = spots.get("Gazette", null)
 	if gz is CabinHotspot:
 		gz.tag_key = "cabin.hot.gazette"
+	var fb = spots.get("FeedbackBox", null)
+	if fb is CabinHotspot:
+		fb.tag_key = "cabin.hot.feedback_box"
 	refresh_gazette_ribbon()

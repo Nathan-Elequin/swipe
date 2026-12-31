@@ -2496,6 +2496,8 @@ func _build_ui() -> void:
 	home_cabin.comment_wanted.connect(func(id: String) -> void: _open_playtest_comment("item", id))
 	if home_cabin.has_signal("matchup_wanted"):
 		home_cabin.matchup_wanted.connect(_open_matchup_mode)
+	if home_cabin.has_signal("feedback_wanted"):
+		home_cabin.feedback_wanted.connect(func() -> void: _open_playtest_comment("", ""))
 	if home_cabin.has_signal("arrive_settled"):
 		home_cabin.arrive_settled.connect(_on_cabin_arrive_settled)
 	home_cabin.attach_editor(self)
