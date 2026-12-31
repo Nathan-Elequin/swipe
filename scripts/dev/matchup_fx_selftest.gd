@@ -135,6 +135,26 @@ func _run() -> void:
 	orphan_r.free()
 	orphan_e.free()
 
+	## Freed mid-await: closing Matchup during the pop tween used to error
+	## `_finish_pop` with "previously freed is not a subclass of Control".
+	fx.set("reduce_motion", false)
+	var die_l := Control.new()
+	var die_r := Control.new()
+	var die_e := Control.new()
+	root.add_child(die_l)
+	root.add_child(die_r)
+	root.add_child(die_e)
+	create_timer(0.05).timeout.connect(func() -> void:
+		if is_instance_valid(die_l):
+			die_l.free()
+		if is_instance_valid(die_r):
+			die_r.free()
+		if is_instance_valid(die_e):
+			die_e.free()
+	, CONNECT_ONE_SHOT)
+	await fx.pop_in(die_l, die_r, die_e)
+	_check("pop_in_freed_during_await", true)
+
 	## Celebrate + style helpers.
 	fx.celebrate(bg)
 	var btn := Button.new()

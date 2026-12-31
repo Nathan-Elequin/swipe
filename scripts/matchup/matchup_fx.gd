@@ -411,8 +411,10 @@ func vs_emblem() -> Control:
 	return shell
 
 
-func pop_in(left: Control, right: Control, emblem: Control) -> void:
+func pop_in(left: Variant = null, right: Variant = null, emblem: Variant = null) -> void:
 	## Always returns. ~0.42s punchy drop onto the table.
+	## Args are Variant so a freed card after the tween await cannot trip Godot's
+	## typed-Control check ("previously freed is not a subclass of Control").
 	if not is_instance_valid(self):
 		return
 	sfx("pop")
@@ -849,17 +851,29 @@ func _placeholder_art(kind: String) -> Texture2D:
 	return _neutral_fallback_art(kind)
 
 
-func _visual_of(view: Control) -> Control:
-	if view == null or not is_instance_valid(view):
+## Validity first — `x is Control` errors on a previously freed instance.
+func _as_live_control(raw: Variant) -> Control:
+	if raw == null or typeof(raw) != TYPE_OBJECT:
 		return null
-	if view.has_meta("matchup_visual"):
-		var v: Variant = view.get_meta("matchup_visual")
-		if v is Control and is_instance_valid(v):
-			return v as Control
-	var child := view.get_node_or_null("Visual")
-	if child is Control:
-		return child as Control
-	return view
+	if not is_instance_valid(raw):
+		return null
+	if raw is Control:
+		return raw as Control
+	return null
+
+
+func _visual_of(view: Variant) -> Control:
+	var host := _as_live_control(view)
+	if host == null:
+		return null
+	if host.has_meta("matchup_visual"):
+		var vis := _as_live_control(host.get_meta("matchup_visual"))
+		if vis != null:
+			return vis
+	var child_c := _as_live_control(host.get_node_or_null("Visual"))
+	if child_c != null:
+		return child_c
+	return host
 
 
 func _ensure_pivot(c: Control) -> void:
@@ -890,25 +904,27 @@ func _content_scale_of(host: Control, visual: Control) -> Vector2:
 	return Vector2.ONE
 
 
-func _snap_in(c: Control) -> void:
-	if c == null or not is_instance_valid(c):
+func _snap_in(c: Variant) -> void:
+	var host := _as_live_control(c)
+	if host == null:
 		return
-	var visual := _visual_of(c)
+	var visual := _visual_of(host)
 	if visual == null:
 		return
 	visual.modulate.a = 1.0
-	visual.scale = _content_scale_of(c, visual)
-	c.modulate.a = 1.0
+	visual.scale = _content_scale_of(host, visual)
+	host.modulate.a = 1.0
 
 
-func _prep_pop(c: Control, tw: Tween, delay: float) -> void:
-	if c == null or not is_instance_valid(c) or tw == null:
+func _prep_pop(c: Variant, tw: Tween, delay: float) -> void:
+	var host := _as_live_control(c)
+	if host == null or tw == null:
 		return
-	var visual := _visual_of(c)
+	var visual := _visual_of(host)
 	if visual == null:
 		return
 	_ensure_pivot(visual)
-	var base_s: Vector2 = _content_scale_of(c, visual)
+	var base_s: Vector2 = _content_scale_of(host, visual)
 	visual.scale = base_s * 0.55
 	visual.modulate.a = 0.0
 	## Slight lift via position on the Visual (shell keeps layout).
@@ -920,13 +936,14 @@ func _prep_pop(c: Control, tw: Tween, delay: float) -> void:
 	tw.tween_property(visual, "scale", base_s, POP_IN_S * 0.35).set_delay(delay + POP_IN_S * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 
-func _finish_pop(c: Control) -> void:
-	if c == null or not is_instance_valid(c):
+func _finish_pop(c: Variant) -> void:
+	var host := _as_live_control(c)
+	if host == null:
 		return
-	var visual := _visual_of(c)
+	var visual := _visual_of(host)
 	if visual == null:
 		return
-	visual.scale = _content_scale_of(c, visual)
+	visual.scale = _content_scale_of(host, visual)
 	visual.modulate.a = 1.0
 	visual.position = Vector2.ZERO
 
@@ -962,8 +979,9 @@ func _lift_to_overlay(visual: Control) -> Control:
 	return proxy
 
 
-func _token_fly_step(t: float, token: Control) -> void:
-	if token == null or not is_instance_valid(token):
+func _token_fly_step(t: float, token: Variant) -> void:
+	token = _as_live_control(token)
+	if token == null:
 		return
 	var start: Vector2 = token.get_meta("fly_start", token.global_position)
 	var ctrl: Vector2 = token.get_meta("fly_ctrl", start)

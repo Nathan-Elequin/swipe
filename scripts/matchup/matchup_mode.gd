@@ -2643,16 +2643,15 @@ class _FallbackFx extends Node:
 	func vs_emblem() -> Control:
 		return static_vs_emblem()
 
-	func pop_in(left: Control, right: Control, emblem: Control) -> void:
+	func pop_in(left: Variant = null, right: Variant = null, emblem: Variant = null) -> void:
 		if DisplayServer.get_name() == "headless":
 			return
-		var nodes: Array[Control] = []
-		if left != null:
-			nodes.append(left)
-		if right != null:
-			nodes.append(right)
-		if emblem != null:
-			nodes.append(emblem)
+		var nodes: Array = []
+		for raw in [left, right, emblem]:
+			if raw == null or typeof(raw) != TYPE_OBJECT or not is_instance_valid(raw):
+				continue
+			if raw is Control:
+				nodes.append(raw)
 		for n in nodes:
 			n.pivot_offset = n.size * 0.5
 			n.scale = Vector2(0.85, 0.85)
@@ -2660,7 +2659,8 @@ class _FallbackFx extends Node:
 			var tw: Tween = n.create_tween()
 			tw.tween_property(n, "modulate:a", 1.0, 0.12)
 			tw.parallel().tween_property(n, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		await get_tree().create_timer(0.18).timeout
+		if is_inside_tree() and get_tree() != null:
+			await get_tree().create_timer(0.18).timeout
 
 	func hover(view: Control, on: bool) -> void:
 		if view == null:
