@@ -358,6 +358,9 @@ func setup(
 	_chrome.name = "Chrome"
 	_chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chrome.clip_contents = false
+	## Above the title/icon column so hatch / frost / lock overlays actually paint
+	## on the plate (pad adds Chrome before `col`; without this z, hatch sits under art).
+	_chrome.z_index = 10
 	_chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pad.add_child(_chrome)
 
@@ -659,10 +662,12 @@ func _draw_card_hatch() -> void:
 			_draw_hatch_line_clipped(drawer, Vector2(ex, h), Vector2(ex + h * 0.65, 0.0), egg_ink, 1.0, plate)
 			ex += 6.0
 		return
-	# Same wash as Used / Unplayable so Freeze / Wealth Tax share one locked plate.
-	var wash_a: float = 0.22
+	# Same wash language as Used / Unplayable (Freeze + Wealth Tax). Opacity is a
+	# touch heavier than the first shared pass so purple / blue plates still read
+	# the lock without frost helping.
+	var wash_a: float = 0.34
 	drawer.draw_rect(plate, Color(COL_UNPLAYABLE.r, COL_UNPLAYABLE.g, COL_UNPLAYABLE.b, wash_a))
-	var ink := Color(0.10, 0.08, 0.07, 0.36)
+	var ink := Color(0.10, 0.08, 0.07, 0.52)
 	var x: float = -h
 	while x < w + h:
 		_draw_hatch_line_clipped(drawer, Vector2(x, h), Vector2(x + h * 0.58, 0.0), ink, 1.5, plate)

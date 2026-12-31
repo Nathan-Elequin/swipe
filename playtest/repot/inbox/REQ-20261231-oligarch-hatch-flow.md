@@ -13,21 +13,24 @@ entry: F5 playtest hub → Middle Progress / Ashen Crypt → fight with Oligarch
 
 Cloud fix: Wealth Tax On Spin now `_sync_hotbar()` at the tax beat, and hatch greying covers every seat under the highest currently-clickable rarity (not only seats that are `can_use` this click). Click blocking stays narrow via `_oligarch_locks_item`.
 
-Evidence PNG (lock-flag paint): `design/visual/oligarch-hatch-flow-2026-12-31/after_spin_oligarch_hatch.png`.
+Cloud already shot real OpenGL frames (xvfb + opengl3) into `design/visual/oligarch-hatch-flow-2026-12-31/` and `/opt/cursor/artifacts/`. Cherry can still F5 / godot-mcp re-shoot into the outbox.
+
+Blight Flight stays clear because it is Rare — the top clickable rarity in the test hand.
 
 ## What to verify
 
-- After Spin lands on Oligarch, lower-rarity hotbar seats show the shared gray diagonal hatch.
-- Situational seats that are not currently usable (e.g. Scary Mask off-lethal, Tesla Coil without full Block Across) still show the hatch when they sit under the tax bar.
-- The highest currently-clickable rarity seat stays clear; Grandpa's Lantern (Unique) stays clear.
-- Frozen seats still show frost + hatch.
-- Hatch clears when Oligarch dies / is silenced / the bar drops.
+- Before Spin: mixed-rarity hand, no Wealth Tax hatch.
+- After Spin lands on Oligarch: lower-rarity seats show the shared gray diagonal hatch; Rare (top clickable) clear; Grandpa's Lantern (Unique) clear.
+- Situational seats under the bar (Scary Mask off-lethal, Tesla Coil) still show the hatch.
+- After Oligarch is silenced / defeated: tax hatch clears.
 
 ## Screenshots required
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | fight | Oligarch facing; mixed rarities in hand after Spin | lower-rarity seats hatched; top clickable rarity clear; Unique clear | 01-oligarch-wealth-tax-hatch.png |
+| 01 | fight | Mixed hand, before Spin onto Oligarch | no Wealth Tax hatch | 01-before-spin.png |
+| 02 | fight | After Spin lands on Oligarch | below-bar hatched; Rare + Unique clear | 02-after-spin-hatch.png |
+| 03 | fight | Oligarch silenced or defeated | tax hatch cleared | 03-cleared.png |
 
 ## Pass criteria
 
