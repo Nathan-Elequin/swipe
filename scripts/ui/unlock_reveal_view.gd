@@ -24,9 +24,13 @@ const SKULL := "res://assets/icons/skull.svg"
 const CABIN_BG := "res://assets/dungeon/home/rooms/room_main.png"
 const CABIN_BG_ALT := "res://assets/dungeon/home/cabin_interior.png"
 const PER_PAGE := 3
-const ITEM_CARD := Vector2(220, 340)
-const MON_CARD_BASE := Vector2(200, 380)
+## Compact enough that 3 cards arc above the trunk without overlap/clip.
+const ITEM_CARD := Vector2(176, 268)
+## Monster column: sprite stands in the beam; plate sits under the floor pool.
+const MON_SPRITE := Vector2(128, 140)
+const MON_PLATE := Vector2(188, 210)
 const MON_SCALE := [1.0, 1.12, 1.26]
+const TRUNK_NATIVE := Vector2(168, 112)
 
 var sfx_node: Node = null
 var _sfx: Node = null
@@ -52,7 +56,7 @@ var dismiss_btn: Button = null
 var page_dots: HBoxContainer = null
 var _trunk_stage: Control = null
 var _stage_stage: Control = null
-var _trunk_art: TextureRect = null
+var _trunk_art: Control = null ## HeirloomTrunkProp (texture or drawn open trunk)
 var _item_host: Control = null
 var _monster_host: Control = null
 var _item_slots: Array = []
@@ -198,7 +202,8 @@ func _make_trunk_panel() -> Control:
 	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shell.clip_contents = true ## decorative cabin bg only
+	## Do not clip cards — names / abilities must stay readable.
+	shell.clip_contents = false
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = STYLE.TRUNK_WOOD
 	sb.border_color = Color("8a5a28")
@@ -215,27 +220,17 @@ func _make_trunk_panel() -> Control:
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.clip_contents = false
 	shell.add_child(root)
 	_trunk_stage = root
 
-	var bg := TextureRect.new()
+	## Cabin atmosphere. room_main / cabin_interior in-repo are sparse marker PNGs;
+	## CabinPanelBg falls back to warm plank wash so the panel still reads as a cabin.
+	var bg := CabinPanelBg.new()
 	bg.name = "CabinBg"
-	var path := CABIN_BG if ResourceLoader.exists(CABIN_BG) else CABIN_BG_ALT
-	if ResourceLoader.exists(path):
-		bg.texture = load(path) as Texture2D
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	bg.modulate = Color(0.72, 0.62, 0.48, 1.0)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bg)
-
-	var dim := ColorRect.new()
-	dim.color = Color(0.12, 0.07, 0.04, 0.42)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dim)
 
 	var head := Label.new()
 	head.name = "ItemsHead"
@@ -251,26 +246,24 @@ func _make_trunk_panel() -> Control:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(head)
 
+	## Arc zone sits fully above the trunk band.
 	_item_host = Control.new()
 	_item_host.name = "ItemArc"
 	_item_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_item_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_item_host.offset_top = 52
-	_item_host.offset_bottom = -118
+	_item_host.offset_bottom = -150
+	_item_host.z_index = 2
 	root.add_child(_item_host)
 
-	_trunk_art = TextureRect.new()
+	## Large open heirloom trunk (opt_A). Positioned in _size_trunk() — repo trunk_open.png
+	## is marker-sparse, so HeirloomTrunkProp draws the locked geometric open trunk.
+	_trunk_art = HeirloomTrunkProp.new()
 	_trunk_art.name = "HeirloomTrunk"
-	_trunk_art.texture = STYLE.trunk_texture()
-	_trunk_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_trunk_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_trunk_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_trunk_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_trunk_art.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_trunk_art.offset_left = 40
-	_trunk_art.offset_right = -40
-	_trunk_art.offset_top = -112
-	_trunk_art.offset_bottom = -8
+	_trunk_art.z_index = 4
+	_trunk_art.position = Vector2(40, 400)
+	_trunk_art.size = TRUNK_NATIVE * 2.0
 	root.add_child(_trunk_art)
 
 	return shell
@@ -282,7 +275,7 @@ func _make_stage_panel() -> Control:
 	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shell.clip_contents = true
+	shell.clip_contents = false
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = STYLE.STAGE_VOID
 	sb.border_color = Color("6a3038")
@@ -300,6 +293,7 @@ func _make_stage_panel() -> Control:
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.clip_contents = false
 	shell.add_child(root)
 	_stage_stage = root
 
@@ -315,6 +309,7 @@ func _make_stage_panel() -> Control:
 	head.offset_top = 6
 	head.offset_bottom = 48
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.z_index = 2
 	root.add_child(head)
 
 	_monster_host = Control.new()
@@ -322,7 +317,8 @@ func _make_stage_panel() -> Control:
 	_monster_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_monster_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_monster_host.offset_top = 52
-	_monster_host.offset_bottom = -12
+	_monster_host.offset_bottom = -8
+	_monster_host.z_index = 2
 	root.add_child(_monster_host)
 
 	return shell
@@ -404,6 +400,20 @@ func set_entries(items: Array, monsters: Array) -> void:
 	_revealed_on_page.clear()
 	_layout_visibility()
 	_rebuild_page(true)
+	## After items-only / monsters-only expand, re-layout once the HBox has a real size.
+	call_deferred("_relayout_after_expand")
+
+
+func _relayout_after_expand() -> void:
+	if not is_inside_tree():
+		return
+	_size_trunk()
+	_layout_item_arc()
+	_layout_monster_row()
+	if _trunk_art != null:
+		_trunk_art.queue_redraw()
+	if _stage_stage != null:
+		_stage_stage.queue_redraw()
 
 
 func page_count() -> int:
@@ -543,18 +553,24 @@ func _clear_host(host: Control) -> void:
 func _size_trunk() -> void:
 	if not is_inside_tree() or _trunk_art == null or trunk_panel == null:
 		return
-	## ~45–55% of panel width, integer nearest scale from 168×112.
-	var pw: float = trunk_panel.size.x
-	if pw < 8.0:
-		pw = 400.0 ## pre-layout fallback so we never defer-loop after free
-	var target_w: float = clampf(pw * 0.5, 168.0, 420.0)
-	var scale_i: int = maxi(1, int(round(target_w / 168.0)))
-	var w: float = 168.0 * float(scale_i)
-	var h: float = 112.0 * float(scale_i)
-	_trunk_art.offset_left = (pw - w) * 0.5 - 8.0
-	_trunk_art.offset_right = -((pw - w) * 0.5 - 8.0)
-	_trunk_art.offset_top = -h - 8.0
-	_trunk_art.offset_bottom = -8.0
+	## Size against the trunk stage (inner root), not the panel chrome.
+	var area: Vector2 = _trunk_stage.size if _trunk_stage != null else trunk_panel.size
+	if area.x < 8.0 or area.y < 8.0:
+		area = Vector2(720, 620)
+	## ~52–58% of panel width, integer nearest scale from native 168×112.
+	var target_w: float = clampf(area.x * 0.56, TRUNK_NATIVE.x * 2.0, TRUNK_NATIVE.x * 4.0)
+	var scale_i: int = maxi(2, int(round(target_w / TRUNK_NATIVE.x)))
+	var w: float = TRUNK_NATIVE.x * float(scale_i)
+	var h: float = TRUNK_NATIVE.y * float(scale_i)
+	_trunk_art.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_trunk_art.anchor_right = 0.0
+	_trunk_art.anchor_bottom = 0.0
+	_trunk_art.position = Vector2((area.x - w) * 0.5, area.y - h - 10.0)
+	_trunk_art.size = Vector2(w, h)
+	_trunk_art.custom_minimum_size = Vector2(w, h)
+	_trunk_art.queue_redraw()
+	if _item_host != null:
+		_item_host.offset_bottom = -(h + 24.0)
 
 
 func _rebuild_dots() -> void:
@@ -632,16 +648,34 @@ func _layout_item_arc() -> void:
 	if n == 0 or _item_host == null:
 		return
 	var area := _item_host.size
-	if area.x < 8.0 or area.y < 8.0:
-		area = Vector2(720, 520)
+	## After items-only expand, host size can lag a frame — fall back to panel.
+	if area.x < 64.0 or area.y < 64.0:
+		if trunk_panel != null and trunk_panel.size.x > 64.0:
+			area = Vector2(trunk_panel.size.x - 24.0, maxf(280.0, trunk_panel.size.y - 200.0))
+		else:
+			area = Vector2(720, 420)
+	## Even spacing with a clear gap; arc peaks in the middle (opt_A). No overlaps.
+	var gap: float = 18.0
+	var total_w: float = ITEM_CARD.x * float(n) + gap * float(maxi(0, n - 1))
+	## If the row is wider than the host, shrink gap (never overlap cards).
+	if total_w > area.x - 20.0 and n > 1:
+		gap = maxf(8.0, (area.x - 20.0 - ITEM_CARD.x * float(n)) / float(n - 1))
+		total_w = ITEM_CARD.x * float(n) + gap * float(n - 1)
+	var x0: float = maxf(10.0, (area.x - total_w) * 0.5)
+	var peak: float = minf(64.0, area.y * 0.16)
+	## Keep the whole card above the trunk band (host already ends above trunk).
+	var edge_y: float = maxf(6.0, area.y - ITEM_CARD.y - 8.0)
 	for i in n:
 		var slot: Control = _item_slots[i]
 		var t: float = 0.5 if n == 1 else float(i) / float(n - 1)
-		var x: float = lerpf(24.0, maxf(24.0, area.x - ITEM_CARD.x - 24.0), t)
-		var arc_y: float = -sin(t * PI) * minf(70.0, area.y * 0.12)
-		var y: float = maxf(8.0, area.y - ITEM_CARD.y - 16.0) + arc_y
+		var x: float = x0 + float(i) * (ITEM_CARD.x + gap)
+		var y: float = edge_y - sin(t * PI) * peak
+		y = clampf(y, 4.0, maxf(4.0, area.y - ITEM_CARD.y - 4.0))
 		slot.position = Vector2(x, y)
+		slot.rotation_degrees = 0.0
 		slot.pivot_offset = ITEM_CARD * 0.5
+		slot.z_index = 2 + i
+		slot.size = ITEM_CARD
 
 
 func _place_monsters(page_mons: Array, animate: bool) -> void:
@@ -655,7 +689,6 @@ func _place_monsters(page_mons: Array, animate: bool) -> void:
 		_monster_slots.append(slot)
 		slot.set_meta("global_index", _page_i * PER_PAGE + i)
 		if animate and not _reduce_motion:
-			slot.modulate.a = 0.0
 			slot.modulate = Color(0, 0, 0, 0)
 	call_deferred("_layout_monster_row")
 
@@ -674,33 +707,43 @@ func _layout_monster_row() -> void:
 		var slot: Control = _monster_slots[i]
 		var rank: int = int(slot.get_meta("tier", 1))
 		var sc: float = float(MON_SCALE[clampi(rank, 1, 3) - 1])
-		var sz: Vector2 = MON_CARD_BASE * sc
+		var plate_w: float = MON_PLATE.x * sc
+		var plate_h: float = MON_PLATE.y * sc
+		var spr_h: float = MON_SPRITE.y * sc
+		var sz := Vector2(plate_w, spr_h + plate_h + 8.0)
 		slot.custom_minimum_size = sz
 		slot.size = sz
-		spots.append({"slot": slot, "sz": sz, "rank": rank})
-	## Place largest (Boss) toward center-right without overlap; lean slightly left.
+		spots.append({"slot": slot, "sz": sz, "rank": rank, "sc": sc, "spr_h": spr_h, "plate_h": plate_h})
 	var total_w := 0.0
 	for s in spots:
 		total_w += (s["sz"] as Vector2).x
-	var gap: float = 12.0
+	var gap: float = 16.0
 	total_w += gap * float(maxi(0, n - 1))
 	var x0: float = maxf(8.0, (area.x - total_w) * 0.5)
 	var x: float = x0
+	## Floor line where feet / light pools sit — lower third so beams reach the stage floor.
+	var floor_y: float = area.y * 0.62
+	var centers: Array = []
 	for s in spots:
 		var slot: Control = s["slot"]
 		var sz: Vector2 = s["sz"]
-		var y: float = maxf(8.0, area.y - sz.y - 24.0)
+		var spr_h: float = float(s["spr_h"])
+		## Column top so sprite feet land on the floor pool; plate hangs beneath.
+		var y: float = floor_y - spr_h
+		y = clampf(y, 4.0, maxf(4.0, area.y - sz.y - 4.0))
 		slot.position = Vector2(x, y)
-		slot.pivot_offset = sz * 0.5
-		## Lean / turn slightly toward the left (trunk) panel.
-		slot.rotation_degrees = -4.0 if n > 1 else -2.0
+		slot.rotation_degrees = 0.0
+		slot.pivot_offset = Vector2(sz.x * 0.5, spr_h)
+		centers.append(Vector2(x + sz.x * 0.5, y + spr_h))
 		x += sz.x + gap
 	if _stage_stage is StageCanvas:
-		var centers: Array = []
-		for s2 in spots:
-			var sl: Control = s2["slot"]
-			centers.append(sl.position + (s2["sz"] as Vector2) * Vector2(0.5, 0.85))
-		(_stage_stage as StageCanvas).spot_centers = centers
+		## Convert host-local floor points into StageCanvas local.
+		var stage_centers: Array = []
+		for c in centers:
+			var g := _monster_host.get_global_transform() * (c as Vector2)
+			stage_centers.append(_stage_stage.get_global_transform().affine_inverse() * g)
+		(_stage_stage as StageCanvas).spot_centers = stage_centers
+		(_stage_stage as StageCanvas).spot_count = n
 		(_stage_stage as StageCanvas).queue_redraw()
 
 
@@ -744,7 +787,7 @@ func _make_item_card(entry: Dictionary, _local_i: int) -> Control:
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tex.custom_minimum_size = Vector2(96, 96)
+	tex.custom_minimum_size = Vector2(84, 84)
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tex.modulate = Color(0, 0, 0, 1)
 	inner.add_child(tex)
@@ -755,8 +798,8 @@ func _make_item_card(entry: Dictionary, _local_i: int) -> Control:
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nm.clip_text = false
-	nm.custom_minimum_size = Vector2(180, 0)
-	GAME_FONTS.dress_card_title(nm, 22)
+	nm.custom_minimum_size = Vector2(150, 0)
+	GAME_FONTS.dress_card_title(nm, 18)
 	nm.add_theme_color_override("font_color", Color("f4ede3"))
 	nm.add_theme_color_override("font_outline_color", Color("100e0c"))
 	nm.add_theme_constant_override("outline_size", 5)
@@ -768,16 +811,16 @@ func _make_item_card(entry: Dictionary, _local_i: int) -> Control:
 	var chips := STYLE.make_ability_rtl(13, Color("e6d7c4"))
 	chips.fit_content = true
 	chips.scroll_active = false
-	chips.custom_minimum_size = Vector2(180, 0)
+	chips.custom_minimum_size = Vector2(150, 0)
 	chips.text = STYLE.keyword_chips_bb(ability, true)
 	chips.visible = chips.text.strip_edges() != ""
 	inner.add_child(chips)
 	wrap.set_meta("chips", chips)
 
-	var body := STYLE.make_ability_rtl(14, Color("f0e6d8"))
+	var body := STYLE.make_ability_rtl(13, Color("f0e6d8"))
 	body.fit_content = true
 	body.scroll_active = true
-	body.custom_minimum_size = Vector2(180, 48)
+	body.custom_minimum_size = Vector2(150, 40)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	STYLE.fill_ability_block(body, ability, true)
 	inner.add_child(body)
@@ -804,12 +847,15 @@ func _make_item_card(entry: Dictionary, _local_i: int) -> Control:
 
 
 func _make_monster_card(entry: Dictionary, _local_i: int) -> Control:
+	## Opt_C layout: live sprite stands in the beam on the floor pool; plate sits beneath.
 	var rank: int = clampi(int(entry.get("rank", 1)), 1, 3)
 	var card_id := str(entry.get("id", ""))
 	var boss := STYLE.is_boss_id(card_id, rank)
 	var metal: Color = Color("c41e1e") if boss else STYLE.metal(rank)
 	var sc: float = float(MON_SCALE[rank - 1])
-	var sz: Vector2 = MON_CARD_BASE * sc
+	var spr_sz: Vector2 = MON_SPRITE * sc
+	var plate_sz: Vector2 = MON_PLATE * sc
+	var sz := Vector2(plate_sz.x, spr_sz.y + plate_sz.y + 8.0)
 
 	var wrap := Control.new()
 	wrap.clip_contents = false
@@ -823,19 +869,43 @@ func _make_monster_card(entry: Dictionary, _local_i: int) -> Control:
 	wrap.set_meta("open", false)
 	wrap.set_meta("revealed", false)
 
+	var col := VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.add_theme_constant_override("separation", 6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(col)
+
+	## Sprite zone — stands in the spotlight, feet on the floor pool.
+	var tex := TextureRect.new()
+	tex.name = "MonsterSprite"
+	tex.texture = entry.get("tex", null) as Texture2D
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.custom_minimum_size = spr_sz
+	tex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tex.modulate = Color(0, 0, 0, 1) ## silhouette until revealed
+	col.add_child(tex)
+	wrap.set_meta("tex", tex)
+	_setup_monster_anim(wrap, tex, card_id, entry)
+
+	## Info plate under the figure (badge, name, call, stats, ability).
 	var panel := PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.clip_contents = false
+	panel.custom_minimum_size = plate_sz
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var sb := STYLE.stage_panel_style(rank, boss)
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.set_meta("edge", sb)
 	panel.set_meta("metal", metal)
-	wrap.add_child(panel)
+	col.add_child(panel)
 	wrap.set_meta("panel", panel)
 
 	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 4)
+	inner.add_theme_constant_override("separation", 3)
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(inner)
 
@@ -866,18 +936,6 @@ func _make_monster_card(entry: Dictionary, _local_i: int) -> Control:
 		inner.add_child(call_lab)
 		wrap.set_meta("call_lab", call_lab)
 
-	var tex := TextureRect.new()
-	tex.texture = entry.get("tex", null) as Texture2D
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tex.custom_minimum_size = Vector2(110, 120) * sc
-	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tex.modulate = Color(0, 0, 0, 1)
-	inner.add_child(tex)
-	wrap.set_meta("tex", tex)
-	_setup_monster_anim(wrap, tex, card_id, entry)
-
 	var stats := HBoxContainer.new()
 	stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	stats.add_theme_constant_override("separation", 10)
@@ -887,13 +945,13 @@ func _make_monster_card(entry: Dictionary, _local_i: int) -> Control:
 	var atk_s := str(entry.get("atk", "")).strip_edges()
 	var hp_icon = STAT_ICON.new()
 	hp_icon.show_stat(true, hp_s if hp_s != "" else "—")
-	hp_icon.custom_minimum_size = Vector2(52, 52)
-	hp_icon.size = Vector2(52, 52)
+	hp_icon.custom_minimum_size = Vector2(48, 48)
+	hp_icon.size = Vector2(48, 48)
 	stats.add_child(hp_icon)
 	var atk_icon = STAT_ICON.new()
 	atk_icon.show_stat(false, atk_s if atk_s != "" else "—")
-	atk_icon.custom_minimum_size = Vector2(52, 52)
-	atk_icon.size = Vector2(52, 52)
+	atk_icon.custom_minimum_size = Vector2(48, 48)
+	atk_icon.size = Vector2(48, 48)
 	stats.add_child(atk_icon)
 	wrap.set_meta("stats", stats)
 
@@ -908,7 +966,7 @@ func _make_monster_card(entry: Dictionary, _local_i: int) -> Control:
 	var body := STYLE.make_ability_rtl(13, Color("f0e6d8"))
 	body.fit_content = true
 	body.scroll_active = true
-	body.custom_minimum_size = Vector2(160, 40)
+	body.custom_minimum_size = Vector2(150, 36)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	STYLE.fill_ability_block(body, ability, false)
 	inner.add_child(body)
@@ -954,8 +1012,8 @@ func _process(delta: float) -> void:
 		if wrap == null or not is_instance_valid(wrap):
 			continue
 		var frames: Array = wrap.get_meta("frames", [])
-		var tex: TextureRect = wrap.get_meta("tex")
-		if tex == null:
+		var tex: TextureRect = wrap.get_meta("tex", null)
+		if tex == null or not is_instance_valid(tex):
 			continue
 		if not bool(wrap.get_meta("revealed", false)):
 			continue
@@ -968,6 +1026,7 @@ func _process(delta: float) -> void:
 				tex.texture = frames[fi]
 			wrap.set_meta("frame_t", t)
 			wrap.set_meta("frame_i", fi)
+		## Soft idle bob while standing in the beam.
 		tex.position.y = sin(_clock * 2.2 + float(wrap.get_meta("global_index", 0))) * 2.0
 	if _stage_stage is StageCanvas:
 		(_stage_stage as StageCanvas).pulse = 0.5 + 0.5 * sin(_clock * 1.4)
@@ -1158,6 +1217,91 @@ func assert_layout_ok() -> Dictionary:
 	return {"ok": issues.is_empty(), "issues": issues}
 
 
+## Warm cabin wash when room_main / cabin_interior are marker-sparse.
+class CabinPanelBg extends Control:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED:
+			queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 4.0 or size.y < 4.0:
+			return
+		## Floor + wall.
+		draw_rect(Rect2(Vector2.ZERO, size), Color("3a2414"), true)
+		var plank_h: float = maxf(14.0, size.y / 22.0)
+		var y: float = 0.0
+		var i: int = 0
+		while y < size.y:
+			var shade: float = 0.0 if (i % 2) == 0 else 0.06
+			draw_rect(Rect2(0, y, size.x, plank_h - 2.0), Color(0.48 + shade, 0.30 + shade * 0.5, 0.16, 1.0), true)
+			draw_line(Vector2(0, y + plank_h - 2.0), Vector2(size.x, y + plank_h - 2.0), Color(0.16, 0.09, 0.05, 0.7), 2.0)
+			y += plank_h
+			i += 1
+		## Left fireplace glow.
+		var hearth := Rect2(size.x * 0.04, size.y * 0.28, size.x * 0.18, size.y * 0.42)
+		draw_rect(hearth, Color(0.22, 0.12, 0.08, 1.0), true)
+		draw_rect(Rect2(hearth.position + Vector2(10, hearth.size.y * 0.35), Vector2(hearth.size.x - 20, hearth.size.y * 0.5)), Color(0.95, 0.5, 0.14, 0.7), true)
+		draw_circle(hearth.get_center() + Vector2(0, hearth.size.y * 0.15), minf(hearth.size.x, hearth.size.y) * 0.28, Color(1.0, 0.65, 0.22, 0.45))
+		## Dim for card readability.
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.03, 0.02, 0.32), true)
+
+
+## Large open heirloom trunk. Prefers trunk_open.png when it has real pixels;
+## otherwise draws the locked opt_A geometric open trunk (repo PNG is marker-sparse).
+class HeirloomTrunkProp extends Control:
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED or what == NOTIFICATION_VISIBILITY_CHANGED:
+			queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 8.0 or size.y < 8.0:
+			return
+		## Geometric open trunk matching unlocks_opt_A (wood body, open cavity, latch).
+		## Repo trunk_open.png is marker-sparse (~7 opaque px) so it cannot be the prop.
+		var body := Rect2(size.x * 0.02, size.y * 0.40, size.x * 0.96, size.y * 0.56)
+		var wood := Color("a06a30")
+		var wood_dark := Color("5a3818")
+		var wood_light := Color("e0b45a")
+		var cavity := Color("2a1a0c")
+		var glow := Color("f0d78a")
+		## Shadow under the trunk.
+		draw_rect(Rect2(body.position.x + 8.0, body.end.y - 2.0, body.size.x - 16.0, 12.0), Color(0, 0, 0, 0.45), true)
+		## Body.
+		draw_rect(body, wood, true)
+		draw_rect(body, wood_dark, false, 4.0)
+		## Plank seams.
+		for i in 3:
+			var yy: float = body.position.y + body.size.y * (0.28 + 0.22 * float(i))
+			draw_line(Vector2(body.position.x + 10.0, yy), Vector2(body.end.x - 10.0, yy), Color(wood_dark, 0.65), 3.0)
+		## Open lid cavity (recessed top).
+		var mouth := Rect2(body.position.x + body.size.x * 0.05, body.position.y - size.y * 0.28, body.size.x * 0.90, size.y * 0.40)
+		draw_rect(mouth, cavity, true)
+		draw_rect(mouth, wood_dark, false, 4.0)
+		## Inner light / open glow.
+		var inner := Rect2(mouth.position.x + 10.0, mouth.position.y + 12.0, mouth.size.x - 20.0, mouth.size.y - 18.0)
+		draw_rect(inner, Color(glow.r, glow.g, glow.b, 0.28), true)
+		## Soft card stubs rising from the mouth (read as open trunk).
+		var stub_n: int = 5
+		for i in stub_n:
+			var t: float = (float(i) + 0.5) / float(stub_n)
+			var sx: float = inner.position.x + inner.size.x * t - 9.0
+			var sh: float = inner.size.y * (0.50 + 0.22 * sin(t * PI))
+			draw_rect(Rect2(sx, inner.end.y - sh, 18.0, sh), Color(0.95, 0.90, 0.80, 0.92), true)
+			draw_rect(Rect2(sx, inner.end.y - sh, 18.0, sh), Color(wood_dark, 0.55), false, 2.0)
+		## Lid lip highlight (open lid edge).
+		draw_rect(Rect2(mouth.position.x, mouth.position.y, mouth.size.x, 14.0), wood_light, true)
+		draw_rect(Rect2(mouth.position.x, mouth.position.y, mouth.size.x, 14.0), wood_dark, false, 3.0)
+		## Center latch.
+		var latch := Rect2(body.get_center().x - 18.0, body.position.y + body.size.y * 0.40, 36.0, 36.0)
+		draw_rect(latch, wood_dark, true)
+		draw_rect(latch.grow(-8.0), Color("1a1008"), true)
+		draw_rect(latch, wood_light, false, 3.0)
+
+
 ## Spotlight stage canvas: void + downward beams + floor pools.
 class StageCanvas extends Control:
 	var pulse: float = 0.5
@@ -1166,12 +1310,16 @@ class StageCanvas extends Control:
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), STYLE.STAGE_VOID, true)
-		## Floor wash.
-		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y * 0.28), Color(0.04, 0.03, 0.06, 0.9), true)
+		## Floor wash — beams terminate here.
+		draw_rect(Rect2(0, size.y * 0.62, size.x, size.y * 0.38), Color(0.04, 0.03, 0.06, 0.92), true)
 		var centers: Array = spot_centers
 		if centers.is_empty() and spot_count > 0:
 			for i in spot_count:
 				var t: float = 0.5 if spot_count == 1 else float(i) / float(spot_count - 1)
-				centers.append(Vector2(lerpf(size.x * 0.2, size.x * 0.8, t), size.y * 0.78))
+				centers.append(Vector2(lerpf(size.x * 0.2, size.x * 0.8, t), size.y * 0.70))
 		for c in centers:
-			STYLE.draw_spotlight_beam(self, c, size.y * 0.55, pulse)
+			## Beam reaches the floor pool under each monster's feet.
+			STYLE.draw_spotlight_beam(self, c, maxf(120.0, c.y - 12.0), pulse)
+			## Extra visible floor pool ring.
+			draw_circle(c, 54.0, Color(1.0, 0.92, 0.7, 0.10 + 0.05 * pulse))
+			draw_arc(c, 48.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.28 + 0.1 * pulse), 3.0, true)

@@ -229,9 +229,11 @@ static func draw_spotlight_beam(ci: CanvasItem, floor_center: Vector2, beam_h: f
 		floor_center + Vector2(half_bot * 0.4, 4),
 		floor_center + Vector2(-half_bot * 0.4, 4),
 	]), hot)
-	## Floor pool under the figure.
-	draw_spotlight(ci, floor_center, half_bot * 0.95, pulse)
-	ci.draw_circle(floor_center, half_bot * 0.35, Color(1.0, 0.95, 0.8, 0.12 + 0.06 * pulse))
+	## Floor pool under the figure — must read as a light circle on the stage floor.
+	draw_spotlight(ci, floor_center, half_bot * 1.05, pulse)
+	ci.draw_circle(floor_center, half_bot * 0.55, Color(1.0, 0.95, 0.8, 0.16 + 0.08 * pulse))
+	ci.draw_circle(floor_center, half_bot * 0.28, Color(1.0, 0.97, 0.85, 0.20 + 0.08 * pulse))
+	ci.draw_arc(floor_center, half_bot * 0.7, 0.0, TAU, 48, Color(0.95, 0.82, 0.45, 0.28 + 0.1 * pulse), 2.5, true)
 
 
 ## Widescreen portal frame glow for biome ignition.

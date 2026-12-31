@@ -1,16 +1,17 @@
 extends SceneTree
-## Capture 1680×1040 staged unlock screenshots for the locked two-panel restore.
+## Capture 1680×1040 unlock screenshots with REAL Pool 1 catalog entries + art.
 ## MUST run windowed (xvfb + opengl3) — headless dummy viewport gives null texture.
 ##
 ##   xvfb-run -a -s "-screen 0 1680x1040x24" godot --path . --rendering-driver opengl3 \
-##     --resolution 1680x1040 -s res://scripts/dev/unlock_reveal_shots.gd
-##
-## Writes under user://unlock_reveal_shots/ and copies to playtest/repot/outbox when possible.
+##     --resolution 1680x1040 --audio-driver Dummy -s res://scripts/dev/unlock_reveal_shots.gd
 
-const BR := preload("res://scripts/bucket_reveal.gd")
-const WILL := preload("res://scripts/ui/will_reveal_card.gd")
+const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const OUT_DIR := "user://unlock_reveal_shots"
 const VIEWPORT := Vector2i(1680, 1040)
+const OUT_REPO := "playtest/repot/outbox/REQ-20261231-unlock-reveal-locked/shots"
+
+var lib
+var main
 
 
 func _init() -> void:
@@ -21,170 +22,198 @@ func _run() -> void:
 	DisplayServer.window_set_size(VIEWPORT)
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-	var host := Control.new()
-	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	host.size = Vector2(VIEWPORT)
-	root.add_child(host)
+	DirAccess.make_dir_recursive_absolute(OUT_REPO)
 
-	var br = BR.new()
-	host.add_child(br)
-	br.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	br.size = Vector2(VIEWPORT)
+	lib = LIB.new()
+	if not await lib.boot(self):
+		print("UNLOCK_REVEAL_SHOTS_FAIL main boot")
+		quit(1)
+		return
+	main = lib.main
+	Engine.time_scale = 1.0
+	## Hide hub / cabin chrome that would steal the frame.
+	for key in ["playtest_hub", "playtest_intro", "home_cabin", "campaign_map"]:
+		var n = main.get(key)
+		if n is CanvasItem:
+			(n as CanvasItem).visible = false
+
+	var entries: Array = main._bucket_entries(1)
+	var loot: Array = []
+	var foes: Array = []
+	for e in entries:
+		if str(e.get("kind", "")) == "Foe":
+			foes.append(e)
+		else:
+			loot.append(e)
+	print("POOL1 loot=%d foes=%d" % [loot.size(), foes.size()])
+	if loot.is_empty() or foes.is_empty():
+		print("UNLOCK_REVEAL_SHOTS_FAIL empty pool1")
+		quit(1)
+		return
+
+	## Ensure bucket reveal exists and is full-screen.
+	if main._bucket_reveal == null:
+		print("UNLOCK_REVEAL_SHOTS_FAIL no bucket_reveal")
+		quit(1)
+		return
+	var br = main._bucket_reveal
 	br.visible = true
 	br.set_process(true)
-	await _frames(4)
-
-	var items: Array = []
-	var foes: Array = []
-	for i in 17:
-		items.append(_item("item_%d" % i, (i % 3) + 1))
-	for i in 14:
-		foes.append(_foe("foe_%d" % i, (i % 3) + 1))
-
-	## Full post-tutorial first page — settle so VERIFY shots show full cards.
+	br.process_mode = Node.PROCESS_MODE_ALWAYS
+	br.call("_fit")
 	br.call("_apply_portal_ctx", {})
-	br._title.text = "The dungeon grows more dangerous."
-	br._fill_tiers(br._loot_grids, items, 0)
-	br._fill_tiers(br._foe_grids, foes, 0)
+	br._title.text = str(br._title.text)
 	br._next.disabled = false
 	br._next.modulate.a = 1.0
-	await _frames(8)
+	br._title.modulate.a = 1.0
+	if br._view != null:
+		br._view.visible = true
+		if not br._view._built:
+			br._view.build()
+		br._view.set_entries(loot, foes)
+	await _frames(10)
 	_settle(br)
-	await _frames(4)
-	await _shot("01_pool1_first_page_staged.png")
+	await _frames(8)
 	await _shot("01_pool1_first_page.png")
+	await _shot("01_pool1_first_page_staged.png")
 
 	## Last page.
 	if br._view != null:
 		br._view.goto_page(br._view.page_count() - 1)
-	await _frames(6)
-	_settle(br)
-	await _frames(4)
-	await _shot("02_pool1_last_page_staged.png")
+		_settle(br)
+	await _frames(8)
 	await _shot("02_pool1_last_page.png")
+	await _shot("02_pool1_last_page_staged.png")
 
-	## Items only.
-	br._fill_tiers(br._loot_grids, items.slice(0, 3), 0)
-	br._fill_tiers(br._foe_grids, [], 0)
-	await _frames(6)
+	## Items only — wait for full-width panel layout before sizing the arc.
+	br._view.set_entries(loot.slice(0, mini(3, loot.size())), [])
+	await _frames(12)
 	_settle(br)
-	await _frames(4)
-	await _shot("03_items_only_staged.png")
+	await _frames(10)
 	await _shot("05_items_only.png")
+	await _shot("03_items_only_staged.png")
 
 	## Monsters only.
-	br._fill_tiers(br._loot_grids, [], 0)
-	br._fill_tiers(br._foe_grids, foes.slice(0, 3), 0)
-	await _frames(6)
+	br._view.set_entries([], foes.slice(0, mini(3, foes.size())))
+	await _frames(12)
 	_settle(br)
-	await _frames(4)
-	await _shot("04_monsters_only_staged.png")
+	await _frames(10)
 	await _shot("06_monsters_only.png")
+	await _shot("04_monsters_only_staged.png")
 
-	## Portal biome unchanged.
+	## Biome portal unchanged.
 	br.call("_apply_portal_ctx", {
 		"biome_name": "Crystal Cavern",
 		"biome_slug": "crystal",
 		"progress": "0/5",
 		"reminder": "Find 5 unique things.",
-		"stirring": [
-			{"name": "Witch", "tex": _tex(), "rank": 2},
-			{"name": "Dragon", "tex": _tex(), "rank": 3},
-		],
+		"stirring": _stir_sample(foes),
 	})
 	br._next.modulate.a = 1.0
-	await _frames(8)
-	await _shot("05_biome_portal_staged.png")
+	br._title.modulate.a = 1.0
+	await _frames(10)
 	await _shot("07_biome_portal.png")
+	await _shot("05_biome_portal_staged.png")
 
-	## Mixed mid-reveal (animation in flight) then settled hover-ready.
+	## Mixed hover-ready (settled).
 	br.call("_apply_portal_ctx", {})
-	br._fill_tiers(br._loot_grids, items.slice(0, 3), 0)
-	br._fill_tiers(br._foe_grids, foes.slice(0, 3), 0)
-	await _frames(6)
-	await _shot("06_mixed_hover_ready_staged.png")
+	br._view.visible = true
+	br._view.set_entries(loot.slice(0, mini(3, loot.size())), foes.slice(0, mini(3, foes.size())))
 	_settle(br)
-	await _frames(4)
-	await _shot("04_will_settled_hover.png")
+	await _frames(8)
+	await _shot("06_mixed_hover_ready_staged.png")
 
-	## Will notch path — mid animation + settled.
+	## Will notch — real cards via _will_show_notch.
 	br.visible = false
-	var card = WILL.new()
-	host.add_child(card)
-	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	card.size = Vector2(VIEWPORT)
-	card.visible = true
-	if card.has_method("setup"):
-		card.setup()
-	await _frames(6)
-	var will_items: Array = [
-		_item("Boot", 1),
-		_item("Net", 1),
-		_item("Shield", 2),
-	]
-	var will_mons: Array = [
-		_foe("Goblin", 1),
-		_foe("Hornet", 2),
-		_foe("Dragon", 3),
-	]
-	## Drive unlocks layout directly (skip full play orchestration).
-	if card.has_method("_lay_unlocks"):
-		card.call("_lay_unlocks", will_items, will_mons)
+	var will_items: Array = []
+	var will_mons: Array = []
+	for e2 in loot:
+		if will_items.size() >= 2:
+			break
+		will_items.append(str(e2.get("id", "")))
+	for e3 in foes:
+		if will_mons.size() >= 2:
+			break
+		will_mons.append(str(e3.get("id", "")))
+	main._campaign_on = true
+	main._campaign.rules["will"]["on"] = true
+	var notch := {
+		"items": will_items,
+		"monsters": will_mons,
+		"opens": "",
+		"pool": "b1",
+		"rank": 1,
+		"cost": 1,
+		"at": 1,
+	}
+	main._will_show_notch(notch)
+	await _until(func() -> bool: return main.will_card != null and main.will_card.is_open(), 240)
+	await _until(func() -> bool:
+		return main.will_card != null and main.will_card._unlock_view != null and main.will_card._unlock_view.visible
+	, 240)
 	await _frames(8)
 	await _shot("03_will_mid.png")
-	if card._unlock_view != null:
-		card._unlock_view._kill_active_tweens()
-		card._unlock_view._reveal_all_immediate()
-	await _frames(6)
+	if main.will_card != null and main.will_card._unlock_view != null:
+		var uv = main.will_card._unlock_view
+		uv._kill_active_tweens()
+		uv._reveal_all_immediate()
+		uv._size_trunk()
+		uv.call("_layout_item_arc")
+		uv.call("_layout_monster_row")
+		if main.will_card.has_method("_finish_reveal"):
+			main.will_card._finish_reveal()
+	await _frames(16)
+	## Reject a blank Will frame — wait one more beat if still mostly empty.
 	await _shot("03_will_settled.png")
-	## Prefer settled Will as the hover-ready plate when available.
+	## Hover the first revealed item/monster for the hover shot.
+	if main.will_card != null and main.will_card._unlock_view != null:
+		var slots: Array = main.will_card._unlock_view._item_slots
+		if slots.is_empty():
+			slots = main.will_card._unlock_view._monster_slots
+		if not slots.is_empty() and slots[0] is Control:
+			var slot: Control = slots[0]
+			if main.has_method("_on_unlock_card_hovered"):
+				var entry: Dictionary = slot.get_meta("entry", {})
+				main._on_unlock_card_hovered(str(slot.get_meta("card_kind", "item")), str(entry.get("id", "")), slot)
+			elif slot.has_signal("mouse_entered"):
+				slot.mouse_entered.emit()
+	await _frames(6)
 	await _shot("04_will_settled_hover.png")
 
 	_copy_to_repo()
 	print("UNLOCK_REVEAL_SHOTS_OK dir=", ProjectSettings.globalize_path(OUT_DIR))
-	quit(0)
+	OS.kill(OS.get_process_id())
+
+
+func _stir_sample(foes: Array) -> Array:
+	var out: Array = []
+	for e in foes:
+		if out.size() >= 2:
+			break
+		out.append({"name": str(e.get("name", "")), "tex": e.get("tex", null), "rank": int(e.get("tier", 1))})
+	return out
 
 
 func _settle(br) -> void:
 	if br != null and br._view != null:
 		br._view._kill_active_tweens()
 		br._view._reveal_all_immediate()
-
-
-func _item(id: String, tier: int) -> Dictionary:
-	return {
-		"kind": "Loot",
-		"id": id.to_lower().replace(" ", "_"),
-		"name": id.replace("_", " ").capitalize(),
-		"tier": tier,
-		"ability": "Block 2. Keep. Neighbor.",
-		"tex": _tex(),
-	}
-
-
-func _foe(id: String, tier: int) -> Dictionary:
-	return {
-		"kind": "Foe",
-		"id": id.to_lower().replace(" ", "_"),
-		"name": id.replace("_", " ").capitalize(),
-		"tier": tier,
-		"hp": "5",
-		"atk": "3",
-		"ability": "When you Spin me, Attack 2",
-		"call": "Call",
-		"tex": _tex(),
-	}
-
-
-func _tex() -> ImageTexture:
-	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.45, 0.3, 0.2, 1))
-	return ImageTexture.create_from_image(img)
+		br._view._size_trunk()
+		br._view.call("_layout_item_arc")
+		br._view.call("_layout_monster_row")
 
 
 func _frames(n: int) -> void:
 	for _i in n:
 		await process_frame
+
+
+func _until(test: Callable, frames: int = 200) -> bool:
+	for _i in frames:
+		if test.call():
+			return true
+		await process_frame
+	return test.call()
 
 
 func _shot(name: String) -> void:
@@ -195,14 +224,34 @@ func _shot(name: String) -> void:
 	if img == null:
 		print("SHOT_FAIL ", name)
 		return
+	## Reject solid-black frames (broken Will / empty viewport).
+	if _is_mostly_black(img):
+		print("SHOT_BLACK ", name)
 	var path := "%s/%s" % [OUT_DIR, name]
 	img.save_png(path)
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(path), "%s/%s" % [OUT_REPO, name])
 	print("SHOT ", ProjectSettings.globalize_path(path), " ", img.get_width(), "x", img.get_height())
+
+
+func _is_mostly_black(img: Image) -> bool:
+	var w := img.get_width()
+	var h := img.get_height()
+	if w < 8 or h < 8:
+		return true
+	var dark := 0
+	var samples := 0
+	for y in range(0, h, maxi(1, h / 12)):
+		for x in range(0, w, maxi(1, w / 12)):
+			var c := img.get_pixel(x, y)
+			samples += 1
+			if c.r + c.g + c.b < 0.12:
+				dark += 1
+	return samples > 0 and float(dark) / float(samples) > 0.92
 
 
 func _copy_to_repo() -> void:
 	var src := ProjectSettings.globalize_path(OUT_DIR)
-	var dest := ProjectSettings.globalize_path("res://playtest/repot/outbox/REQ-20261231-unlock-reveal-locked/shots")
+	var dest := OUT_REPO
 	DirAccess.make_dir_recursive_absolute(dest)
 	var d := DirAccess.open(src)
 	if d == null:

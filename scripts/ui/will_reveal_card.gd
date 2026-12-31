@@ -762,9 +762,14 @@ func _finish_reveal() -> void:
 	else:
 		if _unlock_view != null and _unlock_view.visible:
 			_unlock_view._reveal_all_immediate()
+			_unlock_view._size_trunk()
+			_unlock_view.call("_layout_item_arc")
+			_unlock_view.call("_layout_monster_row")
+			## Proxies stay hidden — UnlockRevealView owns the faces.
 			for s in _slots:
 				s.flipped = true
-				s.visible = true
+				s.visible = false
+			_row.visible = false
 			_flipped = _slots.size()
 			summons = maxi(summons, 1)
 			var tl: Dictionary = _timeline()
@@ -967,6 +972,10 @@ func _lay_unlocks(items: Array, monsters: Array) -> void:
 		if _unlock_view.will_bar != null:
 			_unlock_view.will_bar.visible = false ## this screen already shows `_bar`
 		_unlock_view.set_entries(items, monsters)
+		## Hide the legacy center-flip row — shared view owns the presentation.
+		_row.visible = false
+		for ch in _row.get_children():
+			(ch as CanvasItem).visible = false
 		## Mirror slots for older accessors (card_count / flipped_count).
 		_slots.clear()
 		for step in MODEL.flip_order(items.size(), monsters.size()):

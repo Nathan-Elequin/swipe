@@ -7,36 +7,36 @@ captured: 2026-12-31
 agent: cloud
 ---
 
-# RESULT — Unlock Reveal locked two-panel restore
+# RESULT — Unlock Reveal locked two-panel restore (Pixel review pass)
 
 ## Summary
 
-Staged headless (xvfb + opengl3) captures of the shared `UnlockRevealView`: Heirloom Trunk (items) + Looming Spotlight Stage (monsters). Biome Portal Ignition path left unchanged. Local Cursor should still shoot a fresh Brand New → post-tutorial path with godot-mcp for real-player QA.
+Staged xvfb + opengl3 captures of shared `UnlockRevealView` with **real Pool 1 catalog entries** (sprites, names, rarity badges, ability text). Items arc above a large open trunk; monsters stand as idle sprites on floor pools under spotlight beams with plates beneath. Will mid/settled/hover no longer black. Biome Portal Ignition unchanged.
 
-## Shots
+**Trunk note:** `assets/dungeon/home/props/trunk_open.png` in-repo is marker-sparse (~7 opaque px / 168×112). The view draws opt_A-matched geometric open-trunk chrome at integer scale with Nearest filtering so the prop reads as a large open chest. Cabin `room_main.png` is similarly sparse; panel uses a warm plank wash fallback.
+
+## Shots (VERIFY)
 
 | id | file | result | notes |
 |----|------|--------|-------|
-| 01 | shots/01_pool1_first_page.png | pass | Trunk + stage, ~3 cards/side settled |
-| 02 | shots/02_pool1_last_page.png | pass | Last page reachable |
-| 03 | shots/03_will_mid.png | pass | Will `_lay_unlocks` mid/settle |
-| 04 | shots/04_will_settled_hover.png | pass | Settled Will / mixed plate |
-| 05 | shots/05_items_only.png | pass | Trunk only |
-| 06 | shots/06_monsters_only.png | pass | Stage only, no trunk |
-| 07 | shots/07_biome_portal.png | pass | Portal Ignition + Stirring Next |
+| 01 | shots/01_pool1_first_page_staged.png | pass | Real Pool 1 page 1; trunk + stage; arc; beams + floor pools |
+| 02 | shots/02_pool1_last_page_staged.png | pass | Last page reachable |
+| 03a | shots/03_will_mid.png | pass | Will mid-reveal (silhouette → emerge) |
+| 03b | shots/03_will_settled.png | pass | Settled two-panel Will; Got it; no black frame |
+| 04 | shots/04_will_settled_hover.png | pass | Settled + hover |
+| 05 | shots/03_items_only_staged.png | pass | Items-only full-width arc above trunk |
+| 06 | shots/04_monsters_only_staged.png | pass | Stage only, no trunk |
+| 07 | shots/05_biome_portal_staged.png | pass | Portal Ignition unchanged |
+| mixed | shots/06_mixed_hover_ready_staged.png | pass | Mixed settled |
 
-Also kept `*_staged.png` twins from the shot script.
+Also kept non-`_staged` twins from the shot script.
 
 ## Selftests
 
 - `unlock_reveal_locked_selftest.gd` → UNLOCK_REVEAL_LOCKED_OK
 - `bucket_reveal_redesign_selftest.gd` → BUCKET_REVEAL_REDESIGN_OK
-- `dec24_visual_audit_batch3_selftest.gd` → DEC24_VISUAL_AUDIT_BATCH3_OK
-- `wave3_batch3_selftest.gd` → WAVE3_BATCH3_OK
-- `will_screen_selftest.gd` → WILL_SCREEN_OK
-- `will_unlock_timing_selftest.gd` → WILL_UNLOCK_TIMING_OK
-- `portal_end_reveal_selftest.gd` → PORTAL_END_REVEAL_OK
 
 ## Blockers for local QA
 
-- Cloud cannot F5 / godot-mcp. Inbox request stays open for real-player shots.
+- Cloud cannot F5 / godot-mcp. Inbox request stays open for real-player Brand New → post-tutorial shots.
+- Trunk prop art: replace geometric chrome when PixelLab / art pass supplies a real opaque `trunk_open.png`.
