@@ -40,6 +40,8 @@ const DEFEAT_REPORT := preload("res://scripts/defeat_report.gd")
 const DEFEAT_RECAP := preload("res://scripts/defeat_recap.gd")
 const MOMENT_RULES := preload("res://scripts/moment_rules.gd")
 const MOMENT_CALLOUT := preload("res://scripts/ui/moment_callout.gd")
+const STALEMATE_BREAK := preload("res://scripts/stalemate_break.gd")
+const STALEMATE_BANNER := preload("res://scripts/ui/stalemate_break_banner.gd")
 const CHEER_RULES := preload("res://scripts/cheer_rules.gd")
 const RULES_CARD := preload("res://scripts/ui/rules_card.gd")
 const KEY_POINTER := preload("res://scripts/keys/key_pointer.gd")
@@ -764,6 +766,14 @@ var _cascade_ff: bool = false
 var _phase_for_ff: String = ""
 ## Moment banner (exact kill, big overkill, Boss blocked, last-heart clear). One per fight.
 var moment_callout = null
+## Soft-lock secret: consecutive no-HP-loss spins on the same Monster seat_uid.
+var _stalemate_streak: int = 0
+var _stalemate_seat_uid: int = -1
+var _stalemate_speed_mult: float = 1.0
+var _stalemate_hp_snap: Dictionary = {}
+var _stalemate_land_uid: int = -1
+var _stalemate_ending: bool = false
+var stalemate_banner = null
 var _moment_used_fight: bool = false
 ## True once any hit of the current multi-hit swing got through, so a Boss that lands its
 ## second hit is not celebrated as "blocked" on its first.
@@ -4047,6 +4057,7 @@ func _reset_run() -> void:
 	last_blk_gain = 0
 	peak_blk_gain = 0
 	hp_lost_dungeon = 0
+	_stalemate_reset()
 	chakram_bank = 0
 	living_armor_last_blk = 0
 	living_armor_blk_seen = false
@@ -7372,6 +7383,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	last_blk_gain = 0
 	peak_blk_gain = 0
 	hp_lost_dungeon = 0
+	_stalemate_reset()
 	chakram_bank = 0
 	living_armor_last_blk = 0
 	living_armor_blk_seen = false
@@ -13196,7 +13208,8 @@ func _sync_cascade_ff() -> void:
 		shift_down = bool(get_meta("qa_force_shift"))
 	var ff: bool = shift_down and not _text_input_focused()
 	## Fast-forward is x3 on top of the fight's pace (see GAME_SPEED.fight_scale for the cap).
-	var want: float = GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), ff)
+	## Stalemate soft-lock boost multiplies after that (can exceed FF_CAP on purpose).
+	var want: float = GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), ff) * _stalemate_speed_mult
 	if not is_equal_approx(Engine.time_scale, want):
 		_set_time_scale(want)
 		print("[cascade-ff] time_scale=", Engine.time_scale, " ff=", ff)
@@ -13234,7 +13247,7 @@ func _fight_speed() -> float:
 
 ## The engine time scale the game should sit at right now, without fast-forward.
 func _anim_scale() -> float:
-	return GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), false)
+	return GAME_SPEED.fight_scale(ANIM_TIME_SCALE, _fight_speed(), false) * _stalemate_speed_mult
 
 
 ## Holding the left mouse button during a cascade fast-forwards, like Shift. Clicks are
@@ -15970,6 +15983,166 @@ func _restore_cascade_time_scale() -> void:
 	if ability_slash != null and ability_slash.has_method("set_fast_holds"):
 		ability_slash.set_fast_holds(false)
 	print("[cascade-ff] restore time_scale=", Engine.time_scale, " busy=", _walker_busy, " phase=", phase)
+
+
+## --- Soft-lock secret ending (Freeze Ray forever-block vs fleeing last Monster) ---
+
+
+func _stalemate_reset(keep_watch: bool = false) -> void:
+	_stalemate_streak = 0
+	_stalemate_seat_uid = -1
+	_stalemate_speed_mult = 1.0
+	_stalemate_hp_snap = {}
+	if not keep_watch:
+		_stalemate_land_uid = -1
+	_stalemate_ending = false
+	if not _qa_instant():
+		_set_time_scale(_anim_scale())
+
+
+func _stalemate_apply_speed() -> void:
+	_stalemate_speed_mult = STALEMATE_BREAK.speed_mult(_stalemate_streak)
+	if _qa_instant():
+		return
+	## Push the new scale immediately so the rest of this turn feels it.
+	_set_time_scale(_anim_scale())
+
+
+func _stalemate_check_hp_loss() -> bool:
+	if _stalemate_ending:
+		return false
+	if _stalemate_hp_snap.is_empty() or _stalemate_streak <= 0:
+		return false
+	if not STALEMATE_BREAK.any_hp_lost(_stalemate_hp_snap, hp, wheel):
+		return false
+	_stalemate_reset()
+	return true
+
+
+## Called on every real Spin land. Returns true when the spin-10 ending fired.
+func _stalemate_on_land(landed_uid: int) -> bool:
+	if in_tutorial or landed_uid < 0:
+		_stalemate_reset()
+		return false
+	## A mid-turn HP loss already cleared the streak; a new land starts fresh.
+	if _stalemate_seat_uid != landed_uid or _stalemate_streak <= 0:
+		_stalemate_seat_uid = landed_uid
+		_stalemate_streak = 1
+	else:
+		_stalemate_streak += 1
+	_stalemate_land_uid = landed_uid
+	_stalemate_hp_snap = STALEMATE_BREAK.snap_hps(hp, wheel)
+	_stalemate_apply_speed()
+	if STALEMATE_BREAK.is_ending_streak(_stalemate_streak):
+		await _stalemate_trigger_ending()
+		return true
+	return false
+
+
+## Call at the end of a spin turn (flee / escape / leave). Confirms the land stayed a
+## stalemate; any HP loss resets. Ending is handled on land of spin 10.
+func _stalemate_on_turn_end() -> void:
+	if in_tutorial or _stalemate_ending:
+		return
+	if _stalemate_land_uid < 0 or _stalemate_streak <= 0:
+		return
+	if STALEMATE_BREAK.any_hp_lost(_stalemate_hp_snap, hp, wheel):
+		_stalemate_reset()
+		return
+	var idx: int = _index_of_seat(_stalemate_land_uid)
+	if idx < 0 or idx >= wheel.size() or int(wheel[idx].get("hp", 0)) <= 0:
+		## Leaving / defeating the streak Monster ends the soft-lock count.
+		_stalemate_reset()
+		return
+	## Streak already counts this land; keep speed for the next Spin if it stays clean.
+
+
+func _stalemate_ensure_banner() -> void:
+	if stalemate_banner != null and is_instance_valid(stalemate_banner):
+		return
+	stalemate_banner = STALEMATE_BANNER.new()
+	add_child(stalemate_banner)
+	stalemate_banner.setup()
+
+
+func _stalemate_trigger_ending() -> void:
+	if _stalemate_ending:
+		return
+	_stalemate_ending = true
+	## Never leave the game sped up through the fanfare / clear.
+	_stalemate_speed_mult = 1.0
+	if not _qa_instant():
+		_set_time_scale(_anim_scale())
+	_stalemate_ensure_banner()
+	## Fanfare: trumpet if present, else confirm_big (noted in the PR report).
+	if sfx != null:
+		if sfx.has_method("play_event") and ResourceLoader.exists("res://assets/sfx/trumpet.wav"):
+			sfx.play("trumpet", -4.0)
+		elif sfx.has_method("has_cue") and bool(sfx.has_cue("trumpet")):
+			sfx.play("trumpet", -4.0)
+		else:
+			sfx.play("confirm_big", -4.0, 1.05)
+	if stalemate_banner != null:
+		await stalemate_banner.play(self)
+		stalemate_banner.hide_now()
+	if home_cabin != null and home_cabin.has_method("note_broke_the_game"):
+		home_cabin.note_broke_the_game()
+	await _stalemate_defeat_all_like_lantern()
+	_stalemate_reset()
+	## Facing `_begin_slay` may already be clearing; only kick clear if nothing started.
+	if (
+		_monsters_left() == 0
+		and phase != "endless_clear"
+		and not _clear_resolving
+		and _clear_enter_depth <= 0
+		and not _dungeon_clear_pending
+	):
+		await _enter_dungeon_clear()
+
+
+## Reuse Grandpa's Lantern defeat + sweep visuals on every living wheel Monster.
+func _stalemate_defeat_all_like_lantern() -> void:
+	var picked_uids: Array = []
+	var lantern_targets: Array = []
+	for i in range(wheel.size()):
+		var m: Dictionary = wheel[i]
+		if typeof(m) != TYPE_DICTIONARY:
+			continue
+		if str(m.get("kind", "")) != "monster" or int(m.get("hp", 0)) <= 0:
+			continue
+		var uid: int = int(m.get("seat_uid", -1))
+		if uid < 0:
+			continue
+		picked_uids.append(uid)
+		var p0: Vector2 = _slice_from(i)
+		if p0 != Vector2.ZERO:
+			lantern_targets.append(p0)
+	if picked_uids.is_empty():
+		return
+	await JUICE_ITEMS.tithe_lantern_sweep(self, lantern_targets, art)
+	_log("on_resolve", "broke the game")
+	if sfx:
+		sfx.play("draw", -8.0)
+	await _await_slash_idle()
+	for raw in picked_uids:
+		var uid: int = int(raw)
+		var idx: int = _index_of_seat(uid)
+		if idx < 0 or idx >= wheel.size():
+			continue
+		var m2: Dictionary = wheel[idx]
+		if str(m2.get("kind", "")) != "monster" or int(m2.get("hp", 0)) <= 0:
+			continue
+		if _defeat_blocked(m2):
+			continue
+		if _undying(m2):
+			var lich_down: bool = await _lich_chip_defeat(idx)
+			if lich_down:
+				await _maybe_slay_down(idx)
+			continue
+		if idx == facing_index:
+			await _begin_slay()
+		else:
+			await _hydra_defeat_as_item(idx)
 
 
 func _hotbar_uid_at(screen_pos: Vector2) -> int:
@@ -19097,6 +19270,14 @@ func _on_spin() -> void:
 	phase = "fighting"
 	_walker_busy = true
 	var landed_uid: int = _seat_uid_at(facing_index)
+	## Soft-lock secret: count consecutive no-HP-loss lands on this seat_uid.
+	if await _stalemate_on_land(landed_uid):
+		_spin_inflight = false
+		_walker_busy = false
+		if wheel_view != null:
+			wheel_view.busy = false
+		_clear_fight_input_lock()
+		return
 	## Whole On Spin stack (Hydra, Leech, Oligarch). Nested item unlock must
 	## not hand control back, and deaths wait to fill until this Spin ends.
 	_spin_inflight = true
@@ -20700,6 +20881,7 @@ func _on_defeat_feedback(kind: String) -> void:
 
 
 func _clear_after_fight(_clockwork_split: bool = false) -> void:
+	_stalemate_on_turn_end()
 	var token: int = _undo_gen
 	if in_delve:
 		await _delve_after_fight()
@@ -32660,6 +32842,7 @@ func _note_hp_lost(n: int, hearts: int = -1) -> void:
 	# PR-A #34: amplitude = clamp(n,1,8)*1.5 + red vignette; hub sting hurt.
 	if n <= 0:
 		return
+	_stalemate_check_hp_loss()
 	last_hp_lost = n
 	_cheer_hp_lost()
 	bled.emit(n)
@@ -40764,6 +40947,8 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 		_cheer_tally.note_hit(int(m.get("seat_uid", -1)))
 	m["hp"] = maxi(0, before_hp - hit_n)
 	wheel[index] = m
+	if before_hp > int(m["hp"]):
+		_stalemate_check_hp_loss()
 	await _fairy_floor_after_loss(index, before_hp)
 	m = wheel[index]
 	_note_hydra_survive_loss(index, before_hp, int(m["hp"]))
@@ -41075,6 +41260,7 @@ func _resume_after_cancelled_flee() -> void:
 
 
 func _flee_spin(_shuffle: bool = false) -> bool:
+	_stalemate_on_turn_end()
 	_spin_inflight = false
 	_nitrous_drop_clear()
 	phase = "slaying"
@@ -50257,6 +50443,7 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 	hp = 6
 	blk = 2
 	hp_lost_dungeon = 0
+	_stalemate_reset()
 	peak_blk_gain = 0
 	chakram_bank = 0
 	_sprout_stay_hub()
