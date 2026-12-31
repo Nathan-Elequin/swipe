@@ -246,6 +246,12 @@ var _wood_shake: Vector2 = Vector2.ZERO
 ## Live snapshot of the wheel at collapse start (ImageTexture). No procedural stripes.
 var _wood_atlas: Texture2D = null
 var _wood_atlas_side: float = 0.0
+## HARD RULE: when capturing / holding the collapse atlas, draw only wood wedges,
+## spokes and rim — never portraits, HP chips, seat badges, intent icons, or the hub pointer.
+var wood_chrome_suppress: bool = false
+## After a wood-only atlas is captured, keep drawing it at fold==0 so vacated empty
+## seats never flash dark between death beats and the shudder/cracks.
+var wood_atlas_hold: bool = false
 var _wood_burst_fired: Dictionary = {}
 var _wood_crack_puff_fired: Dictionary = {}
 var _wood_poly_layer: Node2D = null
@@ -1639,7 +1645,11 @@ func reset_nest_visual() -> void:
 	pivot_offset = Vector2.ZERO
 	scale = Vector2.ONE
 	_wood_shake = Vector2.ZERO
-	queue_redraw()
+	## Nest is a new wheel — drop any leftover clear-collapse atlas hold.
+	if wood_atlas_hold or _wood_atlas != null:
+		clear_wood_atlas_hold()
+	else:
+		queue_redraw()
 
 
 func set_nest_visual(sc: Vector2, active: bool) -> void:
@@ -1758,45 +1768,79 @@ func configure_wood_collapse(kills: Array, duration: float = -1.0) -> void:
 	_wood_hub_gone = false
 	_wood_burst_fired.clear()
 	_wood_crack_puff_fired.clear()
-	## Prefer a live viewport snapshot already captured by clear_parade.
+	## Prefer a live viewport snapshot already captured (wood-only, pre-vacate).
 	## Fall back only if capture was skipped (headless selftest without a frame).
 	if _wood_atlas == null:
 		_bake_wood_atlas_fallback()
+	wood_atlas_hold = _wood_atlas != null
 	_build_wood_break_edges()
 	_rebuild_wood_polys()
 	queue_redraw()
 
 
-## Snapshot the BossWheel exactly as drawn right now (fold must be 0).
-## Call from clear_parade before fold rises so wedges UV the real tan wood + gold rim.
+func has_wood_atlas() -> bool:
+	return _wood_atlas != null
+
+
+func clear_wood_atlas_hold() -> void:
+	wood_atlas_hold = false
+	wood_chrome_suppress = false
+	_wood_atlas = null
+	_wood_atlas_side = 0.0
+	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
+		_wood_poly_layer.visible = false
+	queue_redraw()
+
+
+## Snapshot the BossWheel with chrome suppressed (wood wedges + rim only).
+## Call while seats still hold their fill colors (before vacate) so pieces never
+## carry monster portraits / HP / badges. fold must be 0.
 func capture_live_wood_atlas() -> void:
 	fold = 0.0
 	wood_hub_drop = 0.0
 	_wood_hub_gone = false
 	nest_visual_active = false
 	nest_visual_scale = Vector2.ONE
+	## HARD RULE: wood-only draw for the collapse atlas.
+	var prev_suppress: bool = wood_chrome_suppress
+	var prev_sprout: bool = hub_sprout_on
+	var prev_parade: bool = hub_parade_hide
+	var prev_face: int = facing_index
+	var prev_hover: int = hover_index
+	var prev_sel: int = selected_index
+	var prev_slay: int = slay_index
+	var prev_slay_t: float = slay_t
+	wood_chrome_suppress = true
+	hub_sprout_on = false
+	hub_parade_hide = true
+	facing_index = -1
+	hover_index = -1
+	selected_index = -1
+	slay_index = -1
+	slay_t = 0.0
 	queue_redraw()
-	## Two frames so the live draw (seat fills + thick gold rim) lands in the texture.
+	## Two frames so the wood-only draw lands in the texture.
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var vp := get_viewport()
-	if vp == null:
-		_bake_wood_atlas_fallback()
-		return
-	var vtex: ViewportTexture = vp.get_texture()
-	if vtex == null:
-		_bake_wood_atlas_fallback()
-		return
-	var full: Image = vtex.get_image()
+	var full: Image = null
+	if vp != null:
+		var vtex: ViewportTexture = vp.get_texture()
+		if vtex != null:
+			full = vtex.get_image()
 	if full == null or full.get_width() < 8:
+		_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
 		_bake_wood_atlas_fallback()
+		wood_atlas_hold = _wood_atlas != null
 		return
 	var gr: Rect2 = get_global_rect()
 	var vsize: Vector2 = vp.get_visible_rect().size
 	if vsize.x < 1.0 or vsize.y < 1.0:
+		_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
 		_bake_wood_atlas_fallback()
+		wood_atlas_hold = _wood_atlas != null
 		return
 	var img_sz := Vector2(float(full.get_width()), float(full.get_height()))
 	var scale: Vector2 = img_sz / vsize
@@ -1806,10 +1850,36 @@ func capture_live_wood_atlas() -> void:
 	)
 	r = r.intersection(Rect2i(0, 0, full.get_width(), full.get_height()))
 	if r.size.x < 16 or r.size.y < 16:
+		_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
 		_bake_wood_atlas_fallback()
+		wood_atlas_hold = _wood_atlas != null
 		return
 	var crop: Image = full.get_region(r)
 	_finalize_wood_atlas_image(crop)
+	_restore_wood_capture_state(prev_suppress, prev_sprout, prev_parade, prev_face, prev_hover, prev_sel, prev_slay, prev_slay_t)
+	## Hold the wood look so vacated empties never flash dark before fold rises.
+	wood_atlas_hold = _wood_atlas != null
+	queue_redraw()
+
+
+func _restore_wood_capture_state(
+	prev_suppress: bool,
+	prev_sprout: bool,
+	prev_parade: bool,
+	prev_face: int,
+	prev_hover: int,
+	prev_sel: int,
+	prev_slay: int,
+	prev_slay_t: float
+) -> void:
+	wood_chrome_suppress = prev_suppress
+	hub_sprout_on = prev_sprout
+	hub_parade_hide = prev_parade
+	facing_index = prev_face
+	hover_index = prev_hover
+	selected_index = prev_sel
+	slay_index = prev_slay
+	slay_t = prev_slay_t
 
 
 func _finalize_wood_atlas_image(crop: Image) -> void:
@@ -4348,22 +4418,34 @@ func _draw() -> void:
 	## Collapse over — hide any leftover wood wedge polys.
 	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
 		_wood_poly_layer.visible = false
+	## Hold the wood-only atlas after capture so vacated seats never flash dark.
+	if wood_atlas_hold and _wood_atlas != null and not wood_chrome_suppress:
+		_draw_wood_intact_disc(c, radius)
+		_draw_fold_hub(c, radius)
+		return
 	if slices.is_empty():
 		draw_arc(c, radius, 0.0, TAU, 72, Color("3a322b"), 2.0, true)
-		_draw_pointer(c, radius)
-		_draw_hub_block(c, radius)
+		if not wood_chrome_suppress:
+			_draw_pointer(c, radius)
+			_draw_hub_block(c, radius)
+		else:
+			draw_circle(c, radius * HUB_FRAC, HUB)
+			draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
 		return
 	var n: int = slices.size()
 	var starts: PackedFloat32Array = _starts()
 	var top: Array[int] = []
 	for i in n:
-		if i == hover_index or i == facing_index:
+		if (not wood_chrome_suppress) and (i == hover_index or i == facing_index):
 			top.append(i)
 		else:
 			_draw_slice(c, radius, starts[i], starts[i] + _span(i), i)
 	draw_circle(c, radius * HUB_FRAC, HUB)
 	draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
 	draw_arc(c, radius, 0.0, TAU, 80, RING, 3.0, true)
+	## Wood-only capture: wedges + hub disc + rim. No pointer, portraits, HP, badges, intent.
+	if wood_chrome_suppress:
+		return
 	if _tally_ring_bright > 0.01:
 		var gold := Color("e8c36a")
 		gold.a = 0.35 + 0.55 * _tally_ring_bright
@@ -4770,10 +4852,11 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		half_span *= sc
 		a0 = mid_ang - half_span
 		a1 = mid_ang + half_span
-	var fill: Color = _fill_for(s, is_face or is_sel, is_hover)
-	if _flash.has(i):
+	## Wood-only capture: keep seat fill colors, drop face/hover lifts that read as chrome.
+	var fill: Color = _fill_for(s, false if wood_chrome_suppress else (is_face or is_sel), false if wood_chrome_suppress else is_hover)
+	if (not wood_chrome_suppress) and _flash.has(i):
 		fill = fill.lerp(DOWN_COL, clampf(float(_flash[i]) * 1.4, 0.0, 0.55))
-	if i == slay_index and collapse > 0.0:
+	if (not wood_chrome_suppress) and i == slay_index and collapse > 0.0:
 		fill.a *= 1.0 - collapse * 0.85
 	_draw_wedge(origin, r, a0, a1, fill)
 	if str(s.get("kind", "")) == "monster":
@@ -4783,6 +4866,10 @@ func _draw_slice(c: Vector2, radius: float, a0: float, a1: float, i: int) -> voi
 		var glow: Color = fill.lightened(0.38)
 		glow.a = 0.22
 		_draw_wedge(origin, r * 0.70, a0 + 0.05, a1 - 0.05, glow)
+	## Wood-only: plain spoke rim — no face/select/threat/mark intent rings or rank metal.
+	if wood_chrome_suppress:
+		draw_arc(origin, r, a0, a1, 26, Color("2a241e"), 1.6, true)
+		return
 	var rim: Color = Color("2a241e")
 	var rw: float = 1.4
 	if is_face:

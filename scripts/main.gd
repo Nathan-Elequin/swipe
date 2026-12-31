@@ -4480,8 +4480,10 @@ func _play_clear_parade(in_place: bool = false) -> void:
 		wheel_view.hub_parade_hide = true
 		wheel_view.hub_flip = false
 		wheel_view.fold = 0.0
-		## Snapshot the real wheel look BEFORE fold rises (no procedural stripes).
-		if wheel_view.has_method("capture_live_wood_atlas"):
+		## Prefer the pre-vacate wood-only atlas. Recapture only if somehow missing
+		## (empty seats → warm fallback bake, never monster chrome).
+		var have_atlas: bool = wheel_view.has_method("has_wood_atlas") and wheel_view.has_wood_atlas()
+		if (not have_atlas) and wheel_view.has_method("capture_live_wood_atlas"):
 			await wheel_view.capture_live_wood_atlas()
 		## Heavy wood: configure crack order from the final resolution vacates.
 		if wheel_view.has_method("configure_wood_collapse"):
@@ -4523,6 +4525,8 @@ func _play_clear_parade(in_place: bool = false) -> void:
 		wheel_view.hub_sprout_on = saved
 		wheel_view.hub_flip = false
 		wheel_view.fold = 0.0
+		if wheel_view.has_method("clear_wood_atlas_hold"):
+			wheel_view.clear_wood_atlas_hold()
 		wheel_view.queue_redraw()
 
 
@@ -11133,6 +11137,20 @@ func _delve_after_fight() -> void:
 			wheel_view.play_slay(si2, true)
 		if get_tree() and not _undo_stale(token):
 			await get_tree().create_timer(0.22).timeout
+	## If this resolution empties the dungeon, snapshot wood-only wedges BEFORE vacate
+	## so collapse pieces never carry monster portraits / HP / badges.
+	var survivors_after: int = 0
+	for i_chk in range(wheel.size()):
+		if to_kill.has(i_chk):
+			continue
+		var s_chk: Dictionary = wheel[i_chk]
+		if str(s_chk.get("kind", "")) != "monster":
+			continue
+		if int(s_chk.get("hp", 0)) > 0 and not bool(s_chk.get("crossbowed", false)):
+			survivors_after += 1
+	if survivors_after == 0 and wheel_view != null and wheel_view.has_method("capture_live_wood_atlas"):
+		_hide_clear_resolve_chrome()
+		await wheel_view.capture_live_wood_atlas()
 	## Now resolve rewards + vacate (panel clears with each death).
 	for si3 in to_kill:
 		if _undo_stale(token):

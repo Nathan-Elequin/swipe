@@ -5,7 +5,7 @@ const BossWheel := preload("res://scripts/boss_wheel.gd")
 ## Burrow mouth/curtain/mound/arrive/dust/burst/embers are not used on this path.
 ## sprout_victory faces right and is never mirrored. No wax seal.
 ## No VICTORY_MARKS dance loop — one proud still, then crouch→jump.
-## Collapse is empty wedges only (no monster portraits) — dungeon already emptied.
+## Collapse pieces UV a wood-only atlas (portraits/HP/badges/pointer suppressed).
 
 ## Gear sheets stay 96 native; hub Sprout is 64 native drawn at hub_sprout_draw_px().
 const GEAR_NATIVE := 96.0
@@ -165,8 +165,9 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 		wheel.fold = 0.0
 		wheel.hub_flip = false
 		wheel.queue_redraw()
-		## Live snapshot of the real wheel (tan wood + gold rim) before fold rises.
-		if wheel.has_method("capture_live_wood_atlas"):
+		## Prefer pre-vacate wood-only atlas (no monster chrome). Recapture only if missing.
+		var have_atlas: bool = wheel.has_method("has_wood_atlas") and wheel.has_wood_atlas()
+		if (not have_atlas) and wheel.has_method("capture_live_wood_atlas"):
 			await wheel.capture_live_wood_atlas()
 		if not _collapse_kills.is_empty() and wheel.has_method("configure_wood_collapse"):
 			collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size()) if wheel.has_method("wood_collapse_duration_for") else collapse_s
@@ -437,6 +438,8 @@ func _do_swap(t: float) -> void:
 	_land_tl = _resolve_land()
 	if _wheel != null and is_instance_valid(_wheel):
 		_wheel.fold = 0.0
+		if _wheel.has_method("clear_wood_atlas_hold"):
+			_wheel.clear_wood_atlas_hold()
 
 
 func _apply_chrome_fade(t: float) -> void:

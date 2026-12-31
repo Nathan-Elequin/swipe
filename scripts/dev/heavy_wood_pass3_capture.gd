@@ -11,8 +11,8 @@ extends SceneTree
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const OUT := "res://design/audit-shots/cursor"
 const VIEW := Vector2i(1680, 1040)
-const FPS := 30
-const GIF_W := 640
+const FPS := 24
+const GIF_W := 480
 ## Catalog ids that exist on playtest/latest (no "slime" / "fairy").
 const MONSTER_IDS: Array[String] = ["goblin", "skeleton", "ogre", "wizard", "golem", "bandit"]
 
@@ -205,7 +205,8 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 	else:
 		kills = [0, 2, 4]
 
-	## Record death beats IN the GIF (Pass 3 #6), then capture atlas, then collapse.
+	## Record death beats IN the GIF (Pass 3 #6), then wood-only atlas, then collapse.
+	## No dark intermediate: atlas hold bridges vacate → shudder on the same wood look.
 	var fi := 0
 	## Visible death anims while monsters still seated.
 	if main.wheel_view.has_method("play_slay"):
@@ -217,7 +218,7 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 			main.wheel_view.hub_parade_hide = false
 			main._hide_clear_resolve_chrome()
 			await process_frame
-			_shot(dir, fi)
+			_shot_wheel(dir, fi)
 			fi += 1
 	## Clear dead panels as in a normal fight.
 	for si_dead in kills:
@@ -225,7 +226,7 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 			main._hide_dead_monster_panel(si_dead)
 	main._clear_final_kills = kills.duplicate()
 
-	## Snapshot the REAL filled wheel look BEFORE vacating (tan wood + gold rim).
+	## Wood-only snapshot WHILE seat fills still exist (HARD RULE: no monster chrome).
 	main.wheel_view.fold = 0.0
 	main.wheel_view.hub_sprout_on = true
 	main.wheel_view.hub_parade_hide = false
@@ -233,8 +234,16 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 	await process_frame
 	if main.wheel_view.has_method("capture_live_wood_atlas"):
 		await main.wheel_view.capture_live_wood_atlas()
+	## Hold frame of the wood atlas (matches pieces) before fold rises.
+	main.wheel_view.hub_sprout_on = true
+	main.wheel_view.hub_parade_hide = false
+	main._hide_clear_resolve_chrome()
+	main.wheel_view.queue_redraw()
+	await process_frame
+	_shot_wheel(dir, fi)
+	fi += 1
 
-	## Vacate ALL seats so the collapse reads empty wood (dungeon already cleared).
+	## Vacate ALL seats — atlas hold keeps the wood look (no dark empty flash).
 	for si2 in main.wheel.size():
 		main.wheel[si2] = {
 			"kind": "empty",
@@ -242,7 +251,6 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 			"delve_hole": false,
 		}
 	main._hide_clear_resolve_chrome()
-	## Keep atlas; configure collapse without clearing it.
 	main.wheel_view.set_slices(main.wheel, -1, "none")
 	main.wheel_view.hub_sprout_on = true
 	main.wheel_view.hub_parade_hide = false
@@ -250,11 +258,13 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 	if main.wheel_view.has_method("play_hero"):
 		main.wheel_view.play_hero("idle", 0)
 	await process_frame
-	await process_frame
+	## Confirm hold still matches wood (no dark frame).
+	_shot_wheel(dir, fi)
+	fi += 1
 	var dur: float = main.wheel_view.wood_collapse_duration_for(kills.size())
 	main.wheel_view.configure_wood_collapse(kills, dur)
 	## Record collapse + hub-drop window.
-	var total_s: float = dur + 0.55
+	var total_s: float = dur + 0.45
 	var nframes: int = int(ceil(total_s * float(FPS))) + 1
 	for k in nframes:
 		var t: float = minf(float(k) / float(FPS), total_s)
@@ -267,15 +277,31 @@ func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) ->
 			main.wheel_view.fold = 0.999
 		main.wheel_view.queue_redraw()
 		await process_frame
-		_shot(dir, fi)
+		_shot_wheel(dir, fi)
 		fi += 1
 	main.wheel_view.fold = 0.0
 	main.wheel_view.hub_parade_hide = false
 	main.wheel_view.hub_sprout_on = true
+	if main.wheel_view.has_method("clear_wood_atlas_hold"):
+		main.wheel_view.clear_wood_atlas_hold()
 	_gif(dir, abs_out.path_join(stem + ".gif"))
 
 
+func _wheel_crop_rect() -> Rect2i:
+	## Crop frames to the wheel control (+small pad) so GIFs stay ≤3MB.
+	if main == null or main.wheel_view == null:
+		return Rect2i(0, 0, VIEW.x, VIEW.y)
+	var gr: Rect2 = main.wheel_view.get_global_rect()
+	var pad := 12.0
+	var x0: int = maxi(0, int(floor(gr.position.x - pad)))
+	var y0: int = maxi(0, int(floor(gr.position.y - pad)))
+	var x1: int = mini(VIEW.x, int(ceil(gr.position.x + gr.size.x + pad)))
+	var y1: int = mini(VIEW.y, int(ceil(gr.position.y + gr.size.y + pad)))
+	return Rect2i(x0, y0, maxi(16, x1 - x0), maxi(16, y1 - y0))
+
+
 func _shot(dir: String, fi: int) -> void:
+	## Full-frame shot (drop-in keeps biome context).
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	if img == null:
 		_failed = true
@@ -283,20 +309,73 @@ func _shot(dir: String, fi: int) -> void:
 	img.save_png(dir.path_join("frame_%04d.png" % fi))
 
 
+func _shot_wheel(dir: String, fi: int) -> void:
+	var img: Image = get_root().get_viewport().get_texture().get_image()
+	if img == null:
+		_failed = true
+		return
+	var crop: Rect2i = _wheel_crop_rect()
+	## Map viewport crop into image pixels (handles HiDPI).
+	var vsize := Vector2(float(VIEW.x), float(VIEW.y))
+	var isz := Vector2(float(img.get_width()), float(img.get_height()))
+	var sc: Vector2 = isz / vsize
+	var r := Rect2i(
+		Vector2i(int(floor(float(crop.position.x) * sc.x)), int(floor(float(crop.position.y) * sc.y))),
+		Vector2i(int(ceil(float(crop.size.x) * sc.x)), int(ceil(float(crop.size.y) * sc.y)))
+	)
+	r = r.intersection(Rect2i(0, 0, img.get_width(), img.get_height()))
+	if r.size.x >= 8 and r.size.y >= 8:
+		img = img.get_region(r)
+	img.save_png(dir.path_join("frame_%04d.png" % fi))
+
+
 func _gif(frame_dir: String, gif_path: String) -> void:
 	var abs_frames: String = frame_dir if frame_dir.begins_with("/") else ProjectSettings.globalize_path(frame_dir)
 	var abs_gif: String = gif_path if gif_path.begins_with("/") else ProjectSettings.globalize_path(gif_path)
+	## Palette GIF ≤3MB: neighbor scale + 96-color palette + ordered dither.
+	var vf: String = (
+		"scale=%d:-1:flags=neighbor,split[s0][s1];[s0]palettegen=max_colors=96:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3"
+		% GIF_W
+	)
 	var args := PackedStringArray([
 		"-y", "-framerate", str(FPS),
 		"-i", abs_frames.path_join("frame_%04d.png"),
-		"-vf", "scale=%d:-1:flags=neighbor" % GIF_W,
+		"-vf", vf,
 		"-loop", "0",
 		abs_gif,
 	])
 	var err: int = OS.execute("ffmpeg", args, [], false, false)
 	if err != 0:
+		## Fallback without palette split if filter graph fails.
+		args = PackedStringArray([
+			"-y", "-framerate", str(FPS),
+			"-i", abs_frames.path_join("frame_%04d.png"),
+			"-vf", "scale=%d:-1:flags=neighbor,fps=%d" % [GIF_W, FPS],
+			"-gifflags", "-offsetting",
+			"-loop", "0",
+			abs_gif,
+		])
+		err = OS.execute("ffmpeg", args, [], false, false)
+	if err != 0:
 		push_error("ffmpeg gif failed %s" % abs_gif)
 		_failed = true
+	else:
+		## Soft cap: if still huge, re-encode at 360w / 64 colors.
+		var f := FileAccess.open(abs_gif, FileAccess.READ)
+		if f != null:
+			var sz: int = f.get_length()
+			f.close()
+			if sz > 3 * 1024 * 1024:
+				var vf2: String = (
+					"scale=360:-1:flags=neighbor,split[s0][s1];[s0]palettegen=max_colors=64:stats_mode=diff[p];[s1][p]paletteuse=dither=none"
+				)
+				OS.execute("ffmpeg", PackedStringArray([
+					"-y", "-framerate", str(FPS),
+					"-i", abs_frames.path_join("frame_%04d.png"),
+					"-vf", vf2,
+					"-loop", "0",
+					abs_gif,
+				]), [], false, false)
 
 
 func _clear_dir(dir: String) -> void:

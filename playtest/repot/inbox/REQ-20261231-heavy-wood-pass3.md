@@ -14,7 +14,9 @@ viewport: 1680x1040
 
 Cloud Pass 3 after Nathan's real-delve capture of #1083. Fixes: live wheel snapshot wedges (no procedural stripes), no ghosting before break, jagged shared break edges, opaque cracks on top, 1-kill blast split, death anims before collapse, hub drop under Sprout, Sprout from first fall frame, readable fall, clockwise seat pop with no early dump, dust behind wheel, clear dead panel.
 
-Staged real-delve GIFs (~640px): `design/audit-shots/cursor/heavy_wood_pass3_dropin_staged.gif`, `heavy_wood_pass3_1kill_staged.gif`, `heavy_wood_pass3_3kill_staged.gif`.
+Staged real-delve GIFs (≤3MB, wood-only pieces, no dark flash): `design/audit-shots/cursor/heavy_wood_pass3_dropin_staged.gif`, `heavy_wood_pass3_1kill_staged.gif`, `heavy_wood_pass3_3kill_staged.gif`.
+
+Follow-up on #1084 review: `wood_chrome_suppress` draw flag; capture before vacate so pieces never show monsters; `wood_atlas_hold` skips cleared-wheel dim between death and shudder.
 
 ## Screenshots required
 
