@@ -17378,55 +17378,31 @@ func _matchup_make_item_card(card: Dictionary) -> Control:
 	## Pick button requires playable; body click also emits `picked`. Matchup guards double-fire.
 	if view.has_method("set_playable"):
 		view.set_playable(true)
-	_matchup_lock_relic_plate(view)
+	## Let ItemCard `_fit_showcase_height` grow to full Long ability — Matchup equalizes after.
+	_matchup_prepare_plate(view, 210.0)
 	return view
 
 
-## Keep Pick-2 plates one shared size in Matchup (ItemCard fit otherwise grows per text).
-func _matchup_lock_relic_plate(card: Control) -> void:
+## Matchup plates must show full text. Never clip; height grows to content; pair equalize + scale later.
+func _matchup_prepare_plate(card: Control, min_w: float = 210.0) -> void:
 	if card == null or not is_instance_valid(card):
 		return
-	const W := 210.0
-	const H := 318.0 ## RELIC_H + pip pad
-	card.set_meta("matchup_fixed_plate", Vector2(W, H))
-	_matchup_apply_fixed_plate(card)
-	## ItemCard queues _fit_showcase_height on tree_entered — re-apply after it settles.
-	if card.is_inside_tree():
-		call_deferred("_matchup_relock_plate_deferred", card)
+	card.clip_contents = false
+	var w: float = maxf(min_w, card.custom_minimum_size.x)
+	## Floor width only — do not cap height (that clipped Shrapnel Gun / Spider Queen / Speed Demon).
+	if card.custom_minimum_size.y < 8.0:
+		card.custom_minimum_size = Vector2(w, 300.0)
 	else:
-		card.tree_entered.connect(_matchup_on_plate_tree_entered.bind(card), CONNECT_ONE_SHOT)
-
-
-func _matchup_apply_fixed_plate(card: Control) -> void:
-	if card == null or not is_instance_valid(card):
-		return
-	var fixed: Vector2 = card.get_meta("matchup_fixed_plate", Vector2(210, 318))
-	card.custom_minimum_size = fixed
-	card.size = fixed
-	card.clip_contents = true
+		card.custom_minimum_size = Vector2(w, card.custom_minimum_size.y)
 	for n in card.find_children("*", "RichTextLabel", true, false):
 		var rtl := n as RichTextLabel
 		if rtl == null:
 			continue
-		rtl.fit_content = false
+		rtl.fit_content = true
 		rtl.scroll_active = false
-		rtl.custom_minimum_size = Vector2(186.0, 64.0)
-		rtl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-
-
-func _matchup_on_plate_tree_entered(card: Control) -> void:
-	call_deferred("_matchup_relock_plate_deferred", card)
-
-
-func _matchup_relock_plate_deferred(card: Control) -> void:
-	if card == null or not is_instance_valid(card):
-		return
-	_matchup_apply_fixed_plate(card)
-	## One more frame after ItemCard's deferred fit.
-	get_tree().create_timer(0.05).timeout.connect(func() -> void:
-		if is_instance_valid(card):
-			_matchup_apply_fixed_plate(card)
-	, CONNECT_ONE_SHOT)
+		rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if rtl.custom_minimum_size.x < 8.0:
+			rtl.custom_minimum_size = Vector2(maxf(w - 24.0, 160.0), 0.0)
 
 
 func _matchup_make_monster_card(card: Dictionary) -> Control:
@@ -17451,9 +17427,11 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 	if tex == null and card.get("tex") is Texture2D:
 		tex = card.get("tex") as Texture2D
 	var metal: Color = _tier_metal(group)
-	## Match ItemCard relic slab footprint so the pair lines up.
-	const RELIC_W := 210.0
+	## Wider plate + smaller art leave room for long Ability without clipping.
+	const RELIC_W := 240.0
 	const RELIC_H := 300.0
+	const BODY_W := 216.0
+	const ART_PX := 64.0
 	var shell := PanelContainer.new()
 	shell.name = "MatchupMonster_%s" % id
 	shell.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -17482,7 +17460,7 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 	sb.shadow_size = 6
 	shell.add_theme_stylebox_override("panel", sb)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 5)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	shell.add_child(col)
@@ -17491,22 +17469,33 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 	ribbon.custom_minimum_size = Vector2(0, 26)
 	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rsb := StyleBoxFlat.new()
-	rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.22)
+	## Boss ribbon: near-black plate + bright cream type (readable on gold metal).
+	if group >= 3:
+		rsb.bg_color = Color("100e0c")
+	elif group == 2:
+		rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.22)
+	else:
+		rsb.bg_color = Color(metal.r, metal.g, metal.b, 0.20)
 	rsb.border_color = metal
 	rsb.set_border_width_all(2)
 	rsb.set_corner_radius_all(8)
-	rsb.content_margin_left = 8
-	rsb.content_margin_right = 8
-	rsb.content_margin_top = 2
-	rsb.content_margin_bottom = 2
+	rsb.content_margin_left = 10
+	rsb.content_margin_right = 10
+	rsb.content_margin_top = 3
+	rsb.content_margin_bottom = 3
 	ribbon.add_theme_stylebox_override("panel", rsb)
 	var rare := Label.new()
 	rare.text = rarity
 	rare.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rare.add_theme_font_size_override("font_size", 14)
-	rare.add_theme_color_override("font_color", metal.lightened(0.12))
+	rare.add_theme_font_size_override("font_size", 16)
+	var ribbon_fg: Color = Color("f0dcc0")
+	if group >= 3:
+		ribbon_fg = Color("fff8dc")
+	elif group == 2:
+		ribbon_fg = Color("f2f6fa")
+	rare.add_theme_color_override("font_color", ribbon_fg)
 	rare.add_theme_color_override("font_outline_color", Color("100e0c"))
-	rare.add_theme_constant_override("outline_size", 2)
+	rare.add_theme_constant_override("outline_size", 1)
 	rare.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ribbon.add_child(rare)
 	col.add_child(ribbon)
@@ -17515,16 +17504,16 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.max_lines_visible = 2
-	title.custom_minimum_size = Vector2(186, 36)
-	title.add_theme_font_size_override("font_size", 18)
+	title.custom_minimum_size = Vector2(BODY_W, 32)
+	title.add_theme_font_size_override("font_size", 17)
 	title.add_theme_color_override("font_color", Color("f0e6d8"))
 	title.add_theme_color_override("font_outline_color", Color("100e0c"))
 	title.add_theme_constant_override("outline_size", 3)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(title)
-	## Framed art stage.
+	## Framed art stage (smaller so long Ability keeps room).
 	var art_host := CenterContainer.new()
-	art_host.custom_minimum_size = Vector2(104, 104)
+	art_host.custom_minimum_size = Vector2(ART_PX + 8.0, ART_PX + 8.0)
 	art_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(art_host)
 	var frame := PanelContainer.new()
@@ -17534,14 +17523,14 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 	fsb.border_color = metal.darkened(0.15)
 	fsb.set_border_width_all(2)
 	fsb.set_corner_radius_all(8)
-	fsb.content_margin_left = 4
-	fsb.content_margin_right = 4
-	fsb.content_margin_top = 4
-	fsb.content_margin_bottom = 4
+	fsb.content_margin_left = 3
+	fsb.content_margin_right = 3
+	fsb.content_margin_top = 3
+	fsb.content_margin_bottom = 3
 	frame.add_theme_stylebox_override("panel", fsb)
 	art_host.add_child(frame)
 	var tr := TextureRect.new()
-	tr.custom_minimum_size = Vector2(96, 96)
+	tr.custom_minimum_size = Vector2(ART_PX, ART_PX)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -17558,13 +17547,14 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 	stats.add_child(_matchup_stat_chip(tex_heart if tex_heart != null else _tex("res://assets/icons/heart.svg"), str(hp_n), Color("e8a0a0")))
 	stats.add_child(_matchup_stat_chip(tex_sword if tex_sword != null else _tex("res://assets/icons/sword.svg"), str(atk_n), Color("e07a7a")))
 	var body := RichTextLabel.new()
+	body.name = "MatchupAbility"
 	body.bbcode_enabled = true
 	body.fit_content = true
 	body.scroll_active = false
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.custom_minimum_size = Vector2(186, 0)
+	body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	body.custom_minimum_size = Vector2(BODY_W, 0)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_theme_font_size_override("normal_font_size", 15)
+	body.add_theme_font_size_override("normal_font_size", 14)
 	body.add_theme_color_override("default_color", Color("f0e6d8"))
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if ability != "":
@@ -17575,7 +17565,7 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 	pick.text = PLAYER_COPY.text("picker.pick.quick", "Pick") if PLAYER_COPY != null else "Pick"
 	pick.focus_mode = Control.FOCUS_NONE
 	pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	pick.custom_minimum_size = Vector2(186, 36)
+	pick.custom_minimum_size = Vector2(BODY_W, 34)
 	pick.add_theme_font_size_override("font_size", 16)
 	pick.add_theme_color_override("font_color", Color("f4ede3"))
 	pick.add_theme_color_override("font_outline_color", Color("100e0c"))
@@ -17599,7 +17589,14 @@ func _matchup_make_monster_card(card: Dictionary) -> Control:
 				shell.emit_signal("picked")
 	)
 	_matchup_sanitize_card(shell)
-	_matchup_lock_relic_plate(shell)
+	_matchup_prepare_plate(shell, RELIC_W)
+	## Grow shell to ability + pick once labels have a width.
+	if ability != "":
+		body.custom_minimum_size = Vector2(BODY_W, 0)
+		body.reset_size()
+		## Ribbon + title + art + stats + ability + gap + Pick.
+		var need: float = body.get_content_height() + 236.0
+		shell.custom_minimum_size = Vector2(RELIC_W, maxf(RELIC_H, need))
 	return shell
 
 
@@ -17630,11 +17627,27 @@ func _matchup_stat_chip(icon: Texture2D, value: String, col: Color) -> Control:
 func _stat_base_from_raw(d: Dictionary, which: String) -> int:
 	var key_base: String = "%s_base" % which
 	if d.has(key_base) and str(d.get(key_base, "")).strip_edges() != "":
-		return int(d.get(key_base, 0))
+		return _matchup_to_int(d.get(key_base, 0))
 	var a: Variant = d.get(which, {})
 	if typeof(a) == TYPE_DICTIONARY and (a as Dictionary).has("base"):
-		return int((a as Dictionary)["base"])
-	return int(d.get(which, 0)) if typeof(d.get(which, 0)) in [TYPE_INT, TYPE_FLOAT] else 0
+		return _matchup_to_int((a as Dictionary)["base"])
+	var raw: Variant = d.get(which, 0)
+	if typeof(raw) == TYPE_INT or typeof(raw) == TYPE_FLOAT:
+		return _matchup_to_int(raw)
+	return 0
+
+
+func _matchup_to_int(v: Variant) -> int:
+	if typeof(v) == TYPE_INT:
+		return v
+	if typeof(v) == TYPE_FLOAT:
+		return roundi(float(v))
+	var s := str(v).strip_edges()
+	if s.is_valid_int():
+		return s.to_int()
+	if s.is_valid_float():
+		return roundi(s.to_float())
+	return 0
 
 
 func _matchup_sanitize_card(card: Control) -> void:

@@ -22,15 +22,16 @@ const TOAST_S := 1.35
 const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const RANK_COLORS_PATH := "res://scripts/ui/rank_colors.gd"
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
-## Cool teal veil while Shift arms a Close win — soft backdrop only, never card contents.
-const CLOSE_TINT := Color(0.22, 0.62, 0.70, 0.42)
+## Cool teal veil while Shift arms a Close win — sits over the table behind the cards.
+const CLOSE_TINT := Color(0.18, 0.72, 0.78, 0.58)
 const CLOSE_OUTLINE := Color(0.55, 0.90, 0.95, 1.0)
 const CLOSE_HINT_IDLE := Color("1a2830f2")
 const CLOSE_HINT_LIT := Color("2a4a52f5")
 const CLOSE_HINT_BORDER_IDLE := Color("4a6a72")
 const CLOSE_HINT_BORDER_LIT := Color("7ec8d4")
-## Uniform Pick-2 scale so both cards share one height/top on the table.
-const PAIR_CARD_SCALE := 1.62
+## Preferred Pick-2 scale; equalize may shrink this so tall text still fits the arena.
+const PAIR_CARD_SCALE := 1.55
+const PAIR_SCALE_MIN := 0.72
 ## Hand-picked menu mascots (well-known, visually distinct). Fall back if an id is missing.
 const ITEM_MASCOTS: Dictionary = {1: "shield", 2: "longbow", 3: "sledgehammer"}
 const MONSTER_MASCOTS: Dictionary = {1: "goblin", 2: "ogre", 3: "dragon"}
@@ -309,6 +310,15 @@ func _build_shell() -> void:
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_backdrop)
 
+	## Teal Shift veil over the table only — sibling above backdrop, under menu/play UI.
+	_close_veil = ColorRect.new()
+	_close_veil.name = "CloseVeil"
+	_close_veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_close_veil.color = CLOSE_TINT
+	_close_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_close_veil.visible = false
+	add_child(_close_veil)
+
 	_layer_menu = Control.new()
 	_layer_menu.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_layer_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -442,17 +452,6 @@ func _build_shell() -> void:
 	leave_row.add_child(_close_hint)
 	_leave_btn = _mk_btn("Esc: Save & quit", false, func() -> void: _save_and_quit_run())
 	leave_row.add_child(_leave_btn)
-
-	## Teal veil sits behind the play column (never over cards) while Shift is held.
-	_close_veil = ColorRect.new()
-	_close_veil.name = "CloseVeil"
-	_close_veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_close_veil.color = CLOSE_TINT
-	_close_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_close_veil.visible = false
-	_close_veil.z_index = -1
-	_layer_play.add_child(_close_veil)
-	_layer_play.move_child(_close_veil, 0)
 
 	_layer_host = Control.new()
 	_layer_host.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -948,6 +947,7 @@ func _paint_pair() -> void:
 	## ItemCard fit runs on tree_entered — re-lock shared size after it settles.
 	get_tree().create_timer(0.05).timeout.connect(_equalize_pair_cards, CONNECT_ONE_SHOT)
 	get_tree().create_timer(0.18).timeout.connect(_equalize_pair_cards, CONNECT_ONE_SHOT)
+	get_tree().create_timer(0.40).timeout.connect(_equalize_pair_cards, CONNECT_ONE_SHOT)
 
 
 func _build_pair_card(card: Dictionary) -> Control:
@@ -1523,22 +1523,22 @@ func _apply_backdrop() -> void:
 	## Wooden table fills the screen under menu, play, results, and board — fully opaque.
 	if _backdrop is ColorRect:
 		(_backdrop as ColorRect).color = Color("100e0c", 1.0)
-	if _fx == null or not _fx.has_method("backdrop"):
-		return
-	var bg: Control = _fx.backdrop()
-	if bg == null:
-		return
-	if bg.get_parent() != null:
-		bg.get_parent().remove_child(bg)
-	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	## Clear any prior FX table children, then attach one full-bleed table.
-	for c in _backdrop.get_children():
-		_backdrop.remove_child(c)
-		c.queue_free()
-	_backdrop.add_child(bg)
-	## Backdrop stays at the back; interactive layers stay above.
+	if _fx != null and _fx.has_method("backdrop"):
+		var bg: Control = _fx.backdrop()
+		if bg != null:
+			if bg.get_parent() != null:
+				bg.get_parent().remove_child(bg)
+			bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			## Clear any prior FX table children, then attach one full-bleed table.
+			for c in _backdrop.get_children():
+				_backdrop.remove_child(c)
+				c.queue_free()
+			_backdrop.add_child(bg)
+	## Table at back, teal Shift veil next, then menu/play UI above.
 	move_child(_backdrop, 0)
+	if _close_veil != null and is_instance_valid(_close_veil):
+		move_child(_close_veil, 1)
 
 
 func _equalize_pair_cards() -> void:
@@ -1552,28 +1552,34 @@ func _equalize_pair_cards() -> void:
 		lv = _left_view
 	if rv == null:
 		rv = _right_view
-	## Read true laid-out sizes (ItemCard may have grown via _fit_showcase_height).
-	var sc_l: float = PAIR_CARD_SCALE
-	var sc_r: float = PAIR_CARD_SCALE
-	if lv.has_meta("matchup_content_scale"):
-		sc_l = maxf((lv.get_meta("matchup_content_scale") as Vector2).x, 1.0)
-	if rv.has_meta("matchup_content_scale"):
-		sc_r = maxf((rv.get_meta("matchup_content_scale") as Vector2).x, 1.0)
-	var sc: float = maxf(sc_l, sc_r)
-	var lw: float = maxf(lv.custom_minimum_size.x, lv.size.x)
-	var lh: float = maxf(lv.custom_minimum_size.y, lv.size.y)
-	var rw: float = maxf(rv.custom_minimum_size.x, rv.size.x)
-	var rh: float = maxf(rv.custom_minimum_size.y, rv.size.y)
+	## Full content height for each plate (no clip). Shared height = taller card.
+	_matchup_unwrap_plate_for_measure(lv)
+	_matchup_unwrap_plate_for_measure(rv)
+	var lh: float = _matchup_plate_natural_h(lv)
+	var rh: float = _matchup_plate_natural_h(rv)
+	var lw: float = maxf(lv.custom_minimum_size.x, maxf(lv.size.x, 210.0))
+	var rw: float = maxf(rv.custom_minimum_size.x, maxf(rv.size.x, 210.0))
 	var inner_w: float = maxf(lw, rw)
 	var inner_h: float = maxf(lh, rh)
 	inner_w = maxf(inner_w, 210.0)
 	inner_h = maxf(inner_h, 300.0)
 	if inner_w < 8.0 or inner_h < 8.0:
 		return
+	## Preferred scale, then shrink uniformly if the pair won't fit between header and footer.
+	var sc: float = PAIR_CARD_SCALE
+	var avail: Vector2 = _matchup_arena_avail()
+	if avail.y > 40.0 and inner_h * sc > avail.y:
+		sc = clampf(avail.y / inner_h, PAIR_SCALE_MIN, PAIR_CARD_SCALE)
+	if avail.x > 40.0:
+		## Two plates + VS emblem (~260) + gaps.
+		var pair_w: float = inner_w * 2.0 * sc + 260.0 + 56.0
+		if pair_w > avail.x:
+			sc = clampf((avail.x - 316.0) / (inner_w * 2.0), PAIR_SCALE_MIN, sc)
 	## Lock both plates to the same unscaled footprint (tops stay aligned).
 	for plate in [lv, rv]:
 		if plate == null or not is_instance_valid(plate):
 			continue
+		plate.clip_contents = false
 		plate.custom_minimum_size = Vector2(inner_w, inner_h)
 		plate.size = Vector2(inner_w, inner_h)
 		plate.scale = Vector2(sc, sc)
@@ -1591,6 +1597,65 @@ func _equalize_pair_cards() -> void:
 	if rb != null:
 		rb.custom_minimum_size = shared
 		rb.size = shared
+
+
+func _matchup_unwrap_plate_for_measure(plate: Control) -> void:
+	if plate == null or not is_instance_valid(plate):
+		return
+	plate.clip_contents = false
+	plate.scale = Vector2.ONE
+	for n in plate.find_children("*", "RichTextLabel", true, false):
+		var rtl := n as RichTextLabel
+		if rtl == null:
+			continue
+		rtl.fit_content = true
+		rtl.scroll_active = false
+		rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if plate.has_method("_fit_showcase_height"):
+		plate.call("_fit_showcase_height")
+	plate.reset_size()
+
+
+func _matchup_plate_natural_h(plate: Control) -> float:
+	if plate == null or not is_instance_valid(plate):
+		return 300.0
+	var h: float = maxf(plate.custom_minimum_size.y, plate.size.y)
+	h = maxf(h, plate.get_combined_minimum_size().y)
+	## Prefer measured ability + Pick so Long text is never under-counted.
+	var ability: RichTextLabel = null
+	for n in plate.find_children("*", "RichTextLabel", true, false):
+		var rtl := n as RichTextLabel
+		if rtl == null or not rtl.visible:
+			continue
+		ability = rtl
+		break
+	var pick: Button = plate.find_child("PickButton", true, false) as Button
+	if ability != null:
+		ability.reset_size()
+		var content_h: float = ability.get_content_height()
+		var top: float = ability.position.y if ability.position.y > 0.0 else 120.0
+		var under: float = 56.0
+		if pick != null and is_instance_valid(pick):
+			under = maxf(pick.custom_minimum_size.y, 36.0) + 20.0
+		h = maxf(h, top + content_h + under)
+	return maxf(h, 300.0)
+
+
+func _matchup_arena_avail() -> Vector2:
+	## Space between header and footer for the two-card arena.
+	if _left_slot != null and is_instance_valid(_left_slot):
+		var arena: Node = _left_slot.get_parent()
+		if arena is Control:
+			var ac := arena as Control
+			if ac.size.y > 8.0:
+				return ac.size
+			var host: Node = ac.get_parent()
+			if host is Control and (host as Control).size.y > 8.0:
+				return (host as Control).size
+	if _layer_play != null and is_instance_valid(_layer_play) and _layer_play.size.y > 8.0:
+		## Rough fallback: play layer minus tracker/prompt/footer chrome.
+		return Vector2(maxi(_layer_play.size.x - 80.0, 400.0), maxf(_layer_play.size.y - 220.0, 320.0))
+	return Vector2(1200.0, 560.0)
 
 
 func _sync_host_size(host: Control) -> void:

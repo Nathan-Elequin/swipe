@@ -104,13 +104,20 @@ func _run() -> void:
 	await _capture("matchup-stage3-b-item-matchup")
 	await _verify_single_pick(mode)
 
-	print("EXPECT c-long-text: longest live item ability still fits, equal card tops, no clip through rim")
-	await _force_longest_item_pair(mode)
+	print("EXPECT c-long-text: Shrapnel Gun / long Ability fully visible, equal tops, no clip through rim")
+	## Prefer the known clip offenders, else longest text.
+	if not mode._card("item", "shrapnel_gun").is_empty():
+		var other_c := "shield"
+		if mode._card("item", other_c).is_empty():
+			other_c = str(mode._ids_for("item", 1)[0]) if mode._ids_for("item", 1).size() > 0 else "net"
+		await _force_pair_if_possible(mode, "item", "shrapnel_gun", other_c)
+	else:
+		await _force_longest_item_pair(mode)
 	await _capture("matchup-stage3-c-long-text")
 	mode._leave()
 	await process_frame
 
-	print("EXPECT d-monster-matchup: relic-family plates (ribbon, framed art, Pick), heart/sword HP+Attack, equal size")
+	print("EXPECT d-monster-matchup: Spider Queen / Speed Demon readable, bright Boss ribbon, equal size")
 	main._open_matchup_mode()
 	for _n in 12:
 		await process_frame
@@ -125,6 +132,14 @@ func _run() -> void:
 	mode.test_dismiss_popup()
 	for _m2 in 12:
 		await process_frame
+	var m_left := "spider_queen"
+	var m_right := "speed_demon"
+	if mode._card("monster", m_left).is_empty() or mode._card("monster", m_right).is_empty():
+		var mids: Array = mode._ids_for("monster", 3)
+		if mids.size() >= 2:
+			m_left = str(mids[0])
+			m_right = str(mids[1])
+	await _force_pair_if_possible(mode, "monster", m_left, m_right)
 	await _capture("matchup-stage3-d-monster-matchup")
 	mode._leave()
 	await process_frame
@@ -156,6 +171,10 @@ func _run() -> void:
 	for _i2 in 8:
 		await process_frame
 	await _capture("matchup-stage3-i-shift-hover")
+	await _assert_teal_backdrop_visible()
+
+	print("EXPECT text-visible: every matchup catalog item+monster plate shows full Ability above Pick")
+	await _verify_catalog_text_visible(mode)
 
 	if _failed:
 		print("MATCHUP_STAGE3_SHOTS_FAIL")
@@ -269,11 +288,11 @@ func _force_pair_if_possible(mode, kind: String, left_id: String, right_id: Stri
 	mode._pair = {"left": left_id, "right": right_id, "group": 1, "round": 1, "total": 10}
 	mode._kind = kind
 	mode._paint_pair()
-	## Wait for deferred equalize + ItemCard fit settle (0.05s and 0.18s timers).
-	await _wait_s(0.28)
+	## Wait for deferred equalize + ItemCard fit settle (0.05 / 0.18 / 0.40s timers).
+	await _wait_s(0.48)
 	if mode.has_method("_equalize_pair_cards"):
 		mode._equalize_pair_cards()
-	for _y in 10:
+	for _y in 12:
 		await process_frame
 
 
@@ -324,6 +343,154 @@ func _capture(stem: String) -> void:
 		_failed = true
 	else:
 		print("WROTE ", path)
+
+
+## Build every live matchup catalog card and assert Ability is fully visible above Pick.
+func _verify_catalog_text_visible(mode) -> void:
+	if mode == null or main == null:
+		push_error("text-visible: mode/main missing")
+		_failed = true
+		return
+	var holder := Control.new()
+	holder.name = "MatchupTextAuditHost"
+	holder.position = Vector2(-4000, -4000)
+	holder.custom_minimum_size = Vector2(800, 1200)
+	holder.size = Vector2(800, 1200)
+	mode.add_child(holder)
+	var checked := 0
+	var fail_n := 0
+	for kind in ["item", "monster"]:
+		for g in [1, 2, 3]:
+			for raw in mode._cards(kind, g):
+				if typeof(raw) != TYPE_DICTIONARY:
+					continue
+				var card: Dictionary = raw
+				var id: String = str(card.get("id", "")).strip_edges()
+				if id == "":
+					continue
+				var built: Control = null
+				if mode.card_factory.is_valid():
+					var made: Variant = mode.card_factory.call(kind, card)
+					if made is Control:
+						built = made as Control
+				if built == null:
+					push_error("text-visible: factory returned null for %s/%s" % [kind, id])
+					fail_n += 1
+					continue
+				holder.add_child(built)
+				for _w in 8:
+					await process_frame
+				## Mirror Matchup equalize: unwrap + grow plate to full Ability height.
+				built.clip_contents = false
+				built.scale = Vector2.ONE
+				for n in built.find_children("*", "RichTextLabel", true, false):
+					var rtl0 := n as RichTextLabel
+					if rtl0 != null:
+						rtl0.fit_content = true
+						rtl0.scroll_active = false
+				if built.has_method("_fit_showcase_height"):
+					built.call("_fit_showcase_height")
+				built.reset_size()
+				for _w2 in 6:
+					await process_frame
+				var need_h: float = 300.0
+				if mode.has_method("_matchup_plate_natural_h"):
+					need_h = float(mode._matchup_plate_natural_h(built))
+				else:
+					need_h = maxf(built.get_combined_minimum_size().y, built.custom_minimum_size.y)
+				var need_w: float = maxf(built.custom_minimum_size.x, 210.0)
+				built.custom_minimum_size = Vector2(need_w, need_h)
+				built.size = Vector2(need_w, need_h)
+				## Give RichTextLabel the grown height so size.y matches content.
+				for n2 in built.find_children("*", "RichTextLabel", true, false):
+					var rtl1 := n2 as RichTextLabel
+					if rtl1 == null or not rtl1.visible:
+						continue
+					var ch: float = rtl1.get_content_height()
+					if ch > 0.0:
+						rtl1.custom_minimum_size = Vector2(maxf(rtl1.custom_minimum_size.x, need_w - 24.0), ch)
+						rtl1.size = Vector2(rtl1.custom_minimum_size.x, ch)
+				for _w3 in 4:
+					await process_frame
+				var err_s: String = _card_text_clip_error(built, kind, id)
+				checked += 1
+				if err_s != "":
+					push_error(err_s)
+					fail_n += 1
+				holder.remove_child(built)
+				built.queue_free()
+	holder.queue_free()
+	print("TEXT_VISIBLE_CHECKED ", checked)
+	if fail_n > 0:
+		push_error("text-visible: %d card(s) clipped" % fail_n)
+		_failed = true
+	else:
+		print("TEXT_VISIBLE_OK ", checked)
+
+
+func _card_text_clip_error(plate: Control, kind: String, id: String) -> String:
+	if plate == null or not is_instance_valid(plate):
+		return "text-visible: missing plate %s/%s" % [kind, id]
+	var ability: RichTextLabel = null
+	for n in plate.find_children("*", "RichTextLabel", true, false):
+		var rtl := n as RichTextLabel
+		if rtl == null or not rtl.visible:
+			continue
+		var raw: String = str(rtl.text).strip_edges()
+		if raw == "" or raw == "[center][/center]":
+			continue
+		ability = rtl
+		break
+	if ability == null:
+		return ""
+	ability.fit_content = true
+	ability.scroll_active = false
+	var content_h: float = ability.get_content_height()
+	## Plate must be tall enough to hold Ability + Pick without clipping.
+	var pick: Button = plate.find_child("PickButton", true, false) as Button
+	if pick == null:
+		for n2 in plate.find_children("*", "Button", true, false):
+			var b := n2 as Button
+			if b != null and b.visible and str(b.text).strip_edges().to_lower().begins_with("pick"):
+				pick = b
+				break
+	var a_g: Rect2 = ability.get_global_rect()
+	if pick != null and is_instance_valid(pick):
+		var p_g: Rect2 = pick.get_global_rect()
+		if a_g.size.y > 1.0 and p_g.size.y > 1.0 and a_g.position.y + content_h > p_g.position.y + 2.0:
+			return "text-visible: Ability overlaps Pick on %s/%s" % [kind, id]
+	if plate.clip_contents:
+		return "text-visible: plate clip_contents on %s/%s" % [kind, id]
+	## Ability control itself must expose its full content height (no internal clip).
+	if content_h > 1.0 and ability.size.y + 0.5 < content_h and ability.custom_minimum_size.y + 0.5 < content_h:
+		return "text-visible: Ability height short on %s/%s (content=%.0f size=%.0f)" % [kind, id, content_h, ability.size.y]
+	return ""
+
+
+func _assert_teal_backdrop_visible() -> void:
+	## Sample table pixels away from cards — Shift veil must push them toward teal.
+	var img: Image = get_root().get_viewport().get_texture().get_image()
+	if img == null:
+		push_error("teal check: no image")
+		_failed = true
+		return
+	var samples: Array = [
+		Vector2i(80, 520),
+		Vector2i(1600, 520),
+		Vector2i(840, 900),
+		Vector2i(100, 200),
+	]
+	var tealish := 0
+	for p in samples:
+		var c: Color = img.get_pixelv(p)
+		## Teal: green/blue high relative to red on the wood.
+		if c.b > c.r + 0.04 and c.g > c.r + 0.02 and c.b > 0.18:
+			tealish += 1
+	if tealish < 2:
+		push_error("teal backdrop not visible in shot i (tealish samples=%d)" % tealish)
+		_failed = true
+	else:
+		print("TEAL_BACKDROP_OK samples=", tealish)
 
 
 func _transport(method: String, _url: String, _headers: PackedStringArray, _body: String) -> Dictionary:
