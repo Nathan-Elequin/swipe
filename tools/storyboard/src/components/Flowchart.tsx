@@ -20,12 +20,15 @@ export function Flowchart({
   filterSpeaker,
   query,
   onOpen,
+  tutorialTrackTitles,
 }: {
   scenes: Scene[];
   filterStatus: SceneStatus | "All";
   filterSpeaker: string;
   query: string;
   onOpen: (id: string) => void;
+  /** Shown on the Tutorial node so the switch includes proposed tracks. */
+  tutorialTrackTitles?: string[];
 }) {
   const [zoom, setZoom] = useState(0.55);
   const [pan, setPan] = useState({ x: 12, y: 12 });
@@ -249,7 +252,16 @@ export function Flowchart({
                 {s.status}
               </span>
               <strong>{s.title}</strong>
-              <em>{s.panels.length} panels · {s.panels.reduce((a, p) => a + p.hold, 0).toFixed(0)}s</em>
+              <em>
+                {s.id === "tutorial" && tutorialTrackTitles?.length
+                  ? `${tutorialTrackTitles.length} tracks`
+                  : `${s.panels.length} panels · ${s.panels.reduce((a, p) => a + p.hold, 0).toFixed(0)}s`}
+              </em>
+              {s.id === "tutorial" && tutorialTrackTitles && tutorialTrackTitles.length > 0 && (
+                <span className="track-switch">
+                  Switch: {tutorialTrackTitles.join(" · ")}
+                </span>
+              )}
             </button>
           ))}
         </div>

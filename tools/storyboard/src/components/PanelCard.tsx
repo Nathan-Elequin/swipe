@@ -94,6 +94,7 @@ export function PanelCard({
         framing={panel.framing}
         mood={panel.mood}
         characters={panel.characters}
+        combat={panel.combat}
         markup={panel.markup}
         highlightedPinId={highlightedPinId}
         onOpenMarkup={onMarkup}

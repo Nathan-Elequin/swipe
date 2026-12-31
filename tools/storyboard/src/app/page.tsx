@@ -231,6 +231,19 @@ export default function HomePage() {
         filterSpeaker={filterSpeaker}
         query={query}
         onOpen={setSceneId}
+        tutorialTrackTitles={
+          doc.tutorial
+            ? [
+                "shortened_guided",
+                "original_long",
+                "popin",
+                "proposed_short",
+                "proposed_short_nib_first",
+              ]
+                .map((id) => doc.tutorial?.meta?.[id as keyof typeof doc.tutorial.meta]?.title)
+                .filter((t): t is string => !!t)
+            : undefined
+        }
       />
 
       {error && <p className="notes-box">{error}</p>}

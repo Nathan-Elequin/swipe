@@ -61,10 +61,8 @@ function panelsToBeats(
       focus: prev?.focus ?? "",
       hint: prev?.hint ?? "",
       go: prev?.go ?? "Next",
-      branch: prev?.branch ?? "",
       force: prev?.force ?? "",
       then_focus: prev?.then_focus ?? "",
-      rig: prev?.rig ?? "",
       allow: prev?.allow ?? [],
       trigger: prev?.trigger ?? "",
       tiny: prev?.tiny ?? false,
@@ -76,6 +74,8 @@ function panelsToBeats(
           ?.replace("Teaches: ", "") ||
         prev?.teaches ||
         "Story / continue",
+      isNew: p.lines.some((l) => l.isNew) || prev?.isNew,
+      combat: p.combat ?? prev?.combat,
       markup: p.markup,
       comments: p.comments,
       hold: p.hold,
@@ -83,6 +83,20 @@ function panelsToBeats(
       mood: p.mood,
       direction: p.direction,
       characters: p.characters,
+      branch:
+        p.direction
+          .split("\n")
+          .find((l) => l.startsWith("Branch:"))
+          ?.replace("Branch: ", "") ||
+        prev?.branch ||
+        "",
+      rig:
+        p.direction
+          .split("\n")
+          .find((l) => l.startsWith("RIG change needed:"))
+          ?.replace("RIG change needed: ", "") ||
+        prev?.rig ||
+        "",
     };
   });
 }
@@ -99,18 +113,18 @@ export function TutorialBoard({
   onBack: () => void;
 }) {
   const [trackId, setTrackId] = useState<TutorialTrackId>(
-    tutorial.activeTrack,
+    tutorial.activeTrack || "proposed_short",
   );
-  const [diffA, setDiffA] = useState<TutorialTrackId>("original_long");
+  const [diffA, setDiffA] = useState<TutorialTrackId>("proposed_short");
   const [diffB, setDiffB] = useState<TutorialTrackId>("shortened_guided");
   const [showDiff, setShowDiff] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [markupId, setMarkupId] = useState<string | null>(null);
   const [highlightPinId, setHighlightPinId] = useState<string | null>(null);
-  const [sceneComments, setSceneComments] = useState<PanelComment[]>([]);
 
   const lines = tutorial.versions[trackId] ?? [];
   const [panels, setPanels] = useState<StoryPanel[]>(() => beatsToPanels(lines));
+  const sceneComments = tutorial.sceneComments ?? [];
 
   const reloadTrack = (id: TutorialTrackId) => {
     setTrackId(id);
@@ -124,6 +138,10 @@ export function TutorialBoard({
     onChange(
       importTrack({ ...tutorial, activeTrack: trackId }, trackId, beats),
     );
+  };
+
+  const setSceneComments = (next: PanelComment[]) => {
+    onChange({ ...tutorial, sceneComments: next });
   };
 
   const sensors = useSensors(
@@ -227,6 +245,14 @@ export function TutorialBoard({
 
       <p className="trigger">{meta?.source}</p>
       {tutorial.note && <p className="notes-box">{tutorial.note}</p>}
+      {meta?.notes && (
+        <details className="notes-box" open>
+          <summary>
+            Track notes — MUST TEACH / LEARN BY PLAYING / CUT
+          </summary>
+          <pre className="track-notes">{meta.notes}</pre>
+        </details>
+      )}
 
       <div className="filters">
         <label>
@@ -250,6 +276,17 @@ export function TutorialBoard({
         >
           {showDiff ? "Hide diff" : "Diff tracks"}
         </button>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            setDiffA("proposed_short");
+            setDiffB("shortened_guided");
+            setShowDiff(true);
+          }}
+        >
+          Diff vs Current
+        </button>
         <a
           className="ghost"
           href={`/api/export?tutorial=${trackId}`}
@@ -257,6 +294,23 @@ export function TutorialBoard({
           Export this track
         </a>
       </div>
+
+      {lines.some((l) => l.branch && !l.branch.includes("|")) && (
+        <p className="muted">
+          Branch edges:{" "}
+          {[
+            ...new Set(
+              lines
+                .filter((l) => l.branch && !l.branch.includes("|"))
+                .map((l) => `${l.beat}→${l.branch}`),
+            ),
+          ].map((edge) => (
+            <span key={edge} className="branch-edge">
+              {edge}
+            </span>
+          ))}
+        </p>
+      )}
 
       {showDiff && (
         <section className="diff-panel">
@@ -385,11 +439,6 @@ export function TutorialBoard({
         >
           Add beat
         </button>
-        {trackId === "proposed_short" && lines.length === 0 && (
-          <span className="muted">
-            Empty draft — import JSON or add beats.
-          </span>
-        )}
       </div>
 
       <DndContext
@@ -431,7 +480,7 @@ export function TutorialBoard({
       </DndContext>
 
       <CommentsThread
-        title="Tutorial comments"
+        title="Open questions (Spin) — reply / resolve"
         comments={sceneComments}
         author={author}
         onChange={setSceneComments}

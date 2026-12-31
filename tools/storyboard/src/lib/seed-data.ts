@@ -281,7 +281,7 @@ export function buildSeedDoc(): StoryboardDoc {
         "data/tutorial-desk.json",
       ],
       notes:
-        "Open this node for beat cards. Tracks: Current Slice 4 guided, Original long, Pop-in, Proposed short (draft).",
+        "Open this node for beat cards. Track switch: Current (Slice 4 guided) · Original long · Pop-in · Proposed short (draft) · Proposed short — Nib-first variant. Diff can compare Proposed short vs Current by teaches.",
       runtimeHint: "Live gameplay beats",
       flowchart: { x: 280, y: 120 },
       edges: [
@@ -295,7 +295,8 @@ export function buildSeedDoc(): StoryboardDoc {
           hold: 3,
           mood: "playful",
           characters: ["nib", "sprout"],
-          direction: "Tap this scene to edit tutorial tracks (version switch + diff).",
+          direction:
+            "Tap to edit tracks. Proposed short (Spin draft) + Nib-first variant are loaded; open questions are scene comments from Spin.",
           lines: [
             line("nib", "Oh no — an ambush on our path to the cabin?", {
               copyKey: "tutorial.line.B01.1",

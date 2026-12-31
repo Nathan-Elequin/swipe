@@ -12,7 +12,23 @@ export type TutorialTrackId =
   | "shortened_guided"
   | "original_long"
   | "popin"
-  | "proposed_short";
+  | "proposed_short"
+  | "proposed_short_nib_first";
+
+/** On-screen combat mock for tutorial beat cards. */
+export interface CombatMock {
+  wheel: string[];
+  focusedMonster?: string;
+  monsterLabel?: string;
+  hand: string[];
+  highlightedItem?: string;
+  playerHp?: number;
+  nibPresent: boolean;
+  spinVisible?: boolean;
+  moveArrows?: boolean;
+  boss?: boolean;
+  lootOptions?: string[];
+}
 
 export interface TutorialBeatLine {
   key: string;
@@ -32,6 +48,9 @@ export interface TutorialBeatLine {
   tiny: boolean;
   desk_notes: Record<string, string>;
   teaches: string;
+  /** NEW Nib copy (vs reused existing key). */
+  isNew?: boolean;
+  combat?: CombatMock;
   /** Editor-only: mock-frame markup + comments survive track reorder/export. */
   markup?: PanelMarkup;
   comments?: PanelComment[];
@@ -51,6 +70,8 @@ export interface TutorialTrackMeta {
   beatCount: number;
   spokenCount: number;
   autoSpinCount: number;
+  /** MUST TEACH / LEARN BY PLAYING / CUT lists for proposed tracks. */
+  notes?: string;
 }
 
 export interface TutorialTracksDoc {
@@ -60,6 +81,8 @@ export interface TutorialTracksDoc {
   visuals: Record<string, string>;
   cutKeysLongToShort: string[];
   note?: string;
+  /** Open questions / scene-level comments (authored Spin, etc.). */
+  sceneComments?: PanelComment[];
 }
 
 export type Speaker =
@@ -109,9 +132,11 @@ export interface DialogueLine {
   kind?: "dialogue" | "caption" | "direction";
 }
 
+export type CommentAuthor = "Nathan" | "Annie" | "Spin";
+
 export interface PanelComment {
   id: string;
-  author: "Nathan" | "Annie";
+  author: CommentAuthor;
   body: string;
   createdAt: string;
   resolved?: boolean;
@@ -185,6 +210,8 @@ export interface StoryPanel {
   mood: Mood;
   direction: string;
   characters: CharacterId[];
+  /** Tutorial combat mock (wheel / hand / highlight). */
+  combat?: CombatMock;
   lines: DialogueLine[];
   section?: string;
   comments: PanelComment[];

@@ -533,6 +533,7 @@ export function MarkupEditor({
                 framing={panel.framing}
                 mood={panel.mood}
                 characters={panel.characters}
+                combat={panel.combat}
                 compact
               />
             </div>

@@ -1,4 +1,10 @@
 import seed from "./tutorial-versions.json";
+import {
+  SPIN_OPEN_QUESTIONS,
+  buildProposedShortBeats,
+  buildProposedShortNibFirstBeats,
+  proposedShortMeta,
+} from "./proposed-short";
 import type {
   TutorialBeatLine,
   TutorialTrackId,
@@ -12,6 +18,7 @@ const TRACK_IDS: TutorialTrackId[] = [
   "original_long",
   "popin",
   "proposed_short",
+  "proposed_short_nib_first",
 ];
 
 export function defaultTutorialTracks(): TutorialTracksDoc {
@@ -19,18 +26,29 @@ export function defaultTutorialTracks(): TutorialTracksDoc {
     versions: Record<string, TutorialBeatLine[]>;
     meta: Record<string, TutorialTracksDoc["meta"][TutorialTrackId]>;
   };
+  const proposed = buildProposedShortBeats();
+  const nibFirst = buildProposedShortNibFirstBeats();
   return {
-    activeTrack: "shortened_guided",
-    meta: raw.meta as TutorialTracksDoc["meta"],
+    activeTrack: "proposed_short",
+    meta: {
+      ...(raw.meta as TutorialTracksDoc["meta"]),
+      proposed_short: proposedShortMeta("proposed_short", proposed),
+      proposed_short_nib_first: proposedShortMeta(
+        "proposed_short_nib_first",
+        nibFirst,
+      ),
+    },
     versions: {
       shortened_guided: raw.versions.shortened_guided ?? [],
       original_long: raw.versions.original_long ?? [],
       popin: raw.versions.popin ?? [],
-      proposed_short: raw.versions.proposed_short ?? [],
+      proposed_short: proposed,
+      proposed_short_nib_first: nibFirst,
     },
     visuals: raw.visuals ?? {},
     cutKeysLongToShort: raw.cutKeysLongToShort ?? [],
     note: raw.note,
+    sceneComments: SPIN_OPEN_QUESTIONS,
   };
 }
 
@@ -50,27 +68,41 @@ export function normalizeTutorial(
       }));
     }
   }
+  // If proposed tracks are still empty in an old saved doc, fill from seed builders.
+  if (!versions.proposed_short?.length) {
+    versions.proposed_short = base.versions.proposed_short;
+  }
+  if (!versions.proposed_short_nib_first?.length) {
+    versions.proposed_short_nib_first = base.versions.proposed_short_nib_first;
+  }
   const meta = { ...base.meta, ...(raw.meta ?? {}) } as TutorialTracksDoc["meta"];
   for (const id of TRACK_IDS) {
-    const lines = versions[id];
+    const lines = versions[id] ?? [];
     meta[id] = {
+      ...base.meta[id],
       ...meta[id],
       id,
       lineCount: lines.length,
       beatCount: new Set(lines.map((l) => l.beat)).size,
       spokenCount: lines.filter((l) => l.text.trim()).length,
       autoSpinCount: lines.filter((l) => l.wait === "auto_spin").length,
+      notes: meta[id]?.notes ?? base.meta[id]?.notes,
     };
   }
+  const sceneComments =
+    raw.sceneComments && raw.sceneComments.length > 0
+      ? raw.sceneComments
+      : base.sceneComments;
   return {
     activeTrack: TRACK_IDS.includes(raw.activeTrack)
       ? raw.activeTrack
-      : "shortened_guided",
+      : "proposed_short",
     meta,
     versions,
     visuals: { ...base.visuals, ...(raw.visuals ?? {}) },
     cutKeysLongToShort: raw.cutKeysLongToShort ?? base.cutKeysLongToShort,
     note: raw.note ?? base.note,
+    sceneComments,
   };
 }
 
@@ -99,16 +131,20 @@ function moodFor(b: TutorialBeatLine): Mood {
   if (b.teaches.includes("Will") || b.teaches.includes("Lantern")) return "fond";
   if (b.wait === "choice") return "uncertain";
   if (b.force || b.focus === "wheel") return "ominous";
+  if (b.combat?.boss) return "ominous";
   return "playful";
 }
 
 function charactersFor(b: TutorialBeatLine): CharacterId[] {
-  const chars: CharacterId[] = ["nib"];
-  if (b.focus.includes("item") || b.focus === "hotbar") chars.push("sprout");
+  if (b.characters?.length) return b.characters;
+  const chars: CharacterId[] = [];
+  if (b.combat ? b.combat.nibPresent : true) chars.push("nib");
+  if (b.focus.includes("item") || b.focus === "hotbar" || b.combat)
+    chars.push("sprout");
   if (b.force || b.focus === "wheel") chars.push("sprout");
   if (b.teaches.includes("Lantern")) chars.push("lantern", "mantel");
   if (b.teaches.includes("Will")) chars.push("will");
-  return chars;
+  return [...new Set(chars)];
 }
 
 /** One storyboard panel per tutorial line (beat ID visible). */
@@ -123,12 +159,19 @@ export function beatsToPanels(lines: TutorialBeatLine[]): StoryPanel[] {
         b.allow?.length ? `Allow: ${b.allow.join(", ")}` : "",
         b.desk_notes?.highlight ? `Highlight: ${b.desk_notes.highlight}` : "",
         b.desk_notes?.click ? `Click: ${b.desk_notes.click}` : "",
+        b.rig ? `RIG change needed: ${b.rig}` : "",
         b.wait === "continue"
           ? "Player advances with Next / click"
           : `Player action: ${b.wait}${b.focus ? ` on ${b.focus}` : ""}`,
       ]
         .filter(Boolean)
         .join("\n");
+    const isNew =
+      b.isNew === true ||
+      (b.isNew !== false &&
+        !!b.text.trim() &&
+        !b.key.includes("B01.1") &&
+        b.key.includes(".T"));
     return {
       id: uid(`tut_${b.beat}_${b.line}`),
       order: i,
@@ -138,16 +181,18 @@ export function beatsToPanels(lines: TutorialBeatLine[]): StoryPanel[] {
         b.wait && `wait:${b.wait}`,
         b.force && `force:${b.force}`,
         b.rig && `rig:${b.rig}`,
+        b.branch && `branch:${b.branch}`,
       ]
         .filter(Boolean)
         .join(" · "),
       artReuse: true,
       artFilename: `tutorial/${b.beat}`,
-      motion: b.wait === "auto_spin" ? "auto_spin" : "",
+      motion: b.wait === "auto_spin" ? "auto_spin" : b.wait === "move" ? "move" : "",
       hold: b.hold ?? (b.wait === "continue" ? 3 : 4),
       mood: b.mood ?? moodFor(b),
       direction,
-      characters: b.characters ?? charactersFor(b),
+      characters: charactersFor(b),
+      combat: b.combat,
       lines: b.text.trim()
         ? [
             {
@@ -156,6 +201,7 @@ export function beatsToPanels(lines: TutorialBeatLine[]): StoryPanel[] {
               text: b.text,
               copyKey: b.key,
               kind: "dialogue" as const,
+              isNew,
             },
           ]
         : [
@@ -167,7 +213,7 @@ export function beatsToPanels(lines: TutorialBeatLine[]): StoryPanel[] {
               kind: "direction" as const,
             },
           ],
-      section: b.beat,
+      section: b.beat + (b.branch && !b.branch.includes("|") ? ` · ${b.branch}` : ""),
       comments: b.comments ?? [],
       markup: b.markup ?? {
         items: [],
@@ -184,7 +230,13 @@ export function diffTracks(
 ): {
   onlyA: TutorialBeatLine[];
   onlyB: TutorialBeatLine[];
-  shared: { key: string; a: TutorialBeatLine; b: TutorialBeatLine; textChanged: boolean; teachesChanged: boolean }[];
+  shared: {
+    key: string;
+    a: TutorialBeatLine;
+    b: TutorialBeatLine;
+    textChanged: boolean;
+    teachesChanged: boolean;
+  }[];
   teachesOnlyA: string[];
   teachesOnlyB: string[];
 } {

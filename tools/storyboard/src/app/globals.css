@@ -402,6 +402,148 @@ a {
   cursor: pointer;
 }
 
+.combat-stage {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.68rem;
+  text-align: left;
+}
+
+.combat-stage.boss {
+  color: #f8e8d8;
+}
+
+.combat-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.combat-wheel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  flex: 1;
+}
+
+.wheel-seat {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 1px 6px;
+  opacity: 0.75;
+}
+
+.wheel-seat.focused {
+  opacity: 1;
+  background: rgba(255, 216, 74, 0.35);
+  border-color: #ffd84a;
+  font-weight: 700;
+}
+
+.wheel-seat.boss-seat {
+  background: rgba(180, 40, 40, 0.55);
+  border-color: #ff6b6b;
+}
+
+.spin-pill,
+.move-pill {
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #2a5f8f;
+  color: #fff8ec;
+}
+
+.move-pill {
+  background: #1f6b4a;
+}
+
+.combat-mid {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.monster-plate,
+.hp-plate {
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.28);
+  font-weight: 700;
+}
+
+.combat-nib {
+  position: relative !important;
+  width: 28px !important;
+  height: 36px !important;
+  left: auto !important;
+  bottom: auto !important;
+  font-size: 0.75rem;
+}
+
+.nib-absent {
+  opacity: 0.55;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.loot-row,
+.combat-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.loot-chip,
+.hand-chip {
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.loot-chip.hi,
+.hand-chip.hi {
+  background: rgba(255, 216, 74, 0.45);
+  border-color: #ffd84a;
+  font-weight: 800;
+}
+
+.track-notes {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  max-height: 220px;
+  overflow: auto;
+  margin: 8px 0 12px;
+}
+
+.branch-edge {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(42, 95, 143, 0.15);
+  border: 1px solid rgba(42, 95, 143, 0.35);
+  font-size: 0.72rem;
+}
+
+.flow-node .track-switch {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  opacity: 0.85;
+  font-style: normal;
+  font-weight: 500;
+}
+
 .mock-frame.compact {
   pointer-events: none;
 }
