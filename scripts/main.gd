@@ -4892,14 +4892,26 @@ func _biome_dissolve_reveal(_seconds: float = SCREEN_FADE.SECONDS) -> void:
 	wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Wheel nests from one wheel-height above rest. Input locked until settle.
-## Heavy wood nest: 1.20s fall → land squash → dust → (optional) seat pops.
-## From 0.72s the Control sits on the exact gameplay rect — no post-land nudge.
-const NEST_TOTAL_S := 1.20
-const NEST_FALL_END := 0.40
-const NEST_SQUASH_END := 0.72
-const NEST_DUST_END := 0.80
-const NEST_SEAT_POP_START := 0.66
+## Stone-slam nest: outline (rim+hub) falls in, bg shakes, then seats slam later
+## via `_phantom_release_enters`. Rect locks at NEST_SQUASH_END and never moves again.
+## Pixel may replace the slam hit with a dedicated file — keep one const path.
+const STONE_SLAM_HIT_SFX := &"item.hit.big_boulder"
+const STONE_SLAM_CRACK_SFX := &"anchor_petrify_crack"
+const STONE_SLAM_RUMBLE_SFX := &"board.rumble"
+const NEST_FALL_END := 0.12
+const NEST_SQUASH_END := 0.22
+const NEST_DUST_END := 0.28
+const NEST_SHAKE_S := 0.25
+const NEST_TOTAL_S := 0.47 ## fall+squash+bg shake; seat slams are separate
+const STONE_SLAM_GAP_S := 0.25
+const STONE_SLAM_FLIGHT_S := 0.13
+const STONE_SLAM_INERTIA_S := 0.18
+const STONE_SLAM_TILT_DEG := 10.0
+const STONE_SLAM_OFFSET_PX := 5.0
+const STONE_SLAM_BG_JOLT_PX := 2.0
+const STONE_SLAM_BG_SHAKE_PX := 5.0
+## Dev/capture: seat index + msec for each slam launch (cleared at schedule start).
+var _stone_slam_launch_log: Array = []
 
 
 func _nest_wheel() -> void:
@@ -4910,7 +4922,10 @@ func _nest_wheel() -> void:
 	_wheel_nest_offset = 0.0
 	if wheel_view.has_method("reset_nest_visual"):
 		wheel_view.reset_nest_visual()
-	## Sprout rides the hub from the first fall frame.
+	## Outline only: Sprout in hub, rim ring — no segments yet.
+	if wheel_view.has_method("set_nest_outline_only"):
+		wheel_view.set_nest_outline_only(true)
+	## Sprout rides the hub from the first fall frame (137px hub_sprout_draw_px).
 	wheel_view.hub_sprout_on = true
 	wheel_view.hub_parade_hide = false
 	if wheel_view.has_method("play_hero"):
@@ -4938,7 +4953,6 @@ func _nest_wheel() -> void:
 			sfx.play("whoosh", -8.0, 0.92)
 	var dust_fired := false
 	var land_sfx_fired := false
-	var seats_popped := false
 	var land_shake_fired := false
 	var t0: int = Time.get_ticks_msec()
 	while true:
@@ -4951,43 +4965,29 @@ func _nest_wheel() -> void:
 			if sfx:
 				sfx.play("land", -4.0, 0.85)
 				if sfx.has_method("play_event"):
-					sfx.play_event(&"item.hit.big_boulder", {"db_offset": -6.0})
+					sfx.play_event(STONE_SLAM_HIT_SFX, {"db_offset": -6.0})
 		if t >= NEST_FALL_END and not land_shake_fired:
 			land_shake_fired = true
-			## 3px screen shake on impact.
-			if not JUICE.reduce_motion_on(self) and not _shaking:
-				_shake_base = position
-				_shaking = true
-				var base: Vector2 = _shake_base
-				var sh := create_tween()
-				sh.tween_property(self, "position", base + Vector2(3, 0), 0.03)
-				sh.tween_property(self, "position", base + Vector2(-2, 2), 0.04)
-				sh.tween_property(self, "position", base, 0.05)
-				sh.finished.connect(func() -> void:
-					position = base
-					_shaking = false
-				, CONNECT_ONE_SHOT)
+			## Background shake only — wheel rect stays put.
+			_shake_dungeon_bg(STONE_SLAM_BG_SHAKE_PX, NEST_SHAKE_S)
+			if sfx != null and sfx.has_method("play_event"):
+				sfx.play_event(STONE_SLAM_RUMBLE_SFX, {"db_offset": -10.0, "skip_duck": true})
 		if t >= NEST_FALL_END and t <= NEST_DUST_END and not dust_fired:
 			dust_fired = true
 			_nest_spawn_dust()
-		## Seats filled at nest time (rare) — pop them in from 0.66s.
-		if t >= NEST_SEAT_POP_START and not seats_popped:
-			seats_popped = true
-			if wheel_view.has_method("play_heavy_seat_pops") and _nest_filled_seat_count() > 0:
-				wheel_view.play_heavy_seat_pops()
-				_nest_seat_pop_sfx()
 		if t >= NEST_TOTAL_S:
 			break
 		await get_tree().process_frame
 	_wheel_nest_offset = 0.0
-	if wheel_view.has_method("reset_nest_visual"):
-		wheel_view.reset_nest_visual()
-	_layout_play_field()
-	_capture_wheel_lock()
-	## Assert settle: no residual scale / offset.
+	## Keep outline-only until stone slams begin; clear nest scale/pivot.
 	if wheel_view:
 		wheel_view.scale = Vector2.ONE
 		wheel_view.pivot_offset = Vector2.ZERO
+		if wheel_view.has_method("set_nest_visual"):
+			wheel_view.set_nest_visual(Vector2.ONE, false)
+	_layout_play_field()
+	_capture_wheel_lock()
+	## HARD RULE: from outline land on, wheel rect/size never change again.
 	if is_instance_valid(lock):
 		lock.queue_free()
 
@@ -4998,37 +4998,34 @@ func _nest_pose(t: float, start_off: float) -> void:
 	var sy := 1.0
 	var off := 0.0
 	if t < NEST_FALL_END:
-		## Readable fall (0.35–0.45s): mostly linear so the wheel stays on-screen mid-drop.
+		## Tightened fall: mostly linear so the outline stays readable mid-drop.
 		var u: float = clampf(t / NEST_FALL_END, 0.0, 1.0)
 		var ease_u: float = lerpf(u, u * u, 0.28)
 		off = lerpf(start_off, 0.0, ease_u)
 		sy = lerpf(1.08, 1.02, ease_u)
 		sx = lerpf(0.97, 0.99, ease_u)
 	elif t < NEST_SQUASH_END:
-		## Land squash 0.90 tall / 1.08 wide for ~0.08s, then spring back over ~0.14s.
-		## Window ends at 0.72s exactly (gameplay rect lock).
-		var u: float = clampf((t - NEST_FALL_END) / (NEST_SQUASH_END - NEST_FALL_END), 0.0, 1.0)
+		## Land squash then spring back; window ends at NEST_SQUASH_END (rect lock).
+		var u: float = clampf((t - NEST_FALL_END) / maxf(NEST_SQUASH_END - NEST_FALL_END, 0.001), 0.0, 1.0)
 		off = 0.0
-		## 0.08s of 0.22s window ≈ 0.36; rest springs back.
 		if u < 0.36:
 			var s: float = u / 0.36
 			sy = lerpf(1.02, 0.90, s)
 			sx = lerpf(0.99, 1.08, s)
 		else:
 			var s: float = (u - 0.36) / 0.64
-			## Soft overshoot then settle to 1.
 			var back: float = 1.0 + 0.05 * (1.0 - s) * sin(s * PI)
 			sy = lerpf(0.90, 1.0, s) * back
 			sx = lerpf(1.08, 1.0, s)
 	else:
-		## Exact gameplay rect from 0.72s on — identity visual, zero nest offset.
+		## Exact gameplay rect from NEST_SQUASH_END on — identity visual, zero offset.
 		off = 0.0
 		sx = 1.0
 		sy = 1.0
 	_wheel_nest_offset = off
 	_layout_play_field()
 	if wheel_view != null and wheel_view.has_method("set_nest_visual"):
-		## Pivot at bottom rim so squash grows downward visually without moving the lock rect after 0.72.
+		## Pivot at bottom rim so squash grows downward without moving the lock rect after land.
 		wheel_view.set_nest_visual(Vector2(sx, sy), t < NEST_SQUASH_END)
 
 
@@ -5059,15 +5056,47 @@ func _nest_filled_seat_count() -> int:
 	return n
 
 
-func _nest_seat_pop_sfx() -> void:
+func _shake_dungeon_bg(amp_px: float, dur_s: float) -> void:
+	## Shake the biome/dungeon background only — never the wheel Control rect.
+	if dungeon_bg == null or not is_instance_valid(dungeon_bg):
+		return
+	if JUICE.reduce_motion_on(self):
+		return
+	var base: Vector2 = dungeon_bg.position
+	var amp: float = amp_px
+	var tw := create_tween()
+	tw.set_parallel(false)
+	var steps: int = maxi(4, int(ceil(dur_s / 0.04)))
+	for i in steps:
+		var u: float = float(i) / float(steps)
+		var a: float = amp * (1.0 - u)
+		var jitter := Vector2(randf_range(-a, a), randf_range(-a * 0.7, a * 0.7))
+		tw.tween_property(dungeon_bg, "position", base + jitter, dur_s / float(steps))
+	tw.tween_property(dungeon_bg, "position", base, 0.03)
+
+
+func _stone_slam_bg_jolt() -> void:
+	if dungeon_bg == null or not is_instance_valid(dungeon_bg):
+		return
+	if JUICE.reduce_motion_on(self):
+		return
+	var base: Vector2 = dungeon_bg.position
+	var a: float = STONE_SLAM_BG_JOLT_PX
+	var tw := create_tween()
+	tw.tween_property(dungeon_bg, "position", base + Vector2(randf_range(-a, a), randf_range(-a, a)), 0.03)
+	tw.tween_property(dungeon_bg, "position", base, 0.04)
+
+
+func _play_stone_slam_sfx(index: int = 0) -> void:
 	if sfx == null:
 		return
-	for i in mini(6, maxi(_nest_filled_seat_count(), 1)):
-		var pitch: float = 1.0 + float(i) * 0.03
-		if sfx.has_method("play_event"):
-			sfx.play_event(&"wheel.tick", {"delay_ms": float(i) * 75.0, "pitch_mul": pitch, "db_offset": -4.0})
-		else:
-			sfx.play("click", -12.0, pitch)
+	## Crunchy stone slam — no bouncy seat ticks. Pitch ±8%.
+	var pitch: float = 1.0 + randf_range(-0.08, 0.08) + float(index) * 0.01
+	if sfx.has_method("play_event"):
+		sfx.play_event(STONE_SLAM_HIT_SFX, {"pitch_mul": pitch, "db_offset": -2.0})
+		sfx.play_event(STONE_SLAM_CRACK_SFX, {"pitch_mul": pitch * 1.02, "db_offset": -4.0, "delay_ms": 18.0})
+	else:
+		sfx.play("land", -6.0, pitch)
 
 
 func _set_wheel_nest_offset(v: float) -> void:
@@ -42191,7 +42220,8 @@ func _slices_for_wheel_view() -> Array:
 
 
 func _phantom_release_enters() -> void:
-	## Reveal each pending seat one at a time clockwise — never dump all six early.
+	## Stone-slam reveal: seats fly in clockwise from 12 o'clock, 0.25s apart.
+	## Monster + HP + badges ride the segment; sprite gets post-impact inertia.
 	var pending: Array[int] = []
 	for i in range(wheel.size()):
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
@@ -42199,52 +42229,135 @@ func _phantom_release_enters() -> void:
 		if bool(wheel[i].get("enter_pending", false)):
 			pending.append(i)
 	if pending.is_empty():
+		if wheel_view != null and wheel_view.has_method("set_nest_outline_only"):
+			wheel_view.set_nest_outline_only(false)
 		return
-	## Clockwise from top (match play_heavy_seat_pops order).
+	## Clockwise from top (12 o'clock first).
 	if wheel_view != null and wheel_view.has_method("_order_seats_clockwise_from_top"):
 		pending = wheel_view._order_seats_clockwise_from_top(pending)
 	_stamp_atk_variants()
+	## Enter-gains BEFORE the timed slam clock so they cannot stretch the 0.25s gaps.
+	## Seats stay enter_pending (invisible) during these awaits.
+	for gi in pending.size():
+		var gsi: int = pending[gi]
+		if gsi < 0 or gsi >= wheel.size():
+			continue
+		if typeof(wheel[gsi]) != TYPE_DICTIONARY:
+			continue
+		await _maybe_enter_gains(gsi)
+	_stamp_atk_variants()
 	if wheel_view != null:
+		## Drop outline-only so slamming wedges can draw; pending seats stay empty.
+		if wheel_view.has_method("set_nest_outline_only"):
+			wheel_view.set_nest_outline_only(false)
+		wheel_view.seat_pop.clear()
+		if wheel_view.has_method("clear_seat_slam_state"):
+			wheel_view.clear_seat_slam_state()
 		wheel_view.set_slices(_slices_for_wheel_view(), -1, "none")
 		wheel_view.queue_redraw()
 		await get_tree().process_frame
-	for k in pending.size():
-		var si: int = pending[k]
-		if si < 0 or si >= wheel.size():
-			continue
-		if typeof(wheel[si]) != TYPE_DICTIONARY:
-			continue
-		wheel[si].erase("enter_pending")
-		var hidden: bool = _monster_shrouded(wheel[si])
-		await _maybe_enter_gains(si)
-		if hidden or wheel_view == null:
-			continue
-		_stamp_atk_variants()
-		wheel_view.seat_pop[si] = 0.0
-		wheel_view.set_slices(_slices_for_wheel_view(), -1, "none")
-		wheel_view.queue_redraw()
+	## Wall-clock scheduler: launch when due. Launch itself must stay cheap
+	## (in-place slice swap — never full set_slices, which refits the wheel).
+	_stone_slam_launch_log.clear()
+	var n_slam: int = pending.size()
+	var t0: int = Time.get_ticks_msec()
+	var launched: int = 0
+	var total_slam_s: float = float(maxi(n_slam - 1, 0)) * STONE_SLAM_GAP_S + STONE_SLAM_FLIGHT_S + STONE_SLAM_INERTIA_S
+	while launched < n_slam or float(Time.get_ticks_msec() - t0) / 1000.0 < total_slam_s:
+		var t_now: float = float(Time.get_ticks_msec() - t0) / 1000.0
+		while launched < n_slam and t_now >= float(launched) * STONE_SLAM_GAP_S:
+			_stone_slam_launch_seat(pending[launched], launched)
+			launched += 1
+			t_now = float(Time.get_ticks_msec() - t0) / 1000.0
+		if launched >= n_slam and t_now >= total_slam_s:
+			break
 		await get_tree().process_frame
-		## Animate this one seat alone (0.20s), then continue.
-		var tw: Tween = wheel_view.create_tween()
-		tw.tween_method(
-			func(v: float) -> void:
-				wheel_view.seat_pop[si] = v
-				wheel_view.queue_redraw(),
-			0.0,
-			1.0,
-			0.20
-		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if sfx:
-			var pitch: float = 1.0 + float(k) * 0.03
-			if sfx.has_method("play_event"):
-				sfx.play_event(&"wheel.tick", {"pitch_mul": pitch, "db_offset": -4.0})
-			else:
-				sfx.play("click", -12.0, pitch)
-		await tw.finished
-		wheel_view.seat_pop.erase(si)
 	if wheel_view != null:
 		wheel_view.seat_pop.clear()
+		if wheel_view.has_method("clear_seat_slam_state"):
+			wheel_view.clear_seat_slam_state()
 		wheel_view.set_slices(_slices_for_wheel_view(), -1, "none")
+		wheel_view.queue_redraw()
+
+
+func _stone_slam_launch_seat(si: int, index: int) -> void:
+	## Reveal one pending seat at outside pose and fly it home (hard ease-in).
+	## Keep this CHEAP — no set_slices / fit rebuild mid-schedule.
+	if si < 0 or si >= wheel.size():
+		return
+	if typeof(wheel[si]) != TYPE_DICTIONARY:
+		return
+	_stone_slam_launch_log.append({"seat": si, "index": index, "ms": Time.get_ticks_msec()})
+	wheel[si].erase("enter_pending")
+	if _monster_shrouded(wheel[si]) or wheel_view == null:
+		return
+	## In-place reveal so bond/fit work from set_slices cannot stretch the gaps.
+	if si >= 0 and si < wheel_view.slices.size():
+		wheel_view.slices[si] = wheel[si]
+	wheel_view.seat_slam[si] = 0.0
+	wheel_view.queue_redraw()
+	var travel: Vector2 = -wheel_view.seat_outward_dir(si) if wheel_view.has_method("seat_outward_dir") else Vector2.LEFT
+	var flight: Tween = wheel_view.create_tween()
+	flight.tween_method(
+		func(v: float, seat: int = si) -> void:
+			wheel_view.seat_slam[seat] = v
+			wheel_view.queue_redraw(),
+		0.0,
+		1.0,
+		STONE_SLAM_FLIGHT_S
+	).set_trans(Tween.TRANS_LINEAR)
+	flight.tween_callback(func(seat: int = si, trav: Vector2 = travel, idx: int = index) -> void:
+		wheel_view.seat_slam.erase(seat)
+		_play_stone_slam_sfx(idx)
+		_stone_slam_bg_jolt()
+		_stone_slam_start_inertia(seat, trav)
+		wheel_view.queue_redraw()
+	)
+
+
+func _stone_slam_start_inertia(seat: int, travel: Vector2) -> void:
+	## Sprite-only inertia: lean + offset in travel dir, 1–2 damped shakes, snap home.
+	if wheel_view == null or JUICE.reduce_motion_on(self):
+		return
+	var trav: Vector2 = travel.normalized() if travel.length() > 0.001 else Vector2.LEFT
+	var lean_axis: float = trav.x if absf(trav.x) >= absf(trav.y) else trav.y
+	var tilt0: float = deg_to_rad(STONE_SLAM_TILT_DEG) * signf(lean_axis if absf(lean_axis) > 0.001 else -1.0)
+	var off0: Vector2 = trav * STONE_SLAM_OFFSET_PX
+	wheel_view.seat_inertia[seat] = {"off": off0, "tilt": tilt0}
+	wheel_view.queue_redraw()
+	var tw: Tween = wheel_view.create_tween()
+	## Shake 1
+	tw.tween_method(
+		func(u: float, s: int = seat, o: Vector2 = off0, t: float = tilt0) -> void:
+			var damp: float = 1.0 - u
+			var shake: float = sin(u * PI * 2.0) * damp
+			wheel_view.seat_inertia[s] = {
+				"off": o.lerp(Vector2.ZERO, u) + o.normalized() * (shake * 1.6),
+				"tilt": lerpf(t, 0.0, u) + shake * deg_to_rad(2.5),
+			}
+			wheel_view.queue_redraw(),
+		0.0,
+		1.0,
+		STONE_SLAM_INERTIA_S * 0.55
+	)
+	## Shake 2 (smaller) then snap
+	tw.tween_method(
+		func(u: float, s: int = seat, o: Vector2 = off0, t: float = tilt0) -> void:
+			var damp: float = (1.0 - u) * 0.45
+			var shake: float = sin(u * PI * 2.0) * damp
+			wheel_view.seat_inertia[s] = {
+				"off": o * (1.0 - u) * 0.25 + o.normalized() * (shake * 0.8),
+				"tilt": t * (1.0 - u) * 0.25 + shake * deg_to_rad(1.2),
+			}
+			wheel_view.queue_redraw(),
+		0.0,
+		1.0,
+		STONE_SLAM_INERTIA_S * 0.45
+	)
+	tw.tween_callback(func(s: int = seat) -> void:
+		wheel_view.seat_inertia.erase(s)
+		wheel_view.queue_redraw()
+	)
 
 
 func _phantom_finish_flee() -> void:

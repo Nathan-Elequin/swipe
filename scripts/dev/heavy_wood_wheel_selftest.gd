@@ -9,8 +9,8 @@ extends SceneTree
 
 const NATIVE := 64.0
 const SCALE := 2.145
-const NEST_TOTAL := 1.20
-const NEST_LIMIT := 1.25
+const NEST_TOTAL := 0.47
+const NEST_LIMIT := 0.50
 const COLLAPSE_BASE := 1.90
 const COLLAPSE_BASE_LIMIT := 1.95
 const COLLAPSE_MAX := 2.20
@@ -44,8 +44,8 @@ func _draw_px() -> float:
 func _source_contracts() -> bool:
 	var failed := false
 	var main_src: String = FileAccess.get_file_as_string("res://scripts/main.gd")
-	failed = _check(failed, "nest_total_const", main_src.find("const NEST_TOTAL_S := 1.20") >= 0) or failed
-	failed = _check(failed, "nest_squash_end_072", main_src.find("const NEST_SQUASH_END := 0.72") >= 0) or failed
+	failed = _check(failed, "nest_total_const", main_src.find("const NEST_TOTAL_S := 0.47") >= 0) or failed
+	failed = _check(failed, "nest_squash_end_022", main_src.find("const NEST_SQUASH_END := 0.22") >= 0) or failed
 	failed = _check(failed, "take_band_in_draft", main_src.find("Always reserve it during") >= 0) or failed
 	## Band must apply for all combat-holds including draft (size lock).
 	var layout_i: int = main_src.find("func _layout_play_field()")
@@ -72,7 +72,7 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "live_atlas_capture", wheel_src.find("func capture_live_wood_atlas") >= 0) or failed
 	failed = _check(failed, "shared_break_edges", wheel_src.find("func _build_wood_break_edges") >= 0) or failed
 	failed = _check(failed, "hub_drop", wheel_src.find("wood_hub_drop") >= 0) or failed
-	failed = _check(failed, "nest_fall_readable", main_src.find("const NEST_FALL_END := 0.40") >= 0) or failed
+	failed = _check(failed, "nest_fall_readable", main_src.find("const NEST_FALL_END := 0.12") >= 0) or failed
 	failed = _check(failed, "slices_for_view_hold", main_src.find("func _slices_for_wheel_view") >= 0) or failed
 	failed = _check(failed, "no_gold_flash_shrink", FileAccess.get_file_as_string("res://scripts/cabin/clear_parade.gd").find("punch_scale(self, _hero") < 0) or failed
 	## Pixel painted FX present.
@@ -214,7 +214,8 @@ func _strip_nest() -> bool:
 	var h: int = pad * 2 + cell + 28
 	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	out.fill(Color("1a1612"))
-	var times := [0.0, 0.25, 0.50, 0.61, 0.72, 1.20]
+	## Stone-slam nest: fall 0.12 → squash 0.22 → settle 0.47 (seat slams are separate).
+	var times := [0.0, 0.06, 0.12, 0.16, 0.22, 0.47]
 	for i in cols:
 		var t: float = float(times[i])
 		var x: int = pad + i * cell
@@ -232,13 +233,13 @@ func _blit_nest_frame(dst: Image, x: int, y: int, side: int, t: float) -> void:
 	var sy := 1.0
 	var sx := 1.0
 	var y_off := 0
-	if t < 0.50:
-		var u: float = t / 0.50
+	if t < 0.12:
+		var u: float = t / 0.12
 		sy = lerpf(1.08, 1.02, u * u)
 		sx = lerpf(0.97, 0.99, u * u)
 		y_off = int(lerpf(-40.0, 0.0, u * u))
-	elif t < 0.72:
-		var u: float = (t - 0.50) / 0.22
+	elif t < 0.22:
+		var u: float = (t - 0.12) / 0.10
 		if u < 0.36:
 			var s: float = u / 0.36
 			sy = lerpf(1.02, 0.90, s)
