@@ -6808,7 +6808,7 @@
 			"call_name": "",
 			"card_color": "chaos",
 			"count": 1,
-			"defined": "Unplayable. On real Spin only (after Poison/Hex/Big Boulder auto-kills, before enemy On-Spin): if facing still alive and this Band is not Frozen, cleanse Infinite marks from this Band, then mark one eligible non-Frozen playable Item Infinite (prefer a different card_id than last Spin; avoid items already Infinite if another eligible exists). Two Bands both fire. Using an Infinite Item resolves normally (Discard hooks for non-Keep) and gains a stateful copy that inherits Infinite. Keep Infinite Use keeps original and adds +1 copy. Glass Cannon shards do not inherit Infinite. At 9 items Band glows dark. At 10 items the leftmost Band auto-discards immediately (Recycler may reclaim once → second auto-discard). Leaving hand ends that Band's Infinite marks. Undo restores all of the above.",
+			"defined": "Unplayable. Infinite expires at the start of each real Spin, then this Band marks one eligible non-Frozen playable Item Infinite until the next Spin (prefer a different card_id; avoid items already Infinite if another eligible exists). Two Bands both fire. When an Infinite item is Discarded, Discard hooks fire, then Keep it and Gain an unused Copy that inherits Infinite. Keep Use does not copy. Glass Cannon shards do not inherit Infinite. At 9 items Band glows dark. At 10 items the leftmost Band auto-discards. Leaving hand cleanses this Band's marks. Undo restores all of the above.",
 			"exceptions": "Locked Nathan 2026-12-25 including 6:30 PM CT clarifications.",
 			"explainer": "Unplayable. On Spin, mark one Item Infinite. At a full hand, this Discards itself.",
 			"flags": {
@@ -6816,7 +6816,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Unplayable passive (ops.kind ouroboros). _apply_ouroboros_on_spin after Boulder/Nebula/Freeze Ray, before enemy On-Spin. Both Bands fire left-to-right. Infinite Use mint after _apply_ops keep/toss. _ouroboros_check_full_hand pops leftmost Band at HAND_LIMIT. Cleanse on Band leave.",
+			"flow": "Unplayable passive. _expire_infinite_on_spin with Freeze thaw, then _apply_ouroboros_on_spin. Infinite Keep+copy lives in _toss_item discard. Keep Use does not mint. Band pop at HAND_LIMIT.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "ouroboros_band",
@@ -6847,7 +6847,7 @@
 			"log_hint": "Mark Infinite on Spin; Discard at full hand",
 			"mode_pool": "all",
 			"name": "Ouroboros Band",
-			"notes": "Pool 5 Tier 3 Rare Chaos. Pixel art wired 2026-12-26. Infinite keyword: On Use, Gain a Copy.",
+			"notes": "Pool 5 Tier 3 Rare Chaos. Infinite keyword: until next Spin, when Discarded, Keep and gain a Copy.",
 			"ops": {
 				"kind": "ouroboros"
 			},
@@ -6979,8 +6979,8 @@
 		"freeze": "Makes an Item Frozen (Unplayable) until its source ends.",
 		"gaze": "Marks up to three Items. Using one Freezes the others while the Basilisk remains.",
 		"hex": "Unplayable. −1 each Spin. At 0, Defeat the landed enemy.",
-		"infinite": "On Use, Keep this Used and Gain an unused Copy",
-		"junkie": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
+		"infinite": "Until the next Spin, when this is Discarded, Keep it and gain a Copy.",
+		"junkie": "When you Spin me, all Common Items become Infinite.",
 		"keep": "This item stays in your hand after you use it.",
 		"kill": "Reduce HP to 0 with ATK damage.",
 		"neighbor": "The spaces right beside another on the wheel: one to its left, one to its right.",
@@ -9146,7 +9146,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items.",
+			"ability": "When you Spin me, all Common Items become Infinite.",
 			"atk": {
 				"base": 6
 			},
@@ -9156,15 +9156,15 @@
 			"call_name": "Cheap Habit",
 			"card_color": "auto",
 			"count": 1,
-			"defined": "While Junkie is alive anywhere on the wheel and not silenced: when you Discard a Common Item (pack_tier 1, including Common Shards; not Curses), Gain a copy using the same insert path as Recycler. If a Common Defeats Junkie, Junkie dies before that card is Discarded, so Cheap Habit is off and you do not get the copy. Over-10 forced discard (hand cap only): you may not choose Common Items (telegraphed like Curses). If the hand has only Commons and Curses, the item gain aborts cleanly. Silence turns both halves off. Undo restores hand state.",
-			"exceptions": "Elite (tier 2), pool 3 Ashen Crypt. Slay-before-discard: no copy when the Common Defeats Junkie.",
-			"explainer": "Discard a Common: Gain a copy. Over 10: you cannot toss Commons.",
+			"defined": "On Spin onto Junkie (facing him, alive, not silenced): snapshot mill Commons + Smoke Bomb in hand (not tokens, shards, curses, Unique, Lantern) and mark them Infinite. Infinite expires at the start of the next real Spin like Freeze. Infinite: when Discarded (Use of a non-Keep, Wastebasket, Homunculus, over-10, Echo), Discard hooks still fire, then Keep the card and Gain an unused Copy that inherits Infinite. Keep Use does not copy. Beggar steal and soup are not Discards. Over-10 may pick Infinite (loops). Silence after the stamp does not clear it. Undo restores flags.",
+			"exceptions": "Elite (tier 2), pool 3 Ashen Crypt.",
+			"explainer": "On Spin: Commons in hand become Infinite until the next Spin.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "While Junkie is alive anywhere on the wheel and not silenced: when you Discard a Common Item (pack_tier 1, including Common Shards; not Curses), Gain a copy using the same insert path as Recycler. If a Common Defeats Junkie, Junkie dies before that card is Discarded, so Cheap Habit is off and you do not get the copy. Over-10 forced discard (hand cap only): you may not choose Common Items (telegraphed like Curses). If the hand has only Commons and Curses, the item gain aborts cleanly. Silence turns both halves off. Undo restores hand state.",
+			"flow": "On Spin onto Junkie: stamp mill Commons + Smoke in hand Infinite. Expires next Spin. Discard of Infinite Keep+unused copy; hooks still fire. Keep Use does not copy. Soup/Beggar not Discard.",
 			"hp": {
 				"base": 5
 			},
@@ -9193,16 +9193,16 @@
 				"log_hint",
 				"review_note"
 			],
-			"log_hint": "Discard Common: copy it. Over-10 toss: Commons locked.",
+			"log_hint": "On Spin: Commons become Infinite",
 			"mode_pool": "all",
 			"name": "Junkie",
-			"notes": "Elite (tier 2), pool 3 Ashen Crypt. Keep live 6 Attack / 5 HP. Copy = Recycler `_recycle_insert_copy`. Forced discard = over-10 only.",
+			"notes": "Elite (tier 2), pool 3 Ashen Crypt. 6 Attack / 5 HP. Snapshot Commons on Spin me. Infinite keyword shared with Ouroboros Band.",
 			"ops": {},
 			"poc": false,
 			"pool": 3,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "Discard Commons → copy. Over 10: Commons locked.",
+			"reminder": "On Spin: Commons become Infinite.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",

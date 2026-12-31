@@ -8481,11 +8481,10 @@ func _item_blocks_hand_tax(it: Dictionary) -> bool:
 	return id == "blood_pact"
 
 
-## Over-10 forced discard only: curses stay locked, and living Junkie also locks Commons.
+## Over-10 forced discard only: curses stay locked. Infinite cards are legal picks
+## (they Keep + copy, so the picker can fire again).
 func _item_blocks_forced_gain_toss(it: Dictionary) -> bool:
 	if _item_blocks_hand_tax(it):
-		return true
-	if _junkie_aura_active() and _item_is_common(it):
 		return true
 	return false
 
@@ -10111,7 +10110,7 @@ func _delve_discard_one(uid: int) -> void:
 		_log("discard", str(refused.get("name", "?")))
 		_delve_pending_gain = {}
 		_recycle_after_gone(refused)
-		_junkie_copy_on_discard(refused)
+		_infinite_after_discard(refused)
 		if sfx:
 			sfx.play_event(&"chal.discard")
 		_hotbar_sig = ""
@@ -19105,6 +19104,8 @@ func _on_spin() -> void:
 	_berserk_line = ""
 	_berserk_talk_index = -1
 	await _clear_petrify()
+	## Infinite lasts until the next Spin (same beat as Freeze thaw).
+	_expire_infinite_on_spin()
 	## Wand of Nope: temporary Silence ends on ANY Spin, before On-Spin fires.
 	await _clear_nope_silenced()
 	await _tick_gaze_petrify()
@@ -20988,7 +20989,7 @@ func _discard_spent_items() -> void:
 			_remember_discard(snap)
 		_cube_curse_note_left(snap)
 		_recycle_after_gone(snap)
-		_junkie_copy_on_discard(snap)
+		_infinite_after_discard(snap)
 		_bookworm_queued_discards += 1
 	## Spent cleanup can fire Recycler Discards; drain Paper Cut without awaiting VFX here.
 	if _bookworm_queued_discards > 0 and (phase == "fighting" or phase == "slaying"):
@@ -22750,7 +22751,11 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 			return
 		"atk", "atk_alt_24", "atk_7_hp", "atk_1_poison", "atk_7_items", "atk_discard", "atk_2_kills", "atk_hp_loss", "atk_last", "atk_strong_neighbor", "atk_wheel", "atk_echo":
 			## Prefer live view.n so Homunculus mult (and Knucklers / Sai alt) apply once.
+			## Choose options (Throwing Knife nick vs throw) pass extra.atk — that must
+			## win over the hotbar face, which hardcodes the throw 3 for the plate.
 			var n2: int = int(view.get("n", ops.get("n", 0)))
+			if extra.has("atk"):
+				n2 = _homunculus_scale(it, int(extra.get("atk", 0)))
 			if kind == "atk_echo" and n2 <= 0:
 				_log_begin_item(it)
 				_log("on_item_use", "%s — cannot" % str(it.get("name", "?")))
@@ -23606,9 +23611,6 @@ func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
 		it["keep_after"] = true
 	if str(it.get("card_id", "")) == "echo_bell":
 		it["keep_after"] = false
-	## Infinite (Nathan 2026-12-25): Used originals are Kept; mint path owns the unused copy.
-	if _item_is_infinite(it):
-		it["keep_after"] = true
 	var coin_bleed: int = int(it.get("_coin_bleed", 0))
 	if it.has("_coin_bleed"):
 		it.erase("_coin_bleed")
@@ -24673,7 +24675,7 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 			## External Discard (not play / not triumph): Cube Curse grants a scaled copy.
 			await _cube_curse_note_left(snap)
 			_recycle_after_gone(snap)
-			_junkie_copy_on_discard(snap)
+			_infinite_after_discard(snap)
 		_sync_wheel_stats()
 		## Paper Cut: every non-Keep leave (Item Use or forced/external Discard).
 		## Keep Items stay in hand and do not trigger. `played` is irrelevant.
@@ -27293,34 +27295,20 @@ func _item_is_common(it: Dictionary) -> bool:
 	return _item_rank_tier(it) == 1
 
 
-## Cheap Habit: Discard a Common → gain a copy (Recycler insert path).
-## Checked at discard time so a Common that just Defeated Junkie grants nothing.
-func _junkie_copy_on_discard(snap: Dictionary) -> void:
-	if snap.is_empty() or _junkie_suppress_copy:
-		return
-	if not _junkie_aura_active():
-		return
-	if not _item_is_common(snap):
-		return
-	## Same full-hand gate as Recycler: do not shove a copy when replace is required.
-	if _gain_asks_replace() and not _cap_discard_open():
-		_flash_banner(PLAYER_COPY.text("combat.cant_gain", "Can't Gain Item"))
-		_log("discard", "Junkie can't copy %s" % snap.get("name", "?"))
-		if sfx:
-			sfx.play("error", -10.0)
-		return
-	_recycle_insert_copy(snap)
-	_log("on_draft", "Junkie copy %s" % snap.get("name", "?"))
-	## The copy can push the hand back over ten after the discard prompt has closed.
-	_kick_hand_cap_late()
-	if not _qa_busy():
-		var back_card: Control = _hotbar_card_by_uid(uid_seq)
-		if back_card != null and back_card.has_method("play_recycle_return"):
-			back_card.play_recycle_return()
-		elif back_card != null and back_card.has_method("play_update_pulse"):
-			back_card.play_update_pulse("mint")
-		elif back_card != null and back_card.has_method("bounce"):
-			back_card.bounce()
+## Junkie Cheap Habit: mill Commons + Smoke Bomb. Not tokens, shards, curses, Unique.
+func _item_is_junkie_common(it: Dictionary) -> bool:
+	if it.is_empty() or _item_is_curse(it) or _item_is_unique(it):
+		return false
+	var id: String = str(it.get("card_id", ""))
+	var card: Dictionary = items_by_id.get(id, {})
+	if BucketRules.is_token(card) or BucketRules.is_grant_only(card):
+		return false
+	return _item_rank_tier(it) == 1
+
+
+func _junkie_copy_on_discard(_snap: Dictionary) -> void:
+	## Retired 2026-12-31: Cheap Habit stamps Infinite on Spin; Infinite handles Discard.
+	return
 
 
 func _junkie_arm_keep_for_use(_it: Dictionary) -> void:
@@ -27609,13 +27597,42 @@ func _junkie_replace_marked(index: int) -> void:
 
 
 func _apply_junkie_on_spin() -> void:
-	## Keep marks cleared; Cheap Habit is discard/aura only.
 	for i in wheel.size():
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
 			continue
 		wheel[i]["junkie_mark"] = -1
 		if str(wheel[i].get("card_id", "")) == "junkie":
 			wheel[i]["junkie_copy_id"] = ""
+	if phase != "fighting" or not _facing_can_act():
+		return
+	var face: Dictionary = wheel[facing_index] if facing_index >= 0 and facing_index < wheel.size() else {}
+	if str(face.get("card_id", "")) != "junkie":
+		return
+	if int(face.get("hp", 0)) <= 0 or _is_silenced(face):
+		return
+	var stamped: Array = []
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not _item_is_junkie_common(it):
+			continue
+		if _item_is_grandpas_lantern(it):
+			continue
+		it["infinite"] = true
+		stamped.append(int(it.get("uid", -1)))
+	if stamped.is_empty():
+		_log("on_spin", "Junkie — no Common Items")
+		return
+	_log("on_spin", "Junkie Infinite ×%d" % stamped.size())
+	_sfx_ability("junkie")
+	_hotbar_sig = ""
+	_refresh()
+	for uid_v in stamped:
+		var mark_card: Control = _hotbar_card_by_uid(int(uid_v))
+		if mark_card != null and mark_card.has_method("play_update_pulse"):
+			mark_card.play_update_pulse("gold")
+		elif mark_card != null and mark_card.has_method("bounce"):
+			mark_card.bounce()
 
 
 func _maybe_death_bell_spawn(index: int) -> void:
@@ -27798,25 +27815,7 @@ func _is_toss_feed(kind: String) -> bool:
 func _forced_gain_tax() -> void:
 	if hotbar.size() <= HAND_LIMIT:
 		return
-	## Junkie Cheap Habit: Commons (incl. Common Shards) are locked like Curses here.
-	if _junkie_aura_active():
-		var j_seat: int = -1
-		for i in wheel.size():
-			if typeof(wheel[i]) != TYPE_DICTIONARY:
-				continue
-			if str(wheel[i].get("card_id", "")) != "junkie":
-				continue
-			if int(wheel[i].get("hp", 0)) <= 0:
-				continue
-			if _is_silenced(wheel[i]):
-				continue
-			j_seat = i
-			wheel[i]["junkie_tax_aura"] = true
-			break
-		if j_seat >= 0:
-			await _announce_slice(j_seat, Vector2.INF, false, true)
-			_sfx_ability("junkie")
-	var uids: Array = _filter_toss_uids(_hand_all_uids(), true, true)
+	var uids: Array = _filter_toss_uids(_hand_all_uids(), true, false)
 	if uids.is_empty():
 		await _dump_incoming_over_cap()
 		return
@@ -30444,9 +30443,44 @@ func _item_is_grandpas_lantern(it: Dictionary) -> bool:
 	return id == "tithe_lantern" or id == "grandpas_lantern"
 
 func _item_is_infinite(it: Dictionary) -> bool:
-	if _item_is_grandpas_lantern(it):
+	if it.is_empty() or _item_is_grandpas_lantern(it):
 		return false
-	return bool(it.get("infinite", false)) and int(it.get("infinite_band_uid", -1)) >= 0
+	return bool(it.get("infinite", false))
+
+
+func _expire_infinite_on_spin() -> void:
+	for it in hotbar:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if not bool(it.get("infinite", false)) and int(it.get("infinite_band_uid", -1)) < 0:
+			continue
+		it["infinite"] = false
+		it["infinite_band_uid"] = -1
+
+
+var _infinite_restoring: bool = false
+
+
+## Discard already happened (Echo / Recycler / Wastebasket / Knucklers saw it).
+## Put the card back and mint an unused copy that inherits Infinite.
+func _infinite_after_discard(snap: Dictionary) -> void:
+	if _infinite_restoring or snap.is_empty():
+		return
+	if not _item_is_infinite(snap):
+		return
+	if _item_is_grandpas_lantern(snap):
+		return
+	_infinite_restoring = true
+	var orig: Dictionary = snap.duplicate(true)
+	orig["keep_after"] = true
+	hotbar.append(orig)
+	_ouroboros_mint_infinite_copy(orig)
+	_infinite_restoring = false
+	_sort_hotbar()
+	_hotbar_sig = ""
+	_refresh()
+	_kick_hand_cap_late()
+	_log("keep", "Infinite %s" % str(orig.get("name", "?")))
 
 
 func _ouroboros_cleanse_band(band_uid: int) -> void:
@@ -30592,22 +30626,14 @@ func _apply_ouroboros_on_spin() -> void:
 			mark_card.play_update_pulse("gold")
 
 
-## After a successful Item Use: leave the seat (Keep or Discard). Infinite Use always
-## Keeps the Used original and mints an unused stateful copy (Nathan 2026-12-25).
-## Real Discard paths (Wastebasket, full-hand Band pop, Swap-out) call `_toss_item` /
-## `_discard_from_hand` directly and must not go through here.
+## After a successful Item Use: leave the seat (Keep or Discard).
+## Infinite does not mint on Keep Use. A Discard (Use of a non-Keep, Wastebasket,
+## over-10) runs the real Discard hooks, then Keep + unused copy.
 func _leave_after_item_use(it: Dictionary, keep: bool) -> void:
 	if it.is_empty() or int(it.get("uid", -1)) < 0:
 		return
-	var infinite_snap: Dictionary = {}
-	if _item_is_infinite(it):
-		## Snapshot post-effect state; copy is unused. Original stays Used + Kept.
-		infinite_snap = it.duplicate(true)
-		keep = true
-		it["keep_after"] = true
 	await _toss_item(int(it["uid"]), keep)
-	if not infinite_snap.is_empty():
-		_ouroboros_mint_infinite_copy(infinite_snap)
+	if _item_is_infinite(it) and not keep:
 		await _ouroboros_check_full_hand()
 
 
@@ -30618,8 +30644,6 @@ func _ouroboros_mint_infinite_copy(src: Dictionary) -> void:
 	if src.is_empty() or not bool(src.get("infinite", false)):
 		return
 	var band_uid: int = int(src.get("infinite_band_uid", -1))
-	if band_uid < 0:
-		return
 	uid_seq += 1
 	var copy: Dictionary = src.duplicate(true)
 	copy["uid"] = uid_seq
@@ -39613,9 +39637,9 @@ func _cube_triumph_discard_at_rest() -> void:
 		_remove_item_now(uid2)
 		if not _echo_resolving:
 			_remember_discard(snap)
-		## Suppress Cube copy; Recycler / Echo / Junkie still see the leave.
+		## Suppress Cube copy; Recycler / Echo still see the leave. Infinite Keep+copy.
 		_recycle_after_gone(snap)
-		_junkie_copy_on_discard(snap)
+		_infinite_after_discard(snap)
 	_cube_curse_suppress_copy = false
 	_hotbar_sig = ""
 	_refresh()
@@ -41614,20 +41638,8 @@ func _junkie_living_seats() -> Array:
 
 
 func _junkie_kept_uids() -> Array:
-	## Over-10 toss: Commons locked by Junkie (telegraph like Curses).
-	var out: Array = []
-	if not _cap_discard_open() or not _junkie_aura_active():
-		return out
-	for it in hotbar:
-		if typeof(it) != TYPE_DICTIONARY:
-			continue
-		if not _item_is_common(it):
-			continue
-		var uid: int = int(it.get("uid", -1))
-		if uid < 0:
-			continue
-		out.append(uid)
-	return out
+	## Over-10 lock on Commons retired with Cheap Habit 2026-12-31.
+	return []
 
 
 func _junkie_marked_uids() -> Array:
@@ -41740,7 +41752,7 @@ func _show_item_hover_telegraph(it: Dictionary, card: Control = null) -> void:
 		wheel, hotbar, facing_index, it, blk, grants_blk, deals_atk, gain, target
 	)
 	var uid_n: int = int(it.get("uid", -1))
-	var is_kept: bool = _junkie_aura_active() and _item_is_common(it) and not _junkie_marked(uid_n)
+	var is_kept: bool = false
 	var is_marked: bool = _junkie_marked(uid_n)
 	if is_kept or is_marked:
 		spec = _merge_hover_specs(spec, _junkie_hover_spec())
@@ -53829,18 +53841,8 @@ func _sync_hotbar() -> void:
 				and not spent_n
 				and hotbar.size() == HAND_LIMIT - 1
 			)
-		var junkie_toss_lock: bool = (
-			_cap_discard_open()
-			and _junkie_aura_active()
-			and _item_is_common(it)
-			and not spent_n
-		)
 		if card.has_method("set_junkie_mark"):
-			## Over-10 toss: stamp Commons locked by Cheap Habit (curse-style lock).
-			if junkie_toss_lock:
-				card.set_junkie_mark(true, _junkie_stamp_tex(), "Junkie", null)
-			else:
-				card.set_junkie_mark(false, null, "", null)
+			card.set_junkie_mark(false, null, "", null)
 		if card.has_method("set_junkie_kept"):
 			## Keep chrome retired with Cheap Habit rework.
 			card.set_junkie_kept(false, null)
@@ -53919,7 +53921,7 @@ func _sync_hotbar() -> void:
 					and not spent_n
 					and bool(_item_look(it).get("unplayable", false))
 				)
-				or junkie_toss_lock
+				or false
 			)
 		var mode_starter: bool = _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0
 		var waste_picked: bool = (not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)) or (not pending_homunculus.is_empty() and _uid_in(pending_homunculus.get("picks", []), uid_n))
@@ -53928,7 +53930,7 @@ func _sync_hotbar() -> void:
 			var is_legal: bool = _uid_in(legal_uids, uid_n)
 			if stoned_n or spent_n:
 				role = ""
-			elif rust_hint or junkie_toss_lock:
+			elif rust_hint:
 				role = "warn"
 			## Junkie Marked rests on tin chrome; WARN only via set_junkie_warn hover.
 			elif mode_starter:
@@ -54739,16 +54741,10 @@ func _reapply_hotbar_aura_roles() -> void:
 				else:
 					card.set_num_color(_num_color(str(_item_view(it).get("kind", "ATK"))))
 		var waste_picked: bool = (not pending_waste.is_empty() and _uid_in(pending_waste.get("picks", []), uid_n)) or (not pending_homunculus.is_empty() and _uid_in(pending_homunculus.get("picks", []), uid_n))
-		var junkie_toss_lock_re: bool = (
-			_cap_discard_open()
-			and _junkie_aura_active()
-			and _item_is_common(it)
-			and not spent_n
-		)
 		var role := ""
 		if stoned_n or spent_n:
 			role = ""
-		elif rust_hint or junkie_toss_lock_re:
+		elif rust_hint:
 			role = "warn"
 		## Junkie Marked rests on tin chrome; WARN only via set_junkie_warn hover.
 		elif _mode_choice_open() and uid_n == starter_uid and starter_uid >= 0:
@@ -54779,12 +54775,10 @@ func _reapply_hotbar_aura_roles() -> void:
 				dim_re = true
 			if _merchant_upgrade_open() and not upgrade_choice:
 				dim_re = true
-			if junkie_toss_lock_re:
-				dim_re = true
 			card.set_selector_dim(dim_re)
 		if card.has_method("set_toss_pick"):
 			## Hired Hand bribe + Barkeep toast share this CHOICE / toss-pick language.
-			card.set_toss_pick(can_click_toss and not junkie_toss_lock_re)
+			card.set_toss_pick(can_click_toss)
 		if card.has_method("set_offer_pick"):
 			card.set_offer_pick(cube_offer and is_snack)
 		if card.has_method("set_offer_dim"):

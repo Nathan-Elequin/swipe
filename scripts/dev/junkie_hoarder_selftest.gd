@@ -16,11 +16,11 @@ func _initialize() -> void:
 		bad = true
 	else:
 		print("  ok  MONSTER_SPECIAL cheap_habit")
-	if src.find("func _junkie_copy_on_discard") < 0:
-		print("  FAIL missing _junkie_copy_on_discard")
+	if src.find("func _apply_junkie_on_spin") < 0:
+		print("  FAIL missing _apply_junkie_on_spin")
 		bad = true
 	else:
-		print("  ok  _junkie_copy_on_discard")
+		print("  ok  _apply_junkie_on_spin")
 	if src.find("## Junkie Hoarder aura: Commons read as Keep") >= 0:
 		print("  FAIL old Keep aura comment still in _item_has_keep")
 		bad = true
@@ -37,7 +37,7 @@ func _initialize() -> void:
 		if str((m as Dictionary).get("id", "")) == "junkie":
 			ability = str((m as Dictionary).get("ability", ""))
 			break
-	var want := "When you Discard a Common Item, Gain a copy of it. When you are forced to Discard Items, you may not choose Common Items."
+	var want := "When you Spin me, all Common Items become Infinite."
 	if ability != want:
 		print("  FAIL catalog ability still old / mismatched")
 		bad = true

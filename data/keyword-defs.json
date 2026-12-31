@@ -235,7 +235,7 @@
 	},
 	"infinite": {
 		"title": "Infinite",
-		"body": "On Use, Keep this Used and Gain an unused Copy",
+		"body": "Until the next Spin, when this is Discarded, Keep it and gain a Copy.",
 		"player_show": true,
 		"category": "items"
 	},

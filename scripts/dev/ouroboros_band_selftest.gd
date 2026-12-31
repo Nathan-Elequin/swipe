@@ -148,7 +148,7 @@ func _source_and_catalog() -> int:
 	if dung.find('"ouroboros_band": "res://assets/dungeon/items/ouroboros_band.png"') < 0:
 		return _fail("dungeon_art: ITEM_PNG ouroboros_band")
 	var kw := FileAccess.get_file_as_string("res://data/keyword-defs.json")
-	if kw.find('"infinite"') < 0 or kw.find("Keep this Used and Gain an unused Copy") < 0:
+	if kw.find('"infinite"') < 0 or kw.find("Until the next Spin") < 0:
 		return _fail("keyword-defs: Infinite missing")
 	var made: Dictionary = main._make_item("ouroboros_band")
 	if bool(made.get("infinite", true)):
@@ -310,9 +310,9 @@ func _infinite_use_stateful_copy() -> int:
 		return _fail("use: copy must keep Sai face after flip (alt_n=2), got %d" % int(copy.get("alt_n", 0)))
 	if int(copy.get("homunculus_mult", 1)) != 2:
 		return _fail("use: copy must keep Homunculus 2×")
-	## Bookworm must not Paper Cut — Infinite Use Keeps, it does not Discard.
-	if int(main._bookworm_queued_discards) != 0:
-		return _fail("use: Bookworm should not queue on Infinite Keep-Use")
+	## Discard hooks still fire (Nathan 2026-12-31), then Keep + copy.
+	if str(main.last_discarded_item.get("card_id", "")) != "sai":
+		return _fail("use: Echo last-discard should be Sai, got %s" % str(main.last_discarded_item.get("card_id", "")))
 	## Use the fresh copy → it becomes Used+Kept and spawns a third unused copy.
 	var copy_uid: int = int(copy.get("uid", -1))
 	if not await lib.run(func() -> void: await main._use_item(copy_uid)):
@@ -336,7 +336,7 @@ func _infinite_use_stateful_copy() -> int:
 
 
 func _keep_infinite_adds_copy() -> int:
-	## lucky_nickel is blk_coin_keep — always Keeps. Infinite Use → Used original + unused copy.
+	## lucky_nickel always Keeps. Infinite only copies when a Discard would happen.
 	if not lib.stage(["goblin"], "goblin", ["ouroboros_band", "lucky_nickel"]):
 		return _fail("keep: stage")
 	var keep_it: Dictionary = _hand("lucky_nickel")
@@ -350,30 +350,14 @@ func _keep_infinite_adds_copy() -> int:
 	lib.set_face(5, 1)
 	if not await lib.run(func() -> void: await main._use_item(orig_uid)):
 		return _fail("keep: use stuck")
-	var after_count: int = _count_all(cid)
-	var inf_n: int = 0
-	var unused_inf: int = 0
-	for it in main.hotbar:
-		if typeof(it) != TYPE_DICTIONARY:
-			continue
-		if str(it.get("card_id", "")) != cid:
-			continue
-		if bool(it.get("infinite", false)):
-			inf_n += 1
-			if not bool(it.get("spent", false)):
-				unused_inf += 1
-	if after_count < 2:
-		return _fail("keep: expected original+copy of %s, got %d" % [cid, after_count])
-	if main.hotbar.size() < before + 1:
-		return _fail("keep: hand should grow by +1")
-	if inf_n < 2:
-		return _fail("keep: both seats should be Infinite (got %d)" % inf_n)
+	if _count_all(cid) != 1:
+		return _fail("keep: Keep Use must not mint a copy, got %d" % _count_all(cid))
+	if main.hotbar.size() != before:
+		return _fail("keep: hand size should stay %d" % before)
 	var orig: Dictionary = main._find_item(orig_uid)
 	if orig.is_empty() or not bool(orig.get("spent", false)):
-		return _fail("keep: original must be Used+Kept")
-	if unused_inf < 1:
-		return _fail("keep: copy must be unused")
-	return _ok("keep_infinite_adds_copy")
+		return _fail("keep: original must stay Used in hand")
+	return _ok("keep_infinite_no_copy_on_keep_use")
 
 
 func _glass_shards_no_infinite() -> int:
