@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readJsonBody, requireViewer } from "@/lib/auth";
+import { readJsonBody, requireBoardAccess } from "@/lib/auth";
 import { loadDoc, saveDoc } from "@/lib/board";
 import { importTrack, TRACK_IDS } from "@/lib/tutorial";
 import type {
@@ -12,7 +12,7 @@ import type {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const identity = await requireViewer(request);
+  const identity = await requireBoardAccess(request);
   if (identity instanceof Response) return identity;
 
   const parsed = await readJsonBody<{

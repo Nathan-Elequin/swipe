@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireViewer } from "@/lib/auth";
+import { requireBoardAccess } from "@/lib/auth";
 import { loadDoc } from "@/lib/board";
 import type { TutorialTrackId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const identity = await requireViewer(request);
+  const identity = await requireBoardAccess(request);
   if (identity instanceof Response) return identity;
 
   const url = new URL(request.url);

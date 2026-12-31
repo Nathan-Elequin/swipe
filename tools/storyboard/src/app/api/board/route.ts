@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { readJsonBody, requireViewer } from "@/lib/auth";
+import { readJsonBody, requireBoardAccess } from "@/lib/auth";
 import { loadDoc, resetToSeed, saveDoc, undoDoc } from "@/lib/board";
 import type { StoryboardDoc } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const identity = await requireViewer(request);
+  const identity = await requireBoardAccess(request);
   if (identity instanceof Response) return identity;
 
   const doc = await loadDoc();
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const identity = await requireViewer(request);
+  const identity = await requireBoardAccess(request);
   if (identity instanceof Response) return identity;
 
   const parsed = await readJsonBody<{
