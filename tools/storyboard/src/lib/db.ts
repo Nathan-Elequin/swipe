@@ -7,7 +7,27 @@ const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
 const cache = globalThis as unknown as {
   dbPool?: pg.Pool;
   dbLocal?: Promise<PGlite>;
+  dbReady?: Promise<void>;
 };
+
+async function ensurePostgresSchema(pool: pg.Pool): Promise<void> {
+  await pool.query(`
+    create table if not exists storyboard_docs (
+      id text primary key,
+      data jsonb not null,
+      updated_at timestamptz not null default now()
+    );
+    create table if not exists storyboard_history (
+      id bigserial primary key,
+      doc_id text not null references storyboard_docs(id) on delete cascade,
+      label text not null default '',
+      snapshot jsonb not null,
+      created_at timestamptz not null default now()
+    );
+    create index if not exists storyboard_history_doc_created
+      on storyboard_history (doc_id, created_at desc);
+  `);
+}
 
 export async function sql<T = Record<string, unknown>>(
   text: string,
@@ -15,6 +35,11 @@ export async function sql<T = Record<string, unknown>>(
 ): Promise<T[]> {
   if (databaseUrl !== "") {
     cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    cache.dbReady ??= ensurePostgresSchema(cache.dbPool).catch((error) => {
+      cache.dbReady = undefined;
+      throw error;
+    });
+    await cache.dbReady;
     return (await cache.dbPool.query(text, params)).rows as T[];
   }
   const building =

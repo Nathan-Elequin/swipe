@@ -306,6 +306,11 @@ a {
 }
 
 .trigger,
+.warn-box {
+  border-color: #b45309;
+  background: #fff7ed;
+}
+
 .notes-box {
   background: #fff8ec;
   border-left: 4px solid var(--accent);

@@ -10,7 +10,7 @@ import type { SceneStatus } from "@/lib/types";
 import { STATUS_COLOR } from "@/lib/speakers";
 
 export default function HomePage() {
-  const { doc, setDoc, undo, saving, error } = useBoard();
+  const { doc, setDoc, undo, saving, error, readOnly, reload } = useBoard();
   const { author, setAuthor } = useAuthor();
   const [sceneId, setSceneId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -23,11 +23,26 @@ export default function HomePage() {
     [doc, sceneId],
   );
 
+  const statusBanner =
+    error || readOnly ? (
+      <div className={`notes-box ${readOnly ? "warn-box" : ""}`}>
+        <p style={{ margin: 0 }}>{error ?? "Read-only seed copy."}</p>
+        <button
+          type="button"
+          className="primary"
+          style={{ marginTop: 8 }}
+          onClick={() => void reload()}
+        >
+          Retry shared board
+        </button>
+      </div>
+    ) : null;
+
   if (!doc) {
     return (
       <main className="app-shell">
         <h1>Spinheritance Storyboard</h1>
-        <p className="muted">{error ?? "Loading cutscenes…"}</p>
+        <p className="muted">Loading cutscenes…</p>
       </main>
     );
   }
@@ -35,6 +50,7 @@ export default function HomePage() {
   if (sceneId === "tutorial" && doc.tutorial) {
     return (
       <main className="app-shell">
+        {statusBanner}
         <div className="toolbar" style={{ marginBottom: 8 }}>
           <label>
             Author{" "}
@@ -49,9 +65,18 @@ export default function HomePage() {
             </select>
           </label>
           <span className={saving ? "save-dot busy" : "save-dot"}>
-            {saving ? "Saving…" : "Saved to shared board"}
+            {saving
+              ? "Saving…"
+              : readOnly
+                ? "Read-only (offline)"
+                : "Saved to shared board"}
           </span>
-          <button type="button" className="ghost" onClick={() => void undo()}>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => void undo()}
+            disabled={readOnly}
+          >
             Undo last save
           </button>
         </div>
@@ -68,6 +93,7 @@ export default function HomePage() {
   if (scene) {
     return (
       <main className="app-shell">
+        {statusBanner}
         <div className="toolbar" style={{ marginBottom: 8 }}>
           <label>
             Author{" "}
@@ -82,9 +108,18 @@ export default function HomePage() {
             </select>
           </label>
           <span className={saving ? "save-dot busy" : "save-dot"}>
-            {saving ? "Saving…" : "Saved to shared board"}
+            {saving
+              ? "Saving…"
+              : readOnly
+                ? "Read-only (offline)"
+                : "Saved to shared board"}
           </span>
-          <button type="button" className="ghost" onClick={() => void undo()}>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => void undo()}
+            disabled={readOnly}
+          >
             Undo last save
           </button>
         </div>
@@ -105,6 +140,7 @@ export default function HomePage() {
 
   return (
     <main className="app-shell">
+      {statusBanner}
       <header className="app-header">
         <div>
           <h1>Spinheritance Storyboard</h1>
@@ -126,7 +162,7 @@ export default function HomePage() {
             </select>
           </label>
           <span className={saving ? "save-dot busy" : "save-dot"}>
-            {saving ? "Saving…" : "Synced"}
+            {saving ? "Saving…" : readOnly ? "Read-only (offline)" : "Synced"}
           </span>
           <a className="ghost" href="/api/export">
             Export all
@@ -245,8 +281,6 @@ export default function HomePage() {
             : undefined
         }
       />
-
-      {error && <p className="notes-box">{error}</p>}
     </main>
   );
 }

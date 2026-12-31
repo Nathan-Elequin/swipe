@@ -1,5 +1,5 @@
 import {
-  requireIdentity,
+  getIdentity,
   requireTeamRole,
   type VerifiedIdentity,
 } from "../../cursor/identity";
@@ -7,27 +7,40 @@ import {
 /** Soft cap for board/import JSON bodies (~markup strokes stay well under this). */
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
+export type BoardCaller = VerifiedIdentity | { kind: "public_guest" };
+
 /**
- * Shared board access: verified private-app viewers, or team admin/member
- * (and team service keys). Public visibility is refused — this board is
- * for the owner and invited teammates only.
+ * Shared board access for whoever can open the app:
+ * - Public app / no identity header → guest (link-openers; public apps send no person header)
+ * - Private app → signed-in person or their personal API key
+ * - Team app → admin / member / service
  */
 export async function requireBoardAccess(
   request: Request,
-): Promise<VerifiedIdentity | Response> {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
+): Promise<BoardCaller | Response> {
+  const identity = await getIdentity(request);
+
+  if (!identity.verified) {
+    // Public published apps do not attach an identity header for people.
+    // Local/dev without CURSOR_APP_ID uses the simulated viewer instead.
+    if (
+      identity.reason === "missing_header" ||
+      identity.reason === "app_id_unset"
+    ) {
+      return { kind: "public_guest" };
+    }
+    return Response.json(
+      { error: "unauthorized", reason: identity.reason },
+      { status: 401 },
+    );
+  }
 
   if (identity.appVisibility === "public") {
-    return Response.json(
-      { error: "forbidden", reason: "public_not_allowed" },
-      { status: 403 },
-    );
+    return identity;
   }
 
   if (identity.appVisibility === "private") {
     if (identity.kind === "person") return identity;
-    // Personal API key on a private app (has ownerUserId).
     if (identity.kind === "key" && identity.ownerUserId != null) {
       return identity;
     }
@@ -37,7 +50,6 @@ export async function requireBoardAccess(
     );
   }
 
-  // Team app: members and admins; service keys/bots only when the team granted the app.
   const team = requireTeamRole(identity, ["admin", "member", "service"]);
   if (team instanceof Response) return team;
   return identity;
