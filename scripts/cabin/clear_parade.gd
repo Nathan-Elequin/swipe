@@ -1,12 +1,12 @@
 extends Node
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BossWheel := preload("res://scripts/boss_wheel.gd")
-## Dungeon-clear resolve v3: wheel fold → proud hold → jump → wipe → Rope Exit.
+## Dungeon-clear resolve v4: Heavy wood collapse → proud hold → jump → wipe → Rope Exit.
 ## Burrow mouth/curtain/mound/arrive/dust/burst/embers are not used on this path.
 ## sprout_victory faces right and is never mirrored. No wax seal.
 ## No VICTORY_MARKS dance loop — one proud still, then crouch→jump.
+## Collapse is empty wedges only (no monster portraits) — dungeon already emptied.
 
-const TOTAL := 2.80
 ## Gear sheets stay 96 native; hub Sprout is 64 native drawn at hub_sprout_draw_px().
 const GEAR_NATIVE := 96.0
 ## Was hard-coded 1.5 (96px) from the pre–Wave-2 hub. Gameplay hub is ~137px
@@ -14,22 +14,35 @@ const GEAR_NATIVE := 96.0
 ## whole fold / proud / jump — do not pop back to the old 96px overlay.
 const SCALE_ROPE := 2.0
 
+## Relative beats after collapse ends (collapse duration varies 1.70–2.20s).
 const T_CHROME_END := 0.20
-const T_FOLD_END := 1.10
-const T_AURA_START := 0.95
-const T_AURA_END := 1.20
-const T_AURA_PEAK := (T_AURA_START + T_AURA_END) * 0.5
-## Proud hold: one sprout_victory still (f2 arms-up), no loop.
-const T_PROUD_START := 1.10
-const T_CROUCH_START := 1.45
-const T_CROUCH_END := 1.58
-const T_JUMP_UP_END := 1.72
-const T_FALL_OFF_END := 2.15
-const T_WIPE_START := 1.85
-const T_SWAP := 2.20
-const T_WIPE_END := 2.55
-const T_LAND := 2.65
-const T_DONE := 2.80
+const POST_PROUD := 0.0
+const POST_CROUCH := 0.35
+const POST_CROUCH_END := 0.48
+const POST_JUMP_UP := 0.62
+const POST_FALL_OFF := 1.05
+const POST_WIPE := 0.75
+const POST_SWAP := 1.10
+const POST_WIPE_END := 1.45
+const POST_LAND := 1.55
+const POST_DONE := 1.70
+
+## Defaults match a 1.90s collapse; run() recomputes from the wheel's duration.
+var T_FOLD_END := 1.90
+var T_AURA_START := 1.75
+var T_AURA_END := 2.00
+var T_AURA_PEAK := 1.875
+var T_PROUD_START := 1.90
+var T_CROUCH_START := 2.25
+var T_CROUCH_END := 2.38
+var T_JUMP_UP_END := 2.52
+var T_FALL_OFF_END := 2.95
+var T_WIPE_START := 2.65
+var T_SWAP := 3.00
+var T_WIPE_END := 3.35
+var T_LAND := 3.45
+var T_DONE := 3.60
+var TOTAL := 3.60
 
 ## Most "proud/confident" still among sprout_victory_f0..f3 (arms up).
 const PROUD_FRAME := 2
@@ -67,6 +80,10 @@ var _rope_exit = null
 var _scale_hub: float = 2.140625
 ## Endless: fold + arms-up, then stop. No crouch, jump, wipe, or Rope Exit.
 var in_place: bool = false
+var _collapse_kills: Array[int] = []
+var _crack_sfx_fired: Dictionary = {}
+var _drop_sfx_fired: Dictionary = {}
+var _weighty_shake_fired := false
 
 
 ## Exact gameplay hub Sprout scale (texture px → on-screen px).
@@ -79,6 +96,30 @@ static func hub_sprout_draw_px() -> float:
 	return BossWheel.hub_sprout_draw_px()
 
 
+func set_collapse_kills(kills: Array) -> void:
+	_collapse_kills.clear()
+	for raw in kills:
+		_collapse_kills.append(int(raw))
+
+
+func _retarget_timings(collapse_s: float) -> void:
+	T_FOLD_END = collapse_s
+	T_PROUD_START = collapse_s + POST_PROUD
+	T_CROUCH_START = collapse_s + POST_CROUCH
+	T_CROUCH_END = collapse_s + POST_CROUCH_END
+	T_JUMP_UP_END = collapse_s + POST_JUMP_UP
+	T_FALL_OFF_END = collapse_s + POST_FALL_OFF
+	T_WIPE_START = collapse_s + POST_WIPE
+	T_SWAP = collapse_s + POST_SWAP
+	T_WIPE_END = collapse_s + POST_WIPE_END
+	T_LAND = collapse_s + POST_LAND
+	T_DONE = collapse_s + POST_DONE
+	TOTAL = T_DONE
+	T_AURA_START = collapse_s - 0.15
+	T_AURA_END = collapse_s + 0.10
+	T_AURA_PEAK = (T_AURA_START + T_AURA_END) * 0.5
+
+
 func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	in_place = hold_in_place
@@ -87,6 +128,17 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_on_swap = on_swap
 	_swapped = false
 	_sfx_fired = false
+	_crack_sfx_fired.clear()
+	_drop_sfx_fired.clear()
+	_weighty_shake_fired = false
+	var collapse_s: float = 1.90
+	if wheel != null:
+		if not _collapse_kills.is_empty() and wheel.has_method("configure_wood_collapse"):
+			collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size()) if wheel.has_method("wood_collapse_duration_for") else 1.90
+			wheel.configure_wood_collapse(_collapse_kills, collapse_s)
+		elif "wood_collapse_duration" in wheel:
+			collapse_s = float(wheel.wood_collapse_duration)
+	_retarget_timings(collapse_s)
 	var t0 := Time.get_ticks_msec()
 	_layer = CanvasLayer.new()
 	_layer.layer = 40
@@ -188,11 +240,12 @@ func _pose(t: float) -> void:
 	if t >= 0.0 and not _sfx_fired:
 		_sfx_fired = true
 		_play_sting_clear()
-	## A2 wheel fold 0→1 over 1.10 s (linear tween; per-wedge ease in wheel).
+	## Heavy wood collapse 0→1 over T_FOLD_END (1.70–2.20s).
 	if _wheel != null and is_instance_valid(_wheel):
 		_wheel.fold = clampf(t / T_FOLD_END, 0.0, 1.0) if t < T_FOLD_END else (0.0 if t >= T_SWAP else 1.0)
 		if t >= T_SWAP:
 			_wheel.fold = 0.0
+		_drive_collapse_sfx(t)
 	## A1 chrome fade — also force-hide so main's spin pulse / _sync_buttons
 	## cannot restore Spin (phase stays ready until the swap).
 	_apply_chrome_fade(t)
@@ -409,6 +462,48 @@ func _play_sting_clear() -> void:
 		## gain — no extra duck (old −10 was for coalesce A and would bury soft A).
 		## skip_duck keeps victory music from dipping under the sting.
 		sfx.play_event(&"sting.clear", {"skip_duck": true})
+
+
+func _drive_collapse_sfx(t: float) -> void:
+	if _wheel == null or not is_instance_valid(_wheel):
+		return
+	var host = get_parent()
+	var sfx = host.get("sfx") if host != null else null
+	var plan: Dictionary = {}
+	if _wheel.has_method("_wood_crack_times"):
+		var n: int = _wheel.slices.size() if _wheel.slices.size() > 0 else 6
+		plan = _wheel._wood_crack_times(n)
+	var kills: Array = plan.get("kills", [])
+	for k in kills.size():
+		var row: Dictionary = kills[k]
+		var ct: float = float(row.get("t", 0.0))
+		var key: String = "k%d" % k
+		if t >= ct and not _crack_sfx_fired.has(key):
+			_crack_sfx_fired[key] = true
+			## +1 semitone per break (~1.0595).
+			var pitch: float = pow(2.0, float(k) / 12.0)
+			if sfx != null:
+				if sfx.has_method("play_event"):
+					sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": pitch, "db_offset": -2.0 if k > 0 else 0.0})
+				elif sfx.has_method("play"):
+					sfx.play("scratch", -6.0, clampf(pitch, 0.7, 1.4))
+			if bool(row.get("weighty", false)) and not _weighty_shake_fired:
+				_weighty_shake_fired = true
+				## Tiny 2–3px screen shake for the single final kill.
+				if _punch_rig != null and is_instance_valid(_punch_rig):
+					JuiceUi.camera_punch(self, _punch_rig, 3.0, 0.10)
+			## Falling wood shortly after each crack.
+			var drop_key: String = "d%d" % k
+			if not _drop_sfx_fired.has(drop_key):
+				_drop_sfx_fired[drop_key] = true
+				if sfx != null and sfx.has_method("play"):
+					sfx.play("drop", -8.0, clampf(0.9 + float(k) * 0.04, 0.7, 1.4))
+	## Follow-through empties: one drop bed when they start.
+	var follow_t: float = float(plan.get("follow_t", T_FOLD_END))
+	if t >= follow_t and not _drop_sfx_fired.has("follow"):
+		_drop_sfx_fired["follow"] = true
+		if sfx != null and sfx.has_method("play"):
+			sfx.play("drop", -10.0, 0.8)
 
 
 func _find_rope():
