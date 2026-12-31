@@ -13,6 +13,8 @@ signal settings_wanted
 signal start_over_confirmed
 ## "Replay tutorial" under Start over: Nib's full tutorial, then the cabin.
 signal tutorial_wanted
+## Title menu Matchup button / Ctrl+Shift+M while the hub is up.
+signal matchup_wanted
 
 const COPY := preload("res://scripts/player_copy.gd")
 const TITLE_SCREEN_SCENE := preload("res://scenes/ui/title_screen.tscn")
@@ -86,6 +88,7 @@ static func menu_visibility(has_save: bool, allow_middle: bool = false) -> Dicti
 		"tutorial": has_save,
 		"middle": bool(allow_middle),
 		"settings": true,
+		"matchup": true,
 		"feedback": true,
 		"default_focus": "continue" if has_save else "new_game",
 	}
@@ -163,7 +166,7 @@ var descent_waiting: bool = false
 func _apply_menu_state(has_save: bool) -> void:
 	_has_save = has_save
 	_option_ids.clear()
-	## title.menu.{new_game|continue|settings|feedback|start_over}
+	## title.menu.{new_game|continue|settings|matchup|feedback|start_over}
 	if has_save and descent_waiting:
 		## Takes the Continue row: the descent can still be walked home from there.
 		_option_ids.append(&"descent")
@@ -172,6 +175,7 @@ func _apply_menu_state(has_save: bool) -> void:
 	else:
 		_option_ids.append(&"new_game")
 	_option_ids.append(&"settings")
+	_option_ids.append(&"matchup")
 	_option_ids.append(&"feedback")
 	if has_save:
 		_option_ids.append(&"start_over")
@@ -213,6 +217,8 @@ func _on_option_activated(id: StringName) -> void:
 			descent_wanted.emit()
 		"feedback":
 			feedback_wanted.emit()
+		"matchup":
+			matchup_wanted.emit()
 		"settings":
 			## title_screen already opens its SettingsScreen; sync cabin → panel via main.
 			settings_wanted.emit()
@@ -227,11 +233,25 @@ func _on_option_activated(id: StringName) -> void:
 			pass
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	## Title hub keeps PROCESS_MODE_ALWAYS while the tree is paused — so Ctrl+Shift+M
+	## still opens Matchup from the title screen.
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) and key.ctrl_pressed \
+				and key.shift_pressed and not key.alt_pressed:
+			matchup_wanted.emit()
+			get_viewport().set_input_as_handled()
+
+
 func _focus_default() -> void:
 	if _title_screen == null:
 		return
 	var want := default_focus_id()
-	for i in range(3):
+	var row_count := 4
+	for i in range(row_count):
 		var row: Control = _title_screen.find_child("Row_%d" % i, true, false) as Control
 		if row == null or not row.visible:
 			continue
@@ -244,7 +264,7 @@ func _focus_default() -> void:
 			tag.grab_focus()
 			return
 	## Fallback: first visible row tag.
-	for i in range(3):
+	for i in range(row_count):
 		var row2: Control = _title_screen.find_child("Row_%d" % i, true, false) as Control
 		if row2 and row2.visible:
 			var tag2: Button = row2.find_child("Tag", true, false) as Button

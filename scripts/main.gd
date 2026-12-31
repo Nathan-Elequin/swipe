@@ -1310,6 +1310,10 @@ var playtest_hub
 var playtest_feedback
 var playtest_tier
 var matchup_mode
+var matchup_layer: CanvasLayer
+## Snapshot so close restores title pause / Feedback / cabin exactly.
+var _matchup_resume_paused: bool = false
+var _matchup_resume_feedback: bool = false
 var playtest_inbox
 var playtest_telemetry
 var playtest_commitment
@@ -2490,6 +2494,8 @@ func _build_ui() -> void:
 	home_cabin.road_skip_wanted.connect(_road_skip_to_cabin)
 	home_cabin.quit_wanted.connect(_quit_game)
 	home_cabin.comment_wanted.connect(func(id: String) -> void: _open_playtest_comment("item", id))
+	if home_cabin.has_signal("matchup_wanted"):
+		home_cabin.matchup_wanted.connect(_open_matchup_mode)
 	if home_cabin.has_signal("arrive_settled"):
 		home_cabin.arrive_settled.connect(_on_cabin_arrive_settled)
 	home_cabin.attach_editor(self)
@@ -15999,7 +16005,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
-		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) and _can_peek_campaign_map():
+		## Matchup chord before plain M map-peek (Ctrl+Shift+M must not open the map).
+		## Title-screen pause is handled by playtest_hub (PROCESS_MODE_ALWAYS).
+		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) and key.ctrl_pressed \
+				and key.shift_pressed and not key.alt_pressed:
+			if matchup_mode == null or not is_instance_valid(matchup_mode) or not matchup_mode.visible:
+				_open_matchup_mode()
+			get_viewport().set_input_as_handled()
+			return
+		if (key.keycode == KEY_M or key.physical_keycode == KEY_M) \
+				and not key.ctrl_pressed and not key.shift_pressed and _can_peek_campaign_map():
 			_peek_campaign_map()
 			get_viewport().set_input_as_handled()
 			return
@@ -16084,12 +16099,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (chord_d or f11) and ReleaseConfig.developer_commands():
 			var on: bool = DevChrome.toggle()
 			print("dev_chrome ", "on" if on else "off")
-			get_viewport().set_input_as_handled()
-			return
-		## Dev Matchup Mode: Ctrl+Shift+M (authoring / editor). Also on Developer Test.
-		if _authoring() and key.keycode == KEY_M and key.ctrl_pressed and key.shift_pressed \
-				and not key.alt_pressed:
-			_open_matchup_mode()
 			get_viewport().set_input_as_handled()
 			return
 		## Editor-only commitment debug (DevChrome on): Ctrl+Shift+1/2/3 set tier;
@@ -16298,11 +16307,15 @@ func _build_playtest() -> void:
 	playtest_hub.start_over_confirmed.connect(_playtest_start_over)
 	if playtest_hub.has_signal("tutorial_wanted"):
 		playtest_hub.tutorial_wanted.connect(_playtest_title_tutorial)
+	if playtest_hub.has_signal("matchup_wanted"):
+		playtest_hub.matchup_wanted.connect(_open_matchup_mode)
 	playtest_feedback = PLAYTEST_FEEDBACK.new()
 	add_child(playtest_feedback)
 	playtest_feedback.setup()
 	playtest_feedback.send_wanted.connect(_on_playtest_note)
 	playtest_feedback.tier_wanted.connect(_open_playtest_tier)
+	if playtest_feedback.has_signal("matchup_wanted"):
+		playtest_feedback.matchup_wanted.connect(_open_matchup_mode)
 	playtest_feedback.closed.connect(_music_restore_hub_if_shown)
 	playtest_tier = PLAYTEST_TIER.new()
 	add_child(playtest_tier)
@@ -17310,8 +17323,10 @@ func _open_playtest_tier() -> void:
 	playtest_tier.open_list(items_by_id, monsters_by_id, art, _buckets_revealed)
 
 
-## Matchup Mode (dev). Loads scripts/matchup/matchup_mode.gd by path so sibling
-## modules can land later without blocking this shell.
+## Matchup Mode. Loads scripts/matchup/matchup_mode.gd by path so sibling
+## modules can land later without blocking this shell. Hosted on a high
+## CanvasLayer with PROCESS_MODE_ALWAYS so it paints above title CanvasLayers
+## and still runs while the title tree is paused.
 func _ensure_matchup_mode() -> void:
 	if matchup_mode != null and is_instance_valid(matchup_mode):
 		return
@@ -17322,8 +17337,15 @@ func _ensure_matchup_mode() -> void:
 	var scr: Script = load(PATH) as Script
 	if scr == null:
 		return
+	if matchup_layer == null or not is_instance_valid(matchup_layer):
+		matchup_layer = CanvasLayer.new()
+		matchup_layer.name = "MatchupLayer"
+		## Above Feedback / hub and the Playtest Goal moon (220); below photo mode (240).
+		matchup_layer.layer = 230
+		matchup_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(matchup_layer)
 	matchup_mode = scr.new()
-	add_child(matchup_mode)
+	matchup_layer.add_child(matchup_mode)
 	if matchup_mode.has_signal("closed"):
 		matchup_mode.closed.connect(_on_matchup_mode_closed)
 	if matchup_mode.has_method("set_card_factory"):
@@ -17331,13 +17353,37 @@ func _ensure_matchup_mode() -> void:
 
 
 func _open_matchup_mode() -> void:
+	## Already open: do not re-snapshot pause / Feedback or re-open the shell.
+	if matchup_mode != null and is_instance_valid(matchup_mode) and matchup_mode.visible:
+		return
+	## Snapshot return context before pausing / hiding Feedback.
+	var tree := get_tree()
+	_matchup_resume_paused = tree != null and tree.paused
+	_matchup_resume_feedback = playtest_feedback != null and playtest_feedback.visible
+	if _matchup_resume_feedback:
+		playtest_feedback.visible = false
+	## Pause the game underneath so mid-delve / cabin never advance while open.
+	## Title is already paused — we restore that exact state on close.
+	if tree != null:
+		tree.paused = true
 	_ensure_matchup_mode()
 	if matchup_mode == null:
+		if tree != null:
+			tree.paused = _matchup_resume_paused
+		if _matchup_resume_feedback and playtest_feedback != null:
+			playtest_feedback.show_again()
+		_matchup_resume_feedback = false
 		return
+	## Goal moon lives on CanvasLayer 220 — hide while Matchup (layer 230) is up
+	## so it never draws over the table or steals clicks.
+	if playtest_goal_icon != null:
+		playtest_goal_icon.visible = false
 	if matchup_mode.has_method("set_card_factory"):
 		matchup_mode.set_card_factory(Callable(self, "_matchup_card_factory"))
 	if matchup_mode.has_method("open_mode"):
 		matchup_mode.open_mode(items_by_id, monsters_by_id, art, Callable(self, "_matchup_card_factory"))
+	if matchup_layer != null:
+		matchup_layer.visible = true
 
 
 ## Matchup Mode: reuse the live Pick 2 draft card (items) / matching monster relic plate.
@@ -17671,7 +17717,14 @@ func matchup_mode_review_open() -> void:
 
 
 func _on_matchup_mode_closed() -> void:
-	pass
+	var tree := get_tree()
+	if tree != null:
+		tree.paused = _matchup_resume_paused
+	if _matchup_resume_feedback and playtest_feedback != null:
+		playtest_feedback.show_again()
+	_matchup_resume_feedback = false
+	## Restore goal moon after Matchup hides (apply_state decides if it should show).
+	_sync_commitment_goal_icon()
 
 
 func _on_playtest_tier_closed() -> void:
