@@ -66,12 +66,21 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "nest_visual", wheel_src.find("func set_nest_visual") >= 0) or failed
 	failed = _check(failed, "hub_sprout_draw_px", wheel_src.find("func hub_sprout_draw_px()") >= 0) or failed
 	failed = _check(failed, "empty_fill_collapse", wheel_src.find("EMPTY_FILL") >= 0 and wheel_src.find("Heavy wood") >= 0) or failed
+	failed = _check(failed, "wheel_dust_puff_helper", wheel_src.find("func spawn_wheel_dust_puff") >= 0) or failed
+	failed = _check(failed, "wheel_splinter_helper", wheel_src.find("func spawn_wheel_splinters") >= 0) or failed
+	failed = _check(failed, "textured_wedge_uv", wheel_src.find("func _draw_wood_wedge_textured") >= 0 or wheel_src.find("_bake_wood_atlas") >= 0) or failed
+	failed = _check(failed, "no_gold_flash_shrink", FileAccess.get_file_as_string("res://scripts/cabin/clear_parade.gd").find("punch_scale(self, _hero") < 0) or failed
+	## Pixel painted FX present.
+	failed = _check(failed, "dust_puff_sheet", ResourceLoader.exists("res://assets/fx/wheel/dust_puff_sheet.png")) or failed
+	failed = _check(failed, "dust_puff_0", ResourceLoader.exists("res://assets/fx/wheel/dust_puff_0.png")) or failed
+	failed = _check(failed, "splinter_0", ResourceLoader.exists("res://assets/fx/wheel/splinter_0.png")) or failed
 
 	var parade_src: String = FileAccess.get_file_as_string("res://scripts/cabin/clear_parade.gd")
 	failed = _check(failed, "parade_retarget", parade_src.find("func _retarget_timings") >= 0) or failed
 	failed = _check(failed, "parade_collapse_kills", parade_src.find("func set_collapse_kills") >= 0) or failed
 	failed = _check(failed, "parade_sting_clear", parade_src.find("sting.clear") >= 0) or failed
 	failed = _check(failed, "parade_hub_scale_helper", parade_src.find("_scale_hub = hub_sprout_scale()") >= 0) or failed
+	failed = _check(failed, "parade_fold_never_blanks", parade_src.find("0.999") >= 0) or failed
 	return failed
 
 
@@ -225,14 +234,14 @@ func _blit_nest_frame(dst: Image, x: int, y: int, side: int, t: float) -> void:
 		y_off = int(lerpf(-40.0, 0.0, u * u))
 	elif t < 0.72:
 		var u: float = (t - 0.50) / 0.22
-		if u < 0.45:
-			var s: float = u / 0.45
-			sy = lerpf(1.02, 0.93, s)
-			sx = lerpf(0.99, 1.05, s)
+		if u < 0.36:
+			var s: float = u / 0.36
+			sy = lerpf(1.02, 0.90, s)
+			sx = lerpf(0.99, 1.08, s)
 		else:
-			var s: float = (u - 0.45) / 0.55
-			sy = lerpf(0.93, 1.0, s)
-			sx = lerpf(1.05, 1.0, s)
+			var s: float = (u - 0.36) / 0.64
+			sy = lerpf(0.90, 1.0, s)
+			sx = lerpf(1.08, 1.0, s)
 	var bw: int = int(float(side) * sx)
 	var bh: int = int(float(side) * sy)
 	var cx: int = x + (side - bw) / 2
