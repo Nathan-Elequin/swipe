@@ -132,7 +132,8 @@ export interface DialogueLine {
   kind?: "dialogue" | "caption" | "direction";
 }
 
-export type CommentAuthor = "Nathan" | "Annie" | "Spin";
+/** Display name on comments — Nathan/Annie/Spin or the signed-in viewer's name. */
+export type CommentAuthor = string;
 
 export interface PanelComment {
   id: string;

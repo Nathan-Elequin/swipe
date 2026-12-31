@@ -13,7 +13,7 @@ export function CommentsThread({
   title = "Comments",
 }: {
   comments: PanelComment[];
-  author: "Nathan" | "Annie" | "Spin";
+  author: string;
   onChange: (next: PanelComment[]) => void;
   activePinId?: string | null;
   onHighlightPin?: (pinId: string | null) => void;

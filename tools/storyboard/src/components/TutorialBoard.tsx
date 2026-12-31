@@ -108,7 +108,7 @@ export function TutorialBoard({
   onBack,
 }: {
   tutorial: TutorialTracksDoc;
-  author: "Nathan" | "Annie";
+  author: string;
   onChange: (next: TutorialTracksDoc) => void;
   onBack: () => void;
 }) {

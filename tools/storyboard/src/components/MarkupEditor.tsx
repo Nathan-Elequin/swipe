@@ -34,7 +34,7 @@ export function MarkupEditor({
   highlightPinId,
 }: {
   panel: StoryPanel;
-  author: "Nathan" | "Annie";
+  author: string;
   onClose: () => void;
   onSave: (panel: StoryPanel) => void;
   highlightPinId?: string | null;

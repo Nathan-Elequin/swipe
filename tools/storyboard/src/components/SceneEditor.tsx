@@ -101,7 +101,7 @@ export function SceneEditor({
   onBack,
 }: {
   scene: Scene;
-  author: "Nathan" | "Annie";
+  author: string;
   onChange: (scene: Scene) => void;
   onBack: () => void;
 }) {

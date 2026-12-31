@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Flowchart } from "@/components/Flowchart";
 import { SceneEditor } from "@/components/SceneEditor";
 import { TutorialBoard } from "@/components/TutorialBoard";
+import { AuthorPicker } from "@/components/AuthorPicker";
 import { useAuthor } from "@/hooks/useAuthor";
 import { useBoard } from "@/hooks/useBoard";
 import type { SceneStatus } from "@/lib/types";
@@ -11,7 +12,7 @@ import { STATUS_COLOR } from "@/lib/speakers";
 
 export default function HomePage() {
   const { doc, setDoc, undo, saving, error, readOnly, reload } = useBoard();
-  const { author, setAuthor } = useAuthor();
+  const { author, override, setOverride, viewerName, signedIn } = useAuthor();
   const [sceneId, setSceneId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<SceneStatus | "All">("All");
@@ -52,18 +53,13 @@ export default function HomePage() {
       <main className="app-shell">
         {statusBanner}
         <div className="toolbar" style={{ marginBottom: 8 }}>
-          <label>
-            Author{" "}
-            <select
-              value={author}
-              onChange={(e) =>
-                setAuthor(e.target.value as "Nathan" | "Annie")
-              }
-            >
-              <option>Nathan</option>
-              <option>Annie</option>
-            </select>
-          </label>
+          <AuthorPicker
+            override={override}
+            setOverride={setOverride}
+            viewerName={viewerName}
+            signedIn={signedIn}
+            author={author}
+          />
           <span className={saving ? "save-dot busy" : "save-dot"}>
             {saving
               ? "Saving…"
@@ -95,18 +91,13 @@ export default function HomePage() {
       <main className="app-shell">
         {statusBanner}
         <div className="toolbar" style={{ marginBottom: 8 }}>
-          <label>
-            Author{" "}
-            <select
-              value={author}
-              onChange={(e) =>
-                setAuthor(e.target.value as "Nathan" | "Annie")
-              }
-            >
-              <option>Nathan</option>
-              <option>Annie</option>
-            </select>
-          </label>
+          <AuthorPicker
+            override={override}
+            setOverride={setOverride}
+            viewerName={viewerName}
+            signedIn={signedIn}
+            author={author}
+          />
           <span className={saving ? "save-dot busy" : "save-dot"}>
             {saving
               ? "Saving…"
@@ -149,18 +140,13 @@ export default function HomePage() {
           </p>
         </div>
         <div className="toolbar">
-          <label>
-            Author{" "}
-            <select
-              value={author}
-              onChange={(e) =>
-                setAuthor(e.target.value as "Nathan" | "Annie")
-              }
-            >
-              <option>Nathan</option>
-              <option>Annie</option>
-            </select>
-          </label>
+          <AuthorPicker
+            override={override}
+            setOverride={setOverride}
+            viewerName={viewerName}
+            signedIn={signedIn}
+            author={author}
+          />
           <span className={saving ? "save-dot busy" : "save-dot"}>
             {saving ? "Saving…" : readOnly ? "Read-only (offline)" : "Synced"}
           </span>
