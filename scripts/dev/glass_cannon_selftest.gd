@@ -23,6 +23,7 @@ func _initialize() -> void:
 	code = maxi(code, await _multi_hit_multiplicative())
 	code = maxi(code, await _hotbar_overflow_forced_discard())
 	code = maxi(code, await _cursed_scroll_one_bleed_per_spin())
+	code = maxi(code, await _cursed_scroll_ignores_gained_mid_use())
 	code = maxi(code, await _dungeon_end_drops_shards())
 	code = maxi(code, _tier_commons())
 	code = maxi(code, _assets_load())
@@ -46,7 +47,7 @@ func _contracts() -> int:
 	failed += _check("helper_break_small", src.find("func _glass_cannon_break_small(") >= 0)
 	failed += _check("helper_morph_slot", src.find("func _glass_cannon_morph_slot(") >= 0)
 	failed += _check("note_hp_lost_hooks", src.find("await _glass_cannon_on_hp_lost()") >= 0)
-	failed += _check("cursed_scroll_snapshots_uids", src.find("var scroll_uids: Array = []") >= 0)
+	failed += _check("cursed_scroll_snapshots_uids", src.find("func _snapshot_cursed_scrolls_for_use(") >= 0)
 	var art_src := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	failed += _check("item_png_glass", art_src.find('"glass_cannon": "res://assets/dungeon/items/glass_cannon.png"') >= 0)
 	failed += _check("item_png_big", art_src.find('"big_shard": "res://assets/dungeon/items/big_shard.png"') >= 0)
@@ -310,6 +311,38 @@ func _cursed_scroll_one_bleed_per_spin() -> int:
 	if _count(main, "cursed_scroll") != 1:
 		return _fail("scroll: Cursed Scroll should still be in hand")
 	print("  ok  cursed_scroll_one_bleed_per_item_use")
+	return 0
+
+
+func _cursed_scroll_ignores_gained_mid_use() -> int:
+	## F2 2026-12-31: Defeat loot / transform into Cursed Scroll must not bleed
+	## on the same item that gained it. Only scrolls already in hand at use start.
+	if not lib.stage(
+		["golem", "wizard", "golem", "wizard", "golem", "wizard"],
+		"golem",
+		["shield"]
+	):
+		return _fail("scroll-gain: could not stage")
+	var main: Node = lib.main
+	main.hp = 6
+	main.blk = 0
+	main._clear_cursed_scroll_use_snap()
+	main._snapshot_cursed_scrolls_for_use()
+	main.hotbar.append(main._make_item("cursed_scroll"))
+	main._refresh()
+	if _count(main, "cursed_scroll") != 1:
+		return _fail("scroll-gain: need one Cursed Scroll after mid-use grant")
+	var died := {"v": false}
+	if not await lib.run(func() -> void: died["v"] = await main._apply_cursed_scrolls_on_item_use()):
+		return _fail("scroll-gain: _apply_cursed_scrolls_on_item_use stuck")
+	if bool(died["v"]) or main.hp != 6:
+		return _fail("scroll-gain: new Cursed Scroll bled on the same use (hp=%s)" % main.hp)
+	main._clear_cursed_scroll_use_snap()
+	if not await lib.run(func() -> void: died["v"] = await main._apply_cursed_scrolls_on_item_use()):
+		return _fail("scroll-gain: later use stuck")
+	if main.hp != 5:
+		return _fail("scroll-gain: later use should bleed (hp=%s)" % main.hp)
+	print("  ok  cursed_scroll_ignores_gained_mid_use")
 	return 0
 
 

@@ -5488,7 +5488,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
+			"ability": "Give +3 Attack to Any Monster, then gain Block equal to their Attack.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5502,7 +5502,7 @@
 			"hp_formula": "",
 			"id": "warhorn",
 			"kind": "item",
-			"locked_at": "2026-12-27",
+			"locked_at": "2026-12-31",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10582,12 +10582,7 @@
 			"name": "Oddjob",
 			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Oddity = odd Attack damage only + On Spin HP reset to 4.",
 			"ops": {},
-			"pending_fields": {
-				"atk_base": {
-					"from": 5,
-					"to": 3
-				}
-			},
+			"pending_fields": {},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
@@ -10925,5 +10920,5 @@
 			"tier": 1
 		}
 	],
-	"updated": "2026-12-29"
+	"updated": "2026-12-31"
 }

@@ -1096,6 +1096,10 @@ var _hero_swipe_armed: bool = false
 var _sling_aim: int = -1
 var _skip_item_use_count: bool = false
 var _after_item_use_armed: bool = false
+## Cursed Scrolls present when this use started. A scroll drafted or transformed
+## in during the same use must not bleed until a later item.
+var _cursed_scroll_snap_live: bool = false
+var _cursed_scroll_uids_this_use: Array = []
 ## Gelatinous Cube Curse: skip copy-on-Discard during play / triumphant rest discard.
 var _cube_curse_suppress_copy: bool = false
 ## Gelatinous Cube Curse: skip +1/+1 grow when the counted use was Cube play itself.
@@ -4033,6 +4037,7 @@ func _reset_run() -> void:
 	items_used_this_combat = 0
 	_harpy_player_click = false
 	_after_item_use_armed = false
+	_clear_cursed_scroll_use_snap()
 	_pending_goblin_riot_after_oligarch = false
 	last_item_atk = 0
 	last_blk_gain = 0
@@ -7175,6 +7180,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	items_used_this_combat = 0
 	_harpy_player_click = false
 	_after_item_use_armed = false
+	_clear_cursed_scroll_use_snap()
 	_pending_goblin_riot_after_oligarch = false
 	last_item_atk = 0
 	last_blk_gain = 0
@@ -18757,6 +18763,7 @@ func _on_spin() -> void:
 	_pending_goblin_riot_after_oligarch = false
 	if _item_resolve_depth <= 0:
 		_after_item_use_armed = false
+		_clear_cursed_scroll_use_snap()
 	last_item_atk = 0
 	skip_swing_this_fight = false
 	keep_blocked_this_fight = false
@@ -20657,6 +20664,8 @@ func _capture_run() -> Dictionary:
 		"items_used_this_combat": items_used_this_combat,
 		"harpy_player_click": _harpy_player_click,
 		"after_item_use_armed": _after_item_use_armed,
+		"cursed_scroll_snap_live": _cursed_scroll_snap_live,
+		"cursed_scroll_uids_this_use": _cursed_scroll_uids_this_use.duplicate(),
 		"last_item_atk": last_item_atk,
 		"last_blk_gain": last_blk_gain,
 		"peak_blk_gain": peak_blk_gain,
@@ -21001,6 +21010,7 @@ func _undo_abort() -> void:
 	_sling_aim = -1
 	_skip_item_use_count = false
 	_after_item_use_armed = false
+	_clear_cursed_scroll_use_snap()
 	_chain_flee_draw_pending = false
 	var shroud: bool = _shroud_blocks_undo
 	_shroud_blocks_undo = false
@@ -21210,6 +21220,9 @@ func _restore_run(snap: Dictionary) -> void:
 	items_used_this_combat = int(snap.get("items_used_this_combat", items_used_this_combat))
 	_harpy_player_click = bool(snap.get("harpy_player_click", false))
 	_after_item_use_armed = bool(snap.get("after_item_use_armed", false))
+	_cursed_scroll_snap_live = bool(snap.get("cursed_scroll_snap_live", false))
+	var scroll_uids: Variant = snap.get("cursed_scroll_uids_this_use", [])
+	_cursed_scroll_uids_this_use = (scroll_uids as Array).duplicate() if typeof(scroll_uids) == TYPE_ARRAY else []
 	last_item_atk = int(snap.get("last_item_atk", last_item_atk))
 	last_blk_gain = int(snap.get("last_blk_gain", last_blk_gain))
 	peak_blk_gain = int(snap.get("peak_blk_gain", peak_blk_gain))
@@ -21612,6 +21625,7 @@ func _use_item(uid: int) -> void:
 			_sync_buttons()
 		return
 	_undo_begin()
+	_snapshot_cursed_scrolls_for_use()
 	if revealed_shroud:
 		_shroud_blocks_undo = true
 	var token: int = _undo_gen
@@ -21925,6 +21939,7 @@ func _ops_of(it: Dictionary) -> Dictionary:
 
 
 func _apply_ops(it: Dictionary, ops: Dictionary, extra: Dictionary) -> void:
+	_snapshot_cursed_scrolls_for_use()
 	_recap_item = it
 	_floater_source(_item_icon_tex(it))
 	last_atk_index = -1
@@ -23773,7 +23788,7 @@ func _warhorn_preview_blk() -> int:
 
 
 func _apply_warhorn_mark(index: int) -> void:
-	## Any living wheel monster: permanent +3 Attack (sticky), then Block = lowest living Attack.
+	## Any living wheel monster: permanent +3 Attack (sticky), then Block = that monster's Attack.
 	if not _can_mark(index, "warhorn"):
 		if sfx:
 			sfx.play("error", -10.0)
@@ -30790,10 +30805,7 @@ func _store_last_faced_hp() -> void:
 	last_mob_atk = maxi(int(face.get("atk", 0)), 0)
 
 
-func _apply_cursed_scrolls_on_item_use() -> bool:
-	## Snapshot uids first. Bleed can split Glass Cannon / shards and insert
-	## into `hotbar`; iterating that array live would re-visit the same scroll
-	## until the player is dead.
+func _cursed_scroll_uids_in_hand() -> Array:
 	var scroll_uids: Array = []
 	for it in hotbar:
 		if typeof(it) != TYPE_DICTIONARY:
@@ -30805,6 +30817,30 @@ func _apply_cursed_scrolls_on_item_use() -> bool:
 		var uid: int = int(it.get("uid", -1))
 		if uid >= 0:
 			scroll_uids.append(uid)
+	return scroll_uids
+
+
+func _snapshot_cursed_scrolls_for_use() -> void:
+	if _skip_item_use_count:
+		return
+	if _cursed_scroll_snap_live:
+		return
+	_cursed_scroll_snap_live = true
+	_cursed_scroll_uids_this_use = _cursed_scroll_uids_in_hand()
+
+
+func _clear_cursed_scroll_use_snap() -> void:
+	_cursed_scroll_snap_live = false
+	_cursed_scroll_uids_this_use.clear()
+
+
+func _apply_cursed_scrolls_on_item_use() -> bool:
+	## Snapshot uids first. Bleed can split Glass Cannon / shards and insert
+	## into `hotbar`; iterating that array live would re-visit the same scroll
+	## until the player is dead.
+	## When this use already snapped, ignore scrolls drafted or transformed in
+	## during this same item (loot after a Defeat, Chaos, Cube Curse copies).
+	var scroll_uids: Array = _cursed_scroll_uids_this_use.duplicate() if _cursed_scroll_snap_live else _cursed_scroll_uids_in_hand()
 	for uid_v in scroll_uids:
 		var it: Dictionary = _find_item(int(uid_v))
 		if it.is_empty() or str(it.get("card_id", "")) != "cursed_scroll":
@@ -39801,6 +39837,7 @@ func _count_item_use() -> void:
 		return
 	# Spend-time marker only. Follow-ons run in `_commit_after_item_use`
 	# after the item body (Pocketwatch attack, Defeat, Signpost, Hook).
+	_snapshot_cursed_scrolls_for_use()
 	_after_item_use_armed = true
 
 
@@ -39828,13 +39865,16 @@ func _commit_after_item_use() -> void:
 	_pulse_abacus_bead_clack()
 	if _toll_death_armed and not _bell_kill_this_use():
 		if await _resolve_toll_death():
+			_clear_cursed_scroll_use_snap()
 			return
 	await _amalgam_after_use()
 	await _scaredcrow_after_use()
 	await _cube_curse_grow_on_item_use()
 	## Wave 2: Cursed Scroll −1 HP each item use (not on Spin).
 	if await _apply_cursed_scrolls_on_item_use():
+		_clear_cursed_scroll_use_snap()
 		return
+	_clear_cursed_scroll_use_snap()
 	_sync_wheel_stats()
 	_sync_intent_plate()
 

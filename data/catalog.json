@@ -4317,16 +4317,7 @@
 			"ops": {
 				"kind": "chakram"
 			},
-			"pending_fields": {
-				"ability": {
-					"from": "Block equal to all Attack damage you've dealt since your last Spin",
-					"to": "Block equal to all Attack damage you've dealt since your last Spin."
-				},
-				"explainer": {
-					"from": "(Block = Attack damage dealt since last Spin). Starts at 0.",
-					"to": "(Block = Attack damage dealt since last Spin)."
-				}
-			},
+			"pending_fields": {},
 			"poc": false,
 			"pool": 3,
 			"priority": 2,
@@ -6470,14 +6461,14 @@
 			"type": "I"
 		},
 		{
-			"ability": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
+			"ability": "Give +3 Attack to Any Monster, then gain Block equal to their Attack.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "Click during a fight, then click any living Monster. They gain +3 Attack for the rest of this dungeon. Then you gain Block equal to their Attack after that +3. Used up.",
+			"defined": "Playable in fighting whenever ≥1 living wheel monster. Opens pending_mark wheel picker (any living seat; facing allowed; dead/empty/bagged excluded). Cancel leaves item unspent. On pick: consume (count+toss), chosen seat warhorn_bonus += 3 (sticky dungeon Attack via _sticky_atk_bonus; survives Spin/Flee while alive; Undo reverts), sync stats, then _gain_blk(min living Attack after buff) + _flush_rust_from_block. 0 Attack → 0 Block.",
 			"exceptions": "2026-12-25 Nathan locked. Pool 2 Crystal Cavern / Uncommon / tier 2 / Defense (blk). Art from Pixel warhorn-final pack.",
 			"explainer": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
 			"flags": {
@@ -6489,7 +6480,7 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "warhorn",
-			"locked_at": "2026-12-27",
+			"locked_at": "2026-12-31",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6512,7 +6503,7 @@
 				"pool",
 				"review_note"
 			],
-			"log_hint": "Pick: +3 Attack, Block = their Attack",
+			"log_hint": "Pick: +3 Attack, Block = lowest Attack",
 			"mode_pool": "all",
 			"name": "Warhorn",
 			"notes": "2026-12-25 Nathan locked. Pool 2 Crystal Cavern / Uncommon / tier 2 / Defense (blk). Art from Pixel warhorn-final pack.",
@@ -12819,12 +12810,6 @@
 			"name": "Oddjob",
 			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Oddity = odd Attack damage only + On Spin HP reset to 4.",
 			"ops": {},
-			"pending_fields": {
-				"atk_base": {
-					"from": 5,
-					"to": 3
-				}
-			},
 			"poc": false,
 			"pool": 2,
 			"priority": 2,

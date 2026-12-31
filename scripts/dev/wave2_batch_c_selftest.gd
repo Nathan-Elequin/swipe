@@ -38,6 +38,7 @@ func _init() -> void:
 	var cs: Dictionary = _item(cat, "cursed_scroll")
 	failed = _check(failed, "cursed_on_item_use_text", str(cs.get("ability", "")).to_lower().find("use an item") >= 0 or str(cs.get("ability", "")).find("each time you use") >= 0) or failed
 	failed = _check(failed, "cursed_hook_commit", main_src.find("_apply_cursed_scrolls_on_item_use") >= 0) or failed
+	failed = _check(failed, "cursed_snap_use_start", main_src.find("func _snapshot_cursed_scrolls_for_use") >= 0) or failed
 	failed = _check(failed, "cursed_not_on_spin_call", main_src.find("await _apply_cursed_scrolls()") < 0) or failed
 
 	var cod: Dictionary = _monster(cat, "cloud_of_daggers")
