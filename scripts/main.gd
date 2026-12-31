@@ -53275,14 +53275,15 @@ func _sync_hotbar() -> void:
 			card.set_decay_solo(decay_on and decay_solo_n)
 		if card.has_method("set_decay_link"):
 			card.set_decay_link(decay_on and not decay_solo_n, _decay_chain_side_for(it))
-		# Priority: Petrify/Unplayable > WARN > CHOICE > READY (petrify handled in stone look).
+		# Priority: Freeze/Unplayable > WARN > CHOICE > READY (Freeze aura stays; hatch is shared).
+		# Drive hatch from `_item_look.unplayable` for every lock — including Frozen —
+		# so Wealth Tax, Freeze, Scary Mask, and future locks share one path.
 		var stoned_n: bool = _item_stoned(it)
 		if card.has_method("set_condition_unplayable"):
 			card.set_condition_unplayable(
 				(
 					in_fight
 					and not spent_n
-					and not stoned_n
 					and bool(_item_look(it).get("unplayable", false))
 				)
 				or junkie_toss_lock

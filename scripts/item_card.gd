@@ -567,16 +567,25 @@ func _overlay_host() -> Control:
 	return self
 
 
+func _wants_unplayable_hatch() -> bool:
+	## One shared lock language for every unplayable seat: spent, condition locks
+	## (Wealth Tax / Scary Mask / …), and real Freeze. Bushido dummy stone is not a lock.
+	## Showcase / idle seats you can still click later stay full color.
+	if _showcase:
+		return false
+	if spent:
+		return true
+	if _condition_unplayable:
+		return true
+	if _petrified and not _petrify_dummy:
+		return true
+	return false
+
+
 func _sync_hatch() -> void:
-	# Spider Egg keeps its soft hatch; Unplayable / Petrify use the shared 8px diagonal.
+	# Spider Egg keeps its soft hatch; every other lock uses the shared 8px diagonal.
 	var egg: bool = card_id == "spider_egg"
-	## Hatch is only for used-up and petrified seats. A card you can still
-	## inspect or click later stays full color — no idle grey wash.
-	var unplayable_hatch: bool = (not _showcase) and (
-		spent
-		or _condition_unplayable
-	)
-	var on: bool = egg or unplayable_hatch
+	var on: bool = egg or _wants_unplayable_hatch()
 	if not on:
 		if _hatch != null:
 			_hatch.visible = false
@@ -634,8 +643,9 @@ func _draw_card_hatch() -> void:
 
 
 func _sync_lock_shade() -> void:
-	# Hatch covers spent + Petrify. Lock shade is spent-only. Live seats stay bright
-	# even when they cannot fire this click (Boot, tokens, a pick that is not legal).
+	# Hatch covers spent + Freeze + condition locks via `_wants_unplayable_hatch`.
+	# Lock shade is spent-only. Live seats stay bright even when they cannot fire
+	# this click (Boot, tokens, a pick that is not legal) unless a real lock applies.
 	if _selector_veil != null:
 		_selector_veil.visible = false
 	var locked: bool = (not _showcase) and spent and not _guarding and not (_petrified and not _petrify_dummy)
