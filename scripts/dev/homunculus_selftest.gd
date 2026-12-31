@@ -344,9 +344,9 @@ func _number_doubling_views() -> int:
 	_fuse_all(["warhorn", "steel_drum", "flying_saucer", "bola", "big_boulder"])
 	main._refresh()
 	var wsrc := FileAccess.get_file_as_string("res://scripts/main.gd")
-	failed += _check("warhorn_scale_blk_only", wsrc.find("_homunculus_scale(it, _warhorn_lowest_living_atk())") >= 0)
-	## +3 enemy Attack must stay unscaled in apply/view source.
-	failed += _check("warhorn_plus3_unscaled", wsrc.find("warhorn") >= 0 and wsrc.find("+3") >= 0)
+	failed += _check("warhorn_scale_blk_only", wsrc.find("func _use_warhorn(") >= 0 and wsrc.find("_homunculus_scale(it, combined)") >= 0)
+	## +2 enemy Attack must stay unscaled in apply/view source.
+	failed += _check("warhorn_plus2_unscaled", wsrc.find("warhorn_bonus") >= 0 and wsrc.find("+ 2") >= 0)
 	var sd: Dictionary = _find("steel_drum")
 	if not sd.is_empty():
 		var sv: Dictionary = main._item_view(sd)

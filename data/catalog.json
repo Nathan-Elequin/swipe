@@ -6495,22 +6495,22 @@
 			"type": "I"
 		},
 		{
-			"ability": "Give +3 Attack to Any Monster, then gain Block equal to their Attack.",
+			"ability": "Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "Playable in fighting whenever ≥1 living wheel monster. Opens pending_mark wheel picker (any living seat; facing allowed; dead/empty/bagged excluded). Cancel leaves item unspent. On pick: consume (count+toss), chosen seat warhorn_bonus += 3 (sticky dungeon Attack via _sticky_atk_bonus; survives Spin/Flee while alive; Undo reverts), sync stats, then _gain_blk(min living Attack after buff) + _flush_rust_from_block. 0 Attack → 0 Block.",
+			"defined": "Click during a fight. No picker. Both living Neighbors of the facing enemy get warhorn_bonus += 2 (sticky dungeon Attack). Then Block = sum of those Attack values after the +2 (plate Attack only; extra swings ignored). Homunculus scales the Block. One Neighbor missing: still play. Zero Neighbors: still play, 0 Block. Used up.",
 			"exceptions": "2026-12-25 Nathan locked. Pool 2 Crystal Cavern / Uncommon / tier 2 / Defense (blk). Art from Pixel warhorn-final pack.",
-			"explainer": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
+			"explainer": "Give +2 Attack to both Neighbors, then Block equal to their combined Attack (not extra swings).",
 			"flags": {
 				"art": true,
 				"dev": false,
 				"hide": false
 			},
-			"flow": "Click during a fight, then click any living Monster. They gain +3 Attack for the rest of this dungeon. Then you gain Block equal to their Attack after that +3. Used up.",
+			"flow": "Click during a fight. Used up. Both living Neighbors of the facing enemy gain +2 Attack for the rest of this dungeon. Then you gain Block equal to those Attack numbers added together after the +2. Extra swings do not count. One Neighbor missing: still play. No Neighbors: still play, 0 Block.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "warhorn",
@@ -6537,18 +6537,12 @@
 				"pool",
 				"review_note"
 			],
-			"log_hint": "Pick: +3 Attack, Block = lowest Attack",
+			"log_hint": "+2 Attack both Neighbors; Block = their combined Attack",
 			"mode_pool": "all",
 			"name": "Warhorn",
 			"notes": "2026-12-25 Nathan locked. Pool 2 Crystal Cavern / Uncommon / tier 2 / Defense (blk). Art from Pixel warhorn-final pack.",
 			"ops": {
 				"kind": "warhorn"
-			},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
 			},
 			"poc": false,
 			"pool": 2,
@@ -6556,8 +6550,8 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "REWORK: \"Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.\" - this only counts their attack values, does not count for multiattacks",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 2,
 			"type": "I"
 		},
@@ -6747,26 +6741,26 @@
 			"type": "I"
 		},
 		{
-			"ability": "Unfreeze all your Items. On Spin, Freeze 1 Item, Gain that much Block, and increase this by 1.",
+			"ability": "Unfreeze your Items and Gain 2 Block for each. On Spin, Freeze 1 Item. While you have this, your Items never Unfreeze.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "",
 			"card_color": "blk",
 			"count": 1,
-			"defined": "On Spin: Freeze N other eligible Items (never itself; never unplayable passives), gain Block equal to how many actually froze, then N becomes N+1 even if fewer froze. N starts at 1 and resets each dungeon. Use: Unfreeze all Frozen Items, then Discard this. Playable only when something is Frozen.",
+			"defined": "On Spin (real Spin only): freeze 1 other eligible playable unfrozen item (random; never itself; never unplayable passives). No Block on Spin. Two Freeze Rays each freeze 1 of remaining eligibles. While any unspent Freeze Ray is in hand, skip usual next-Spin melt. Use: Unfreeze every Frozen item (all sources), gain 2 Block per item that Unfroze (_gain_blk; Twins doubles even), Discard self.",
 			"exceptions": "Pool 2 Crystal Cavern. Tier 2 Uncommon Defense (card_color blk). Locked Nathan Freeze Ray spec.",
-			"explainer": "Use: Unfreeze all. On Spin: Freeze N Items, gain that Block, then N grows by 1.",
+			"explainer": "Use: Unfreeze all, 2 Block each. On Spin: Freeze 1. Frozen items stay Frozen while this is in hand.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On Spin: Freeze N other eligible Items (never itself; never unplayable passives), gain Block equal to how many actually froze, then N becomes N+1 even if fewer froze. N starts at 1 and resets each dungeon. Use: Unfreeze all Frozen Items, then Discard this. Playable only when something is Frozen.",
+			"flow": "On Spin: Freeze 1 other eligible Item (never itself; never unplayable passives). No Block. While this is in hand, Frozen items skip the usual next-Spin melt. Use: Unfreeze all Frozen Items, gain 2 Block for each, then Discard this. Playable only when something is Frozen.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "freeze_ray",
-			"locked_at": "2026-12-25",
+			"locked_at": "2026-12-31",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -6788,15 +6782,15 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "On Spin Freeze N for Block; Use Unfreeze all",
+			"log_hint": "Use: Unfreeze, 2 Block each. On Spin: Freeze 1. No thaw while held.",
 			"mode_pool": "all",
 			"name": "Freeze Ray",
-			"notes": "Pool 3. Growing On Spin freeze count. Use spends the card to thaw.",
+			"notes": "Pool 2 Crystal Cavern. Unfreeze click Discards. Ice Queen ice stays until you click this.",
 			"ops": {
 				"kind": "freeze_ray"
 			},
 			"poc": "",
-			"pool": 3,
+			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",

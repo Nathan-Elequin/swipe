@@ -1085,23 +1085,9 @@
 		},
 		{
 			"card": "warhorn",
-			"name": "Pick monster +3 Attack then Block = lowest Attack",
-			"says": "Choose any Monster to gain +3 Attack. Then Block equal to the lowest Attack Monster.",
-			"scene": {
-				"hand": [
-					"warhorn"
-				],
-				"blk": 0,
-				"hp": 6
-			},
-			"do": [
-				{
-					"use": "warhorn"
-				}
-			],
-			"expect": {
-				"opens_mark": true
-			}
+			"name": "Neighbors +2 Attack then Block = combined Attack",
+			"says": "Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.",
+			"todo": "Click: both facing Neighbors +2 Attack (dungeon). Block = those Attack values after the +2. Extra swings ignored. One empty Neighbor still plays."
 		},
 		{
 			"card": "nebula",

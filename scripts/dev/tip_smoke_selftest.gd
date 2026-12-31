@@ -225,7 +225,7 @@ func _init() -> void:
 	failed = _check(failed, "kiss_apply_hook", _source_has_func("res://scripts/main.gd", "_apply_kiss_of_death_mark")) or failed
 	failed = _check(failed, "venom_on_spin_hook", _source_has_func("res://scripts/main.gd", "_apply_venom_veins_on_spin")) or failed
 	failed = _check(failed, "croc_on_move_hook", _source_has_func("res://scripts/main.gd", "_croc_duster_on_move_step")) or failed
-	failed = _check(failed, "warhorn_apply_hook", _source_has_func("res://scripts/main.gd", "_apply_warhorn_mark")) or failed
+	failed = _check(failed, "warhorn_apply_hook", _source_has_func("res://scripts/main.gd", "_use_warhorn")) or failed
 	failed = _check(failed, "rubber_vest_grant_hook", _source_has_func("res://scripts/main.gd", "_grant_rubber_vest_bounce")) or failed
 	failed = _check(
 		failed,
@@ -240,14 +240,13 @@ func _init() -> void:
 	failed = _check(
 		failed,
 		"warhorn_pick_buff_block",
-		_source_func_calls("res://scripts/main.gd", "_apply_warhorn_mark", "_gain_blk")
-		and _source_func_calls("res://scripts/main.gd", "_apply_warhorn_mark", "_flush_rust_from_block")
+		_source_func_calls("res://scripts/main.gd", "_use_warhorn", "_gain_blk")
+		and _source_func_calls("res://scripts/main.gd", "_use_warhorn", "_flush_rust_from_block")
 		and _source_contains("res://scripts/main.gd", "warhorn_bonus")
-		and _source_contains("res://scripts/main.gd", 'kind == "warhorn"')
 		and _catalog_item_ops_kind("warhorn", "warhorn")
-		and _catalog_item_ability_contains("warhorn", "+3 Attack")
-		and _catalog_item_ability_contains("warhorn", "their Attack")
-		and _catalog_item_explainer_contains("warhorn", "their Attack")
+		and _catalog_item_ability_contains("warhorn", "+2 Attack")
+		and _catalog_item_ability_contains("warhorn", "combined Attack")
+		and _catalog_item_explainer_contains("warhorn", "combined Attack")
 		and not _source_contains("res://scripts/main.gd", 'preload("res://scripts/dev/warhorn_selftest.gd")')
 	) or failed
 	failed = _check(

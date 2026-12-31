@@ -5514,7 +5514,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Give +3 Attack to Any Monster, then gain Block equal to their Attack.",
+			"ability": "Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5522,8 +5522,8 @@
 			"card_color": "blk",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
-			"flow": "Playable in fighting whenever ≥1 living wheel monster. Opens pending_mark wheel picker (any living seat; facing allowed; dead/empty/bagged excluded). Cancel leaves item unspent. On pick: consume (count+toss), chosen seat warhorn_bonus += 3 (sticky dungeon Attack via _sticky_atk_bonus; survives Spin/Flee while alive; Undo reverts), sync stats, then _gain_blk(min living Attack after buff) + _flush_rust_from_block. 0 Attack → 0 Block.",
+			"explainer": "Give +2 Attack to both Neighbors, then Block equal to their combined Attack (not extra swings).",
+			"flow": "Click during a fight. Used up. Both living Neighbors of the facing enemy gain +2 Attack for the rest of this dungeon. Then you gain Block equal to those Attack numbers added together after the +2. Extra swings do not count. One Neighbor missing: still play. No Neighbors: still play, 0 Block.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "warhorn",
@@ -5551,26 +5551,20 @@
 				"pool",
 				"review_note"
 			],
-			"log_hint": "Pick: +3 Attack, Block = lowest Attack",
+			"log_hint": "+2 Attack both Neighbors; Block = their combined Attack",
 			"mode_pool": "all",
 			"name": "Warhorn",
 			"notes": "2026-12-25 Nathan locked. Pool 2 Crystal Cavern / Uncommon / tier 2 / Defense (blk). Art from Pixel warhorn-final pack.",
 			"ops": {
 				"kind": "warhorn"
 			},
-			"pending_fields": {
-				"status": {
-					"from": "live",
-					"to": "todo"
-				}
-			},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "REWORK: \"Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.\" - this only counts their attack values, does not count for multiattacks",
-			"status": "todo",
+			"review_note": "",
+			"status": "live",
 			"tier": 2
 		},
 		{
@@ -5750,7 +5744,7 @@
 			"tier": 3
 		},
 		{
-			"ability": "On Spin, Freeze half your items and gain that much Block. On Use, Unfreeze all your Items.",
+			"ability": "Unfreeze your Items and Gain 2 Block for each. On Spin, Freeze 1 Item. While you have this, your Items never Unfreeze.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5758,12 +5752,13 @@
 			"card_color": "blk",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "On Spin: Freeze half (gain that Block). Use: Unfreeze all.",
-			"flow": "On Spin (real Spin only; not Move/Shuriken): after Poison/Hex/Big Boulder auto-kills and before enemy On-Spin (Ice Queen, Crystal Warden, Gargoyle, Oligarch). Skip if no living facing enemy, or if this Freeze Ray is Frozen. Eligible = other non-spent, non-Frozen playable items (exclude always-unplayable passives). n = floor(eligible/2); if n<=0 skip. Randomly Freeze n of them (petrified + petrify_source freeze_ray) and gain n Block via _gain_blk (Twins doubles even Block). Two Freeze Rays: hotbar order; 2nd freezes half of remaining unfrozen eligibles if still unfrozen. Simultaneous multi-beam VFX + item.spin.freeze_ray SFX. On Use (fight only, playable only when >=1 Frozen item in hand): Unfreeze every item (clear petrified, petrify_source, petrify_n, basilisk_stone), Discard self via _toss_item keep=false (Echo/Knucklers/Recycler). Thaw VFX + item.use.freeze_ray. Undo restores via capture/restore.",
+			"explainer": "Use: Unfreeze all, 2 Block each. On Spin: Freeze 1. Frozen items stay Frozen while this is in hand.",
+			"flow": "On Spin: Freeze 1 other eligible Item (never itself; never unplayable passives). No Block. While this is in hand, Frozen items skip the usual next-Spin melt. Use: Unfreeze all Frozen Items, gain 2 Block for each, then Discard this. Playable only when something is Frozen.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "freeze_ray",
-			"locked_at": "2026-12-25",
+			"kind": "item",
+			"locked_at": "2026-12-31",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -5785,10 +5780,10 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "On Spin Freeze half for Block; Use Unfreeze all",
+			"log_hint": "Use: Unfreeze, 2 Block each. On Spin: Freeze 1. No thaw while held.",
 			"mode_pool": "all",
 			"name": "Freeze Ray",
-			"notes": "Pool 2 Crystal Cavern. Tier 2 Uncommon Defense (card_color blk). Locked Nathan Freeze Ray spec.",
+			"notes": "Pool 2 Crystal Cavern. Unfreeze click Discards. Ice Queen ice stays until you click this.",
 			"ops": {
 				"kind": "freeze_ray"
 			},

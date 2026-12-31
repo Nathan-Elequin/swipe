@@ -119,6 +119,7 @@
 			"note": "Wave 2 Batch C"
 		},
 		"item:flying_saucer": 1793342400,
+		"item:freeze_ray": 1798755200,
 		"item:glass_cannon": 1798012800,
 		"item:grappling_hook": 1794539638,
 		"item:grief_jar": 1794126874.6542,
@@ -554,5 +555,5 @@
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
-	"updated": "2026-12-31T18:20:02"
+	"updated": "2026-12-31T21:45:28"
 }
