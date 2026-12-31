@@ -85,7 +85,11 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "parade_collapse_kills", parade_src.find("func set_collapse_kills") >= 0) or failed
 	failed = _check(failed, "parade_sting_clear", parade_src.find("sting.clear") >= 0) or failed
 	failed = _check(failed, "parade_hub_scale_helper", parade_src.find("_scale_hub = hub_sprout_scale()") >= 0) or failed
-	failed = _check(failed, "parade_fold_never_blanks", parade_src.find("0.999") >= 0) or failed
+	## End-of-dungeon exit is the victory seal (Concept D). Fold stays 0 — no wood
+	## collapse blanking. Keep the old fold clamp on boss_wheel for nest/intro.
+	failed = _check(failed, "parade_victory_seal", parade_src.find("show_victory_seal") >= 0) or failed
+	failed = _check(failed, "parade_fold_stays_zero", parade_src.find("fold = 0.0") >= 0) or failed
+	failed = _check(failed, "wheel_fold_never_blanks", wheel_src.find("0.999") >= 0) or failed
 	return failed
 
 

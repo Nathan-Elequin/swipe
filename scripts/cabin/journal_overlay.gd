@@ -1343,6 +1343,9 @@ func _refresh_outings() -> void:
 			bests_head, soft, COPY.text("journal.bests.about", "")
 		]
 		var brows: Array[String] = RUN_BESTS.all_lines(cabin.bests if cabin else {}, cabin.area_order() if cabin else [])
+		## Secret soft-lock badge — Nathan's exact name, shown with Bests.
+		if cabin != null and bool(cabin.broke_the_game):
+			brows.insert(0, "[b]Broke the game[/b]")
 		if brows.is_empty():
 			_out_right.text = "[color=#%s]%s[/color]" % [soft, COPY.text("journal.bests.none", "")]
 		else:

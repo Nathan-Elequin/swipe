@@ -1,0 +1,4 @@
+# Swappable art stems for the soft-lock ending (Pixel may replace later):
+#   ribbon.png
+#   parchment.png
+# Code falls back to nameplate_9 / tooltip_parchment_9 until these exist.

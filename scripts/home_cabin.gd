@@ -171,6 +171,8 @@ var drawer_stuck_index: int = 0
 var milestones_said: Array = []
 var nib_idle_index: int = 0
 var rug_secret_found: bool = false
+## Soft-lock secret ending (Freeze Ray forever-block). Persistent achievement flag.
+var broke_the_game: bool = false
 var counters: Dictionary = {"delves": 0, "homecomings": 0, "hauls": 0, "losses": 0}
 ## Presentation-only reveal queue. Bank ledger (swiped/banked) is authoritative credit;
 ## this list only tracks which newly banked IDs still need the S7 hall ceremony.
@@ -993,6 +995,14 @@ func note_lantern_carry(n: int) -> void:
 ## One lifetime tally mark every time the player clears a dungeon. Survives home / new runs.
 func note_dungeon_clear() -> void:
 	lifetime_dungeons_cleared = maxi(0, lifetime_dungeons_cleared) + 1
+	_save()
+
+
+## Soft-lock secret: ten stalemate spins on the same Monster. Survives home / new runs.
+func note_broke_the_game() -> void:
+	if broke_the_game:
+		return
+	broke_the_game = true
 	_save()
 
 
@@ -4449,6 +4459,7 @@ func _apply_defaults() -> void:
 	milestones_said = []
 	nib_idle_index = 0
 	rug_secret_found = false
+	broke_the_game = false
 	counters = {"delves": 0, "homecomings": 0, "hauls": 0, "losses": 0}
 	bank_pending = []
 	lesson_new_mark_said = false
@@ -4581,6 +4592,7 @@ func _read_v2(parsed: Dictionary) -> void:
 		milestones_said.append(int(ms) if typeof(ms) != TYPE_STRING else str(ms))
 	nib_idle_index = int(parsed.get("nib_idle_index", 0))
 	rug_secret_found = bool(parsed.get("rug_secret_found", false))
+	broke_the_game = bool(parsed.get("broke_the_game", false))
 	var c: Variant = parsed.get("counters", {})
 	if typeof(c) == TYPE_DICTIONARY:
 		counters = {
@@ -4701,6 +4713,7 @@ func _save() -> void:
 	data["milestones_said"] = milestones_said
 	data["nib_idle_index"] = nib_idle_index
 	data["rug_secret_found"] = rug_secret_found
+	data["broke_the_game"] = broke_the_game
 	data["counters"] = counters
 	data["bank_pending"] = bank_pending.duplicate()
 	data["lesson_new_mark_said"] = lesson_new_mark_said

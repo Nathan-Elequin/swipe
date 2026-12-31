@@ -1,20 +1,21 @@
 extends Node
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BossWheel := preload("res://scripts/boss_wheel.gd")
-## Dungeon-clear resolve v4: Heavy wood collapse → proud hold → jump → wipe → Rope Exit.
-## Burrow mouth/curtain/mound/arrive/dust/burst/embers are not used on this path.
-## sprout_victory faces right and is never mirrored. No wax seal.
+const HeldMap := preload("res://scripts/cabin/held_map.gd")
+## Dungeon-clear resolve v5: Victory seal flip → icon etch → grind → proud → jump → wipe → Rope Exit.
+## Heavy wood collapse is kept in boss_wheel for reference but not driven on this path.
+## sprout_victory faces right and is never mirrored. No player-facing text on the seal.
 ## No VICTORY_MARKS dance loop — one proud still, then crouch→jump.
-## Collapse pieces UV a wood-only atlas (portraits/HP/badges/pointer suppressed).
+## Seal face is its own node (emblem not baked into the wood atlas).
 
 ## Gear sheets stay 96 native; hub Sprout is 64 native drawn at hub_sprout_draw_px().
 const GEAR_NATIVE := 96.0
 ## Was hard-coded 1.5 (96px) from the pre–Wave-2 hub. Gameplay hub is ~137px
 ## (HUB_SPROUT_SCALE 2.145 → hub_sprout_draw_px()). Keep Sprout that size for the
-## whole fold / proud / jump — do not pop back to the old 96px overlay.
+## whole seal / proud / jump — do not pop back to the old 96px overlay.
 const SCALE_ROPE := 2.0
 
-## Relative beats after collapse ends (collapse duration varies 1.70–2.20s).
+## Relative beats after the seal grind ends (~2.20s).
 const T_CHROME_END := 0.20
 const POST_PROUD := 0.0
 const POST_CROUCH := 0.35
@@ -27,22 +28,23 @@ const POST_WIPE_END := 1.45
 const POST_LAND := 1.55
 const POST_DONE := 1.70
 
-## Defaults match a 1.90s collapse; run() recomputes from the wheel's duration.
-var T_FOLD_END := 1.90
-var T_AURA_START := 1.75
-var T_AURA_END := 2.00
-var T_AURA_PEAK := 1.875
-var T_PROUD_START := 1.90
-var T_CROUCH_START := 2.25
-var T_CROUCH_END := 2.38
-var T_JUMP_UP_END := 2.52
-var T_FALL_OFF_END := 2.95
-var T_WIPE_START := 2.65
-var T_SWAP := 3.00
-var T_WIPE_END := 3.35
-var T_LAND := 3.45
-var T_DONE := 3.60
-var TOTAL := 3.60
+## Seal beat is fixed ~2.20s (flip + icons + hold + grind).
+var T_FOLD_END := 2.20
+var T_AURA_START := 2.05
+var T_AURA_END := 2.30
+var T_AURA_PEAK := 2.175
+## Proud starts when the seal begins to grind away (spec).
+var T_PROUD_START := 1.54
+var T_CROUCH_START := 2.55
+var T_CROUCH_END := 2.68
+var T_JUMP_UP_END := 2.82
+var T_FALL_OFF_END := 3.25
+var T_WIPE_START := 2.95
+var T_SWAP := 3.30
+var T_WIPE_END := 3.65
+var T_LAND := 3.75
+var T_DONE := 3.90
+var TOTAL := 3.90
 
 ## Most "proud/confident" still among sprout_victory_f0..f3 (arms up).
 const PROUD_FRAME := 2
@@ -102,21 +104,22 @@ func set_collapse_kills(kills: Array) -> void:
 		_collapse_kills.append(int(raw))
 
 
-func _retarget_timings(collapse_s: float) -> void:
-	T_FOLD_END = collapse_s
-	T_PROUD_START = collapse_s + POST_PROUD
-	T_CROUCH_START = collapse_s + POST_CROUCH
-	T_CROUCH_END = collapse_s + POST_CROUCH_END
-	T_JUMP_UP_END = collapse_s + POST_JUMP_UP
-	T_FALL_OFF_END = collapse_s + POST_FALL_OFF
-	T_WIPE_START = collapse_s + POST_WIPE
-	T_SWAP = collapse_s + POST_SWAP
-	T_WIPE_END = collapse_s + POST_WIPE_END
-	T_LAND = collapse_s + POST_LAND
-	T_DONE = collapse_s + POST_DONE
+func _retarget_timings(seal_s: float) -> void:
+	T_FOLD_END = seal_s
+	## Proud starts at grind (1.54), not after the seal is gone.
+	T_PROUD_START = minf(BossWheel.VICTORY_SEAL_GRIND_START, seal_s)
+	T_CROUCH_START = seal_s + POST_CROUCH
+	T_CROUCH_END = seal_s + POST_CROUCH_END
+	T_JUMP_UP_END = seal_s + POST_JUMP_UP
+	T_FALL_OFF_END = seal_s + POST_FALL_OFF
+	T_WIPE_START = seal_s + POST_WIPE
+	T_SWAP = seal_s + POST_SWAP
+	T_WIPE_END = seal_s + POST_WIPE_END
+	T_LAND = seal_s + POST_LAND
+	T_DONE = seal_s + POST_DONE
 	TOTAL = T_DONE
-	T_AURA_START = collapse_s - 0.15
-	T_AURA_END = collapse_s + 0.10
+	T_AURA_START = seal_s - 0.15
+	T_AURA_END = seal_s + 0.10
 	T_AURA_PEAK = (T_AURA_START + T_AURA_END) * 0.5
 
 
@@ -131,12 +134,9 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_crack_sfx_fired.clear()
 	_drop_sfx_fired.clear()
 	_weighty_shake_fired = false
-	var collapse_s: float = 1.90
-	if wheel != null and "wood_collapse_duration" in wheel:
-		collapse_s = float(wheel.wood_collapse_duration)
-	if not _collapse_kills.is_empty() and wheel != null and wheel.has_method("wood_collapse_duration_for"):
-		collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size())
-	_retarget_timings(collapse_s)
+	## Fixed seal beat (~2.2s). Kill count no longer stretches a wood collapse.
+	var seal_s: float = BossWheel.VICTORY_SEAL_DURATION
+	_retarget_timings(seal_s)
 	var t0 := Time.get_ticks_msec()
 	_layer = CanvasLayer.new()
 	_layer.layer = 40
@@ -157,7 +157,7 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	var hub := Vector2(548, 300)
 	if wheel != null and wheel.has_method("rim_global"):
 		hub = wheel.rim_global()
-	## Clear lingering per-kill collapse so fold does not double-draw (L9).
+	## Wheel must NOT move or resize before the exit starts. fold stays 0.
 	if wheel != null:
 		wheel.collapse = 0.0
 		if wheel.has_method("clear_slay"):
@@ -165,14 +165,16 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 		wheel.fold = 0.0
 		wheel.hub_flip = false
 		wheel.queue_redraw()
-		## Prefer pre-vacate wood-only atlas (no monster chrome). Recapture only if missing.
+		## Prefer pre-vacate wood-only atlas as the flip's front face.
 		var have_atlas: bool = wheel.has_method("has_wood_atlas") and wheel.has_wood_atlas()
 		if (not have_atlas) and wheel.has_method("capture_live_wood_atlas"):
 			await wheel.capture_live_wood_atlas()
-		if not _collapse_kills.is_empty() and wheel.has_method("configure_wood_collapse"):
-			collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size()) if wheel.has_method("wood_collapse_duration_for") else collapse_s
-			wheel.configure_wood_collapse(_collapse_kills, collapse_s)
-			_retarget_timings(collapse_s)
+		## Show the victory seal face (own node). Wood collapse is not configured.
+		if wheel.has_method("show_victory_seal"):
+			var plate: Texture2D = _seal_plate_for_host()
+			var seeds: Array = _seed_ids_for_host()
+			wheel.show_victory_seal(plate, seeds)
+			_retarget_timings(seal_s)
 	## Match hub Sprout rect exactly (size + top-left) so handoff does not pop smaller.
 	_scale_hub = hub_sprout_scale()
 	if wheel != null and wheel.has_method("hub_sprout_rect_local"):
@@ -247,21 +249,27 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 func _pose(t: float) -> void:
 	if not is_instance_valid(_layer):
 		return
-	## A2 SFX at fold start — soft A bed at authored level (Reel 2026-11-04).
+	## A2 SFX at seal start — soft A bed at authored level (Reel 2026-11-04).
 	if t >= 0.0 and not _sfx_fired:
 		_sfx_fired = true
 		_play_sting_clear()
-	## Heavy wood collapse 0→1 over T_FOLD_END (1.70–2.20s).
-	## Keep fold under 1.0 until wipe swap so the wheel/hub never blanks a frame.
+	## Victory seal timeline 0→T_FOLD_END. Wheel fold stays 0 (no wood collapse / no resize).
 	if _wheel != null and is_instance_valid(_wheel):
-		if t >= T_SWAP:
-			_wheel.fold = 0.0
-		elif t < T_FOLD_END:
-			_wheel.fold = clampf(t / T_FOLD_END, 0.0, 0.999)
-		else:
-			## Proud / crouch / jump: wheel stays fully cracked-open (hub visible).
-			_wheel.fold = 0.999
-		_drive_collapse_sfx(t)
+		_wheel.fold = 0.0
+		if _wheel.has_method("set_victory_seal_t"):
+			if t < T_FOLD_END:
+				_wheel.set_victory_seal_t(t)
+			elif _wheel.has_method("hide_victory_seal") and t >= T_FOLD_END and not _swapped:
+				## Seal finished grinding — hide once; Sprout proud continues.
+				if _wheel.has_method("has_victory_seal") and _wheel.has_victory_seal():
+					_wheel.hide_victory_seal()
+					if _wheel.has_method("clear_wood_atlas_hold"):
+						_wheel.clear_wood_atlas_hold()
+		## Small shake punch when grind starts.
+		if t >= T_PROUD_START and not _weighty_shake_fired:
+			_weighty_shake_fired = true
+			if _punch_rig != null and is_instance_valid(_punch_rig):
+				JuiceUi.camera_punch(self, _punch_rig, 3.0, 0.12)
 	## A1 chrome fade — also force-hide so main's spin pulse / _sync_buttons
 	## cannot restore Spin (phase stays ready until the swap).
 	_apply_chrome_fade(t)
@@ -443,8 +451,47 @@ func _do_swap(t: float) -> void:
 	_land_tl = _resolve_land()
 	if _wheel != null and is_instance_valid(_wheel):
 		_wheel.fold = 0.0
+		if _wheel.has_method("hide_victory_seal"):
+			_wheel.hide_victory_seal()
 		if _wheel.has_method("clear_wood_atlas_hold"):
 			_wheel.clear_wood_atlas_hold()
+
+
+func _seal_plate_for_host() -> Texture2D:
+	var host = get_parent()
+	var pool: String = "b1"
+	if host != null and host.has_method("_victory_seal_pool_id"):
+		pool = str(host._victory_seal_pool_id())
+	elif host != null and host.get("_campaign") != null:
+		## Fall back: current biome id from campaign shell when available.
+		var camp = host.get("_campaign")
+		if camp != null and host.get("CAMPAIGN_SHELL") != null:
+			var shell = host.CAMPAIGN_SHELL
+			if shell != null and shell.has_method("current_biome_id"):
+				pool = str(shell.current_biome_id(camp.rules, camp.state))
+	var slug: String = str(HeldMap.POOL_SLUG.get(pool, "verdant_hollow"))
+	var path: String = "res://assets/ui/wheel/victory_seal/seal_%s.png" % slug
+	if not ResourceLoader.exists(path):
+		path = "res://assets/ui/wheel/victory_seal/seal_verdant_hollow.png"
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		## Fallback: decode PNG bytes directly (importer not ready).
+		var abs_path: String = ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.new()
+			if img.load(abs_path) == OK:
+				tex = ImageTexture.create_from_image(img)
+	return tex
+
+
+func _seed_ids_for_host() -> Array:
+	var host = get_parent()
+	if host != null and "victory_seed_ids" in host:
+		var ids: Array = host.victory_seed_ids
+		if ids != null and not ids.is_empty():
+			return ids.duplicate()
+	## Fallback: empty — seal still shows the plate.
+	return []
 
 
 func _apply_chrome_fade(t: float) -> void:
