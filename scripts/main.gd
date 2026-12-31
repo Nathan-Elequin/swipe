@@ -15252,6 +15252,9 @@ func debug_snapshot() -> Dictionary:
 			"auto_spin_again": _auto_spin_again,
 			"item_hold": _item_hold,
 			"item_resolve_depth": _item_resolve_depth,
+			"oligarch_forcing": _oligarch_forcing,
+			"bookworm_paper_cut_busy": _bookworm_paper_cut_busy,
+			"bookworm_queued_discards": _bookworm_queued_discards,
 			"ending_seat_uid": _ending_seat_uid,
 			"on_spin_held_slay": _on_spin_held_slay,
 			"on_spin_held_slay_uid": _on_spin_held_slay_uid,
@@ -24403,10 +24406,19 @@ func _toss_item(uid: int, keep: bool, slow: bool = false, formula_fx: bool = tru
 		## `await _apply_bookworm_on_discard()` here can be orphaned. Queue +
 		## deferred kick keeps the drain alive; awaited Discard callers still
 		## wait below until the queue is empty.
-		if not snap.is_empty():
+		if not snap.is_empty() and _bookworm_can_paper_cut():
 			_bookworm_queued_discards += 1
 			call_deferred("_kick_bookworm_paper_cut")
 			while _bookworm_paper_cut_busy or _bookworm_queued_discards > 0:
+				## Kiss / Quiet Bell / Wand of Nope turns Paper Cut off. Waiting
+				## here after that would leave Take and the hotbar dead (Right
+				## Bracer toss after Kiss of Death, 2026-12-31).
+				if not _bookworm_can_paper_cut():
+					_bookworm_queued_discards = 0
+					_bookworm_paper_cut_busy = false
+					break
+				if get_tree() == null:
+					break
 				await get_tree().process_frame
 	if formula_fx:
 		await _echo_bandits(card_from)
@@ -37518,11 +37530,33 @@ func _apply_snowball_on_spin() -> void:
 		_refresh()
 		rep += 1
 
+## True when a living, un-Silenced Bookworm would actually Paper Cut.
+func _bookworm_can_paper_cut() -> bool:
+	if phase != "fighting" and phase != "slaying":
+		return false
+	for i in range(wheel.size()):
+		if typeof(wheel[i]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[i].get("card_id", "")) != "bookworm":
+			continue
+		if int(wheel[i].get("hp", 0)) <= 0:
+			continue
+		if _is_silenced(wheel[i]):
+			continue
+		return true
+	return false
+
+
 ## Deferred entry so fire-and-forget `_toss_item` Use paths still drain Paper Cut.
 func _kick_bookworm_paper_cut() -> void:
-	if _bookworm_paper_cut_busy:
-		return
 	if _bookworm_queued_discards <= 0:
+		return
+	if not _bookworm_can_paper_cut():
+		_bookworm_queued_discards = 0
+		_bookworm_paper_cut_busy = false
+		return
+	if _bookworm_paper_cut_busy:
+		call_deferred("_kick_bookworm_paper_cut")
 		return
 	await _apply_bookworm_on_discard(0)
 

@@ -29,6 +29,7 @@ func _initialize() -> void:
 	failed = await _multiple_discards_stack() or failed
 	failed = await _lethal_paper_cut() or failed
 	failed = await _silence_blocks() or failed
+	failed = await _kiss_silenced_use_does_not_hang() or failed
 	failed = await _undo_restores() or failed
 	failed = await _use_non_keep_triggers() or failed
 	failed = await _use_glass_cannon_shard_triggers() or failed
@@ -149,6 +150,7 @@ func _source_wired() -> bool:
 		and toss_body.find("_bookworm_queued_discards += 1") >= 0
 	) or bad
 	bad = _check("kick_helper", src.find("func _kick_bookworm_paper_cut(") >= 0) or bad
+	bad = _check("can_paper_cut_helper", src.find("func _bookworm_can_paper_cut(") >= 0) or bad
 	bad = _check("no_runtime_dev_preload", src.find('preload("res://scripts/dev/') < 0) or bad
 	var helper_i: int = src.find("func _apply_bookworm_on_discard(")
 	var helper_end: int = src.find("\nfunc ", helper_i + 10)
@@ -318,6 +320,41 @@ func _silence_blocks() -> bool:
 	if after != 12:
 		return _fail("silence", "Silenced Bookworm must stay at 12, got %s" % after)
 	return _pass("silence_blocks_paper_cut")
+
+
+## Kiss of Death counts as Silence for Paper Cut. A following non-Keep Use must
+## not sit forever in `_toss_item`'s Paper Cut wait (Take / hotbar dead).
+func _kiss_silenced_use_does_not_hang() -> bool:
+	if not lib.stage(
+		["bookworm", "golem", "wizard", "golem", "wizard", "golem"],
+		"bookworm",
+		["shield", "dagger"]
+	):
+		return _fail("kiss_hang", "could not stage")
+	var main: Node = lib.main
+	lib.set_face(12, 5)
+	var m: Dictionary = main.wheel[main.facing_index]
+	if main.has_method("_paint_kiss_lifelink"):
+		main._paint_kiss_lifelink(m)
+		main.wheel[main.facing_index] = m
+	else:
+		m["kiss_lifelink"] = true
+		main.wheel[main.facing_index] = m
+	main._sync_wheel_stats()
+	if not bool(main._is_silenced(main.wheel[main.facing_index])):
+		return _fail("kiss_hang", "Kiss did not silence Bookworm")
+	if not await _use_item("shield"):
+		return _fail("kiss_hang", "Shield Use hung or failed after Kiss Silence")
+	if bool(main._item_hold) or int(main._item_resolve_depth) > 0 or bool(main._walker_busy):
+		return _fail(
+			"kiss_hang",
+			"leftover locks hold=%s depth=%s walker=%s" % [
+				main._item_hold, main._item_resolve_depth, main._walker_busy
+			]
+		)
+	if int(_face().get("hp", 0)) != 12:
+		return _fail("kiss_hang", "Kiss-Silenced Bookworm must stay at 12, got %s" % _face().get("hp"))
+	return _pass("kiss_silenced_use_does_not_hang")
 
 
 func _undo_restores() -> bool:
