@@ -5472,13 +5472,13 @@
 			"ability": "Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you.",
 			"atk_base": null,
 			"atk_formula": "",
-			"author_lock": false,
+			"author_lock": true,
 			"call_name": "",
 			"card_color": "atk",
 			"count": 1,
 			"defined": "Each swing is a normal 5 Attack on the facing enemy through the live Attack path (Bodyguard, Prism, immunities, on-hit). Stop when any enemy is Defeated. Overkill (landed Attack minus HP before the hit) hits the player via Attack damage (Block absorbs). Cap 10 swings. Item-use triggers fire once after the loop. Consumed on use.",
 			"exceptions": "Wrecking Ball locked spec 2026-12-17. Design traits -Even -Cap are matrix marks only.",
-			"explainer": "Attack 5 again and again until any Monster is Defeated (max 10 swings). Damage past their HP hits you.",
+			"explainer": "Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you.",
 			"flags": {
 				"art": true,
 				"dev": true,
@@ -5488,8 +5488,27 @@
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "wrecking_ball",
-			"locked_at": "",
-			"locked_fields": [],
+			"locked_at": "2026-12-31",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
+			],
 			"log_hint": "Attack 5, repeats until Defeat",
 			"mode_pool": "all",
 			"name": "Wrecking Ball",
@@ -5498,6 +5517,12 @@
 				"cap": 10,
 				"kind": "atk_wrecking",
 				"n": 5
+			},
+			"pending_fields": {
+				"explainer": {
+					"from": "Attack 5 again and again until any Monster is Defeated (max 10 swings). Damage past their HP hits you.",
+					"to": "Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you."
+				}
 			},
 			"poc": false,
 			"pool": 3,
@@ -6520,10 +6545,6 @@
 				"kind": "warhorn"
 			},
 			"pending_fields": {
-				"ability": {
-					"from": "Give +3 Attack to Any Monster, then gain Block equal to the lowest Attack Monster.",
-					"to": "Give +3 Attack to Any Monster, then gain Block equal to their Attack."
-				},
 				"status": {
 					"from": "live",
 					"to": "todo"
@@ -6535,7 +6556,7 @@
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "rewrote ability text: \"Give +3 Attack to Any Monster, then gain Block equal to their Attack.\"",
+			"review_note": "REWORK: \"Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.\" - this only counts their attack values, does not count for multiattacks",
 			"status": "todo",
 			"tier": 2,
 			"type": "I"
@@ -12778,7 +12799,7 @@
 			"type": "M"
 		},
 		{
-			"ability": "I can only take odd Attack damage. On Spin, reset my HP to 4.",
+			"ability": "I can only take odd Attack damage.",
 			"atk": {
 				"base": 3
 			},
@@ -12803,7 +12824,7 @@
 			"hp_base": 4,
 			"hp_formula": "",
 			"id": "oddjob",
-			"locked_at": "2026-12-27",
+			"locked_at": "2026-12-31",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -12831,9 +12852,13 @@
 			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Oddity = odd Attack damage only + On Spin HP reset to 4.",
 			"ops": {},
 			"pending_fields": {
-				"atk_base": {
-					"from": 5,
-					"to": 3
+				"ability": {
+					"from": "I can only take odd Attack damage. On Spin, reset my HP to 4.",
+					"to": "I can only take odd Attack damage."
+				},
+				"status": {
+					"from": "live",
+					"to": "todo"
 				}
 			},
 			"poc": false,
@@ -12842,8 +12867,8 @@
 			"rarity": "uncommon",
 			"reminder": "Odd Attack only. On Spin: HP 4",
 			"review": "finished",
-			"review_note": "",
-			"status": "live",
+			"review_note": "Nerf to: \"I can only take odd Attack damage.\" remove the 'reset hp' line",
+			"status": "todo",
 			"tier": 1,
 			"type": "M"
 		},

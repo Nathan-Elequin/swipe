@@ -73,6 +73,29 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 
+	var hover_tip: Control = board.get_node_or_null("MatchupHoverTip")
+	_check("hover tip is overlay on board", hover_tip != null and hover_tip.get_parent() == board)
+	if hover_tip != null:
+		_check("hover tip ignores mouse", hover_tip.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+		var board_root: Control = board.get_node_or_null("RankingBoard")
+		_check("ranking board node exists", board_root != null)
+		var h_before: float = 0.0
+		if board_root != null:
+			h_before = board_root.size.y
+		var dummy := Control.new()
+		dummy.size = Vector2(80, 56)
+		board.add_child(dummy)
+		dummy.global_position = Vector2(80, 80)
+		board._on_chip_hovered("boot", dummy)
+		await process_frame
+		_check("hover tip visible on chip hover", hover_tip.visible)
+		if board_root != null:
+			_check("hover does not shrink ranking board", is_equal_approx(board_root.size.y, h_before))
+		board._on_chip_unhovered(dummy)
+		await process_frame
+		_check("hover tip hides on unhover", not hover_tip.visible)
+		dummy.queue_free()
+
 	var cur: Dictionary = board.current_rows()
 	_check("current_rows has S", cur.has("S"))
 	_check("current_rows has F", cur.has("F"))

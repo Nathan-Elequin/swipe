@@ -8,6 +8,7 @@ signal finished(rows: Dictionary)
 signal back
 
 const Live := preload("res://scripts/matchup/matchup_live.gd")
+const HOVER_PANEL_PATH := "res://scripts/hover_panel.gd"
 const ROW_KEYS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const MATCHUP_ART := "res://assets/matchup/"
 const BOARD_TEX := "res://assets/ui/trophy_board/rank_board_9.png"
@@ -32,7 +33,7 @@ var _status: Label
 var _board_root: PanelContainer
 var _rows_box: VBoxContainer
 var _row_hosts: Dictionary = {} ## row_id -> MatchupBoardRow
-var _hover_panel: PanelContainer
+var _hover_panel: Control
 var _hover_name: Label
 var _hover_stats: Label
 var _hover_text: Label
@@ -180,8 +181,9 @@ func _matchup_board_build_ui() -> void:
 		var strip := _make_row_strip(key)
 		_rows_box.add_child(strip)
 
+	## Overlay, not a VBox child — showing Ability must not shrink the board.
 	_hover_panel = _make_hover_panel()
-	col.add_child(_hover_panel)
+	add_child(_hover_panel)
 	_chrome.append(_hover_panel)
 
 	_status = Label.new()
@@ -330,9 +332,30 @@ func _row_tint(row_id: String) -> Color:
 			return Color("161412ee")
 
 
-func _make_hover_panel() -> PanelContainer:
-	var pan := PanelContainer.new()
+func _make_hover_panel() -> Control:
+	var pan: Control
+	if ResourceLoader.exists(HOVER_PANEL_PATH):
+		var scr = load(HOVER_PANEL_PATH)
+		if scr != null:
+			pan = scr.new() as Control
+	if pan == null:
+		pan = _make_fallback_hover_panel()
+	pan.name = "MatchupHoverTip"
 	pan.visible = false
+	pan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pan.z_index = 24
+	pan.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	pan.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pan.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	if pan.get("keyword_tips_enabled") != null:
+		pan.set("keyword_tips_enabled", false)
+	if pan.get("accept_clicks") != null:
+		pan.set("accept_clicks", false)
+	return pan
+
+
+func _make_fallback_hover_panel() -> PanelContainer:
+	var pan := PanelContainer.new()
 	pan.custom_minimum_size = Vector2(0, 0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("1a1410f0")
@@ -342,17 +365,21 @@ func _make_hover_panel() -> PanelContainer:
 	sb.set_content_margin_all(10)
 	pan.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 2)
 	pan.add_child(v)
 	_hover_name = Label.new()
+	_hover_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hover_name.add_theme_font_size_override("font_size", 16)
 	_hover_name.add_theme_color_override("font_color", Color("f0e6d8"))
 	v.add_child(_hover_name)
 	_hover_stats = Label.new()
+	_hover_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hover_stats.add_theme_font_size_override("font_size", 13)
 	_hover_stats.add_theme_color_override("font_color", Color("e8c36a"))
 	v.add_child(_hover_stats)
 	_hover_text = Label.new()
+	_hover_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hover_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hover_text.add_theme_font_size_override("font_size", 13)
 	_hover_text.add_theme_color_override("font_color", Color("d8cbb8"))
@@ -582,19 +609,96 @@ func _pulse_row(row_id: String) -> void:
 
 
 func _on_chip_hovered(card_id: String, chip: Variant) -> void:
-	var card: Dictionary = _lookup_card(card_id)
-	_hover_name.text = str(card.get("name", card_id))
-	_hover_stats.text = str(card.get("stats", ""))
-	_hover_stats.visible = _hover_stats.text != ""
-	_hover_text.text = str(card.get("text", ""))
-	_hover_text.visible = _hover_text.text != ""
-	if Live.control(_hover_panel) != null:
-		_hover_panel.visible = true
 	chip = Live.control(chip)
+	_fill_hover_tip(card_id)
+	_place_hover_popup(chip)
 	if _fx != null and _fx.has_method("hover"):
 		_fx.hover(chip, true)
 	if _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("hover")
+
+
+func _fill_hover_tip(card_id: String) -> void:
+	var card: Dictionary = _lookup_card(card_id)
+	var pan := Live.control(_hover_panel)
+	if pan == null:
+		return
+	var title: String = str(card.get("name", card_id))
+	var body: String = str(card.get("text", ""))
+	var stats: String = str(card.get("stats", ""))
+	var kind: String = str(card.get("kind", _kind))
+	var look := {
+		"tier": int(card.get("group", _group)),
+		"rank": str(card.get("rarity", "")),
+		"call_chip": str(card.get("call_name", "")),
+	}
+	if pan.has_method("show_rule"):
+		pan.call(
+			"show_rule",
+			title,
+			stats,
+			"",
+			body,
+			"",
+			card.get("tex", null),
+			kind,
+			card_id,
+			look
+		)
+		_ignore_mouse_tree(pan)
+		return
+	if _hover_name != null:
+		_hover_name.text = title
+	if _hover_stats != null:
+		_hover_stats.text = stats
+		_hover_stats.visible = stats != ""
+	if _hover_text != null:
+		_hover_text.text = body
+		_hover_text.visible = body != ""
+	pan.visible = true
+	_ignore_mouse_tree(pan)
+
+
+func _ignore_mouse_tree(n: Node) -> void:
+	if n is Control:
+		(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for c in n.get_children():
+		_ignore_mouse_tree(c)
+
+
+func _place_hover_popup(chip: Variant) -> void:
+	var pan := Live.control(_hover_panel)
+	if pan == null:
+		return
+	pan.visible = true
+	pan.reset_size()
+	var want: Vector2 = pan.get_combined_minimum_size()
+	if want.x < 8.0:
+		want.x = pan.size.x
+	if want.y < 8.0:
+		want.y = pan.size.y
+	pan.size = want
+	var vp: Vector2 = get_viewport_rect().size
+	var pos := Vector2(24.0, 24.0)
+	var host := Live.control(chip)
+	if host != null:
+		var r: Rect2 = host.get_global_rect()
+		## Prefer under the chip so the rest of the row stays readable.
+		pos = Vector2(r.position.x, r.position.y + r.size.y + 8.0)
+		if pos.y + want.y > vp.y - 12.0:
+			pos.y = r.position.y - want.y - 8.0
+		if pos.x + want.x > vp.x - 12.0:
+			pos.x = vp.x - want.x - 12.0
+		if pos.x < 12.0:
+			pos.x = 12.0
+		if pos.y < 12.0:
+			pos.y = 12.0
+		if pos.y + want.y > vp.y - 12.0:
+			pos.y = maxf(12.0, vp.y - want.y - 12.0)
+	else:
+		pos.x = clampf(pos.x, 12.0, maxf(12.0, vp.x - want.x - 12.0))
+		pos.y = clampf(pos.y, 12.0, maxf(12.0, vp.y - want.y - 12.0))
+	pan.global_position = pos
 
 
 func _on_chip_unhovered(chip: Variant) -> void:
@@ -605,11 +709,15 @@ func _on_chip_unhovered(chip: Variant) -> void:
 
 func _hide_hover() -> void:
 	var hp := Live.control(_hover_panel)
-	if hp != null:
-		hp.visible = false
+	if hp == null:
+		return
+	if hp.has_method("hide_plate"):
+		hp.call("hide_plate")
+	hp.visible = false
 
 
 func _on_chip_drag_started() -> void:
+	_hide_hover()
 	if _fx != null and _fx.has_method("sfx"):
 		_fx.sfx("whoosh")
 
@@ -862,7 +970,7 @@ class MatchupBoardChip extends PanelContainer:
 			name_l.custom_minimum_size = Vector2(chip_w - 20.0, 18.0)
 			name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			col.add_child(name_l)
-		tooltip_text = str(card.get("name", p_id))
+		tooltip_text = ""
 		mouse_entered.connect(func() -> void: hovered.emit(card_id, self))
 		mouse_exited.connect(func() -> void: unhovered.emit(self))
 

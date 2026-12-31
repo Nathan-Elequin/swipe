@@ -89,6 +89,8 @@ var _rank: Label
 var _fill: Color
 var _rim: Color
 var _curse: bool = false
+## Grandpa's Lantern Unique — lamp rim/glow, not Rare gold and not Curse plum.
+var _unique: bool = false
 ## Token / curse dud plate + bleh badge (Rest Area / hotbar category, not a collectible).
 var _dud: bool = false
 var _dud_badge: TextureRect
@@ -326,6 +328,7 @@ func setup(
 	_rim = rim
 	_num_col = num_col
 	_tier = 1
+	_unique = false
 	tooltip_text = ""
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = Vector2(CARD_W, CARD_H)
@@ -1870,11 +1873,11 @@ func _skin_rarity_ribbon(tier: int) -> void:
 	if _rarity_ribbon == null or _rarity_lab == null:
 		return
 	var t: int = clampi(tier, 1, 3)
-	var metal: Color = preload("res://scripts/ui/rank_colors.gd").metal(t)
-	var name_s: String = COPY.item_rank_name(t)
-	## Never invent the locked rank word — Common / Uncommon / Rare only.
+	var metal: Color = preload("res://scripts/ui/rank_colors.gd").unique_metal() if _unique else preload("res://scripts/ui/rank_colors.gd").metal(t)
+	var name_s: String = COPY.unique_rank_name() if _unique else COPY.item_rank_name(t)
+	## Never invent the locked rank word — Common / Uncommon / Rare / Unique only.
 	if name_s.findn("tier") >= 0:
-		name_s = ["Common", "Uncommon", "Rare"][t - 1]
+		name_s = COPY.unique_rank_name() if _unique else ["Common", "Uncommon", "Rare"][t - 1]
 	_rarity_lab.text = name_s
 	_rarity_lab.add_theme_color_override("font_color", metal.lightened(0.12))
 	var sb := StyleBoxFlat.new()
@@ -2650,6 +2653,17 @@ func set_curse(on: bool) -> void:
 	_sync_rank_pips()
 
 
+func set_unique(on: bool) -> void:
+	_unique = on
+	if _unique:
+		_rim = preload("res://scripts/ui/rank_colors.gd").unique_metal()
+	_apply_style(_hot)
+	queue_redraw()
+	_sync_rank_pips()
+	if _relic_slab:
+		_skin_rarity_ribbon(_tier)
+
+
 ## Separate token/curse dud category: muted slate/plum plate + corner bleh badge.
 func set_dud(on: bool) -> void:
 	_dud = on
@@ -2699,7 +2713,13 @@ func _sync_rank_pips() -> void:
 		_rank_pips.visible = false
 		return
 	_rank_pips.visible = true
-	_rank_pips.show_rank(0 if (_curse or _dud) else _tier, _rim, _showcase)
+	if _curse or _dud:
+		_rank_pips.show_rank(0, _rim, _showcase)
+	elif _unique:
+		## One lamp pip, not three Rare pips.
+		_rank_pips.show_rank(1, _rim, _showcase)
+	else:
+		_rank_pips.show_rank(_tier, _rim, _showcase)
 
 
 func set_shroud(on: bool) -> void:
@@ -2892,6 +2912,8 @@ func _sync_shroud_vis() -> void:
 
 
 func _tier_shine() -> Color:
+	if _unique:
+		return preload("res://scripts/ui/rank_colors.gd").UNIQUE_WICK
 	if _tier >= 3:
 		return Color("ffe6a8")
 	if _tier == 2:
@@ -4286,6 +4308,9 @@ func _apply_style(hot: bool) -> void:
 		## Token/curse duds share a muted slate/plum plate so they never read as loot.
 		metal = Color("100e0c")
 		sb.bg_color = Color("241014") if _curse else Color("2a2430")
+	elif _unique:
+		var lamp: Color = preload("res://scripts/ui/rank_colors.gd").unique_metal()
+		metal = lamp.lightened(0.12) if hot else lamp
 	var pulse := 0.0
 	if _glow:
 		var period: float = 1.45 if _tier <= 1 else (1.05 if _tier == 2 else 0.72)
@@ -4333,7 +4358,7 @@ func _apply_style(hot: bool) -> void:
 		metal = metal.lerp(COL_WASTE, 0.62 + pulse * 0.38)
 		sb.bg_color = sb.bg_color.lerp(COL_WASTE.darkened(0.28), pulse * 0.28)
 		modulate = Color.WHITE.lerp(COL_WASTE_GLOW, pulse * 0.32)
-	elif _aura_role == AURA_READY and not spent:
+	elif _aura_role == AURA_READY and not spent and not _unique:
 		# READY #F2A93B solid pulse (~1.6s).
 		pulse = 0.45 + 0.55 * absf(sin(_glow_t * TAU / 1.6))
 		metal = metal.lerp(COL_READY, 0.50 + pulse * 0.50)
@@ -4359,15 +4384,25 @@ func _apply_style(hot: bool) -> void:
 		metal = metal.lerp(gold, 0.55 + pulse * 0.45)
 		sb.bg_color = sb.bg_color.lerp(gold.darkened(0.45), pulse * 0.28)
 		modulate = Color.WHITE.lerp(Color("ffe6a8"), pulse * 0.42)
+	elif _unique and not spent:
+		## Always-on lamp glow — slower than Rare gold, never Curse plum.
+		pulse = 0.40 + 0.35 * absf(sin(_glow_t * TAU / 2.1))
+		var lamp: Color = preload("res://scripts/ui/rank_colors.gd").unique_metal()
+		var wick: Color = preload("res://scripts/ui/rank_colors.gd").UNIQUE_WICK
+		metal = lamp.lerp(wick, 0.20 + pulse * 0.50)
+		sb.bg_color = sb.bg_color.lerp(lamp.darkened(0.35), pulse * 0.10)
+		modulate = Color.WHITE.lerp(wick, pulse * 0.12)
 	elif _hot and not spent:
 		pulse = 0.35 + 0.35 * absf(sin(_glow_t * TAU / 1.6))
-		metal = metal.lerp(Color("e8c36a"), pulse * 0.45)
+		metal = metal.lerp(Color("e8c36a") if not _unique else preload("res://scripts/ui/rank_colors.gd").unique_metal(), pulse * 0.45)
 		sb.bg_color = sb.bg_color.lightened(pulse * 0.08)
 	sb.border_color = metal
 	var bw: int = 3
 	if _cube_boss_plate():
 		## Boss-weight gold frame (matches pack_tier-3 wedge rim weight).
 		bw = 5
+	elif _unique:
+		bw = 4
 	elif _tier == 2:
 		bw = 4
 	elif _tier >= 3:
@@ -4376,6 +4411,8 @@ func _apply_style(hot: bool) -> void:
 		bw += 1
 	if _glow:
 		bw += int(pulse * float(_tier))
+	elif _unique:
+		bw += int(pulse * 2.0)
 	elif _waste_selected or _aura_role == AURA_READY or _log_focus or _danger or _toss_pick or _offer_pick or _hex_good:
 		bw += int(pulse * 2.0) + (1 if _waste_selected else 0)
 	sb.set_border_width_all(bw)
@@ -4391,6 +4428,9 @@ func _apply_style(hot: bool) -> void:
 	elif _glow:
 		sb.shadow_color = Color(metal.r, metal.g, metal.b, 0.42 + pulse * (0.18 + 0.12 * float(_tier)))
 		sb.shadow_size = (6 if _tier <= 1 else (12 if _tier == 2 else 20)) + int(pulse * (4 + _tier * 6)) + (4 if _showcase else 0)
+	elif _unique:
+		sb.shadow_color = Color(metal.r, metal.g, metal.b, 0.50 + pulse * 0.28)
+		sb.shadow_size = 12 + int(pulse * 8.0) + (6 if _showcase else 0)
 	else:
 		sb.shadow_color = Color(metal.r, metal.g, metal.b, (0.55 if _tier >= 3 else 0.32) + pulse * 0.35)
 		sb.shadow_size = (10 if _tier >= 3 else (6 if _tier == 2 else 4)) + int(pulse * 8.0) + (6 if _showcase else 0)

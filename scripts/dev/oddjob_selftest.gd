@@ -1,11 +1,11 @@
 extends SceneTree
 ## Oddjob Oddity — Pool 2 Minion: even Attack damage blocked, odd lands,
-## On Spin HP reset to 4 (facing + off-facing), Silence disables both, Undo restores.
+## no On Spin HP reset, Silence disables Oddity, Undo restores.
 ## Run: godot --headless --path . --script res://scripts/dev/oddjob_selftest.gd
 ## Expect: ODDJOB_OK
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
-const ABILITY := "I can only take odd Attack damage. On Spin, reset my HP to 4."
+const ABILITY := "I can only take odd Attack damage."
 const OK_MARK := "ODDJOB_OK"
 const FAIL_MARK := "ODDJOB_FAIL"
 
@@ -28,8 +28,8 @@ func _initialize() -> void:
 	failed = await _even_atk_blocked() or failed
 	failed = await _odd_atk_lands() or failed
 	failed = await _modified_parity() or failed
-	failed = await _spin_resets_facing() or failed
-	failed = await _spin_resets_off_facing() or failed
+	failed = await _spin_does_not_reset_facing() or failed
+	failed = await _spin_does_not_reset_off_facing() or failed
 	failed = await _silence_allows_even_and_blocks_spin() or failed
 	failed = await _undo_restores_hp() or failed
 	Engine.time_scale = 1.0
@@ -99,10 +99,10 @@ func _catalog_contracts() -> bool:
 	bad = _check("catalog_no_ATK", str(row.get("ability", "")).find("ATK") < 0) or bad
 	bad = _check("catalog_explainer_no_ATK", str(row.get("explainer", "")).find("ATK") < 0) or bad
 	bad = _check("catalog_hp4", int(row.get("hp_base", 0)) == 4) or bad
-	bad = _check("catalog_atk5", int(row.get("atk_base", 0)) == 5) or bad
+	bad = _check("catalog_atk3", int(row.get("atk_base", 0)) == 3) or bad
 	bad = _check("catalog_tier1", int(row.get("tier", 0)) == 1) or bad
 	bad = _check("catalog_pool2", int(row.get("pool", 0)) == 2) or bad
-	bad = _check("catalog_live", str(row.get("status", "")) == "live") or bad
+	bad = _check("catalog_todo", str(row.get("status", "")) == "todo") or bad
 	bad = _check("catalog_art_flag", bool(row.get("flags", {}).get("art", false))) or bad
 	var run: Dictionary = _load_json("res://data/runtime.json")
 	bad = _check("runtime_live", (run.get("monsters", []) as Array).has("oddjob")) or bad
@@ -118,7 +118,7 @@ func _catalog_contracts() -> bool:
 	var main: Node = lib.main
 	var live: Dictionary = main.monsters_by_id.get("oddjob", {})
 	bad = _check("monsters_by_id", not live.is_empty()) or bad
-	bad = _check("live_atk5", int(main._card_base_atk("oddjob")) == 5) or bad
+	bad = _check("live_atk3", int(main._card_base_atk("oddjob")) == 3) or bad
 	bad = _check("live_hp4", int(main._card_base_hp("oddjob")) == 4) or bad
 	return bad
 
@@ -129,7 +129,7 @@ func _source_wired() -> bool:
 	bad = _check("monster_special", src.find('"oddjob": {"id": "oddity"}') >= 0) or bad
 	bad = _check("helper_blocks", src.find("func _oddjob_blocks_atk(") >= 0) or bad
 	bad = _check("helper_on_spin", src.find("func _apply_oddjob_on_spin(") >= 0) or bad
-	bad = _check("on_spin_call", src.find("await _apply_oddjob_on_spin()") >= 0) or bad
+	bad = _check("on_spin_retired", src.find("await _apply_oddjob_on_spin()") < 0) or bad
 	bad = _check("deal_path_check", src.find("_oddjob_blocks_atk(m, hit_n)") >= 0) or bad
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	bad = _check(
@@ -315,7 +315,7 @@ func _modified_parity() -> bool:
 	return _pass("modified_parity_3_hits_4_blocked")
 
 
-func _spin_resets_facing() -> bool:
+func _spin_does_not_reset_facing() -> bool:
 	if not _stage_oddjob("oddjob"):
 		return _fail("spin_face", "could not stage")
 	var main: Node = lib.main
@@ -323,16 +323,12 @@ func _spin_resets_facing() -> bool:
 	main.wheel[main.facing_index]["hp_max"] = 4
 	main.wheel[main.facing_index]["hp_locked"] = true
 	await main._apply_oddjob_on_spin()
-	if int(_oj().get("hp", -1)) != 4:
-		return _fail("spin_face", "facing Spin want HP 4 got %s" % _oj().get("hp"))
-	## Already 4 → quiet no-op
-	await main._apply_oddjob_on_spin()
-	if int(_oj().get("hp", -1)) != 4:
-		return _fail("spin_face", "HP 4 Spin must stay 4")
-	return _pass("spin_resets_facing")
+	if int(_oj().get("hp", -1)) != 1:
+		return _fail("spin_face", "facing Spin must keep HP 1 got %s" % _oj().get("hp"))
+	return _pass("spin_does_not_reset_facing")
 
 
-func _spin_resets_off_facing() -> bool:
+func _spin_does_not_reset_off_facing() -> bool:
 	if not _stage_oddjob("golem"):
 		return _fail("spin_off", "could not stage")
 	var main: Node = lib.main
@@ -343,9 +339,9 @@ func _spin_resets_off_facing() -> bool:
 	main.wheel[seat]["hp_max"] = 4
 	main.wheel[seat]["hp_locked"] = true
 	await main._apply_oddjob_on_spin()
-	if int(main.wheel[seat].get("hp", -1)) != 4:
-		return _fail("spin_off", "off-facing Spin want HP 4 got %s" % main.wheel[seat].get("hp"))
-	return _pass("spin_resets_off_facing")
+	if int(main.wheel[seat].get("hp", -1)) != 2:
+		return _fail("spin_off", "off-facing Spin must keep HP 2 got %s" % main.wheel[seat].get("hp"))
+	return _pass("spin_does_not_reset_off_facing")
 
 
 func _silence_allows_even_and_blocks_spin() -> bool:
@@ -370,20 +366,19 @@ func _undo_restores_hp() -> bool:
 	if not _stage_oddjob("oddjob"):
 		return _fail("undo", "could not stage")
 	var main: Node = lib.main
-	lib.set_face(1, 5)
+	lib.set_face(4, 5)
 	main.wheel[main.facing_index]["hp_max"] = 4
 	main.wheel[main.facing_index]["hp_locked"] = true
 	main._undo_live = main._capture_run()
 	main._undo_inflight = true
-	await main._apply_oddjob_on_spin()
-	if int(_oj().get("hp", -1)) != 4:
-		return _fail("undo", "precondition want HP 4 got %s" % _oj().get("hp"))
+	await main._deal_atk_at(main.facing_index, 1)
+	if int(_oj().get("hp", -1)) != 3:
+		return _fail("undo", "precondition want HP 3 got %s" % _oj().get("hp"))
 	main._on_undo()
 	await main.get_tree().process_frame
 	await main.get_tree().process_frame
-	if int(_oj().get("hp", -1)) != 1:
-		return _fail("undo", "Undo must restore HP 1, got %s" % _oj().get("hp"))
-	## Alive state: still living after undo from a non-lethal Spin reset.
+	if int(_oj().get("hp", -1)) != 4:
+		return _fail("undo", "Undo must restore HP 4, got %s" % _oj().get("hp"))
 	if int(_oj().get("hp", 0)) <= 0:
 		return _fail("undo", "Undo must keep Oddjob alive")
 	return _pass("undo_restores_hp")

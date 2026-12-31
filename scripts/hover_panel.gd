@@ -1091,7 +1091,7 @@ func _fill_item_option_b(
 	var rank_word: String = str(look.get("rank", "")).strip_edges()
 	if rank_word == "":
 		rank_word = COPY.item_rank_name(tier)
-	## Never show the word "Tier" — rarity is Common / Uncommon / Rare only.
+	## Never show the word "Tier" — rarity is Common / Uncommon / Rare / Unique.
 	var rank_caps: String = rank_word.to_upper()
 	var ink := Color("f0e6d8")
 	var body_col := Color("e8dcc8")

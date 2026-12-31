@@ -195,9 +195,9 @@
 			"note": "On Spin: Poison = missing HP; Unplayable Keep"
 		},
 		"item:wand_of_nope": 1797545368,
-		"item:warhorn": 1798737071,
+		"item:warhorn": 1798738757,
 		"item:wastebasket": 1796971731.5631,
-		"item:wrecking_ball": 1797546872,
+		"item:wrecking_ball": 1798741202,
 		"loner": {
 			"at": "2026-12-25T12:00:00Z",
 			"fields": [
@@ -307,7 +307,7 @@
 			"note": "Wave 2 Batch C"
 		},
 		"monster:needleback": 1794704446,
-		"monster:oddjob": 1798432877,
+		"monster:oddjob": 1798738663,
 		"monster:ogre": 1792207050,
 		"monster:ohhhhhgr": 1798200000,
 		"monster:oligarch": 1793319300,
@@ -554,5 +554,5 @@
 		"monster:snowball": "2026-12-25",
 		"monster:wallflower": "2026-12-25"
 	},
-	"updated": "2026-12-31T17:16:09"
+	"updated": "2026-12-31T18:20:02"
 }

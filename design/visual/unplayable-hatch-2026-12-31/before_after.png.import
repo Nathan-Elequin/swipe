@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3c4c23c1d25fd"
-path="res://.godot/imported/before_after.png-acc46a09dbf498e0fd7901cfd8dc3f79.ctex"
+uid="uid://ba88xowafn030"
+path="res://.godot/imported/before_after.png-ad69179b878a9aa80a27225a92eb283c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,13 +11,12 @@ metadata={
 [deps]
 
 source_file="res://design/visual/unplayable-hatch-2026-12-31/before_after.png"
-dest_files=["res://.godot/imported/before_after.png-acc46a09dbf498e0fd7901cfd8dc3f79.ctex"]
+dest_files=["res://.godot/imported/before_after.png-ad69179b878a9aa80a27225a92eb283c.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
-compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -26,8 +25,6 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=false
-mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

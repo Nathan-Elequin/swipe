@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b40291f1e7a30"
-path="res://.godot/imported/after_staged_hotbar.png-688cf0097674348150d623bb836fcecc.ctex"
+uid="uid://b403a1f1e7a30"
+path="res://.godot/imported/after_staged_hotbar.png-d72247be45a5557280e9f2518cbea23c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,13 +11,12 @@ metadata={
 [deps]
 
 source_file="res://design/visual/unplayable-hatch-2026-12-31/after_staged_hotbar.png"
-dest_files=["res://.godot/imported/after_staged_hotbar.png-688cf0097674348150d623bb836fcecc.ctex"]
+dest_files=["res://.godot/imported/after_staged_hotbar.png-d72247be45a5557280e9f2518cbea23c.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
-compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -26,8 +25,6 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=false
-mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

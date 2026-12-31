@@ -41,6 +41,9 @@ func _initialize() -> void:
 	await _case_spin_passive_rare()
 	await _case_spin_scary_mask()
 	await _case_spin_spend_rare_keeps_petrify()
+	await _case_lantern_does_not_raise_bar()
+	await _case_lantern_plus_rare_stays_free()
+	await _case_lantern_look_unique()
 	if fails.is_empty():
 		print(OK_MARK)
 		quit(0)
@@ -68,6 +71,10 @@ func _source_locks() -> void:
 		_fail("catalog: ability text missing")
 	else:
 		_ok("catalog_ability")
+	if cat.find('"id": "tithe_lantern"') < 0 or cat.find('"rarity": "unique"') < 0:
+		_fail("catalog: Grandpa's Lantern must be rarity unique")
+	else:
+		_ok("catalog_lantern_unique")
 
 
 func _uid(id: String) -> int:
@@ -497,3 +504,79 @@ func _case_spin_spend_rare_keeps_petrify() -> void:
 		_fail("spend: Common should stay locked under Uncommon")
 		return
 	_ok("spin_spend_rare_unlocks_uncommon")
+
+
+func _case_lantern_does_not_raise_bar() -> void:
+	## Unique Lantern + Commons: Commons stay clickable. Lantern never sets the Rare bar.
+	if not _stage_fighting(["tithe_lantern", "shield", "helmet"]):
+		_fail("lantern_bar: stage")
+		return
+	main.hp = 10
+	main._refresh()
+	var lantern: Dictionary = _item_by_uid(_uid("tithe_lantern"))
+	if lantern.is_empty() or not main._item_is_unique(lantern):
+		_fail("lantern_bar: lantern should be Unique")
+		return
+	if main._oligarch_locks_item(lantern):
+		_fail("lantern_bar: Unique must never be petrified")
+		return
+	for id in ["shield", "helmet"]:
+		var it: Dictionary = _item_by_uid(_uid(id))
+		if it.is_empty() or main._oligarch_locks_item(it):
+			_fail("lantern_bar: Common %s must stay clickable" % id)
+			return
+	if main._stored_item_tier(lantern) != 3:
+		_fail("lantern_bar: stored tier should stay 3 for Beggar/Will")
+		return
+	_ok("lantern_does_not_raise_bar")
+
+
+func _case_lantern_plus_rare_stays_free() -> void:
+	## Unique + real Rare + Common: Rare is the bar. Common petrifies. Lantern stays free.
+	if not _stage_fighting(["tithe_lantern", "breastplate", "shield"]):
+		_fail("lantern_rare: stage")
+		return
+	main.hp = 10
+	main._refresh()
+	var lantern: Dictionary = _item_by_uid(_uid("tithe_lantern"))
+	var rare: Dictionary = _item_by_uid(_uid("breastplate"))
+	var shield: Dictionary = _item_by_uid(_uid("shield"))
+	if lantern.is_empty() or main._oligarch_locks_item(lantern):
+		_fail("lantern_rare: Unique must stay clickable beside a Rare")
+		return
+	if rare.is_empty() or main._oligarch_locks_item(rare):
+		_fail("lantern_rare: Rare should stay free")
+		return
+	if shield.is_empty() or not main._oligarch_locks_item(shield):
+		_fail("lantern_rare: Common should petrify under the Rare")
+		return
+	_ok("lantern_plus_rare_stays_free")
+
+
+func _case_lantern_look_unique() -> void:
+	if not _stage_fighting(["tithe_lantern", "breastplate"]):
+		_fail("lantern_look: stage")
+		return
+	var lantern: Dictionary = _item_by_uid(_uid("tithe_lantern"))
+	var rare: Dictionary = _item_by_uid(_uid("breastplate"))
+	var look: Dictionary = main._item_look(lantern)
+	var rare_look: Dictionary = main._item_look(rare)
+	if str(look.get("rank", "")) != "Unique":
+		_fail("lantern_look: inspect rank want Unique got %s" % look.get("rank"))
+		return
+	if bool(look.get("curse", true)):
+		_fail("lantern_look: must not look like a Curse")
+		return
+	var lamp: Color = preload("res://scripts/ui/rank_colors.gd").unique_metal()
+	var gold: Color = preload("res://scripts/ui/rank_colors.gd").BOSS
+	var metal: Color = look.get("metal", Color.BLACK)
+	if metal != lamp:
+		_fail("lantern_look: metal should be Unique lamp, not Rare gold")
+		return
+	if rare_look.get("metal", Color.BLACK) == lamp:
+		_fail("lantern_look: Rare must keep gold metal")
+		return
+	if gold == lamp:
+		_fail("lantern_look: Unique metal must not equal Rare gold")
+		return
+	_ok("lantern_look_unique")

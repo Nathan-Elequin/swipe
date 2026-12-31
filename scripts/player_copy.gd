@@ -258,6 +258,11 @@ static func displays_for_highlight() -> Array:
 	return out
 
 
+## Grandpa's Lantern inspect / hotbar rank word. Not Rare, not Curse.
+static func unique_rank_name() -> String:
+	return text("rank.unique", "Unique")
+
+
 ## Item T1/T2/T3 display: Common / Uncommon / Rare.
 static func item_rank_name(tier: int) -> String:
 	var t: int = clampi(tier, 1, 3)

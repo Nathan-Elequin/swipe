@@ -8181,6 +8181,19 @@ func _cap_discard_open() -> bool:
 	return not pending_feed.is_empty() and str(pending_feed.get("kind", "")) == "forced_gain"
 
 
+func _item_is_unique(it: Dictionary) -> bool:
+	## Grandpa's Lantern: Unique rank. Oligarch ignores it. Not a Curse, not a Rare.
+	if it.is_empty():
+		return false
+	var id: String = str(it.get("card_id", it.get("id", ""))).strip_edges()
+	if id == "tithe_lantern" or id == "grandpas_lantern":
+		return true
+	if str(it.get("rarity", "")).to_lower() == "unique":
+		return true
+	var card: Dictionary = items_by_id.get(id, {})
+	return str(card.get("rarity", "")).to_lower() == "unique"
+
+
 func _item_is_curse(it: Dictionary) -> bool:
 	if bool(it.get("curse", false)):
 		return true
@@ -8334,6 +8347,8 @@ func _oligarch_highest_clickable_tier() -> int:
 			continue
 		if not _oligarch_clickable_without_tax(it):
 			continue
+		if _item_is_unique(it):
+			continue
 		best = maxi(best, _stored_item_tier(it))
 	return best
 
@@ -8342,6 +8357,8 @@ func _oligarch_locks_item(it: Dictionary) -> bool:
 	if not _oligarch_aura_active():
 		return false
 	if not _oligarch_clickable_without_tax(it):
+		return false
+	if _item_is_unique(it):
 		return false
 	var hi: int = _oligarch_highest_clickable_tier()
 	if hi < 0:
@@ -11152,12 +11169,22 @@ func _item_look(it: Dictionary) -> Dictionary:
 		unplayable = true
 	var look_tier: int = _tier_of(look_it)
 	var cursed: bool = _item_is_curse(look_it)
+	var unique: bool = _item_is_unique(look_it)
+	var metal: Color = _tier_metal(look_tier)
+	var rank_s: String = PLAYER_COPY.item_rank_name(look_tier)
+	if cursed:
+		metal = Color("100e0c")
+		rank_s = PLAYER_COPY.text("rank.curse", "Curse")
+	elif unique:
+		metal = preload("res://scripts/ui/rank_colors.gd").unique_metal()
+		rank_s = PLAYER_COPY.unique_rank_name()
 	return {
 		"fill": look_view.get("fill", Color("5c2626")),
-		"metal": Color("100e0c") if cursed else _tier_metal(look_tier),
+		"metal": metal,
 		"tier": look_tier,
-		"rank": PLAYER_COPY.text("rank.curse", "Curse") if cursed else PLAYER_COPY.item_rank_name(look_tier),
+		"rank": rank_s,
 		"curse": cursed,
+		"unique": unique,
 		"unplayable": unplayable,
 	}
 
@@ -19096,9 +19123,7 @@ func _on_spin() -> void:
 	## Bashful: every living Wallflower on a real Spin (away = +2 Attack, onto = reset to 2).
 	if phase == "fighting":
 		await _apply_wallflower_on_spin()
-	## Oddity: every living Oddjob on a real Spin resets HP to 4 (facing or off-facing).
-	if phase == "fighting":
-		await _apply_oddjob_on_spin()
+	## Oddity On Spin HP reset retired (Nathan Save 2026-12-31). Helper stays a no-op.
 	## Rock of Ages: every living Crystal Warden Freezes one random non-Frozen Item.
 	if phase == "fighting":
 		await _apply_crystal_warden_on_spin()
@@ -26950,8 +26975,8 @@ func _junkie_aura_active() -> bool:
 func _item_is_common(it: Dictionary) -> bool:
 	if it.is_empty():
 		return false
-	## Curses are never Common (rank tier 0).
-	if _item_is_curse(it):
+	## Curses are never Common (rank tier 0). Unique is never Common.
+	if _item_is_curse(it) or _item_is_unique(it):
 		return false
 	## Common = pack_tier 1 (Item Common / starter Commons / Common Shards).
 	return _item_rank_tier(it) == 1
@@ -30794,6 +30819,8 @@ func _paint_item_card_identity(card: Control, it: Dictionary) -> void:
 	card.set_palette(pal["fill"], pal["rim"], _tier_of(pal_it))
 	if card.has_method("set_curse"):
 		card.set_curse(_item_is_curse(pal_it))
+	if card.has_method("set_unique"):
+		card.set_unique(_item_is_unique(pal_it))
 	if card.has_method("set_dud"):
 		card.set_dud(_item_is_token_or_curse_dud(pal_it))
 	if card.has_method("set_token_chip"):
@@ -37765,46 +37792,8 @@ func _fairweather_on_hp_lost() -> void:
 ## Oddity: real Spin while Oddjob lives anywhere on the wheel — reset HP to 4.
 ## Silence suppresses the reset. Move never calls this.
 func _apply_oddjob_on_spin() -> void:
-	if phase != "fighting":
-		return
-	var seats: Array = []
-	for i in range(wheel.size()):
-		if str(wheel[i].get("card_id", "")) != "oddjob":
-			continue
-		if int(wheel[i].get("hp", 0)) <= 0:
-			continue
-		if _is_silenced(wheel[i]):
-			continue
-		seats.append(i)
-	if seats.is_empty():
-		return
-	_walker_busy = true
-	_sync_buttons()
-	_mark_on_spin_causal()
-	var oj_rep: int = 0
-	for si in seats:
-		var idx: int = int(si)
-		var before: int = int(wheel[idx].get("hp", 0))
-		if before == 4:
-			continue
-		var ds: float = JUICE.repeat_dur_scale(oj_rep)
-		var dest: Vector2 = _slice_hp_pos(idx)
-		if dest == Vector2.ZERO:
-			dest = _slice_from(idx)
-		if ability_slash != null:
-			await _announce_slice(idx, dest, false, true, ds)
-		else:
-			_sfx_ability("oddjob")
-		wheel[idx]["hp"] = 4
-		wheel[idx]["hp_max"] = maxi(4, int(wheel[idx].get("hp_max", 4)))
-		wheel[idx]["hp_locked"] = true
-		_sfx_ability("oddjob")
-		_log("on_spin", "Oddity  →  HP 4")
-		_sync_wheel_stats()
-		await _play_stat_count(idx, true, before, 4, dest)
-		oj_rep += 1
-	_walker_busy = false
-	_refresh()
+	## Nathan 2026-12-31: Oddity is odd Attack only. Spin no longer resets HP to 4.
+	return
 
 
 ## Bashful: real Spin while Wallflower lives — Spin away Gains +2 Attack; Spin onto resets Attack to 2.
@@ -45750,7 +45739,7 @@ func _item_view(it: Dictionary) -> Dictionary:
 	var fighting: bool = phase == "fighting" and facing_index >= 0 and facing_index < wheel.size()
 	var m: Dictionary = wheel[facing_index] if fighting else {}
 	var fill := Color("5c2626")
-	var rim := _tier_metal(_tier_of(it))
+	var rim := preload("res://scripts/ui/rank_colors.gd").unique_metal() if _item_is_unique(it) else _tier_metal(_tier_of(it))
 	var out := {
 		"kind": "ATK",
 		"number": "—",
@@ -53222,6 +53211,8 @@ func _sync_hotbar() -> void:
 		if card.has_method("set_curse"):
 			## Combat curse look stays; dud plate/badge covers token+curse Rest category.
 			card.set_curse(_item_is_curse(it))
+		if card.has_method("set_unique"):
+			card.set_unique(_item_is_unique(it))
 		if card.has_method("set_dud"):
 			card.set_dud(_item_is_token_or_curse_dud(it))
 		if card.has_method("set_shroud"):
@@ -53757,6 +53748,8 @@ func _spawn_item_card(it: Dictionary, usable: bool) -> PanelContainer:
 		card.set_token_chip(_is_shrapnel_bow(pal_it) and not _item_is_token_or_curse_dud(pal_it))
 	if card.has_method("set_curse"):
 		card.set_curse(_item_is_curse(pal_it))
+	if card.has_method("set_unique"):
+		card.set_unique(_item_is_unique(pal_it))
 	## Hotbar Brand New / uncollected: matte (no draft_glow). Door offer still uses phase glow.
 	if card.has_method("set_draft_glow"):
 		card.set_draft_glow(false)

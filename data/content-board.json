@@ -4075,14 +4075,14 @@
 			"log_hint": "Defeat any three units",
 			"mode_pool": "all",
 			"name": "Grandpa's Lantern",
-			"notes": "Slice 8. Placeholder art until Pixel replaces from design/handoff/CURSOR-AGENT/refs/tithe_lantern_ref.jpg.",
+			"notes": "Slice 8. Unique rank (not Rare): Oligarch Wealth Tax ignores it. Beggar / soup / Merchant / Will still use stored tier 3. Lamp rim, not Rare gold or Curse plum.",
 			"ops": {
 				"kind": "tithe_lantern",
 				"n": 3
 			},
 			"pool": -1,
 			"priority": 0,
-			"rarity": "starter",
+			"rarity": "unique",
 			"reminder": "",
 			"review": "rough",
 			"review_note": "",
@@ -4200,18 +4200,38 @@
 			"ability": "Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you.",
 			"atk_base": null,
 			"atk_formula": "",
-			"author_lock": false,
+			"author_lock": true,
 			"call_name": "",
 			"card_color": "atk",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Attack 5 again and again until any Monster is Defeated (max 10 swings). Damage past their HP hits you.",
+			"explainer": "Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you.",
 			"flow": "Each swing is a normal 5 Attack on the facing enemy through the live Attack path (Bodyguard, Prism, immunities, on-hit). Stop when any enemy is Defeated. Overkill (landed Attack minus HP before the hit) hits the player via Attack damage (Block absorbs). Cap 10 swings. Item-use triggers fire once after the loop. Consumed on use.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "wrecking_ball",
-			"locked_at": "",
-			"locked_fields": [],
+			"kind": "item",
+			"locked_at": "2026-12-31",
+			"locked_fields": [
+				"name",
+				"ability",
+				"explainer",
+				"call_name",
+				"reminder",
+				"log_hint",
+				"flow",
+				"notes",
+				"ops",
+				"rarity",
+				"tier",
+				"count",
+				"priority",
+				"atk_base",
+				"hp_base",
+				"atk_formula",
+				"hp_formula",
+				"card_color"
+			],
 			"log_hint": "Attack 5, repeats until Defeat",
 			"mode_pool": "all",
 			"name": "Wrecking Ball",
@@ -4220,6 +4240,12 @@
 				"cap": 10,
 				"kind": "atk_wrecking",
 				"n": 5
+			},
+			"pending_fields": {
+				"explainer": {
+					"from": "Attack 5 again and again until any Monster is Defeated (max 10 swings). Damage past their HP hits you.",
+					"to": "Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you."
+				}
 			},
 			"pool": 3,
 			"priority": 3,
@@ -5532,14 +5558,19 @@
 			"ops": {
 				"kind": "warhorn"
 			},
-			"pending_fields": {},
+			"pending_fields": {
+				"status": {
+					"from": "live",
+					"to": "todo"
+				}
+			},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
 			"review": "rough",
-			"review_note": "",
-			"status": "live",
+			"review_note": "REWORK: \"Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.\" - this only counts their attack values, does not count for multiattacks",
+			"status": "todo",
 			"tier": 2
 		},
 		{
@@ -10537,7 +10568,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "I can only take odd Attack damage. On Spin, reset my HP to 4.",
+			"ability": "I can only take odd Attack damage.",
 			"atk_base": 3,
 			"atk_formula": "",
 			"author_lock": true,
@@ -10545,13 +10576,13 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "Even Attack damage does nothing to him. Odd Attack damage lands normally. On every Spin while he is alive, his HP resets to 4. Silence turns Oddity off.",
-			"flow": "While Oddjob is alive and not Silenced: in the Attack damage path, after all modifiers, if final Attack damage > 0 and even, he takes 0 (blocked / immune feedback). If final Attack damage is odd, he takes it normally. Non-Attack effects (Defeat, Poison, direct HP loss) bypass Oddity. On every real Spin while he is alive anywhere on the wheel and not Silenced: if his HP is not 4, set HP to 4 and ensure hp_max is at least 4, with heal/reset feedback. Move is not a Spin. Silence disables both halves. Undo restores exact HP and alive state.",
+			"explainer": "Even Attack damage does nothing to him. Odd Attack damage lands normally. Silence turns Oddity off.",
+			"flow": "While Oddjob is alive and not Silenced: in the Attack damage path, after all modifiers, if final Attack damage > 0 and even, he takes 0 (blocked / immune feedback). If final Attack damage is odd, he takes it normally. Non-Attack effects (Defeat, Poison, direct HP loss) bypass Oddity. Silence disables Oddity. Undo restores exact HP and alive state.",
 			"hp_base": 4,
 			"hp_formula": "",
 			"id": "oddjob",
 			"kind": "monster",
-			"locked_at": "2026-12-27",
+			"locked_at": "2026-12-31",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -10573,19 +10604,19 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Odd Attack only; On Spin HP 4",
+			"log_hint": "Odd Attack only",
 			"mode_pool": "all",
 			"name": "Oddjob",
-			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Oddity = odd Attack damage only + On Spin HP reset to 4.",
+			"notes": "Pool 2 Crystal Cavern Minion. Additive Pool 2 Minion. Locked 2026-12-25 Nathan. Pixel art pack wired. Oddity = odd Attack damage only. Spin HP reset removed 2026-12-31.",
 			"ops": {},
 			"pending_fields": {},
 			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
-			"reminder": "Odd Attack only. On Spin: HP 4",
+			"reminder": "Odd Attack only",
 			"review": "finished",
 			"review_note": "",
-			"status": "live",
+			"status": "todo",
 			"tier": 1
 		},
 		{

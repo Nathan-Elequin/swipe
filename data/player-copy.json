@@ -5780,6 +5780,12 @@
 		},
 		{
 			"cat": "Extract",
+			"key": "rank.unique",
+			"text": "Unique",
+			"where": "Inspect rank for Grandpa's Lantern. Never say Rare or Curse."
+		},
+		{
+			"cat": "Extract",
 			"key": "rank.deadly",
 			"text": "Rare",
 			"where": "Haul / rank chip for internal tier 3 (item). Never say Tier."
