@@ -6495,7 +6495,7 @@
 			"type": "I"
 		},
 		{
-			"ability": "Give +3 Attack to Any Monster, then gain Block equal to their Attack.",
+			"ability": "Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
