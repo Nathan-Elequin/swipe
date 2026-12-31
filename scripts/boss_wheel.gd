@@ -225,11 +225,14 @@ const WOOD_CRACK_GAP_S := 0.12
 const WOOD_SINGLE_BEAT_S := 0.15
 const WOOD_FALL_S := 1.05
 const WOOD_CRACK_GROW_S := 0.25
+const WOOD_HUB_DROP_S := 0.32
 const SEAT_POP_STAGGER_S := 0.075
 const SEAT_POP_DUR_S := 0.20
 const WOOD_DUST_DIR := "res://assets/fx/wheel/"
 const WOOD_DUST_FALLBACK_F0 := "res://assets/dungeon/home/fx/dust_puff_f0.png"
 const WOOD_DUST_FPS := 14.0
+const WOOD_BREAK_OUTLINE := Color("100e0c")
+const WOOD_CRACK_LIGHT := Color(0.62, 0.54, 0.42, 1.0)
 ## Nest visual squash/stretch (draw-only — Control rect stays gameplay size).
 var nest_visual_scale: Vector2 = Vector2.ONE
 var nest_visual_active: bool = false
@@ -240,15 +243,20 @@ var wood_kill_order: Array[int] = []
 var wood_collapse_duration: float = WOOD_COLLAPSE_BASE_S
 var wood_single_weighty: bool = false
 var _wood_shake: Vector2 = Vector2.ZERO
-## UV atlas of the empty wood wheel at collapse start (ImageTexture).
+## Live snapshot of the wheel at collapse start (ImageTexture). No procedural stripes.
 var _wood_atlas: Texture2D = null
 var _wood_atlas_side: float = 0.0
 var _wood_burst_fired: Dictionary = {}
 var _wood_crack_puff_fired: Dictionary = {}
 var _wood_poly_layer: Node2D = null
 var _wood_polys: Array = []
+## Shared jagged radial break polylines (wheel-local). Index i = edge between seat i-1 and i.
+var _wood_break_edges: Array = []
 var _wood_dust_frames: Array = []
 var _wood_splinter_tex: Array = []
+## 0 = hub present, 1 = hub fully dropped away under Sprout.
+var wood_hub_drop: float = 0.0
+var _wood_hub_gone: bool = false
 var busy: bool = false
 var hub_blk: int = -1
 var hub_ghost: int = -1
@@ -1284,7 +1292,19 @@ func set_slices(next: Array, face: int, mode: String = "none") -> void:
 	var bonds_before: Dictionary = _bond_prev if _bond_hold_diff else _bond_pair_map()
 	_bond_hold_diff = false
 	var held_close: bool = collapse > 0.001
-	slices = next
+	## enter_pending monsters stay empty seats until their clockwise pop-in.
+	## Harden here so callers that pass raw `wheel` cannot dump all six early.
+	var filtered: Array = []
+	for raw in next:
+		if typeof(raw) == TYPE_DICTIONARY and bool(raw.get("enter_pending", false)):
+			filtered.append({
+				"kind": "empty",
+				"slot": str(raw.get("slot", "")),
+				"enter_hold": true,
+			})
+		else:
+			filtered.append(raw)
+	slices = filtered
 	## Keep an in-flight dungeon-clear fold. set_slices from caller _refresh()
 	## during the resolve (phase still ready) used to snap fold back to 0 and
 	## fight clear_parade's mid-fold pose — especially on freeze_at holds.
@@ -1615,30 +1635,44 @@ func pulse_arrive(index: int) -> void:
 func reset_nest_visual() -> void:
 	nest_visual_scale = Vector2.ONE
 	nest_visual_active = false
+	## Clear Control-scale nest squash (Sprout draws via normal hub path).
+	pivot_offset = Vector2.ZERO
+	scale = Vector2.ONE
 	_wood_shake = Vector2.ZERO
 	queue_redraw()
 
 
 func set_nest_visual(sc: Vector2, active: bool) -> void:
 	nest_visual_scale = sc
-	nest_visual_active = active and (absf(sc.x - 1.0) > 0.001 or absf(sc.y - 1.0) > 0.001)
+	## Squash via Control.scale + bottom-rim pivot so hub Sprout stays drawn
+	## (draw_set_transform was clipping / misplacing the 137px Sprout mid-fall).
+	nest_visual_active = false
+	if active:
+		var c: Vector2 = size * 0.5
+		var rad: float = minf(size.x, size.y) * 0.5
+		pivot_offset = c + Vector2(0.0, rad)
+		scale = sc
+	else:
+		pivot_offset = Vector2.ZERO
+		scale = Vector2.ONE
 	queue_redraw()
 
 
 func spawn_nest_dust_particles() -> void:
-	## Landing dust along the bottom rim — animated Pixel puffs, no bead/capsule.
+	## Landing dust behind the wheel along the bottom rim and out to the sides.
 	if JUICE.reduce_motion_on(self):
 		return
 	var c: Vector2 = _center()
 	var rad: float = _radius()
-	var n: int = 10
+	var n: int = randi_range(8, 12)
 	for i in n:
-		var ang: float = PI * 0.5 + lerpf(-0.85, 0.85, float(i) / float(maxi(n - 1, 1)))
-		var at_local: Vector2 = c + Vector2.from_angle(ang) * rad * 0.92
+		var ang: float = PI * 0.5 + lerpf(-1.05, 1.05, float(i) / float(maxi(n - 1, 1)))
+		var at_local: Vector2 = c + Vector2.from_angle(ang) * rad * randf_range(0.88, 1.02)
+		at_local.x += randf_range(-18.0, 18.0)
 		var at_global: Vector2 = get_global_transform() * at_local
-		spawn_wheel_dust_puff(at_global, 1)
-		if i % 3 == 0:
-			spawn_wheel_splinters(at_global, 2)
+		spawn_wheel_dust_puff(at_global, 1, true)
+		if i % 2 == 0:
+			spawn_wheel_splinters(at_global, 2, 1.1)
 
 
 ## Clockwise-from-top seat pop: scale 0.55→1 with slight inward slide, BACK ease, 0.20s each, 0.075s stagger.
@@ -1720,20 +1754,109 @@ func configure_wood_collapse(kills: Array, duration: float = -1.0) -> void:
 	else:
 		wood_collapse_duration = wood_collapse_duration_for(wood_kill_order.size())
 	_wood_shake = Vector2.ZERO
+	wood_hub_drop = 0.0
+	_wood_hub_gone = false
 	_wood_burst_fired.clear()
 	_wood_crack_puff_fired.clear()
-	_bake_wood_atlas()
+	## Prefer a live viewport snapshot already captured by clear_parade.
+	## Fall back only if capture was skipped (headless selftest without a frame).
+	if _wood_atlas == null:
+		_bake_wood_atlas_fallback()
+	_build_wood_break_edges()
 	_rebuild_wood_polys()
 	queue_redraw()
 
 
+## Snapshot the BossWheel exactly as drawn right now (fold must be 0).
+## Call from clear_parade before fold rises so wedges UV the real tan wood + gold rim.
+func capture_live_wood_atlas() -> void:
+	fold = 0.0
+	wood_hub_drop = 0.0
+	_wood_hub_gone = false
+	nest_visual_active = false
+	nest_visual_scale = Vector2.ONE
+	queue_redraw()
+	## Two frames so the live draw (seat fills + thick gold rim) lands in the texture.
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var vp := get_viewport()
+	if vp == null:
+		_bake_wood_atlas_fallback()
+		return
+	var vtex: ViewportTexture = vp.get_texture()
+	if vtex == null:
+		_bake_wood_atlas_fallback()
+		return
+	var full: Image = vtex.get_image()
+	if full == null or full.get_width() < 8:
+		_bake_wood_atlas_fallback()
+		return
+	var gr: Rect2 = get_global_rect()
+	var vsize: Vector2 = vp.get_visible_rect().size
+	if vsize.x < 1.0 or vsize.y < 1.0:
+		_bake_wood_atlas_fallback()
+		return
+	var img_sz := Vector2(float(full.get_width()), float(full.get_height()))
+	var scale: Vector2 = img_sz / vsize
+	var r := Rect2i(
+		Vector2i(floor(gr.position.x * scale.x), floor(gr.position.y * scale.y)),
+		Vector2i(ceil(gr.size.x * scale.x), ceil(gr.size.y * scale.y))
+	)
+	r = r.intersection(Rect2i(0, 0, full.get_width(), full.get_height()))
+	if r.size.x < 16 or r.size.y < 16:
+		_bake_wood_atlas_fallback()
+		return
+	var crop: Image = full.get_region(r)
+	_finalize_wood_atlas_image(crop)
+
+
+func _finalize_wood_atlas_image(crop: Image) -> void:
+	if crop == null or crop.get_width() < 16:
+		_bake_wood_atlas_fallback()
+		return
+	## Punch the hub disc transparent so live hub / Sprout draw on top.
+	var side: int = mini(crop.get_width(), crop.get_height())
+	var cx: float = float(crop.get_width()) * 0.5
+	var cy: float = float(crop.get_height()) * 0.5
+	var rad: float = float(side) * 0.5 - 2.0
+	var hub_r: float = rad * HUB_FRAC
+	var goldish := 0
+	var woodish := 0
+	var opaque := 0
+	for y in crop.get_height():
+		for x in crop.get_width():
+			var d: float = Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(Vector2(cx, cy))
+			if d <= hub_r:
+				crop.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			if d > rad:
+				continue
+			var px: Color = crop.get_pixel(x, y)
+			if px.a < 0.05:
+				continue
+			opaque += 1
+			## Warm wood / gold rim samples — reject a bad crop (chrome / black).
+			if px.r > 0.45 and px.g > 0.30 and px.b < 0.55:
+				goldish += 1
+			if px.r > 0.18 and px.g > 0.12 and px.b < 0.35:
+				woodish += 1
+	if opaque < 400 or (goldish < 30 and woodish < 120):
+		_bake_wood_atlas_fallback()
+		return
+	_wood_atlas = ImageTexture.create_from_image(crop)
+	_wood_atlas_side = float(maxi(crop.get_width(), crop.get_height()))
+
+
 func wood_time_at_fold() -> float:
-	## Cap below 1.0 so fold==1 never blanks the wheel (hub must stay).
+	## Cap below 1.0 so fold==1 never blanks the wheel mid-parade.
 	return minf(fold, 0.999) * wood_collapse_duration
 
 
-func _bake_wood_atlas() -> void:
-	## Capture the empty wood wheel into an ImageTexture for UV-mapped wedge pieces.
+func _bake_wood_atlas_fallback() -> void:
+	## Last-resort bake matching the live empty-wheel look: warm wood fill + thick gold rim.
+	## No diagonal stripes.
 	var side: int = maxi(64, int(ceil(_radius() * 2.0)) + 4)
 	side = mini(side, 1024)
 	var img := Image.create(side, side, false, Image.FORMAT_RGBA8)
@@ -1741,50 +1864,76 @@ func _bake_wood_atlas() -> void:
 	var c := Vector2(float(side) * 0.5, float(side) * 0.5)
 	var r: float = float(side) * 0.5 - 2.0
 	var hub_r: float = r * HUB_FRAC
-	## Wood body with subtle grain (matches EMPTY_FILL + warm oak rim).
+	## Seat wedge tints sampled from the live empty / filled look (tan wood family).
+	var seat_cols: Array[Color] = [
+		Color("6a4e32"), Color("5a4028"), Color("7a5a3a"),
+		Color("4a3824"), Color("6e5234"), Color("584028"),
+	]
+	var n_seats: int = slices.size() if not slices.is_empty() else FOLD_GHOST_SEATS
 	for y in side:
 		for x in side:
 			var p := Vector2(float(x) + 0.5, float(y) + 0.5)
 			var d: float = p.distance_to(c)
-			if d > r:
+			if d > r or d <= hub_r:
 				continue
-			if d <= hub_r:
-				## Hub hole stays transparent so hub draws on top live.
-				continue
-			var u: float = (d - hub_r) / maxf(r - hub_r, 1.0)
-			var grain: float = 0.04 * sin((float(x) * 0.17) + (float(y) * 0.09))
-			grain += 0.03 * sin(float(x + y) * 0.31)
-			var col := EMPTY_FILL.lightened(clampf(0.06 - u * 0.08 + grain, -0.04, 0.12))
-			## Spoke-ish radial darkening every 60°.
-			var ang: float = atan2(p.y - c.y, p.x - c.x)
-			var spoke: float = absf(sin(ang * 3.0))
-			if spoke < 0.08:
-				col = col.darkened(0.18)
-			## Rim band.
-			if d > r - 3.5:
-				col = RING.darkened(0.15)
-			elif d > r - 7.0:
+			var ang: float = (p - c).angle()
+			var seat_i: int = int(floor(fposmod(ang - rot + PI, TAU) / (TAU / float(n_seats)))) % n_seats
+			var base: Color = seat_cols[seat_i % seat_cols.size()]
+			## Soft radial wood grain (concentric), not diagonal stripes.
+			var grain: float = sin(d * 0.35) * 0.04 + cos(d * 0.11 + float(seat_i)) * 0.03
+			var col: Color = base.lightened(grain)
+			if d > r - 5.0:
+				col = RING
+			elif d > r - 10.0:
+				col = col.lerp(RING, 0.55)
+			elif d < hub_r + 3.0:
 				col = col.lerp(RING, 0.35)
 			img.set_pixel(x, y, col)
-	## Inner hub ring.
-	for i in 96:
-		var a: float = float(i) * TAU / 96.0
-		var px: int = int(c.x + cos(a) * hub_r)
-		var py: int = int(c.y + sin(a) * hub_r)
-		if px >= 0 and py >= 0 and px < side and py < side:
-			img.set_pixel(px, py, RING)
 	_wood_atlas = ImageTexture.create_from_image(img)
 	_wood_atlas_side = float(side)
 
 
+func _build_wood_break_edges() -> void:
+	## One shared jagged polyline per radial seat boundary (5–7 pts, 3–8 px offsets).
+	_wood_break_edges.clear()
+	var n: int = slices.size() if not slices.is_empty() else FOLD_GHOST_SEATS
+	var base_span: float = TAU / float(n)
+	var starts: PackedFloat32Array = _starts() if not slices.is_empty() else PackedFloat32Array()
+	var c: Vector2 = _center()
+	var radius: float = _radius()
+	var hub_r: float = radius * HUB_FRAC
+	for i in n:
+		var edge_a: float
+		if starts.is_empty():
+			edge_a = float(i) * base_span + rot - base_span * 0.5
+		else:
+			edge_a = starts[i]
+		var steps: int = 5 + (i % 3)  ## 5..7
+		var pts := PackedVector2Array()
+		var side_v: Vector2 = Vector2(-sin(edge_a), cos(edge_a))
+		for s in steps + 1:
+			var u: float = float(s) / float(steps)
+			var along: float = lerpf(hub_r, radius, u)
+			## Deterministic jagged offsets in 3..8 px so neighbors share the same edge.
+			var jag: float = sin(u * 17.0 + edge_a * 4.1 + float(i) * 1.7) * 5.5
+			jag += cos(u * 31.0 + float(i)) * 2.0
+			jag = clampf(jag, -8.0, 8.0)
+			if absf(jag) < 3.0:
+				jag = 3.0 * signf(jag if jag != 0.0 else 1.0)
+			pts.append(c + Vector2.from_angle(edge_a) * along + side_v * jag)
+		_wood_break_edges.append(pts)
+
+
 func _rebuild_wood_polys() -> void:
-	## Falling wedges are Polygon2D children UV-mapped from the wood atlas.
+	## Falling wedges UV-mapped from the live wood snapshot; break edges shared.
 	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
 		_wood_poly_layer.queue_free()
 	_wood_poly_layer = null
 	_wood_polys.clear()
 	if _wood_atlas == null:
 		return
+	if _wood_break_edges.is_empty():
+		_build_wood_break_edges()
 	_wood_poly_layer = Node2D.new()
 	_wood_poly_layer.name = "WoodWedgeLayer"
 	_wood_poly_layer.z_index = 2
@@ -1807,11 +1956,13 @@ func _rebuild_wood_polys() -> void:
 			a1 = starts[i] + _span(i)
 		var seat_mid: float = (a0 + a1) * 0.5
 		var mid_pt: Vector2 = c + Vector2.from_angle(seat_mid) * ((hub_r + radius) * 0.5)
+		var edge0: PackedVector2Array = _wood_break_edges[i] if i < _wood_break_edges.size() else PackedVector2Array()
+		var edge1: PackedVector2Array = _wood_break_edges[(i + 1) % n] if not _wood_break_edges.is_empty() else PackedVector2Array()
+		## Clean radial wedge for UV fill (jagged edges are outline-only — keeps triangulation valid).
+		var pts_abs: PackedVector2Array = _wood_wedge_pts(c, radius, hub_r, a0, a1, false)
 		var poly := Polygon2D.new()
 		poly.texture = _wood_atlas
 		poly.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		## Vertices relative to mid_pt so position/rotation pivot at the seat.
-		var pts_abs := _wood_wedge_pts(c, radius, hub_r, a0, a1, true)
 		var pts := PackedVector2Array()
 		var uvs := PackedVector2Array()
 		var atlas_c := Vector2(side * 0.5, side * 0.5)
@@ -1824,70 +1975,98 @@ func _rebuild_wood_polys() -> void:
 		poly.uv = uvs
 		poly.position = mid_pt
 		poly.visible = false
-		## 1px #100e0c outline along broken edges via Line2D child.
-		var outline := Line2D.new()
-		outline.width = 1.0
-		outline.default_color = Color("100e0c")
-		outline.joint_mode = Line2D.LINE_JOINT_SHARP
-		outline.begin_cap_mode = Line2D.LINE_CAP_BOX
-		outline.end_cap_mode = Line2D.LINE_CAP_BOX
-		var edge_abs: PackedVector2Array = _wood_break_edge_pts(c, radius, hub_r, a0, a1)
-		var edge_local := PackedVector2Array()
-		for ep in edge_abs:
-			edge_local.append(ep - mid_pt)
-		outline.points = edge_local
-		poly.add_child(outline)
+		## 1px #100e0c outline — one Line2D per shared jagged edge (no cross-mid stroke).
+		var outline0 := Line2D.new()
+		outline0.width = 1.0
+		outline0.default_color = WOOD_BREAK_OUTLINE
+		outline0.joint_mode = Line2D.LINE_JOINT_SHARP
+		outline0.begin_cap_mode = Line2D.LINE_CAP_BOX
+		outline0.end_cap_mode = Line2D.LINE_CAP_BOX
+		var edge0_local := PackedVector2Array()
+		for ep in edge0:
+			edge0_local.append(ep - mid_pt)
+		outline0.points = edge0_local
+		poly.add_child(outline0)
+		var outline1 := Line2D.new()
+		outline1.width = 1.0
+		outline1.default_color = WOOD_BREAK_OUTLINE
+		outline1.joint_mode = Line2D.LINE_JOINT_SHARP
+		outline1.begin_cap_mode = Line2D.LINE_CAP_BOX
+		outline1.end_cap_mode = Line2D.LINE_CAP_BOX
+		var edge1_local := PackedVector2Array()
+		for ep2 in edge1:
+			edge1_local.append(ep2 - mid_pt)
+		outline1.points = edge1_local
+		poly.add_child(outline1)
 		_wood_poly_layer.add_child(poly)
 		_wood_polys.append({
 			"node": poly,
-			"outline": outline,
+			"outline": outline0,
+			"outline1": outline1,
 			"a0": a0,
 			"a1": a1,
 			"i": i,
 			"mid": mid_pt,
 			"seat_mid": seat_mid,
+			"edge0": edge0,
+			"edge1": edge1,
 		})
 
 
-func _wood_wedge_pts(c: Vector2, radius: float, hub_r: float, a0: float, a1: float, jagged: bool) -> PackedVector2Array:
+func _wood_wedge_pts_from_edges(c: Vector2, radius: float, hub_r: float, a0: float, a1: float, edge0: PackedVector2Array, edge1: PackedVector2Array) -> PackedVector2Array:
+	## Build a simple fan: rim arc, then a1 edge down, hub arc, then a0 edge up.
+	## Skip duplicated endpoints so Geometry2D triangulation stays valid.
 	var pts := PackedVector2Array()
-	var steps: int = maxi(8, int(absf(a1 - a0) / 0.08))
-	## Outer rim a0 → a1.
+	var steps: int = maxi(6, int(absf(a1 - a0) / 0.1))
 	for s in steps + 1:
 		var u: float = float(s) / float(steps)
-		var ang: float = lerpf(a0, a1, u)
-		pts.append(c + Vector2.from_angle(ang) * radius)
-	## Inner hub a1 → a0 (reverse).
-	for s in steps + 1:
+		pts.append(c + Vector2.from_angle(lerpf(a0, a1, u)) * radius)
+	## a1 edge rim→hub (edge1 stored hub→rim). Skip the rim endpoint (already added).
+	if edge1.size() >= 2:
+		for s in range(edge1.size() - 2, -1, -1):
+			pts.append(edge1[s])
+	else:
+		pts.append(c + Vector2.from_angle(a1) * hub_r)
+	## Hub arc a1 → a0 (skip first hub point if edge1 already placed it).
+	for s in range(1, steps + 1):
 		var u: float = float(s) / float(steps)
-		var ang: float = lerpf(a1, a0, u)
-		pts.append(c + Vector2.from_angle(ang) * hub_r)
-	if jagged:
-		## Jitter the two radial break edges (indices near a0/a1 corners).
-		for k in pts.size():
-			var p: Vector2 = pts[k]
-			var ang: float = (p - c).angle()
-			var near_break: bool = absf(angle_difference(ang, a0)) < 0.04 or absf(angle_difference(ang, a1)) < 0.04
-			if near_break:
-				var side_v: Vector2 = Vector2(-(p - c).y, (p - c).x).normalized()
-				var jag: float = sin(float(k) * 2.7 + a0 * 5.0) * 3.5
-				pts[k] = p + side_v * jag
+		pts.append(c + Vector2.from_angle(lerpf(a1, a0, u)) * hub_r)
+	## a0 edge hub→rim (skip hub endpoint).
+	if edge0.size() >= 2:
+		for s in range(1, edge0.size()):
+			pts.append(edge0[s])
 	return pts
 
 
-func _wood_break_edge_pts(c: Vector2, radius: float, hub_r: float, a0: float, a1: float) -> PackedVector2Array:
-	## Jagged radial edges only (the break), not the rim/hub arcs.
-	var out := PackedVector2Array()
-	for edge_a in [a0, a1]:
-		var steps := 6
-		for s in steps + 1:
-			var u: float = float(s) / float(steps)
-			var along: float = lerpf(hub_r, radius, u)
-			var side_v: Vector2 = Vector2(-sin(edge_a), cos(edge_a))
-			var jag: float = sin(u * 14.0 + edge_a * 3.0) * 3.2 * (0.35 + 0.65 * u)
-			out.append(c + Vector2.from_angle(edge_a) * along + side_v * jag)
-		## Gap separator (duplicate last → next start reads as separate stroke via alpha).
-	return out
+func _wood_wedge_pts(c: Vector2, radius: float, hub_r: float, a0: float, a1: float, jagged: bool) -> PackedVector2Array:
+	## Legacy helper kept for textured attached draws when edges are ready.
+	var n: int = _wood_break_edges.size()
+	if jagged and n > 0:
+		var i0: int = 0
+		var best: float = 999.0
+		for i in n:
+			var ea: float = (a0)
+			## Pick edge closest to a0 by first-point angle.
+			var pts: PackedVector2Array = _wood_break_edges[i]
+			if pts.is_empty():
+				continue
+			var ang: float = (pts[pts.size() - 1] - c).angle()
+			var d: float = absf(angle_difference(ang, a0))
+			if d < best:
+				best = d
+				i0 = i
+		var edge0: PackedVector2Array = _wood_break_edges[i0]
+		var edge1: PackedVector2Array = _wood_break_edges[(i0 + 1) % n]
+		return _wood_wedge_pts_from_edges(c, radius, hub_r, a0, a1, edge0, edge1)
+	var pts := PackedVector2Array()
+	var steps: int = maxi(8, int(absf(a1 - a0) / 0.08))
+	for s in steps + 1:
+		var u: float = float(s) / float(steps)
+		pts.append(c + Vector2.from_angle(lerpf(a0, a1, u)) * radius)
+	for s in steps + 1:
+		var u: float = float(s) / float(steps)
+		pts.append(c + Vector2.from_angle(lerpf(a1, a0, u)) * hub_r)
+	return pts
 
 
 func _ensure_wheel_fx_frames() -> void:
@@ -1899,7 +2078,6 @@ func _ensure_wheel_fx_frames() -> void:
 		if ResourceLoader.exists(p):
 			_wood_dust_frames.append(load(p) as Texture2D)
 	if _wood_dust_frames.is_empty():
-		## Fallback: old cabin dust frames, then single f0.
 		for i in 3:
 			var old: String = "res://assets/dungeon/home/fx/dust_puff_f%d.png" % i
 			if ResourceLoader.exists(old):
@@ -1915,30 +2093,37 @@ func _ensure_wheel_fx_frames() -> void:
 			_wood_splinter_tex.append(load(sp) as Texture2D)
 
 
-## Animated dust puff (6 frames @ ~14 fps). Scale 0.75–1.25, random flip_h, slight upward drift.
-func spawn_wheel_dust_puff(at_global: Vector2, count: int = 1) -> void:
+## Animated dust puff (6 frames @ ~14 fps). Scale 0.7–1.3, random flip_h, outward+up drift.
+func spawn_wheel_dust_puff(at_global: Vector2, count: int = 1, behind: bool = false) -> void:
 	if JUICE.reduce_motion_on(self):
 		return
 	_ensure_wheel_fx_frames()
 	if _wood_dust_frames.is_empty():
 		return
 	for _i in maxi(1, count):
-		var sc: float = randf_range(0.75, 1.25)
+		var sc: float = randf_range(0.7, 1.3)
 		var flip: bool = randf() < 0.5
-		var jitter: Vector2 = Vector2(randf_range(-10, 10), randf_range(-6, 6))
+		var jitter: Vector2 = Vector2(randf_range(-14, 14), randf_range(-4, 10))
+		var delay: float = randf_range(0.0, 0.08)
 		var spr: AnimatedSprite2D = FX_ONESHOT.play(
-			self, _wood_dust_frames, at_global + jitter, sc, WOOD_DUST_FPS, false, 38, true, flip
+			self, _wood_dust_frames, at_global + jitter, sc, WOOD_DUST_FPS, false, -2 if behind else 38, true, flip
 		)
 		if spr == null:
 			continue
-		## Slight upward drift over the puff lifetime (~6/14 ≈ 0.43s).
-		var drift: float = randf_range(18.0, 36.0)
+		if behind:
+			spr.show_behind_parent = true
+			spr.z_index = -2
+		var drift_y: float = randf_range(22.0, 48.0)
+		var drift_x: float = randf_range(-28.0, 28.0)
 		var tw := spr.create_tween()
-		tw.tween_property(spr, "global_position:y", spr.global_position.y - drift, 0.43).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		if delay > 0.001:
+			spr.visible = false
+			tw.tween_callback(func() -> void: spr.visible = true).set_delay(delay)
+		tw.tween_property(spr, "global_position", spr.global_position + Vector2(drift_x, -drift_y), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
-## Wood splinters that spin as they fly.
-func spawn_wheel_splinters(at_global: Vector2, count: int = 4) -> void:
+## Wood splinters that spin as they fly (larger / denser on breaks).
+func spawn_wheel_splinters(at_global: Vector2, count: int = 4, scale_mul: float = 1.0) -> void:
 	if JUICE.reduce_motion_on(self):
 		return
 	_ensure_wheel_fx_frames()
@@ -1958,16 +2143,16 @@ func spawn_wheel_splinters(at_global: Vector2, count: int = 4) -> void:
 					if yy == 1 or (xx > 0 and xx < 5):
 						chip.set_pixel(xx, yy, Color("6a4e32"))
 			spr.texture = ImageTexture.create_from_image(chip)
-		spr.scale = Vector2.ONE * randf_range(0.85, 1.35)
+		spr.scale = Vector2.ONE * randf_range(1.0, 1.5) * scale_mul
 		spr.flip_h = randf() < 0.5
 		add_child(spr)
-		spr.global_position = at_global + Vector2(randf_range(-4, 4), randf_range(-4, 4))
-		var ang: float = randf_range(-PI * 0.85, -PI * 0.15)
-		var speed: float = randf_range(90.0, 210.0)
+		spr.global_position = at_global + Vector2(randf_range(-6, 6), randf_range(-6, 6))
+		var ang: float = randf_range(-PI * 0.9, -PI * 0.1)
+		var speed: float = randf_range(110.0, 260.0)
 		var vel := Vector2.from_angle(ang) * speed
-		var spin: float = randf_range(-14.0, 14.0)
-		var life: float = randf_range(0.35, 0.55)
-		var end_pos: Vector2 = spr.global_position + vel * life + Vector2(0, 0.5 * 420.0 * life * life)
+		var spin: float = randf_range(-18.0, 18.0)
+		var life: float = randf_range(0.38, 0.62)
+		var end_pos: Vector2 = spr.global_position + vel * life + Vector2(0, 0.5 * 480.0 * life * life)
 		var tw := spr.create_tween()
 		tw.set_parallel(true)
 		tw.tween_property(spr, "global_position", end_pos, life).set_trans(Tween.TRANS_LINEAR)
@@ -1981,10 +2166,10 @@ func spawn_wood_break_burst(at: Vector2, weighty: bool = false) -> void:
 	if JUICE.reduce_motion_on(self):
 		return
 	var at_global: Vector2 = get_global_transform() * at
-	var dust_n: int = 5 if weighty else 3
-	var splinter_n: int = 8 if weighty else 4
-	spawn_wheel_dust_puff(at_global, dust_n)
-	spawn_wheel_splinters(at_global, splinter_n)
+	var dust_n: int = 6 if weighty else 4
+	var splinter_n: int = 10 if weighty else 7
+	spawn_wheel_dust_puff(at_global, dust_n, false)
+	spawn_wheel_splinters(at_global, splinter_n, 1.15 if weighty else 1.0)
 
 
 func _sync_wood_polys(t: float, c: Vector2, radius: float, plan: Dictionary) -> void:
@@ -2010,29 +2195,41 @@ func _sync_wood_polys(t: float, c: Vector2, radius: float, plan: Dictionary) -> 
 		elif wood_kill_order.is_empty():
 			start_t = WOOD_SHUDDER_S + float(i) * 0.05
 		var local: float = t - start_t
+		var seat_mid: float = float(row.get("seat_mid", 0.0))
+		var mid0: Vector2 = row.get("mid", c)
+		var tip_dir: Vector2 = Vector2.from_angle(seat_mid)
+		## Still attached: keep the Polygon2D at rest with the live atlas
+		## (draw_polygon UV looked dark/empty on GLES — same atlas via Polygon2D is fine).
 		if local < 0.0:
-			poly.visible = false
+			poly.visible = true
+			poly.position = mid0 + _wood_shake
+			poly.rotation = 0.0
+			poly.modulate.a = 1.0
 			continue
-		var fu: float = _wood_fall_u(local / WOOD_FALL_S)
+		## Weighty single-kill: faster blast (shorter span + hard ease).
+		var fall_span: float = WOOD_FALL_S * (0.42 if weighty else 1.0)
+		var fu_raw: float = clampf(local / fall_span, 0.0, 1.0)
+		var fu: float = fu_raw * fu_raw if weighty else _wood_fall_u(fu_raw)
 		if fu >= 0.999:
 			poly.visible = false
 			continue
 		poly.visible = true
-		var seat_mid: float = float(row.get("seat_mid", 0.0))
-		var mid0: Vector2 = row.get("mid", c)
-		var tip_dir: Vector2 = Vector2.from_angle(seat_mid)
-		var outward: float = lerpf(0.0, radius * 0.55, fu)
-		var drop: float = 180.0 * fu * fu + 40.0 * fu
-		var rot_add: float = lerpf(0.0, 0.9 * signf(tip_dir.x + 0.001), fu)
+		var out_max: float = radius * (1.55 if weighty else 0.55)
+		var rot_max: float = (3.6 if weighty else 0.9) * signf(tip_dir.x + 0.001)
+		var outward: float = lerpf(0.0, out_max, fu)
+		var drop: float = (280.0 if weighty else 180.0) * fu * fu + 40.0 * fu
+		var rot_add: float = lerpf(0.0, rot_max, fu)
 		poly.position = mid0 + tip_dir * outward + Vector2(0, drop) + _wood_shake
 		poly.rotation = rot_add
-		poly.modulate.a = lerpf(1.0, 0.0, clampf((fu - 0.55) / 0.45, 0.0, 1.0))
-		## Burst once when the piece breaks free.
+		poly.modulate.a = lerpf(1.0, 0.0, clampf((fu - 0.50) / 0.50, 0.0, 1.0))
 		var bkey: String = "b%d" % i
 		if not _wood_burst_fired.has(bkey):
 			_wood_burst_fired[bkey] = true
 			var burst_at: Vector2 = c + tip_dir * radius * 0.72
 			spawn_wood_break_burst(burst_at, weighty)
+			if weighty:
+				## 4px hit shake on the killed wedge's blast.
+				_wood_shake = Vector2(4.0, -2.0)
 
 
 ## Domino-beat: brief anticipation flash + lift on the source seat before its arc.
@@ -4143,23 +4340,18 @@ func _draw() -> void:
 	FRAME_METRICS.note_wheel()
 	var c: Vector2 = _center()
 	var radius: float = _radius()
-	## Nest squash/stretch: pivot at bottom rim so land squash reads from the floor.
-	if nest_visual_active:
-		var pivot: Vector2 = c + Vector2(0, radius)
-		draw_set_transform(pivot, 0.0, nest_visual_scale)
-		c = c - pivot
 	# Dungeon-clear Heavy wood collapse — not per-kill collapse.
+	# Nest squash uses Control.scale (set_nest_visual), not draw_set_transform.
 	if fold > 0.001:
 		_draw_fold(c, radius)
-		if nest_visual_active:
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
+	## Collapse over — hide any leftover wood wedge polys.
+	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
+		_wood_poly_layer.visible = false
 	if slices.is_empty():
 		draw_arc(c, radius, 0.0, TAU, 72, Color("3a322b"), 2.0, true)
 		_draw_pointer(c, radius)
 		_draw_hub_block(c, radius)
-		if nest_visual_active:
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var n: int = slices.size()
 	var starts: PackedFloat32Array = _starts()
@@ -4202,8 +4394,6 @@ func _draw() -> void:
 		_draw_floaters(font)
 	if slay_index >= 0 and slay_t > 0.0:
 		_draw_slay(font, c, radius)
-	if nest_visual_active:
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _fold_ease(t: float) -> float:
@@ -4251,9 +4441,8 @@ func _wood_crack_times(n_seats: int) -> Dictionary:
 
 
 func _draw_fold(c: Vector2, radius: float) -> void:
-	## Heavy wood collapse: shudder + cracks, then UV-mapped wood wedges tip out.
-	## Portraits are never drawn — dungeon end means seats are already empty.
-	## Hub stays drawn for the whole parade (fold==1 must NOT blank the wheel).
+	## Heavy wood collapse: real-wheel snapshot stays visible, cracks grow, then
+	## pieces replace it on the same frame — no dark/ghost/transparent flash.
 	var n: int = slices.size()
 	var ghost := false
 	if n <= 0:
@@ -4268,68 +4457,95 @@ func _draw_fold(c: Vector2, radius: float) -> void:
 	var kill_rows: Array = plan.get("kills", [])
 	var follow_t: float = float(plan.get("follow_t", WOOD_SHUDDER_S))
 	var used: Dictionary = plan.get("used", {})
-	## Shudder (screen-space jitter on wedges only — hub stays put).
+	## First detach time — before this, draw the intact live snapshot + cracks.
+	var first_break: float = follow_t
+	if not kill_rows.is_empty():
+		first_break = float(kill_rows[0]["t"])
+	## Shudder on the whole disc (not a freeze / darken).
 	_wood_shake = Vector2.ZERO
-	if t < WOOD_SHUDDER_S:
-		var su: float = t / WOOD_SHUDDER_S
-		var amp: float = lerpf(2.5, 0.4, su)
+	if t < WOOD_SHUDDER_S or t < first_break:
+		var su: float = clampf(t / maxf(first_break, 0.001), 0.0, 1.0)
+		var amp: float = lerpf(3.0, 0.6, su)
 		_wood_shake = Vector2(sin(t * 62.0) * amp, cos(t * 49.0) * amp * 0.6)
 	var shake_c: Vector2 = c + _wood_shake
-	## Cracks grow rim→hub over ~0.25s (thick, high-contrast, jagged).
+	## Hub drop after wedges have mostly fallen (under Sprout as he jumps).
+	var hub_drop_t0: float = follow_t + WOOD_FALL_S * 0.55
+	wood_hub_drop = clampf((t - hub_drop_t0) / WOOD_HUB_DROP_S, 0.0, 1.0)
+	if wood_hub_drop >= 0.999:
+		_wood_hub_gone = true
+	## Cracks grow rim→hub over 0.25s along the shared jagged break lines.
 	var crack_u: float = clampf(t / WOOD_CRACK_GROW_S, 0.0, 1.0)
+	if t < first_break:
+		## Intact real wheel — draw the snapshot disc (tan wood + gold rim).
+		_draw_wood_intact_disc(shake_c, radius)
+		if crack_u > 0.02:
+			_draw_wood_cracks(shake_c, radius, crack_u, n, base_span, starts, ghost)
+		_draw_fold_hub(c, radius)
+		return
+	## Pieces: Polygon2D children hold the live atlas for attached + flying wedges.
+	## (Avoid draw_polygon UV on GLES — it read dark/empty vs the same ImageTexture.)
+	if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
+		_wood_poly_layer.visible = true
+	_sync_wood_polys(t, c, radius, plan)
 	if crack_u > 0.02 and t < follow_t + WOOD_FALL_S * 0.55:
 		_draw_wood_cracks(shake_c, radius, crack_u, n, base_span, starts, ghost)
-	## Attached empty wedges (still on the hub). Falling pieces are Polygon2D children.
-	_sync_wood_polys(t, c, radius, plan)
-	for i in n:
-		var seat_mid: float
-		if ghost:
-			seat_mid = float(i) * base_span + base_span * 0.5 + rot
-		else:
-			seat_mid = starts[i] + _span(i) * 0.5
-		var a0: float = seat_mid - base_span * 0.5
-		var a1: float = seat_mid + base_span * 0.5
-		var start_t: float = follow_t
-		var weighty := false
-		for row in kill_rows:
-			if int(row["i"]) == i:
-				start_t = float(row["t"])
-				weighty = bool(row.get("weighty", false))
-				break
-		if not used.has(i) and not wood_kill_order.is_empty():
-			start_t = follow_t
-		elif wood_kill_order.is_empty():
-			start_t = WOOD_SHUDDER_S + float(i) * 0.05
-		var local: float = t - start_t
-		if local >= 0.0:
-			## Detached — Polygon2D layer owns the falling piece.
-			continue
-		## Still attached — UV-mapped wood wedge (atlas) or flat fill fallback.
-		if _wood_atlas != null and _wood_atlas_side > 1.0:
-			_draw_wood_wedge_textured(shake_c, radius, a0, a1)
-		else:
-			var fill: Color = EMPTY_FILL
-			if weighty and local > -0.05:
-				fill = fill.lightened(0.08)
-			_draw_wedge(shake_c, radius, a0, a1, fill)
-		draw_arc(shake_c, radius, a0, a1, maxi(6, int(base_span / 0.08)), RING, 2.6, true)
-		## Empty-seat "+" while attached.
-		var mp: Vector2 = shake_c + Vector2.from_angle(seat_mid) * radius * 0.62
-		var mk := Color("6a6258")
-		draw_line(mp + Vector2(-8, 0), mp + Vector2(8, 0), mk, 2.0, true)
-		draw_line(mp + Vector2(0, -8), mp + Vector2(0, 8), mk, 2.0, true)
-	## Hub stays at exact gameplay size for the whole collapse (#1081 / Heavy wood).
-	## Never skip this — even when fold >= 1 / all wedges gone.
-	draw_circle(c, radius * HUB_FRAC, HUB)
-	draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
-	var saved_hide := hub_parade_hide
-	hub_parade_hide = true
+	_draw_fold_hub(c, radius)
+
+
+func _draw_wood_intact_disc(c: Vector2, radius: float) -> void:
+	if _wood_atlas == null or _wood_atlas_side < 1.0:
+		## Fallback: empty wedges + rim (still the real EMPTY_FILL look).
+		var n: int = slices.size() if not slices.is_empty() else FOLD_GHOST_SEATS
+		var base_span: float = TAU / float(n)
+		var starts: PackedFloat32Array = _starts() if not slices.is_empty() else PackedFloat32Array()
+		for i in n:
+			var a0: float
+			var a1: float
+			if starts.is_empty():
+				a0 = float(i) * base_span + rot - base_span * 0.5
+				a1 = a0 + base_span
+			else:
+				a0 = starts[i]
+				a1 = starts[i] + _span(i)
+			_draw_wedge(c, radius, a0, a1, EMPTY_FILL)
+		draw_arc(c, radius, 0.0, TAU, 80, RING, 3.0, true)
+		return
+	var side: float = radius * 2.0
+	var dest := Rect2(c.x - radius, c.y - radius, side, side)
+	draw_texture_rect(_wood_atlas, dest, false)
+
+
+func _draw_fold_hub(c: Vector2, radius: float) -> void:
+	## Hub disc cracks and drops away under Sprout; keep Sprout at gameplay size.
+	## clear_parade sets hub_parade_hide when its overlay owns Sprout — do not force-hide here.
+	if _wood_hub_gone or wood_hub_drop >= 0.999:
+		_draw_hub_block(c, radius)
+		return
+	var hub_r: float = radius * HUB_FRAC
+	var drop_off: Vector2 = Vector2(0.0, 28.0 * wood_hub_drop * wood_hub_drop)
+	var hub_c: Vector2 = c + drop_off
+	var a: float = 1.0 - wood_hub_drop
+	if a > 0.02:
+		var fill: Color = HUB
+		fill.a = a
+		var ring_c: Color = RING
+		ring_c.a = a
+		draw_circle(hub_c, hub_r, fill)
+		draw_arc(hub_c, hub_r, 0.0, TAU, 48, ring_c, 2.6, true)
+		if wood_hub_drop > 0.05:
+			## Crack the hub disc as it falls.
+			for k in 3:
+				var ang: float = float(k) * TAU / 3.0 + wood_hub_drop * 2.0
+				var d0: Vector2 = hub_c + Vector2.from_angle(ang) * hub_r * 0.15
+				var d1: Vector2 = hub_c + Vector2.from_angle(ang) * hub_r * 0.95
+				var col := Color(WOOD_BREAK_OUTLINE.r, WOOD_BREAK_OUTLINE.g, WOOD_BREAK_OUTLINE.b, a)
+				draw_line(d0, d1, col, 2.0, true)
 	_draw_hub_block(c, radius)
-	hub_parade_hide = saved_hide
 
 
 func _draw_wood_wedge_textured(c: Vector2, radius: float, a0: float, a1: float) -> void:
 	var hub_r: float = radius * HUB_FRAC
+	## Clean wedge fill (jagged break lines drawn separately as cracks/outlines).
 	var pts: PackedVector2Array = _wood_wedge_pts(c, radius, hub_r, a0, a1, false)
 	var uvs := PackedVector2Array()
 	var side: float = _wood_atlas_side
@@ -4345,38 +4561,35 @@ func _draw_wood_wedge_textured(c: Vector2, radius: float, a0: float, a1: float) 
 
 
 func _draw_wood_cracks(c: Vector2, radius: float, u: float, n: int, base_span: float, starts: PackedFloat32Array, ghost: bool) -> void:
-	## Thick (2–3px), high-contrast jagged cracks from rim toward hub over ~0.25s.
-	var crack_n: int = mini(n, 6)
+	## 3px #100e0c + 1px lighter edge along shared jagged break lines, rim→hub over 0.25s.
+	if _wood_break_edges.is_empty():
+		_build_wood_break_edges()
+	var crack_n: int = mini(n, _wood_break_edges.size())
 	for i in crack_n:
-		var mid: float
-		if ghost or starts.is_empty():
-			mid = float(i) * base_span + base_span * 0.5 + rot
-		elif i < starts.size():
-			mid = starts[i] + _span(i) * 0.5
-		else:
-			mid = float(i) * base_span
-		var dir: Vector2 = Vector2.from_angle(mid)
-		var side: Vector2 = Vector2(-dir.y, dir.x)
-		var len_px: float = radius * lerpf(0.08, 0.78, u)
-		var pts: PackedVector2Array = PackedVector2Array()
-		var steps: int = 8
-		for s in steps + 1:
-			var f: float = float(s) / float(steps)
-			var along: float = radius - len_px * f
-			var jag: float = sin(f * 21.0 + float(i) * 2.7) * 7.5 * (1.0 - f * 0.35)
-			jag += sin(f * 47.0 + float(i)) * 2.2
-			pts.append(c + dir * along + side * jag)
+		var pts_full: PackedVector2Array = _wood_break_edges[i]
+		if pts_full.size() < 2:
+			continue
+		## Edges are stored hub→rim; grow from rim toward hub.
+		var grow: float = clampf(u, 0.0, 1.0)
+		var visible_n: int = maxi(2, int(ceil(float(pts_full.size()) * grow)))
+		var pts := PackedVector2Array()
+		## Take from the rim end backward.
+		var start_i: int = maxi(0, pts_full.size() - visible_n)
+		for s in range(pts_full.size() - 1, start_i - 1, -1):
+			pts.append(pts_full[s])
 		for s in pts.size() - 1:
-			## Outer ink 3px, inner highlight 1.5px.
-			draw_line(pts[s], pts[s + 1], Color(wood_crack_outline.r, wood_crack_outline.g, wood_crack_outline.b, 1.0), 3.0, true)
-			draw_line(pts[s] + side * 1.4, pts[s + 1] + side * 1.4, Color(0.55, 0.48, 0.38, 0.75), 1.5, true)
-		## Real animated puff at the crack tip once (no bead / translucent capsule).
+			var a: Vector2 = pts[s]
+			var b: Vector2 = pts[s + 1]
+			var tangent: Vector2 = (b - a).normalized()
+			var side: Vector2 = Vector2(-tangent.y, tangent.x)
+			draw_line(a, b, Color(WOOD_BREAK_OUTLINE.r, WOOD_BREAK_OUTLINE.g, WOOD_BREAK_OUTLINE.b, 1.0), 3.0, true)
+			draw_line(a + side * 1.2, b + side * 1.2, WOOD_CRACK_LIGHT, 1.0, true)
 		var ckey: String = "c%d" % i
 		if u > 0.35 and not _wood_crack_puff_fired.has(ckey):
 			_wood_crack_puff_fired[ckey] = true
 			var tip: Vector2 = pts[pts.size() - 1]
-			spawn_wheel_dust_puff(get_global_transform() * tip, 1)
-			spawn_wheel_splinters(get_global_transform() * tip, 2)
+			spawn_wheel_dust_puff(get_global_transform() * tip, 1, false)
+			spawn_wheel_splinters(get_global_transform() * tip, 3, 1.1)
 
 
 func _across_aimed(i: int) -> bool:
@@ -6760,20 +6973,12 @@ func _draw_hub_block(c: Vector2, _radius: float) -> void:
 		var tint: Color = sting_tint * hub_mod
 		var pivot := Vector2(hero_rect.get_center().x, hero_rect.end.y)
 		var scx: float = -1.0 if hub_flip else 1.0
-		if nest_visual_active:
-			## Nest already owns draw_set_transform — do not replace/reset it or
-			## Sprout draws at rest while the wheel falls (missing-hub bug).
-			var drawn := Vector2(hero_rect.size.x, hero_rect.size.y * hub_sy)
-			var r := Rect2(pivot.x - drawn.x * 0.5, pivot.y - drawn.y, drawn.x, drawn.y)
-			draw_texture_rect(tex, r, false, tint)
-			if is_equal_approx(hub_sy, 1.0):
-				_draw_hub_gear(hero_rect, tint)
-		else:
-			draw_set_transform(pivot, 0.0, Vector2(scx, hub_sy))
-			draw_texture_rect(tex, Rect2(hero_rect.position - pivot, hero_rect.size), false, tint)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			if not hub_flip and is_equal_approx(hub_sy, 1.0):
-				_draw_hub_gear(hero_rect, tint)
+		## Nest squash uses Control.scale — always draw Sprout on the normal hub path.
+		draw_set_transform(pivot, 0.0, Vector2(scx, hub_sy))
+		draw_texture_rect(tex, Rect2(hero_rect.position - pivot, hero_rect.size), false, tint)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if not hub_flip and is_equal_approx(hub_sy, 1.0):
+			_draw_hub_gear(hero_rect, tint)
 	elif tex == null and not hub_parade_hide:
 		draw_circle(c + Vector2(0, 8) + hub_nudge, 16.0, Color("c4a574") * sting_tint)
 	var font: Font = get_theme_default_font()

@@ -4438,7 +4438,7 @@ func _endless_descend() -> void:
 
 
 func _hide_clear_resolve_chrome() -> void:
-	## Spin / move arrows / counter / Take arc / cue stay gone for the whole resolve.
+	## Spin / crossed swords / move arrows / counter / Take arc / cue stay gone for the whole resolve.
 	for n in [btn_spin, btn_move_left, btn_move_right, move_count, take_arc, hub_cue]:
 		if n != null and is_instance_valid(n):
 			n.visible = false
@@ -4446,6 +4446,13 @@ func _hide_clear_resolve_chrome() -> void:
 				var m: Color = (n as CanvasItem).modulate
 				m.a = 0.0
 				(n as CanvasItem).modulate = m
+	## Crossed-swords / Take chrome sometimes lives under take_arc children.
+	if take_arc != null and is_instance_valid(take_arc):
+		take_arc.visible = false
+	if face_box != null and is_instance_valid(face_box) and face_box.has_method("hide_plate"):
+		face_box.hide_plate()
+	elif face_box != null and is_instance_valid(face_box):
+		face_box.visible = false
 	_clear_huntsman_threat_link()
 
 
@@ -4472,6 +4479,10 @@ func _play_clear_parade(in_place: bool = false) -> void:
 		wheel_view.hub_sprout_on = false
 		wheel_view.hub_parade_hide = true
 		wheel_view.hub_flip = false
+		wheel_view.fold = 0.0
+		## Snapshot the real wheel look BEFORE fold rises (no procedural stripes).
+		if wheel_view.has_method("capture_live_wood_atlas"):
+			await wheel_view.capture_live_wood_atlas()
 		## Heavy wood: configure crack order from the final resolution vacates.
 		if wheel_view.has_method("configure_wood_collapse"):
 			var kills: Array[int] = _clear_final_kills.duplicate()
@@ -4877,7 +4888,7 @@ func _biome_dissolve_reveal(_seconds: float = SCREEN_FADE.SECONDS) -> void:
 ## Heavy wood nest: 1.20s fall → land squash → dust → (optional) seat pops.
 ## From 0.72s the Control sits on the exact gameplay rect — no post-land nudge.
 const NEST_TOTAL_S := 1.20
-const NEST_FALL_END := 0.50
+const NEST_FALL_END := 0.40
 const NEST_SQUASH_END := 0.72
 const NEST_DUST_END := 0.80
 const NEST_SEAT_POP_START := 0.66
@@ -4979,9 +4990,9 @@ func _nest_pose(t: float, start_off: float) -> void:
 	var sy := 1.0
 	var off := 0.0
 	if t < NEST_FALL_END:
-		## Ease-in quad fall from above; slight vertical stretch while falling.
+		## Readable fall (0.35–0.45s): mostly linear so the wheel stays on-screen mid-drop.
 		var u: float = clampf(t / NEST_FALL_END, 0.0, 1.0)
-		var ease_u: float = u * u
+		var ease_u: float = lerpf(u, u * u, 0.28)
 		off = lerpf(start_off, 0.0, ease_u)
 		sy = lerpf(1.08, 1.02, ease_u)
 		sx = lerpf(0.97, 0.99, ease_u)
@@ -11094,43 +11105,51 @@ func _delve_after_fight() -> void:
 	var start: int = facing_index
 	## Fresh vacate list for this resolution — becomes clear kill order if the dungeon empties.
 	_fight_vacate_order.clear()
+	## Collect every seat that dies in this resolution BEFORE vacating.
+	var to_kill: Array[int] = []
 	if facing_index >= 0 and facing_index < wheel.size() and str(wheel[facing_index].get("kind", "")) == "monster":
-		await _on_owner_defeated(facing_index)
-		if _undo_stale(token) or hp <= 0:
-			_clear_fight_input_lock()
-			return
-		await _wick_on_defeated(facing_index)
-		if _undo_stale(token):
-			_clear_fight_input_lock()
-			return
-		_delve_vacate(facing_index)
-	var multi_slay: Array[int] = []
+		to_kill.append(facing_index)
 	for i in range(wheel.size()):
 		if _undo_stale(token):
 			return
+		if i == facing_index:
+			continue
 		var s: Dictionary = wheel[i]
 		if str(s.get("kind", "")) != "monster":
 			continue
 		if int(s.get("hp", 0)) > 0 and not bool(s.get("crossbowed", false)):
 			continue
-		await _on_owner_defeated(i)
-		if _undo_stale(token) or hp <= 0:
-			_clear_fight_input_lock()
-			return
-		await _wick_on_defeated(i)
+		to_kill.append(i)
+	## Non-facing deaths need their normal death beat while the portrait is still seated.
+	## Facing already played play_slay in _play_ended_visuals.
+	var need_slay: Array[int] = []
+	for si in to_kill:
+		if si != facing_index:
+			need_slay.append(si)
+	if wheel_view != null and not need_slay.is_empty() and not _qa_instant():
+		for si2 in need_slay:
+			if _undo_stale(token):
+				break
+			wheel_view.play_slay(si2, true)
+		if get_tree() and not _undo_stale(token):
+			await get_tree().create_timer(0.22).timeout
+	## Now resolve rewards + vacate (panel clears with each death).
+	for si3 in to_kill:
 		if _undo_stale(token):
 			_clear_fight_input_lock()
 			return
-		multi_slay.append(i)
-		_delve_vacate(i)
-	# Parallel multi-kill slays (Feel pass A) — fire together, wait once.
-	if wheel_view and not multi_slay.is_empty():
-		for si in multi_slay:
-			if _undo_stale(token):
-				break
-			wheel_view.play_slay(si, true)
-		if get_tree() and not _undo_stale(token):
-			await get_tree().create_timer(0.2).timeout
+		if si3 < 0 or si3 >= wheel.size() or str(wheel[si3].get("kind", "")) != "monster":
+			continue
+		await _on_owner_defeated(si3)
+		if _undo_stale(token) or hp <= 0:
+			_clear_fight_input_lock()
+			return
+		await _wick_on_defeated(si3)
+		if _undo_stale(token):
+			_clear_fight_input_lock()
+			return
+		_hide_dead_monster_panel(si3)
+		_delve_vacate(si3)
 	if _undo_stale(token):
 		_clear_fight_input_lock()
 		return
@@ -11155,6 +11174,8 @@ func _delve_after_fight() -> void:
 		for i in wheel.size():
 			if typeof(wheel[i]) == TYPE_DICTIONARY:
 				wheel[i]["delve_hole"] = false
+		## No idle empty-wheel hold — hide chrome and start collapse immediately.
+		_hide_clear_resolve_chrome()
 	_sync_wheel_stats()
 	await _maybe_leech_takeovers()
 	phase = "ready"
@@ -11193,6 +11214,19 @@ func _delve_after_fight() -> void:
 		call_deferred("_tutorial_after_fight")
 	elif in_delve and _monsters_left() > 0:
 		await _maybe_auto_spin()
+
+
+func _hide_dead_monster_panel(index: int) -> void:
+	## Clear the defeated monster's inspect panel as soon as it dies (normal fights).
+	if face_box != null and is_instance_valid(face_box):
+		if face_box.has_method("hide_plate"):
+			face_box.hide_plate()
+		else:
+			face_box.visible = false
+	if combat_stage != null and is_instance_valid(combat_stage) and combat_stage.visible:
+		if index == facing_index or facing_index < 0:
+			if combat_stage.has_method("hide_stage"):
+				combat_stage.hide_stage()
 
 
 func _pick_tier() -> int:
@@ -41982,38 +42016,76 @@ func _phantom_opening_show() -> void:
 	await _phantom_release_enters()
 
 
+func _slices_for_wheel_view() -> Array:
+	## enter_pending monsters stay invisible (empty seat) until their pop-in turn.
+	var out: Array = []
+	for s in wheel:
+		if typeof(s) == TYPE_DICTIONARY and bool(s.get("enter_pending", false)):
+			out.append({
+				"kind": "empty",
+				"slot": str(s.get("slot", "")),
+				"enter_hold": true,
+			})
+		else:
+			out.append(s)
+	return out
+
+
 func _phantom_release_enters() -> void:
-	var pop_seats: Array[int] = []
+	## Reveal each pending seat one at a time clockwise — never dump all six early.
+	var pending: Array[int] = []
 	for i in range(wheel.size()):
 		if typeof(wheel[i]) != TYPE_DICTIONARY:
 			continue
-		if not bool(wheel[i].get("enter_pending", false)):
+		if bool(wheel[i].get("enter_pending", false)):
+			pending.append(i)
+	if pending.is_empty():
+		return
+	## Clockwise from top (match play_heavy_seat_pops order).
+	if wheel_view != null and wheel_view.has_method("_order_seats_clockwise_from_top"):
+		pending = wheel_view._order_seats_clockwise_from_top(pending)
+	_stamp_atk_variants()
+	if wheel_view != null:
+		wheel_view.set_slices(_slices_for_wheel_view(), -1, "none")
+		wheel_view.queue_redraw()
+		await get_tree().process_frame
+	for k in pending.size():
+		var si: int = pending[k]
+		if si < 0 or si >= wheel.size():
 			continue
-		wheel[i].erase("enter_pending")
-		var hidden: bool = _monster_shrouded(wheel[i])
-		await _maybe_enter_gains(i)
-		if not hidden:
-			pop_seats.append(i)
-	## Heavy wood seat pop-in: set slices first (were held off-screen), then pop
-	## clockwise one at a time. Without set_slices the pop early-outs and _refresh
-	## dumps all six monsters at once (Pass 2 bug).
-	if wheel_view != null and not pop_seats.is_empty():
+		if typeof(wheel[si]) != TYPE_DICTIONARY:
+			continue
+		wheel[si].erase("enter_pending")
+		var hidden: bool = _monster_shrouded(wheel[si])
+		await _maybe_enter_gains(si)
+		if hidden or wheel_view == null:
+			continue
 		_stamp_atk_variants()
-		wheel_view.set_slices(wheel, -1, "none")
-		if wheel_view.has_method("play_heavy_seat_pops"):
-			## Seed seat_pop at 0 so the first drawn frame is the small inbound seat.
-			for si in pop_seats:
-				wheel_view.seat_pop[si] = 0.0
-			wheel_view.queue_redraw()
-			await get_tree().process_frame
-			wheel_view.play_heavy_seat_pops(pop_seats)
-			_nest_seat_pop_sfx()
-			## Wait out the stagger so a following _refresh cannot flash all seats.
-			var wait_s: float = float(pop_seats.size() - 1) * 0.075 + 0.22
-			await get_tree().create_timer(wait_s).timeout
-		else:
-			for si in pop_seats:
-				wheel_view.pulse_arrive(si)
+		wheel_view.seat_pop[si] = 0.0
+		wheel_view.set_slices(_slices_for_wheel_view(), -1, "none")
+		wheel_view.queue_redraw()
+		await get_tree().process_frame
+		## Animate this one seat alone (0.20s), then continue.
+		var tw: Tween = wheel_view.create_tween()
+		tw.tween_method(
+			func(v: float) -> void:
+				wheel_view.seat_pop[si] = v
+				wheel_view.queue_redraw(),
+			0.0,
+			1.0,
+			0.20
+		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if sfx:
+			var pitch: float = 1.0 + float(k) * 0.03
+			if sfx.has_method("play_event"):
+				sfx.play_event(&"wheel.tick", {"pitch_mul": pitch, "db_offset": -4.0})
+			else:
+				sfx.play("click", -12.0, pitch)
+		await tw.finished
+		wheel_view.seat_pop.erase(si)
+	if wheel_view != null:
+		wheel_view.seat_pop.clear()
+		wheel_view.set_slices(_slices_for_wheel_view(), -1, "none")
 
 
 func _phantom_finish_flee() -> void:
@@ -51642,7 +51714,8 @@ func _refresh() -> void:
 	_trapper_mark_newcomers()
 	if wheel_view:
 		_stamp_atk_variants()
-		wheel_view.set_slices(wheel, facing_index, mode)
+		## Hold enter_pending seats as empty until the clockwise pop-in reveals them.
+		wheel_view.set_slices(_slices_for_wheel_view(), facing_index, mode)
 		wheel_view.draft_glow = phase == "draft"
 		wheel_view.closed_empties = in_tutorial and PlaytestUx.closed_empty_in_tutorial() and mode != "place"
 		if _merchant_upgrade_open():

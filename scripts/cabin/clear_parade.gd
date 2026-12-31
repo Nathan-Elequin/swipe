@@ -132,12 +132,10 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_drop_sfx_fired.clear()
 	_weighty_shake_fired = false
 	var collapse_s: float = 1.90
-	if wheel != null:
-		if not _collapse_kills.is_empty() and wheel.has_method("configure_wood_collapse"):
-			collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size()) if wheel.has_method("wood_collapse_duration_for") else 1.90
-			wheel.configure_wood_collapse(_collapse_kills, collapse_s)
-		elif "wood_collapse_duration" in wheel:
-			collapse_s = float(wheel.wood_collapse_duration)
+	if wheel != null and "wood_collapse_duration" in wheel:
+		collapse_s = float(wheel.wood_collapse_duration)
+	if not _collapse_kills.is_empty() and wheel != null and wheel.has_method("wood_collapse_duration_for"):
+		collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size())
 	_retarget_timings(collapse_s)
 	var t0 := Time.get_ticks_msec()
 	_layer = CanvasLayer.new()
@@ -167,6 +165,13 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 		wheel.fold = 0.0
 		wheel.hub_flip = false
 		wheel.queue_redraw()
+		## Live snapshot of the real wheel (tan wood + gold rim) before fold rises.
+		if wheel.has_method("capture_live_wood_atlas"):
+			await wheel.capture_live_wood_atlas()
+		if not _collapse_kills.is_empty() and wheel.has_method("configure_wood_collapse"):
+			collapse_s = wheel.wood_collapse_duration_for(_collapse_kills.size()) if wheel.has_method("wood_collapse_duration_for") else collapse_s
+			wheel.configure_wood_collapse(_collapse_kills, collapse_s)
+			_retarget_timings(collapse_s)
 	## Match hub Sprout rect exactly (size + top-left) so handoff does not pop smaller.
 	_scale_hub = hub_sprout_scale()
 	if wheel != null and wheel.has_method("hub_sprout_rect_local"):

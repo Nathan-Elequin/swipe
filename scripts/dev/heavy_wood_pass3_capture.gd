@@ -1,0 +1,312 @@
+extends SceneTree
+## Pass 3: REAL campaign delve capture (not a bare staged wheel).
+## Starts via main._begin_campaign_delve(0, false, false, null, false), waits for
+## setup, records viewport frames every frame, then stages 1-kill / 3-kill collapses
+## from that live state.
+##
+##   xvfb-run -a -s "-screen 0 1680x1040x24" godot --path . --rendering-driver opengl3 \
+##     -s res://scripts/dev/heavy_wood_pass3_capture.gd
+## Prints HEAVY_WOOD_PASS3_CAPTURE_OK or FAIL.
+
+const LIB := preload("res://scripts/dev/every_card_lib.gd")
+const OUT := "res://design/audit-shots/cursor"
+const VIEW := Vector2i(1680, 1040)
+const FPS := 30
+const GIF_W := 640
+## Catalog ids that exist on playtest/latest (no "slime" / "fairy").
+const MONSTER_IDS: Array[String] = ["goblin", "skeleton", "ogre", "wizard", "golem", "bandit"]
+
+var lib
+var main
+var _failed := false
+
+
+func _initialize() -> void:
+	DisplayServer.window_set_size(VIEW)
+	call_deferred("_run")
+
+
+func _run() -> void:
+	var abs_out: String = ProjectSettings.globalize_path(OUT)
+	DirAccess.make_dir_recursive_absolute(abs_out)
+	lib = LIB.new()
+	if not await lib.boot(self):
+		push_error("main boot failed")
+		print("HEAVY_WOOD_PASS3_CAPTURE_FAIL boot")
+		quit(1)
+		return
+	main = lib.main
+	Engine.time_scale = 1.0
+	Engine.max_fps = FPS
+	paused = false
+	for key in ["playtest_hub", "playtest_intro", "playtest_feedback", "playtest_tier"]:
+		var n = main.get(key)
+		if n is CanvasItem:
+			(n as CanvasItem).visible = false
+	if main.home_cabin != null:
+		main.home_cabin.visible = false
+	if main.campaign_map != null and main.campaign_map.has_method("hide_map"):
+		main.campaign_map.hide_map()
+	main._playtest_boot = false
+
+	## Real campaign delve — biome background + real opener monsters.
+	await main._begin_campaign_delve(0, false, false, null, false)
+	## Wait until nest + seating have settled into a playable wheel.
+	var wait_n := 0
+	while wait_n < 900:
+		await process_frame
+		wait_n += 1
+		if main.wheel_view == null:
+			continue
+		if main._nest_filled_seat_count() >= 4 and main.phase != "draft":
+			break
+		if main._nest_filled_seat_count() >= 4 and str(main.draft_action) == "delve_begin":
+			break
+		if wait_n > 200 and main._nest_filled_seat_count() >= 1 and main.wheel_view.fold < 0.001:
+			if wait_n > 400:
+				break
+	if str(main.draft_action) == "delve_begin" and main.has_method("_delve_begin_play"):
+		main._delve_begin_play()
+		for _i in 30:
+			await process_frame
+
+	await _capture_dropin(abs_out)
+	await _capture_collapse_from_delve(abs_out, 1, "heavy_wood_pass3_1kill_staged")
+	await _capture_collapse_from_delve(abs_out, 3, "heavy_wood_pass3_3kill_staged")
+
+	if _failed:
+		print("HEAVY_WOOD_PASS3_CAPTURE_FAIL")
+		quit(1)
+	else:
+		print("HEAVY_WOOD_PASS3_CAPTURE_OK")
+		quit(0)
+
+
+func _capture_dropin(abs_out: String) -> void:
+	## Re-run nest on the live delve wheel so drop-in frames are real-biome.
+	var dir: String = abs_out.path_join("heavy_wood_pass3_dropin_staged_frames")
+	DirAccess.make_dir_recursive_absolute(dir)
+	_clear_dir(dir)
+	if main.wheel_view == null:
+		_failed = true
+		return
+	## Hold seats as enter_pending so pop-in is visible in the recording.
+	var held: Array[int] = []
+	for i in main.wheel.size():
+		if str(main.wheel[i].get("kind", "")) == "monster":
+			main.wheel[i]["enter_pending"] = true
+			held.append(i)
+	## If the delve ended empty, refill with real catalog monsters then hold.
+	if held.is_empty():
+		_refill_live_monsters()
+		for i2 in main.wheel.size():
+			if str(main.wheel[i2].get("kind", "")) == "monster":
+				main.wheel[i2]["enter_pending"] = true
+				held.append(i2)
+	main._stamp_atk_variants()
+	main.wheel_view.set_slices(main._slices_for_wheel_view(), -1, "none")
+	main.wheel_view.hub_sprout_on = true
+	main.wheel_view.hub_parade_hide = false
+	main.wheel_view.fold = 0.0
+	if main.wheel_view.has_method("play_hero"):
+		main.wheel_view.play_hero("idle", 0)
+	if main.has_method("_hide_clear_resolve_chrome"):
+		main._hide_clear_resolve_chrome()
+	main._unlock_wheel_layout()
+	main._wheel_nest_offset = 0.0
+	if main.wheel_view.has_method("reset_nest_visual"):
+		main.wheel_view.reset_nest_visual()
+	main._layout_play_field()
+	var side: float = maxf(120.0, main.wheel_view.size.y)
+	var rest_y: float = main.wheel_view.global_position.y
+	var start_off: float = -(rest_y + side + 24.0)
+	if start_off > -side:
+		start_off = -side - 24.0
+	var total_s := 1.20
+	var nframes: int = int(ceil(total_s * float(FPS))) + 8
+	var revealed: Array[int] = []
+	for fi in nframes:
+		var t: float = minf(float(fi) / float(FPS), total_s)
+		main.wheel_view.hub_sprout_on = true
+		main.wheel_view.hub_parade_hide = false
+		if main.has_method("_hide_clear_resolve_chrome"):
+			main._hide_clear_resolve_chrome()
+		main._nest_pose(t, start_off)
+		## Reveal seats one at a time clockwise (no all-at-once dump).
+		if t >= 0.66 and not held.is_empty():
+			var idx: int = int(floor((t - 0.66) / 0.075))
+			idx = clampi(idx, 0, held.size() - 1)
+			for k in range(idx + 1):
+				var si: int = held[k]
+				if revealed.has(si):
+					continue
+				revealed.append(si)
+				main.wheel[si].erase("enter_pending")
+				main.wheel_view.seat_pop[si] = 0.0
+			main.wheel_view.set_slices(main._slices_for_wheel_view(), -1, "none")
+			for k2 in revealed.size():
+				var si2: int = revealed[k2]
+				var age: float = t - 0.66 - float(k2) * 0.075
+				main.wheel_view.seat_pop[si2] = clampf(age / 0.20, 0.0, 1.0)
+			main.wheel_view.queue_redraw()
+		await process_frame
+		_shot(dir, fi)
+	_gif(dir, abs_out.path_join("heavy_wood_pass3_dropin_staged.gif"))
+
+
+func _refill_live_monsters() -> void:
+	main.in_delve = true
+	main.phase = "ready"
+	main._empty_wheel(6)
+	for i in 6:
+		var mid: String = MONSTER_IDS[i % MONSTER_IDS.size()]
+		if main.monsters_by_id.has(mid):
+			main.wheel[i] = main._make_monster(mid)
+		else:
+			## Pick any live monster id.
+			var keys: Array = main.monsters_by_id.keys()
+			mid = str(keys[i % keys.size()]) if not keys.is_empty() else "goblin"
+			main.wheel[i] = main._make_monster(mid)
+		main.wheel[i]["slot"] = main.SLOT_ORDER[i] if "SLOT_ORDER" in main else str(i)
+		main.wheel[i]["hp"] = maxi(1, int(main.wheel[i].get("hp", 1)))
+	main._stamp_atk_variants()
+
+
+func _capture_collapse_from_delve(abs_out: String, kill_n: int, stem: String) -> void:
+	var dir: String = abs_out.path_join(stem + "_frames")
+	DirAccess.make_dir_recursive_absolute(dir)
+	_clear_dir(dir)
+	if main.wheel_view == null:
+		_failed = true
+		return
+	## Rebuild a filled wheel of real catalog monsters on the live delve.
+	_refill_live_monsters()
+	main.wheel_view.fold = 0.0
+	main.wheel_view.hub_parade_hide = false
+	main.wheel_view.hub_sprout_on = true
+	main.wheel_view.set_slices(main.wheel, -1, "none")
+	main._layout_play_field()
+	if main.wheel_view.has_method("play_hero"):
+		main.wheel_view.play_hero("idle", 0)
+	## Clear leftover monster inspect panels before the staged resolve.
+	if main.has_method("_hide_dead_monster_panel"):
+		main._hide_dead_monster_panel(0)
+	if main.face_box != null and is_instance_valid(main.face_box):
+		if main.face_box.has_method("hide_plate"):
+			main.face_box.hide_plate()
+		else:
+			main.face_box.visible = false
+	for _i in 8:
+		await process_frame
+
+	var kills: Array[int] = []
+	if kill_n <= 1:
+		kills = [0]
+	else:
+		kills = [0, 2, 4]
+
+	## Record death beats IN the GIF (Pass 3 #6), then capture atlas, then collapse.
+	var fi := 0
+	## Visible death anims while monsters still seated.
+	if main.wheel_view.has_method("play_slay"):
+		for si in kills:
+			main.wheel_view.play_slay(si, true)
+		var death_frames: int = int(ceil(0.28 * float(FPS)))
+		for _df in death_frames:
+			main.wheel_view.hub_sprout_on = true
+			main.wheel_view.hub_parade_hide = false
+			main._hide_clear_resolve_chrome()
+			await process_frame
+			_shot(dir, fi)
+			fi += 1
+	## Clear dead panels as in a normal fight.
+	for si_dead in kills:
+		if main.has_method("_hide_dead_monster_panel"):
+			main._hide_dead_monster_panel(si_dead)
+	main._clear_final_kills = kills.duplicate()
+
+	## Snapshot the REAL filled wheel look BEFORE vacating (tan wood + gold rim).
+	main.wheel_view.fold = 0.0
+	main.wheel_view.hub_sprout_on = true
+	main.wheel_view.hub_parade_hide = false
+	main.wheel_view.queue_redraw()
+	await process_frame
+	if main.wheel_view.has_method("capture_live_wood_atlas"):
+		await main.wheel_view.capture_live_wood_atlas()
+
+	## Vacate ALL seats so the collapse reads empty wood (dungeon already cleared).
+	for si2 in main.wheel.size():
+		main.wheel[si2] = {
+			"kind": "empty",
+			"slot": main.SLOT_ORDER[si2] if "SLOT_ORDER" in main else str(si2),
+			"delve_hole": false,
+		}
+	main._hide_clear_resolve_chrome()
+	## Keep atlas; configure collapse without clearing it.
+	main.wheel_view.set_slices(main.wheel, -1, "none")
+	main.wheel_view.hub_sprout_on = true
+	main.wheel_view.hub_parade_hide = false
+	main.wheel_view.fold = 0.0
+	if main.wheel_view.has_method("play_hero"):
+		main.wheel_view.play_hero("idle", 0)
+	await process_frame
+	await process_frame
+	var dur: float = main.wheel_view.wood_collapse_duration_for(kills.size())
+	main.wheel_view.configure_wood_collapse(kills, dur)
+	## Record collapse + hub-drop window.
+	var total_s: float = dur + 0.55
+	var nframes: int = int(ceil(total_s * float(FPS))) + 1
+	for k in nframes:
+		var t: float = minf(float(k) / float(FPS), total_s)
+		main.wheel_view.hub_sprout_on = true
+		main.wheel_view.hub_parade_hide = false
+		main._hide_clear_resolve_chrome()
+		if t <= dur:
+			main.wheel_view.fold = clampf(t / dur, 0.0, 0.999)
+		else:
+			main.wheel_view.fold = 0.999
+		main.wheel_view.queue_redraw()
+		await process_frame
+		_shot(dir, fi)
+		fi += 1
+	main.wheel_view.fold = 0.0
+	main.wheel_view.hub_parade_hide = false
+	main.wheel_view.hub_sprout_on = true
+	_gif(dir, abs_out.path_join(stem + ".gif"))
+
+
+func _shot(dir: String, fi: int) -> void:
+	var img: Image = get_root().get_viewport().get_texture().get_image()
+	if img == null:
+		_failed = true
+		return
+	img.save_png(dir.path_join("frame_%04d.png" % fi))
+
+
+func _gif(frame_dir: String, gif_path: String) -> void:
+	var abs_frames: String = frame_dir if frame_dir.begins_with("/") else ProjectSettings.globalize_path(frame_dir)
+	var abs_gif: String = gif_path if gif_path.begins_with("/") else ProjectSettings.globalize_path(gif_path)
+	var args := PackedStringArray([
+		"-y", "-framerate", str(FPS),
+		"-i", abs_frames.path_join("frame_%04d.png"),
+		"-vf", "scale=%d:-1:flags=neighbor" % GIF_W,
+		"-loop", "0",
+		abs_gif,
+	])
+	var err: int = OS.execute("ffmpeg", args, [], false, false)
+	if err != 0:
+		push_error("ffmpeg gif failed %s" % abs_gif)
+		_failed = true
+
+
+func _clear_dir(dir: String) -> void:
+	var d := DirAccess.open(dir)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var fn := d.get_next()
+	while fn != "":
+		if not d.current_is_dir() and fn.begins_with("frame_"):
+			d.remove(fn)
+		fn = d.get_next()
+	d.list_dir_end()
