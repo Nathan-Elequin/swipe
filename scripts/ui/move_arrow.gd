@@ -477,11 +477,16 @@ func _draw_foot_count(pos: Vector2, live: bool) -> void:
 			## Nudge inward if a corner would leave the inner disc.
 			var inner: float = maxf(8.0, r - 6.0)
 			var corner: Vector2 = bp + bs
+			## Godot 4.7 maxf takes two args only.
 			var farthest: float = maxf(
 				boot_at.distance_to(pos),
-				(bp + Vector2(bs.x, 0)).distance_to(pos),
-				(bp + Vector2(0, bs.y)).distance_to(pos),
-				corner.distance_to(pos)
+				maxf(
+					(bp + Vector2(bs.x, 0)).distance_to(pos),
+					maxf(
+						(bp + Vector2(0, bs.y)).distance_to(pos),
+						corner.distance_to(pos)
+					)
+				)
 			)
 			if farthest > inner:
 				var pull: float = inner / farthest
