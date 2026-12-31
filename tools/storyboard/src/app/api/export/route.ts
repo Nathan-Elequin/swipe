@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
+import { requireViewer } from "@/lib/auth";
 import { loadDoc } from "@/lib/board";
 import type { TutorialTrackId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const identity = await requireViewer(request);
+  if (identity instanceof Response) return identity;
+
   const url = new URL(request.url);
   const sceneId = url.searchParams.get("scene");
-  const tutorialTrack = url.searchParams.get("tutorial") as TutorialTrackId | null;
+  const tutorialTrack = url.searchParams.get(
+    "tutorial",
+  ) as TutorialTrackId | null;
   const doc = await loadDoc();
   let payload: unknown = doc;
   let filename = "spinheritance-storyboard.json";

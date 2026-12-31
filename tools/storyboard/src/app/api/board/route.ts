@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { readJsonBody, requireViewer } from "@/lib/auth";
 import { loadDoc, resetToSeed, saveDoc, undoDoc } from "@/lib/board";
 import type { StoryboardDoc } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const identity = await requireViewer(request);
+  if (identity instanceof Response) return identity;
+
   const doc = await loadDoc();
   return NextResponse.json(doc, {
     headers: { "cache-control": "private, no-store" },
@@ -12,12 +16,18 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const body = (await request.json()) as {
+  const identity = await requireViewer(request);
+  if (identity instanceof Response) return identity;
+
+  const parsed = await readJsonBody<{
     doc?: StoryboardDoc;
     label?: string;
     undo?: boolean;
     reset?: boolean;
-  };
+  }>(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
+
   if (body.reset) {
     const seeded = await resetToSeed();
     return NextResponse.json(seeded, {
