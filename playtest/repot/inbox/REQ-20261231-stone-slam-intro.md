@@ -3,7 +3,7 @@ id: REQ-20261231-stone-slam-intro
 status: open
 priority: high
 pr:
-tip_sha: e3c0e0314
+tip_sha: 323e2d547
 branch: playtest/latest
 created: 2026-12-31T21:30:00Z
 created_by: cloud-agent
