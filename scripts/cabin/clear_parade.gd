@@ -241,10 +241,15 @@ func _pose(t: float) -> void:
 		_sfx_fired = true
 		_play_sting_clear()
 	## Heavy wood collapse 0→1 over T_FOLD_END (1.70–2.20s).
+	## Keep fold under 1.0 until wipe swap so the wheel/hub never blanks a frame.
 	if _wheel != null and is_instance_valid(_wheel):
-		_wheel.fold = clampf(t / T_FOLD_END, 0.0, 1.0) if t < T_FOLD_END else (0.0 if t >= T_SWAP else 1.0)
 		if t >= T_SWAP:
 			_wheel.fold = 0.0
+		elif t < T_FOLD_END:
+			_wheel.fold = clampf(t / T_FOLD_END, 0.0, 0.999)
+		else:
+			## Proud / crouch / jump: wheel stays fully cracked-open (hub visible).
+			_wheel.fold = 0.999
 		_drive_collapse_sfx(t)
 	## A1 chrome fade — also force-hide so main's spin pulse / _sync_buttons
 	## cannot restore Spin (phase stays ready until the swap).
@@ -430,15 +435,16 @@ func _do_swap(t: float) -> void:
 
 
 func _apply_chrome_fade(t: float) -> void:
+	## Spin must not cover Sprout on a cleared wheel — hide from the first pose frame.
 	var chrome_a: float = 1.0 - clampf(t / T_CHROME_END, 0.0, 1.0)
-	var hide := chrome_a <= 0.02
+	var hide := t >= 0.0
 	for n in _chrome_nodes:
 		if n == null or not is_instance_valid(n):
 			continue
 		var m: Color = n.modulate
-		m.a = chrome_a
+		m.a = 0.0 if hide else chrome_a
 		n.modulate = m
-		## Hard-hide after fade so main's per-frame spin pulse (sets a=1) and
+		## Hard-hide so main's per-frame spin pulse (sets a=1) and
 		## _sync_buttons (phase still ready) cannot bring Spin back mid-resolve.
 		if hide and n is CanvasItem:
 			(n as CanvasItem).visible = false
@@ -474,24 +480,44 @@ func _drive_collapse_sfx(t: float) -> void:
 		var n: int = _wheel.slices.size() if _wheel.slices.size() > 0 else 6
 		plan = _wheel._wood_crack_times(n)
 	var kills: Array = plan.get("kills", [])
+	var multi := kills.size() > 1
 	for k in kills.size():
 		var row: Dictionary = kills[k]
 		var ct: float = float(row.get("t", 0.0))
 		var key: String = "k%d" % k
 		if t >= ct and not _crack_sfx_fired.has(key):
 			_crack_sfx_fired[key] = true
-			## +1 semitone per break (~1.0595).
+			## Pitch steps up per break in a multi-kill chain.
 			var pitch: float = pow(2.0, float(k) / 12.0)
 			if sfx != null:
 				if sfx.has_method("play_event"):
 					sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": pitch, "db_offset": -2.0 if k > 0 else 0.0})
 				elif sfx.has_method("play"):
 					sfx.play("scratch", -6.0, clampf(pitch, 0.7, 1.4))
-			if bool(row.get("weighty", false)) and not _weighty_shake_fired:
+			var weighty: bool = bool(row.get("weighty", false))
+			## 1-kill: 4px shake + big burst. Multi: smaller per crack; bigger at chain end.
+			if weighty and not _weighty_shake_fired:
 				_weighty_shake_fired = true
-				## Tiny 2–3px screen shake for the single final kill.
 				if _punch_rig != null and is_instance_valid(_punch_rig):
-					JuiceUi.camera_punch(self, _punch_rig, 3.0, 0.10)
+					JuiceUi.camera_punch(self, _punch_rig, 4.0, 0.14)
+			elif multi and k == kills.size() - 1 and not _weighty_shake_fired:
+				_weighty_shake_fired = true
+				if _punch_rig != null and is_instance_valid(_punch_rig):
+					JuiceUi.camera_punch(self, _punch_rig, 5.0, 0.16)
+			elif multi and _punch_rig != null and is_instance_valid(_punch_rig):
+				JuiceUi.camera_punch(self, _punch_rig, 2.0, 0.08)
+			## Burst FX at the seat rim (dust + splinters) — local to the wheel.
+			if _wheel.has_method("spawn_wood_break_burst"):
+				var local_c: Vector2 = _wheel.size * 0.5
+				var rad: float = minf(_wheel.size.x, _wheel.size.y) * 0.5
+				var mid: float = float(int(row.get("i", 0))) * TAU / 6.0 + _wheel.rot
+				if _wheel.has_method("_starts") and not _wheel.slices.is_empty():
+					var starts: PackedFloat32Array = _wheel._starts()
+					var si: int = int(row.get("i", 0))
+					if si >= 0 and si < starts.size():
+						mid = starts[si] + (_wheel._span(si) if _wheel.has_method("_span") else TAU / 6.0) * 0.5
+				var at: Vector2 = local_c + Vector2.from_angle(mid) * rad * 0.72
+				_wheel.spawn_wood_break_burst(at, weighty or (multi and k == kills.size() - 1))
 			## Falling wood shortly after each crack.
 			var drop_key: String = "d%d" % k
 			if not _drop_sfx_fired.has(drop_key):
@@ -646,6 +672,8 @@ func _fire_clear_burst() -> void:
 
 
 func _clear_burst_async() -> void:
+	## No gold flash / punch_scale — those shrank Sprout and flashed brown-gold (#1082).
+	## Sprout stays at hub_sprout_draw_px() for the whole parade.
 	if JuiceUi.reduce_motion_enabled(self):
 		if _hero != null and is_instance_valid(_hero):
 			_hero.scale = Vector2(_scale_hub, _scale_hub)
@@ -656,12 +684,9 @@ func _clear_burst_async() -> void:
 		await tree.process_frame
 	if not is_instance_valid(_layer):
 		return
-	if _punch_rig != null and is_instance_valid(_punch_rig):
-		JuiceUi.camera_punch(self, _punch_rig, 10.0, 0.14)
-	if _gold_flash != null and is_instance_valid(_gold_flash):
-		JuiceUi.gold_flash(self, _gold_flash, 0.18, 0.18)
 	if _hero != null and is_instance_valid(_hero):
-		JuiceUi.punch_scale(self, _hero, 1.12, 0.07, 0.10, _scale_hub)
+		_hero.scale = Vector2(_scale_hub, _scale_hub)
+	## Soft aura-only beat; collapse owns the real shakes per kill.
 
 
 func _teardown() -> void:

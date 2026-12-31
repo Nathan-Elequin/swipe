@@ -2,7 +2,7 @@
 id: REQ-20261231-heavy-wood-wheel
 status: open
 priority: high
-branch: cursor/heavy-wood-wheel-2430
+branch: cursor/heavy-wood-pass2-2430
 base: playtest/latest
 entry: F5 playtest hub → Middle Progress → enter a dungeon (watch nest) and clear it with 1 kill then with a multi-kill if you can
 created: 2026-12-31
@@ -10,14 +10,16 @@ agent: cloud
 viewport: 1680x1040
 ---
 
-# Heavy wood nest + collapse
+# Heavy wood nest + collapse (Pass 2)
 
-Cloud ship: dungeon-start nest is a 1.20s heavy wood fall/squash with dust and clockwise seat pops; dungeon-clear fold is replaced by a ≤2.2s empty-wedge wood collapse (final-resolution kills crack first in kill order; earlier empties follow). Wheel size is locked to one gameplay rect from nest land through fights and clear (setup no longer uses the larger draft band). Hub Sprout stays at `hub_sprout_draw_px()`. Staged strips in the PR are not a real playthrough.
+Cloud ship Pass 2: textured UV wedges, Pixel dust/splinters (`assets/fx/wheel/`), thicker cracks, stronger nest squash/shake, no Sprout shrink/flash, no one-frame wheel blank, collapse starts right after last defeat (no hole-collapse dead air), Spin hidden at clear, clockwise seat pops with no go-dark refill. Wheel size lock and 1.56s spin kept. Hub Sprout stays at `hub_sprout_draw_px()`.
+
+Windowed capture GIFs (staged): `design/audit-shots/cursor/heavy_wood_nest.gif`, `heavy_wood_collapse_1kill.gif`, `heavy_wood_collapse_3kill.gif`.
 
 ## What to verify
 
-- Nest: empty wheel falls from above, lands with squash, dust along the bottom rim; seats pop in clockwise (not all at once). After 0.72s the wheel sits on the fight size — no later resize.
-- Clear: shudder + cracks, then empty wood wedges tip out and fall (no monster portraits). Single last kill feels weightier; 3+ final kills chain-crack. Hub/Sprout stay put at gameplay size. Endless still collapses in place and stops before crouch.
+- Nest: Sprout rides the hub from the first fall frame; land squash reads (~0.90 tall / 1.08 wide) with 3px shake; Pixel dust puffs + splinters on the rim; seats pop clockwise one at a time (not all at once, no dark-then-refill). After 0.72s the wheel sits on the fight size.
+- Clear: thick jagged cracks + puff per crack; UV-mapped wood wedges fall (not flat polygons); 1-kill blasts hard then the rest crumble; multi chains with pitch step-up. Hub/Sprout stay at gameplay size the whole parade (no vanish, no gold flash shrink). Spin is gone at clear start.
 - Wheel global rect / radius match at nest end, first ready, mid-fight, and right before clear.
 
 ## Screenshots required

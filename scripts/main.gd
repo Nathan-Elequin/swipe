@@ -4193,6 +4193,8 @@ func _enter_dungeon_clear() -> void:
 	if _clear_resolving or _clear_enter_depth > 0:
 		return
 	_clear_enter_depth += 1
+	## Hide Spin / Take chrome before any await so a cleared wheel never shows Spin over Sprout.
+	_hide_clear_resolve_chrome()
 	if in_delve:
 		_cheer_dungeon_clear()
 	## Dungeon ended before another Spin — clear armed Boomerang Thrown.
@@ -4889,6 +4891,11 @@ func _nest_wheel() -> void:
 	_wheel_nest_offset = 0.0
 	if wheel_view.has_method("reset_nest_visual"):
 		wheel_view.reset_nest_visual()
+	## Sprout rides the hub from the first fall frame.
+	wheel_view.hub_sprout_on = true
+	wheel_view.hub_parade_hide = false
+	if wheel_view.has_method("play_hero"):
+		wheel_view.play_hero("idle", 0)
 	_layout_play_field()
 	var side: float = maxf(120.0, wheel_view.size.y)
 	## Start fully above the viewport top edge.
@@ -4913,6 +4920,7 @@ func _nest_wheel() -> void:
 	var dust_fired := false
 	var land_sfx_fired := false
 	var seats_popped := false
+	var land_shake_fired := false
 	var t0: int = Time.get_ticks_msec()
 	while true:
 		var t: float = float(Time.get_ticks_msec() - t0) / 1000.0
@@ -4925,6 +4933,21 @@ func _nest_wheel() -> void:
 				sfx.play("land", -4.0, 0.85)
 				if sfx.has_method("play_event"):
 					sfx.play_event(&"item.hit.big_boulder", {"db_offset": -6.0})
+		if t >= NEST_FALL_END and not land_shake_fired:
+			land_shake_fired = true
+			## 3px screen shake on impact.
+			if not JUICE.reduce_motion_on(self) and not _shaking:
+				_shake_base = position
+				_shaking = true
+				var base: Vector2 = _shake_base
+				var sh := create_tween()
+				sh.tween_property(self, "position", base + Vector2(3, 0), 0.03)
+				sh.tween_property(self, "position", base + Vector2(-2, 2), 0.04)
+				sh.tween_property(self, "position", base, 0.05)
+				sh.finished.connect(func() -> void:
+					position = base
+					_shaking = false
+				, CONNECT_ONE_SHOT)
 		if t >= NEST_FALL_END and t <= NEST_DUST_END and not dust_fired:
 			dust_fired = true
 			_nest_spawn_dust()
@@ -4963,19 +4986,21 @@ func _nest_pose(t: float, start_off: float) -> void:
 		sy = lerpf(1.08, 1.02, ease_u)
 		sx = lerpf(0.97, 0.99, ease_u)
 	elif t < NEST_SQUASH_END:
-		## Land squash from the bottom rim, then spring back.
+		## Land squash 0.90 tall / 1.08 wide for ~0.08s, then spring back over ~0.14s.
+		## Window ends at 0.72s exactly (gameplay rect lock).
 		var u: float = clampf((t - NEST_FALL_END) / (NEST_SQUASH_END - NEST_FALL_END), 0.0, 1.0)
 		off = 0.0
-		if u < 0.45:
-			var s: float = u / 0.45
-			sy = lerpf(1.02, 0.93, s)
-			sx = lerpf(0.99, 1.05, s)
+		## 0.08s of 0.22s window ≈ 0.36; rest springs back.
+		if u < 0.36:
+			var s: float = u / 0.36
+			sy = lerpf(1.02, 0.90, s)
+			sx = lerpf(0.99, 1.08, s)
 		else:
-			var s: float = (u - 0.45) / 0.55
+			var s: float = (u - 0.36) / 0.64
 			## Soft overshoot then settle to 1.
-			var back: float = 1.0 + 0.06 * (1.0 - s) * sin(s * PI)
-			sy = lerpf(0.93, 1.0, s) * back
-			sx = lerpf(1.05, 1.0, s)
+			var back: float = 1.0 + 0.05 * (1.0 - s) * sin(s * PI)
+			sy = lerpf(0.90, 1.0, s) * back
+			sx = lerpf(1.08, 1.0, s)
 	else:
 		## Exact gameplay rect from 0.72s on — identity visual, zero nest offset.
 		off = 0.0
@@ -4989,18 +5014,22 @@ func _nest_pose(t: float, start_off: float) -> void:
 
 
 func _nest_spawn_dust() -> void:
+	## Pixel wheel dust/splinters along the bottom rim — no bead / capsule FX.
 	if wheel_view == null or JUICE.reduce_motion_on(self):
+		return
+	if wheel_view.has_method("spawn_nest_dust_particles"):
+		wheel_view.spawn_nest_dust_particles()
 		return
 	var c: Vector2 = wheel_view.rim_global() if wheel_view.has_method("rim_global") else wheel_view.get_global_rect().get_center()
 	var rad: float = wheel_view.rim_radius() if wheel_view.has_method("rim_radius") else wheel_view.size.x * 0.5
-	## Kick ~12–20 puffs along the bottom rim.
-	var n: int = 16
+	var n: int = 10
 	for i in n:
 		var ang: float = PI * 0.5 + lerpf(-0.85, 0.85, float(i) / float(maxi(n - 1, 1)))
 		var at: Vector2 = c + Vector2.from_angle(ang) * rad
-		JUICE.spawn_dust_puff(self, art, at + Vector2(randf_range(-6, 6), randf_range(0, 8)), "card_land")
-	if wheel_view.has_method("spawn_nest_dust_particles"):
-		wheel_view.spawn_nest_dust_particles()
+		if wheel_view.has_method("spawn_wheel_dust_puff"):
+			wheel_view.spawn_wheel_dust_puff(at + Vector2(randf_range(-6, 6), randf_range(0, 8)), 1)
+		else:
+			JUICE.spawn_dust_puff(self, art, at + Vector2(randf_range(-6, 6), randf_range(0, 8)), "card_land")
 
 
 func _nest_filled_seat_count() -> int:
@@ -11114,10 +11143,18 @@ func _delve_after_fight() -> void:
 	blk = 0
 	_log("var", "Block 0")
 	_log("var", "defeated %s" % mobs_defeated)
-	await _delve_resolve_holes(start)
-	if _undo_stale(token):
-		_clear_fight_input_lock()
-		return
+	## When the dungeon is empty, skip hole-collapse dead air — clear owns the empty wheel.
+	var dungeon_cleared_now: bool = _monsters_left() == 0
+	if not dungeon_cleared_now:
+		await _delve_resolve_holes(start)
+		if _undo_stale(token):
+			_clear_fight_input_lock()
+			return
+	else:
+		## Silent: clear delve_hole flags without the collapse anim / refill wait.
+		for i in wheel.size():
+			if typeof(wheel[i]) == TYPE_DICTIONARY:
+				wheel[i]["delve_hole"] = false
 	_sync_wheel_stats()
 	await _maybe_leech_takeovers()
 	phase = "ready"
@@ -11140,7 +11177,14 @@ func _delve_after_fight() -> void:
 			if in_tutorial:
 				call_deferred("_tutorial_after_fight")
 			return
-		_enter_dungeon_clear()
+		## Hide Spin immediately so it never covers Sprout on the cleared wheel.
+		_hide_clear_resolve_chrome()
+		## Await so a following _refresh cannot restore Spin / flicker side panels mid-collapse.
+		await _enter_dungeon_clear()
+		_walker_busy = false
+		if in_tutorial:
+			call_deferred("_tutorial_after_fight")
+		return
 	elif sfx:
 		sfx.set_combat_music(false)
 	_refresh()
@@ -11530,17 +11574,20 @@ func _upgrade_two_openers() -> void:
 	_upgraded_slices = []
 	for pick in picks:
 		_upgraded_slices.append(int(pick))
-	if speech_box and wheel_view and not picks.is_empty():
+	if speech_box and wheel_view and not picks.is_empty() and not _phantom_hold_enter:
 		var talk_si: int = int(picks[0])
 		speech_box.present(
 			wheel_view.slice_portrait_global(talk_si),
 			PLAYER_COPY.text("adventure.scarier", "The dungeon is getting more dangerous.")
 		)
-	_flash_screen(Color("3a1460"), 0.42)
+	## Opening hold: no full-screen purple flash — that read as "wheel goes dark then
+	## refills" before the clockwise seat pop (Heavy wood Pass 2).
+	if not _phantom_hold_enter:
+		_flash_screen(Color("3a1460"), 0.42)
 	if sfx:
 		sfx.play("whoosh", -8.0, 0.86)
 		sfx.play("bong", -12.0, 0.7)
-	await get_tree().create_timer(0.28).timeout
+	await get_tree().create_timer(0.12 if _phantom_hold_enter else 0.28).timeout
 	if seq != _mill_seq:
 		return
 	for i in picks:
@@ -41947,11 +41994,23 @@ func _phantom_release_enters() -> void:
 		await _maybe_enter_gains(i)
 		if not hidden:
 			pop_seats.append(i)
-	## Heavy wood seat pop-in: clockwise from top (replaces all-at-once / old pulse burst).
+	## Heavy wood seat pop-in: set slices first (were held off-screen), then pop
+	## clockwise one at a time. Without set_slices the pop early-outs and _refresh
+	## dumps all six monsters at once (Pass 2 bug).
 	if wheel_view != null and not pop_seats.is_empty():
+		_stamp_atk_variants()
+		wheel_view.set_slices(wheel, -1, "none")
 		if wheel_view.has_method("play_heavy_seat_pops"):
+			## Seed seat_pop at 0 so the first drawn frame is the small inbound seat.
+			for si in pop_seats:
+				wheel_view.seat_pop[si] = 0.0
+			wheel_view.queue_redraw()
+			await get_tree().process_frame
 			wheel_view.play_heavy_seat_pops(pop_seats)
 			_nest_seat_pop_sfx()
+			## Wait out the stagger so a following _refresh cannot flash all seats.
+			var wait_s: float = float(pop_seats.size() - 1) * 0.075 + 0.22
+			await get_tree().create_timer(wait_s).timeout
 		else:
 			for si in pop_seats:
 				wheel_view.pulse_arrive(si)
