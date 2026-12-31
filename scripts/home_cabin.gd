@@ -6806,6 +6806,9 @@ func _tidy_blocking() -> void:
 	elif _overlay_name == "designed_with" and (_card == null or not _card.visible) \
 			and (_codesigner == null or not _codesigner.visible):
 		_overlay_name = ""
+	elif _overlay_name == "gazette" and (_gazette == null or not _gazette.is_open()):
+		## Never leave the corner What's new / Feedback tags stuck off after Close.
+		_overlay_name = ""
 
 
 ## Clears only in-flight interaction locks. Does not touch key_ring_seen,

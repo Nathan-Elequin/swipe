@@ -54,12 +54,30 @@ func _run() -> void:
 	cabin.visible = true
 	cabin.show_menu("workshop")
 	cabin._nav_beat_until_ms = 0
+	## Corner What's new tag (above Feedback) must stay as on base — force the unread
+	## note due without rewriting What's New behaviour.
+	main._whats_new_fresh = false
+	var wn_id: String = ""
+	if main.has_method("whats_new_due"):
+		var WN = preload("res://scripts/ui/whats_new_card.gd")
+		wn_id = str(WN.latest_id())
+		var seen_key: String = WN.seen_key(wn_id)
+		if cabin.coach_seen.has(seen_key):
+			cabin.coach_seen.erase(seen_key)
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
 	for _w in 24:
+		await process_frame
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
 		await process_frame
 
 	var shop = cabin._rooms.get("workshop", null)
 	var paper = shop.spots.get("Gazette", null) if shop != null else null
-	print("EXPECT 01-unread: newspaper on workbench top between Designed with Friends door and Brag (no door/glow/plaque overlap); red ribbon on the paper corner only; Gazette plaque clear of door plaque")
+	var wn_btn = main.get("whats_new_btn")
+	print("EXPECT 01-unread: larger newspaper on bench top between door and Brag; plaque BELOW paper on bench front; ribbon on paper; What's new tag visible above Feedback")
+	if wn_btn != null:
+		print("whats_new_btn.visible=", wn_btn.visible, " due=", main.whats_new_due() if main.has_method("whats_new_due") else "?")
 	await _capture("gazette-01-workshop-unread")
 
 	if paper != null and paper._hit != null:
@@ -94,7 +112,12 @@ func _run() -> void:
 		shop.refresh_gazette_ribbon()
 	for _r in 8:
 		await process_frame
-	print("EXPECT 05-closed: workshop; ribbon gone; newspaper still clear of the door")
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
+		await process_frame
+	print("EXPECT 05-closed: workshop; ribbon gone; What's new tag still visible above Feedback; newspaper clear of door/Brag dials")
+	if wn_btn != null:
+		print("whats_new_btn.visible=", wn_btn.visible)
 	await _capture("gazette-05-workshop-read")
 
 	print("GAZETTE_SHOTS_OK")

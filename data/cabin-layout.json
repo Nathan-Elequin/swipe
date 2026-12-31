@@ -997,22 +997,22 @@
     "node": "Gazette",
     "file": null,
     "origin": [
-     230,
+     234,
      147
     ],
     "size": [
-     10,
-     11
+     12,
+     20
     ],
     "hotspot": [
-     230,
+     234,
      147,
-     10,
-     11
+     12,
+     20
     ],
     "hover": null,
     "z": 5,
-    "note": "Workbench Gazette: on bench top right of Designed with Friends door (post-flip x>=180 clears solid frame + soft glow halo); tucked at Brag's left; composed in room_workshop"
+    "note": "Workbench Gazette: taller folded paper on bench top in the door–Brag gap (post-flip x 174–186); plaque composed below on the bench front; room_workshop"
    }
   ],
   "loft": [

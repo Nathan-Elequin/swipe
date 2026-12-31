@@ -69,9 +69,26 @@ func _run() -> void:
 	cabin.visible = true
 	cabin.show_menu("workshop")
 	cabin._nav_beat_until_ms = 0
+	## Same cabin chrome as a normal F5 playtest: hub overlays down so corner tags can show.
+	for key in ["playtest_intro", "playtest_feedback", "playtest_tier", "playtest_hub"]:
+		var n = main.get(key)
+		if n is CanvasItem:
+			(n as CanvasItem).visible = false
+	## Corner What's new tag must stay available (Gazette must not hide/replace it).
+	main._whats_new_fresh = false
+	cabin.coach_seen.erase(WHATS_NEW.seen_key(WHATS_NEW.latest_id()))
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
 	await _frames(16)
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
+		await _frames(2)
 	_check("in workshop", str(cabin.get("_current_room")) == "workshop")
 	_check("unread before open", cabin.gazette_has_unread())
+	_check("whats new still due in workshop", main.whats_new_due())
+	if main.whats_new_btn != null:
+		_check("whats new tag visible in workshop", main.whats_new_btn.visible)
+	_check("cabin not busy before gazette", not cabin._busy())
 
 	var shop = cabin._rooms.get("workshop", null)
 	_check("workshop room", shop != null)
@@ -104,21 +121,33 @@ func _run() -> void:
 		if plaque != null:
 			## Soft door-frame glow reaches ~183 native; plaque must sit past it.
 			_check("gazette plaque clears door glow", plaque.position.x >= 184.0 * 4.0 - 0.5)
-			_check("gazette plaque above paper", plaque.position.y + plaque.size.y <= paper.position.y + 0.5)
+			## Plaque sits on the bench front, directly below the paper — never over Brag dials.
+			_check("gazette plaque below paper", plaque.position.y >= paper.position.y + paper.size.y - 0.5)
+			var brag = shop.spots.get("BragOMeter", null)
+			if brag != null:
+				var brag_r := Rect2(brag.position, brag.size)
+				var plaque_r := Rect2(plaque.position, plaque.size)
+				_check("gazette plaque does not overlap Brag", not plaque_r.intersects(brag_r))
 			if shop.dw_sign != null:
 				_check(
 					"gazette plaque below door sign",
 					plaque.position.y >= shop.dw_sign.position.y + shop.dw_sign.size.y + 3.5
 				)
-				_check(
-					"gazette plaque clears door sign x",
-					plaque.position.x + 0.5 >= shop.dw_sign.position.x + shop.dw_sign.size.x
-					or plaque.position.y >= shop.dw_sign.position.y + shop.dw_sign.size.y + 18.0
-				)
-		## Paper clears the soft glow halo (native ≥ 180 after flip). May tuck a few
-		## px under Brag's left overhang — the door gap alone is too narrow.
-		_check("gazette clears door glow x", paper.position.x >= 180.0 * 4.0 - 0.5)
-		_check("gazette mostly left of Brag", paper.position.x <= 186.0 * 4.0 + 0.5)
+		## Paper clears the solid door frame (native ≥ 174) and stays left of Brag (186).
+		## Door–Brag gap is only ~12 native; enlarge via height (~20) so it reads at a glance.
+		_check("gazette clears door frame x", paper.position.x >= 174.0 * 4.0 - 0.5)
+		_check("gazette paper enlarged", paper.size.x * paper.size.y >= 10.0 * 11.0 * 4.0 * 4.0 * 1.4)
+		_check("gazette starts left of Brag", paper.position.x <= 186.0 * 4.0 + 0.5)
+		var brag_spot = shop.spots.get("BragOMeter", null)
+		if brag_spot != null:
+			_check(
+				"gazette paper does not overlap Brag",
+				not paper_r.intersects(Rect2(brag_spot.position, brag_spot.size))
+			)
+			_check(
+				"gazette paper ends at or before Brag",
+				paper.position.x + paper.size.x <= brag_spot.position.x + 0.5
+			)
 		var hit: Control = paper._hit as Control
 		if hit == null:
 			hit = paper.find_child("Hit", true, false) as Control
@@ -184,11 +213,19 @@ func _run() -> void:
 	_check("no unread after close", not cabin.gazette_has_unread())
 	if shop != null and shop.gazette_ribbon != null:
 		_check("ribbon gone after read", not shop.gazette_ribbon.visible)
-
-	## What's New still opens newest-only without gazette extras required.
+	## Closing the Gazette must restore cabin idle so corner tags can show again.
+	_check("cabin not busy after gazette close", not cabin._busy())
+	_check("overlay name cleared after gazette", str(cabin.get("_overlay_name")) == "")
 	main._whats_new_fresh = false
 	cabin.coach_seen.erase(WHATS_NEW.seen_key(WHATS_NEW.latest_id()))
-	_check("whats new still due", main.whats_new_due())
+	if main.has_method("_sync_playtest_chrome"):
+		main._sync_playtest_chrome()
+		await _frames(2)
+	_check("whats new still due after gazette", main.whats_new_due())
+	if main.whats_new_btn != null:
+		_check("whats new tag visible after gazette", main.whats_new_btn.visible)
+
+	## What's New still opens newest-only without gazette extras required.
 	main._open_whats_new()
 	await _frames(6)
 	_check("whats new opens", main.whats_new_card != null and main.whats_new_card.is_open())
