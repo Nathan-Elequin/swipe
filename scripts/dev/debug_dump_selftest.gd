@@ -54,6 +54,13 @@ func _init() -> void:
 	var hand := FileAccess.get_file_as_string("res://scripts/ui/copy_hand.gd")
 	_check("copy_hand has debug dump", hand.find("copy_debug_now") >= 0)
 	_check("copy_hand class exists", COPY_HAND != null)
+	## Nathan Dec 31 2026: stack Copy debug log above Copy my hand (same right edge),
+	## never to the left over the hotbar.
+	_check("debug stacks above hand", hand.find("var debug_slot: int = slot + 1") >= 0)
+	_check("debug same right column", hand.find("debug_button.offset_left = -200") >= 0)
+	_check("debug not left-of-hand", hand.find("offset_left = -424") < 0)
+	_check("debug lifts clear of hotbar", hand.find("_lift_debug_clear_of_hotbar") >= 0)
+	_check("debug clips long label", hand.find("debug_button.clip_text = true") >= 0)
 	print("DEBUG_DUMP_FAIL" if failed else "DEBUG_DUMP_OK")
 	quit(1 if failed else 0)
 

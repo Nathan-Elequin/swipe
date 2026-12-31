@@ -118,6 +118,13 @@ func icon_global_center() -> Vector2:
 	return global_position + size * 0.5
 
 
+## Ring-only rect (not the hover words panel). Combat chrome docks the biome strip beside this.
+func ring_global_rect() -> Rect2:
+	if _ring != null and is_instance_valid(_ring):
+		return _ring.get_global_rect()
+	return Rect2(global_position, RING_SIZE)
+
+
 func show_tip_for_shot() -> void:
 	_hover = true
 	_grace_left = 0.0

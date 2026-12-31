@@ -10,8 +10,11 @@ signal arrow_unhovered(dir: int)
 
 const BODY_W := 30.0
 const PlaytestUx := preload("res://scripts/playtest_ux.gd")
-## Wave 2: soup boot pip next to the moves number on the left arrow.
+## Wave 2: soup boot / Moves keyword pip inside the count circle (left arrow).
+## Nathan Dec 31 2026: ~1.8× prior size, diagonal pair with the number.
 const BOOT_PIP := "res://assets/ui/keyword/kw_move.png"
+const BOOT_PIP_SCALE := 1.8
+const BOOT_PIP_BASE_PX := 18.0
 
 var pointing: int = 1
 var guide_c: Vector2 = Vector2.ZERO
@@ -452,19 +455,38 @@ func _draw_foot_count(pos: Vector2, live: bool) -> void:
 	var txt: String = str(maxi(moves_n, 0))
 	var fs := 32
 	var tsz: Vector2 = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	var p: Vector2 = pos + Vector2(-tsz.x * 0.5, fs * 0.32)
+	## Diagonal pair sharing the circle center: number upper-left, boot lower-right.
+	## Offset scales with the badge radius so both stay inside the gold ring.
+	var pair: float = r * 0.34
+	var num_at: Vector2 = pos + Vector2(-pair, -pair * 0.9)
+	var p: Vector2 = num_at + Vector2(-tsz.x * 0.5, fs * 0.32)
 	for ox in range(-2, 3):
 		for oy in range(-2, 3):
 			if ox == 0 and oy == 0:
 				continue
 			draw_string(font, p + Vector2(ox, oy), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("fff8e8") if live else Color("c5cdd8"))
-	## Left move arrow: small soup boot beside the number.
+	## Left move arrow: Moves keyword pip, ~1.8× prior size, lower-right of center.
 	if pointing < 0:
 		var boot: Texture2D = _boot()
 		if boot != null:
-			var bs := Vector2(18.0, 18.0) * maxf(count_pop, 0.01)
-			var bp: Vector2 = pos + Vector2(tsz.x * 0.5 + 6.0, -bs.y * 0.45)
+			## 1.8× the prior 18px pip. Keep the draw box inside the inner face.
+			var bs := Vector2(BOOT_PIP_BASE_PX, BOOT_PIP_BASE_PX) * BOOT_PIP_SCALE * maxf(count_pop, 0.01)
+			var boot_at: Vector2 = pos + Vector2(pair * 0.95, pair * 0.95)
+			var bp: Vector2 = boot_at - bs * 0.5
+			## Nudge inward if a corner would leave the inner disc.
+			var inner: float = maxf(8.0, r - 6.0)
+			var corner: Vector2 = bp + bs
+			var farthest: float = maxf(
+				boot_at.distance_to(pos),
+				(bp + Vector2(bs.x, 0)).distance_to(pos),
+				(bp + Vector2(0, bs.y)).distance_to(pos),
+				corner.distance_to(pos)
+			)
+			if farthest > inner:
+				var pull: float = inner / farthest
+				boot_at = pos.lerp(boot_at, pull)
+				bp = boot_at - bs * 0.5
 			draw_texture_rect(boot, Rect2(bp, bs), false)
 
 

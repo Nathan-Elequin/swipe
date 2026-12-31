@@ -3,7 +3,8 @@ extends Node
 ## Mac) put the monsters on the wheel and the items in hand on the clipboard as text, for
 ## asking a friend "what would you do here?". The words come from scripts/hand_text.gd.
 ## Shows only while a fight is on screen, never in the tutorial.
-## F5 / playtest chrome also shows "Copy debug log" to the left of that tag.
+## F5 / playtest chrome also shows "Copy debug log" stacked above that tag
+## (same right edge) so it never covers the item hotbar.
 
 signal copied(text: String)
 signal debug_copied(text: String)
@@ -154,20 +155,54 @@ func _process(_delta: float) -> void:
 		if debug_button != null:
 			debug_button.text = "Copy debug log"
 	## Stack over Feedback when it is showing, like the cabin's corner tags.
+	## Copy my hand sits above Feedback; Copy debug log sits in that same right
+	## column, one or more rows above, until it clears the hotbar.
 	var fab = main.get("playtest_fab")
 	var slot: int = 1 if fab != null and (fab as Control).visible else 0
-	if slot != _slot:
+	## Re-layout when Feedback slot changes, or every frame while the debug tag
+	## is up so a wide hotbar cannot keep covering it.
+	var need_layout: bool = slot != _slot or (_debug_want and debug_button != null)
+	if need_layout:
 		_slot = slot
 		button.offset_left = -200
 		button.offset_right = -16
 		button.offset_top = -64 - 56 * slot
 		button.offset_bottom = -16 - 56 * slot
 		if debug_button != null:
-			## Sit to the left of Copy my hand, same row.
-			debug_button.offset_left = -424
-			debug_button.offset_right = -216
-			debug_button.offset_top = -64 - 56 * slot
-			debug_button.offset_bottom = -16 - 56 * slot
+			debug_button.clip_text = true
+			## Same column / width as Copy my hand — long label must not grow left into the hotbar.
+			debug_button.offset_left = -200
+			debug_button.offset_right = -16
+			var debug_slot: int = slot + 1
+			debug_button.offset_top = -64 - 56 * debug_slot
+			debug_button.offset_bottom = -16 - 56 * debug_slot
+			_lift_debug_clear_of_hotbar(debug_slot)
+
+
+## Keep lifting Copy debug log up the right stack until its rect clears the hotbar
+## (or we run out of vertical room above the Feedback / Copy my hand stack).
+func _lift_debug_clear_of_hotbar(start_slot: int) -> void:
+	if debug_button == null or main == null:
+		return
+	var hb: Control = null
+	if main.get("hotbar_box") is Control and (main.hotbar_box as Control).is_visible_in_tree():
+		hb = main.hotbar_box as Control
+	elif main.get("hotbar_panel") is Control and (main.hotbar_panel as Control).is_visible_in_tree():
+		hb = main.hotbar_panel as Control
+	if hb == null:
+		return
+	var slot_n: int = start_slot
+	for _i in 6:
+		debug_button.offset_left = -200
+		debug_button.offset_right = -16
+		debug_button.offset_top = -64 - 56 * slot_n
+		debug_button.offset_bottom = -16 - 56 * slot_n
+		## Do not reset_size() — that collapses the offset-driven width.
+		var dr: Rect2 = debug_button.get_global_rect()
+		var hr: Rect2 = hb.get_global_rect().grow(-2.0)
+		if dr.size.x < 4.0 or hr.size.x < 4.0 or not dr.intersects(hr):
+			return
+		slot_n += 1
 
 
 func _input(event: InputEvent) -> void:
