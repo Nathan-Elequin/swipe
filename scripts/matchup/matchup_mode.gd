@@ -23,7 +23,8 @@ const ROWS: PackedStringArray = ["S", "A", "B", "C", "D", "F"]
 const RANK_COLORS_PATH := "res://scripts/ui/rank_colors.gd"
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 ## Cool teal veil while Shift arms a Close win — sits over the table behind the cards.
-const CLOSE_TINT := Color(0.18, 0.72, 0.78, 0.58)
+## Softened ~⅓ from the first Close-win pass so the table stays readable.
+const CLOSE_TINT := Color(0.18, 0.72, 0.78, 0.39)
 const CLOSE_OUTLINE := Color(0.55, 0.90, 0.95, 1.0)
 const CLOSE_HINT_IDLE := Color("1a2830f2")
 const CLOSE_HINT_LIT := Color("2a4a52f5")
@@ -1073,8 +1074,9 @@ func _attach_close_badge(host: Control, badge: Control) -> void:
 	badge.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	badge.offset_left = -74
 	badge.offset_right = 74
-	badge.offset_top = -14
-	badge.offset_bottom = 16
+	## Sit clearly above the rarity ribbon (not over it).
+	badge.offset_top = -56
+	badge.offset_bottom = -26
 	badge.z_index = 4
 	host.add_child(badge)
 
@@ -1266,9 +1268,8 @@ func _leave() -> void:
 	_layer_play.visible = false
 	_layer_menu.visible = false
 	visible = false
-	## Ensure SceneTree is not stuck paused if Esc raced a pause open earlier.
-	if get_tree() != null and get_tree().paused:
-		get_tree().paused = false
+	## Pause restore belongs to Main (_on_matchup_mode_closed) so title / Feedback
+	## / cabin return to the exact pause state they had when Matchup opened.
 	closed.emit()
 
 

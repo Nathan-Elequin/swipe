@@ -42,6 +42,7 @@ func _build_special() -> void:
 				brag_gear.sprite_frames.set_animation_speed("g", 1000.0 / 120.0)
 		)
 	_build_designed_with_entry()
+	_build_matchup_table()
 	_build_cozy()
 
 
@@ -135,6 +136,69 @@ func _sign_label(text: String, px: int, box: Vector2) -> Label:
 	lab.add_theme_color_override("font_outline_color", Color("1a100a"))
 	lab.add_theme_constant_override("outline_size", 5)
 	return lab
+
+
+## Pair of mystery cards on the workbench — opens Matchup Mode. Built from existing
+## UI card art (no new PNG). Hover uses CabinHotspot's normal label path.
+func _build_matchup_table() -> void:
+	var hs = spots.get("MatchupTable", null)
+	if not (hs is CabinHotspot):
+		return
+	var table: CabinHotspot = hs as CabinHotspot
+	table.tag_key = "cabin.hot.matchup"
+	## Clear empty TextureRect so composed cards read cleanly.
+	table.texture = null
+	var card_tex: Texture2D = KIT.ui_tex("cards/mystery_card.png")
+	if card_tex == null:
+		card_tex = KIT.ui_tex("draft/draft_leftbehind.png")
+	## Small wood mat under the cards (drawn, not a new asset).
+	var mat := ColorRect.new()
+	mat.name = "MatchupMat"
+	mat.color = Color("3a2418")
+	mat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mat.position = Vector2(4, table.size.y - 28.0)
+	mat.size = Vector2(table.size.x - 8.0, 24.0)
+	mat.z_index = 0
+	table.add_child(mat)
+	var rim := ColorRect.new()
+	rim.name = "MatchupMatRim"
+	rim.color = Color("c4a574")
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rim.position = mat.position - Vector2(2, 2)
+	rim.size = mat.size + Vector2(4, 4)
+	rim.z_index = -1
+	table.add_child(rim)
+	if card_tex != null:
+		var left := TextureRect.new()
+		left.name = "CardLeft"
+		left.texture = card_tex
+		left.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		left.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		left.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		left.position = Vector2(6, 0)
+		left.size = Vector2(64, 88)
+		left.rotation_degrees = -8.0
+		left.pivot_offset = left.size * 0.5
+		left.z_index = 1
+		table.add_child(left)
+		var right := TextureRect.new()
+		right.name = "CardRight"
+		right.texture = card_tex
+		right.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		right.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		right.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		right.position = Vector2(52, 4)
+		right.size = Vector2(64, 88)
+		right.rotation_degrees = 10.0
+		right.pivot_offset = right.size * 0.5
+		right.z_index = 2
+		table.add_child(right)
+	## Keep Hit on top for clicks.
+	if table._hit != null:
+		table.move_child(table._hit, table.get_child_count() - 1)
+	_add_plaque("MatchupTable", "cabin.hot.matchup", table.position.x + table.size.x * 0.5, table.position.y - 28.0)
 
 
 func _build_designed_with_entry() -> void:
@@ -238,3 +302,6 @@ func _refresh_doors() -> void:
 	var dw = spots.get("DesignedWith", null)
 	if dw is CabinHotspot:
 		dw.tag_key = "cabin.hot.designed_with"
+	var mt = spots.get("MatchupTable", null)
+	if mt is CabinHotspot:
+		mt.tag_key = "cabin.hot.matchup"
