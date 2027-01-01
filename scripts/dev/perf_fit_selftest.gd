@@ -56,7 +56,15 @@ func _run() -> void:
 	failed = _check(failed, "memo clearances identical", cl_a == w._fit_clearance) or failed
 	failed = _check(failed, "memo tag sizes identical", fs_a == w._tag_fs) or failed
 	print("  solve_ms=%.2f memo_ms=%.3f" % [solve_ms, memo_ms])
-	failed = _check(failed, "memo hit is cheap (<2 ms)", memo_ms < 2.0) or failed
+	## Absolute 2 ms is too tight under Tip smoke's parallel Godot workers (CI
+	## has seen memo_ms≈6 while still ~20× cheaper than a cold solve). Keep the
+	## real contract: memo hit is a dictionary reuse, not a re-search.
+	var memo_cheap: bool = memo_ms <= 25.0 and (solve_ms <= 0.01 or memo_ms * 10.0 <= solve_ms)
+	failed = _check(
+		failed,
+		"memo hit is cheap (≤25 ms and ≤1/10 of cold solve)",
+		memo_cheap
+	) or failed
 	## 3) Different wheel size must not reuse a stale layout.
 	w.size = Vector2(640, 640)
 	w._fit_sig = ""
