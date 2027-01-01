@@ -51,6 +51,12 @@ const SWIRL_S := 0.6
 const RUMBLE_S := 0.34
 const REST_S := 0.4
 const HEAD_PX := 42
+## Native UnlockRevealView design size — fitted into the Will content rect below.
+const UNLOCK_VIEW_NATIVE := Vector2(1680, 1040)
+## Foot message / Got it stay below this band; unlock view must not cover them.
+const WILL_FOOT_Y := 820.0
+const WILL_BTN_Y := 910.0
+const WILL_CONTENT_PAD := 12.0
 
 var _back: Backdrop
 var _row: Control
@@ -159,8 +165,11 @@ func setup() -> void:
 	stage.add_child(_chest)
 	_unlock_view = UNLOCK_VIEW.new()
 	_unlock_view.name = "UnlockRevealView"
-	_unlock_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	## Positioned by `_fit_unlock_view_in_will()` — never full-bleed over Will chrome.
+	_unlock_view.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	_unlock_view.visible = false
+	_unlock_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unlock_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_unlock_view.sfx_node = sfx_node
 	_unlock_view.card_hovered.connect(_on_view_card_hovered)
 	_unlock_view.card_unhovered.connect(func(): card_unhovered.emit())
@@ -206,18 +215,23 @@ func setup() -> void:
 	stage.add_child(_foot)
 	GAME_FONTS.dress_body(_foot, 22, true)
 	_foot.add_theme_color_override("font_color", LEG.LIGHT_INK)
-	_foot.position = Vector2(140, 820)
+	_foot.position = Vector2(140, WILL_FOOT_Y)
 	_foot.size = Vector2(1400, 72)
 	_foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_foot.z_index = 30
 	_btn = Button.new()
 	_btn.focus_mode = Control.FOCUS_NONE
 	dress_button(_btn, 260.0, true, 26)
 	_btn.pressed.connect(_hurry_or_close)
-	_btn.position = Vector2((VIEW.x - 260.0) * 0.5, 910)
+	_btn.position = Vector2((VIEW.x - 260.0) * 0.5, WILL_BTN_Y)
 	_btn.size = Vector2(260, 64)
+	_btn.z_index = 31
 	stage.add_child(_btn)
+	## Will chrome above the fitted unlock panels.
+	_title.z_index = 30
+	_bar.z_index = 30
 
 
 ## `cards`: [{kind, id, name, line, tex, rank, hp, atk, node, call, frames}]. An item's
@@ -765,6 +779,8 @@ func _finish_reveal() -> void:
 			_unlock_view._size_trunk()
 			_unlock_view.call("_layout_item_arc")
 			_unlock_view.call("_layout_monster_row")
+			_fit_unlock_view_in_will()
+			_raise_will_chrome()
 			## Proxies stay hidden — UnlockRevealView owns the faces.
 			for s in _slots:
 				s.flipped = true
@@ -782,6 +798,7 @@ func _finish_reveal() -> void:
 			_seal.visible = false
 	_btn.text = COPY.text("will.reveal.close", "Got it") if _page_i >= _pages.size() - 1 else COPY.text("will.reveal.next", "Next")
 	_btn.visible = true
+	_raise_will_chrome()
 	_tween().tween_property(_foot, "modulate:a", 1.0, 0.25)
 
 
@@ -951,6 +968,7 @@ func _lay_out(page: Variant) -> void:
 
 ## Two-panel Heirloom Trunk + Spotlight Stage via the shared UnlockRevealView.
 ## Items rise from the trunk; monsters emerge under spotlights. Paginated ~3/side.
+## The view is fitted INSIDE the Will card content band (below bar, above foot/Got it).
 func _lay_unlocks(items: Array, monsters: Array) -> void:
 	_row.scale = Vector2.ONE
 	_row.position = Vector2.ZERO
@@ -963,7 +981,6 @@ func _lay_unlocks(items: Array, monsters: Array) -> void:
 	if _unlock_view != null:
 		if not _unlock_view._built:
 			_unlock_view.build()
-		_unlock_view.visible = true
 		## Will chrome owns title / Got it — hide the view's duplicates.
 		if _unlock_view.title_box != null:
 			_unlock_view.title_box.visible = false
@@ -971,7 +988,10 @@ func _lay_unlocks(items: Array, monsters: Array) -> void:
 			_unlock_view.dismiss_btn.visible = false
 		if _unlock_view.will_bar != null:
 			_unlock_view.will_bar.visible = false ## this screen already shows `_bar`
+		_fit_unlock_view_in_will()
+		_unlock_view.visible = true
 		_unlock_view.set_entries(items, monsters)
+		call_deferred("_fit_unlock_view_in_will")
 		## Hide the legacy center-flip row — shared view owns the presentation.
 		_row.visible = false
 		for ch in _row.get_children():
@@ -987,11 +1007,9 @@ func _lay_unlocks(items: Array, monsters: Array) -> void:
 			_row.add_child(proxy)
 			_slots.append(proxy)
 		## Point `_chest` at the view trunk art for selftests that still look for a chest.
-		if _unlock_view._trunk_art != null:
-			_chest.position = _unlock_view._trunk_art.global_position - global_position
-			_chest.size = _unlock_view._trunk_art.size
-			_chest.visible = false ## visual trunk is inside the panel; keep compat node
-			_chest.open_up(false)
+		_sync_chest_to_unlock_view()
+		## Keep message + Got it above panels and clickable.
+		_raise_will_chrome()
 	else:
 		_chest.shut()
 		for step2 in MODEL.flip_order(items.size(), monsters.size()):
@@ -1006,6 +1024,69 @@ func _lay_unlocks(items: Array, monsters: Array) -> void:
 			_slots.append(s)
 
 
+## Fit UnlockRevealView into the band below the Will bar and above the foot / Got it.
+## Does not change bucket / Pool 1 full-screen layout — only this Will embedding.
+func _fit_unlock_view_in_will() -> void:
+	if _unlock_view == null:
+		return
+	var top: float = BAR_AT.y + BAR.SIZE.y + WILL_CONTENT_PAD ## ~268
+	var bottom: float = WILL_FOOT_Y - WILL_CONTENT_PAD ## ~808
+	var left: float = 40.0
+	var right: float = VIEW.x - 40.0
+	var avail := Vector2(right - left, maxf(120.0, bottom - top))
+	var sx: float = avail.x / UNLOCK_VIEW_NATIVE.x
+	var sy: float = avail.y / UNLOCK_VIEW_NATIVE.y
+	var sc: float = minf(sx, sy)
+	## Prefer a clean half-scale when it fits; otherwise use fit-scale.
+	if sc >= 0.5:
+		sc = 0.5
+	_unlock_view.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_unlock_view.anchor_right = 0.0
+	_unlock_view.anchor_bottom = 0.0
+	_unlock_view.size = UNLOCK_VIEW_NATIVE
+	_unlock_view.custom_minimum_size = UNLOCK_VIEW_NATIVE
+	_unlock_view.scale = Vector2(sc, sc)
+	_unlock_view.position = Vector2(
+		left + (avail.x - UNLOCK_VIEW_NATIVE.x * sc) * 0.5,
+		top + (avail.y - UNLOCK_VIEW_NATIVE.y * sc) * 0.5
+	)
+	_unlock_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_unlock_view.z_index = 0
+	_unlock_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sync_chest_to_unlock_view()
+
+
+func _sync_chest_to_unlock_view() -> void:
+	if _unlock_view == null or _chest == null:
+		return
+	if _unlock_view._trunk_art != null and is_instance_valid(_unlock_view._trunk_art):
+		_chest.global_position = _unlock_view._trunk_art.global_position
+		_chest.size = _unlock_view._trunk_art.size * _unlock_view.scale
+		_chest.visible = false
+		_chest.open_up(false)
+
+
+func _raise_will_chrome() -> void:
+	## Title, Will bar, foot message, and Got it stay above the fitted panels.
+	if _title != null:
+		_title.z_index = 30
+		_title.visible = true
+	if _bar != null:
+		_bar.z_index = 30
+		_bar.visible = true
+	if _foot != null:
+		_foot.z_index = 30
+		## Move to end of stage so draw order wins over panels.
+		var stage: Node = _foot.get_parent()
+		if stage != null:
+			stage.move_child(_foot, -1)
+	if _btn != null:
+		_btn.z_index = 31
+		var stage2: Node = _btn.get_parent()
+		if stage2 != null:
+			stage2.move_child(_btn, -1)
+
+
 func _on_view_card_hovered(kind: String, card_id: String, slot: Control) -> void:
 	## Will hover: main may leave this disconnected (Ability already on face). Emit anyway.
 	card_hovered.emit(kind, card_id, slot)
@@ -1016,6 +1097,8 @@ func _lay_biome() -> void:
 	_row.position = Vector2.ZERO
 	if _unlock_view != null:
 		_unlock_view.visible = false
+		_unlock_view.scale = Vector2.ONE
+		_unlock_view.position = Vector2.ZERO
 	_banner.visible = true
 	_banner.position = Vector2(140, 130)
 	_banner.size = Vector2(1400, 500)

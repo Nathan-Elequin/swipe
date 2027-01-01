@@ -152,6 +152,11 @@ func _run() -> void:
 		return main.will_card != null and main.will_card._unlock_view != null and main.will_card._unlock_view.visible
 	, 240)
 	await _frames(8)
+	## Ensure the view is fitted inside the Will card before mid capture.
+	if main.will_card != null and main.will_card.has_method("_fit_unlock_view_in_will"):
+		main.will_card._fit_unlock_view_in_will()
+		main.will_card._raise_will_chrome()
+	await _frames(4)
 	await _shot("03_will_mid.png")
 	if main.will_card != null and main.will_card._unlock_view != null:
 		var uv = main.will_card._unlock_view
@@ -160,10 +165,13 @@ func _run() -> void:
 		uv._size_trunk()
 		uv.call("_layout_item_arc")
 		uv.call("_layout_monster_row")
+		if main.will_card.has_method("_fit_unlock_view_in_will"):
+			main.will_card._fit_unlock_view_in_will()
 		if main.will_card.has_method("_finish_reveal"):
 			main.will_card._finish_reveal()
+		if main.will_card.has_method("_raise_will_chrome"):
+			main.will_card._raise_will_chrome()
 	await _frames(16)
-	## Reject a blank Will frame — wait one more beat if still mostly empty.
 	await _shot("03_will_settled.png")
 	## Hover the first revealed item/monster for the hover shot.
 	if main.will_card != null and main.will_card._unlock_view != null:
@@ -181,6 +189,7 @@ func _run() -> void:
 	await _shot("04_will_settled_hover.png")
 
 	_copy_to_repo()
+	_copy_will_to_artifacts()
 	print("UNLOCK_REVEAL_SHOTS_OK dir=", ProjectSettings.globalize_path(OUT_DIR))
 	OS.kill(OS.get_process_id())
 
@@ -262,3 +271,15 @@ func _copy_to_repo() -> void:
 		if f.ends_with(".png"):
 			DirAccess.copy_absolute("%s/%s" % [src, f], "%s/%s" % [dest, f])
 		f = d.get_next()
+
+
+## Fresh Will shots into /opt/cursor/artifacts (stale 17:22 copies must not linger).
+func _copy_will_to_artifacts() -> void:
+	var src := ProjectSettings.globalize_path(OUT_DIR)
+	var dest := "/opt/cursor/artifacts/unlock-reveal"
+	DirAccess.make_dir_recursive_absolute(dest)
+	for name in ["03_will_mid.png", "03_will_settled.png", "04_will_settled_hover.png"]:
+		var from_path := "%s/%s" % [src, name]
+		if FileAccess.file_exists(from_path):
+			DirAccess.copy_absolute(from_path, "%s/%s" % [dest, name])
+			print("ARTIFACT ", dest, "/", name)
