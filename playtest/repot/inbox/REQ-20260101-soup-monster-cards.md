@@ -19,7 +19,9 @@ Soup downgrade tiles now reuse HoverPanel RestMount (same path as rest Boss hove
 - Fairweather tile Ability matches inspect / wheel hover Ability (not the Shift reminder line).
 - Skeleton tile shows formula HP as "?" on the heart icon, and Ability "I copy the HP…".
 - Elite option tiles are the same RestMount card chrome.
-- Trees clear the "You're holding" tray; no overlap with HUD.
+- Picker question fully readable above the trees (not under Ogre/Dire Wolf).
+- Tile frames hug their RestMount cards (no tall empty lower half).
+- Clear of Dungeon Delve Score, soup pot, and the "You're holding" tray.
 - Item soup picks still use ItemCard (unchanged).
 
 ## Screenshots required

@@ -168,6 +168,7 @@ func _campaign() -> void:
 
 ## The longest Ability texts of every rank still leave the holding tray on screen,
 ## and each tile is the real RestMount monster card (heart / attack icons + Ability).
+## Question stays fully above the trees; frames hug their cards (no empty lower half).
 func _long_words() -> void:
 	var pot = main.rope_exit.soup
 	for r in [2, 3]:
@@ -194,7 +195,12 @@ func _long_words() -> void:
 		var foot := 0.0
 		var held_top := 0.0
 		var held_bot := 0.0
+		var head_bot := 0.0
+		var tree_top := 0.0
 		var ok_fit := false
+		var ok_head := false
+		var ok_hug := false
+		var ok_delve := false
 		var saw_mount := false
 		var ability_ok := true
 		for _i in 90:
@@ -209,8 +215,25 @@ func _long_words() -> void:
 			foot = small.global_position.y + small.size.y
 			held_top = pot._held.global_position.y
 			held_bot = held_top + pot._held.size.y
+			head_bot = pot._heading.global_position.y + pot._heading.size.y
+			tree_top = 1.0e9
+			ok_hug = true
+			ok_delve = true
+			for tile in _soup_tiles(pot):
+				tree_top = minf(tree_top, tile.global_position.y)
+				if tile.global_position.x < 196.0:
+					ok_delve = false
+				var mount_c: Control = tile.get_node_or_null("CardMount") as Control
+				if mount_c != null:
+					## Frame hugs the scaled plate (+ CARD_PAD and optional TUCK). No tall empty belly.
+					var pad: float = 36.0
+					if tile.size.y > mount_c.size.y + pad:
+						ok_hug = false
 			if foot <= held_top + 0.5 and held_bot <= 1036.0:
 				ok_fit = true
+			## Question fully above every monster tile (and clear of the heart board).
+			if head_bot + 4.0 <= tree_top and pot._heading.position.y <= 230.0:
+				ok_head = true
 			## Every tile must be the game's RestMount card (icons + Ability body).
 			## Keyword colouring Title-Cases some words, so compare against the live callout speech.
 			for tile in _soup_tiles(pot):
@@ -241,12 +264,18 @@ func _long_words() -> void:
 					ability_ok = false
 				if mid == "skeleton" and got.to_lower().find("i copy the hp") < 0:
 					ability_ok = false
-			if ok_fit and saw_mount and ability_ok:
+			if ok_fit and ok_head and ok_hug and ok_delve and saw_mount and ability_ok:
 				break
 		_check(
 			"longest rank %d texts fit (tiles end %.0f, items %.0f to %.0f)" % [r, foot, held_top, held_bot],
 			ok_fit
 		)
+		_check(
+			"rank %d question above trees (head %.0f, trees %.0f)" % [r, head_bot, tree_top],
+			ok_head
+		)
+		_check("rank %d soup tile frames hug RestMount cards" % r, ok_hug)
+		_check("rank %d soup tiles clear delve score" % r, ok_delve)
 		_check("rank %d soup tiles are RestMount monster cards with Ability + stats" % r, saw_mount and ability_ok)
 		await _shot("9_long%d" % r)
 		pot.cancel()

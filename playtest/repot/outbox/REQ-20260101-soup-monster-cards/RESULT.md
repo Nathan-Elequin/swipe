@@ -13,7 +13,7 @@ Cloud xvfb proof only — local Cursor on Cherry should re-shoot F5 and mark don
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | pass (xvfb) | RestMount tiles; Fairweather Ability; Skeleton Ability; heart/attack icons; tray clear |
+| 01 | pass (xvfb) | RestMount tiles; question above trees; hugged frames; clear of delve/pot/tray |
 | 02 | pass (xvfb) | Fairweather soup tile matches RestMount fly tip Ability |
 | 03 | pass (xvfb) | Wheel-style hover Ability matches soup tile |
 
