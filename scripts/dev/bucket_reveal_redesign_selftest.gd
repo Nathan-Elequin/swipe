@@ -9,7 +9,7 @@ const RANKS := preload("res://scripts/ui/rank_colors.gd")
 
 const OLD_TITLE := "New items and monsters can turn up now."
 const OLD_SUB_FRAG := "Hover a shadow"
-## Live Spin copy (bucket.title). Fallback const in bucket_reveal.gd is the Dec-24 line.
+## Live Spin copy (bucket.title). Keep the Dec-24 fallback accepted too.
 const NEW_TITLE := "Grandpa's Will fills — new heirlooms await"
 const FALLBACK_TITLE := "The dungeon grows more dangerous."
 
@@ -64,8 +64,6 @@ func _copy_contract() -> bool:
 	failed = _check(failed, "copy.sub.empty", sub_row.strip_edges() == "", sub_row) or failed
 	failed = _check(failed, "copy.sub.no_hover", sub_row.find(OLD_SUB_FRAG) < 0, sub_row) or failed
 	var src := FileAccess.get_file_as_string("res://scripts/bucket_reveal.gd")
-	var view_src := FileAccess.get_file_as_string("res://scripts/ui/unlock_reveal_view.gd")
-	var style_src := FileAccess.get_file_as_string("res://scripts/ui/unlock_reveal_style.gd")
 	failed = _check(failed, "src.no_old_title_fallback", src.find(OLD_TITLE) < 0) or failed
 	failed = _check(
 		failed,
@@ -75,36 +73,27 @@ func _copy_contract() -> bool:
 	failed = _check(
 		failed,
 		"src.has_headline_const",
-		src.find(FALLBACK_TITLE) >= 0 or src.find("bucket.title") >= 0
+		src.find(NEW_TITLE) >= 0 or src.find(FALLBACK_TITLE) >= 0 or src.find("bucket.title") >= 0
 	) or failed
-	failed = _check(
-		failed,
-		"src.monster_plaque",
-		view_src.find("_make_monster_card") >= 0 or src.find("_make_monster_card") >= 0
-	) or failed
-	failed = _check(
-		failed,
-		"src.item_card",
-		view_src.find("_make_item_card") >= 0 or src.find("_make_item_card") >= 0
-	) or failed
+	failed = _check(failed, "src.trunk_fly", src.find("_fly_items_from_trunk") >= 0) or failed
+	failed = _check(failed, "src.monster_spotlight", src.find("SpotlightBehind") >= 0) or failed
+	failed = _check(failed, "src.stage_beams", src.find("class StageBeams") >= 0) or failed
+	failed = _check(failed, "src.fly_ghost_backs", src.find("_make_fly_ghost") >= 0) or failed
+	failed = _check(failed, "src.no_unlock_view", src.find("unlock_reveal_view") < 0) or failed
+	failed = _check(failed, "src.monster_plaque", src.find("_make_monster_card") >= 0) or failed
+	failed = _check(failed, "src.item_card", src.find("_make_item_card") >= 0) or failed
 	failed = _check(failed, "src.force_close", src.find("func force_close(") >= 0) or failed
 	failed = _check(failed, "src.force_continue", src.find("func force_continue(") >= 0) or failed
 	## Visual Picker: Heirloom Trunk + Spotlight Stage + Portal Ignition / Stirring Next.
-	failed = _check(failed, "src.trunk_style", src.find("unlock_reveal_style") >= 0 or view_src.find("unlock_reveal_style") >= 0) or failed
-	failed = _check(
-		failed,
-		"src.rarity_badge",
-		view_src.find("rarity_badge") >= 0 or style_src.find("rarity_badge") >= 0 or src.find("rarity_badge") >= 0
-	) or failed
+	failed = _check(failed, "src.trunk_style", src.find("unlock_reveal_style") >= 0) or failed
+	failed = _check(failed, "src.rarity_badge", src.find("rarity_badge") >= 0) or failed
 	failed = _check(failed, "src.stirring", src.find("Stirring") >= 0 or src.find("stirring") >= 0) or failed
 	failed = _check(failed, "src.portal_mode", src.find("_portal_mode") >= 0) or failed
-	failed = _check(failed, "src.shared_view", src.find("UnlockRevealView") >= 0 or src.find("unlock_reveal_view") >= 0) or failed
 	## Player-facing UI must not invent a "Tier" label string in card builders.
 	failed = _check(
 		failed,
 		"src.no_tier_label_literal",
 		src.find("text = \"Tier\"") < 0 and src.find("text=\"Tier\"") < 0
-		and view_src.find("text = \"Tier\"") < 0
 	) or failed
 	return failed
 
@@ -195,10 +184,6 @@ func _ui_contract(vp: Vector2) -> bool:
 	host.add_child(br)
 	br.size = vp
 	br.global_position = Vector2.ZERO
-	await process_frame
-	await process_frame
-	if br._view != null and br.has_method("_wire_view_chrome"):
-		br.call("_wire_view_chrome")
 	## Apply default (tutorial) copy path — no portal reminder.
 	br.call("_apply_portal_ctx", {})
 	var title_txt := str(br._title.text)
@@ -214,8 +199,8 @@ func _ui_contract(vp: Vector2) -> bool:
 	failed = _check(
 		failed,
 		"%s.title.no_old" % tag,
-		title_txt.find(OLD_TITLE) < 0,
-		title_txt
+		str(br._title.text).find(OLD_TITLE) < 0,
+		str(br._title.text)
 	) or failed
 	failed = _check(
 		failed,
@@ -230,21 +215,18 @@ func _ui_contract(vp: Vector2) -> bool:
 		str(br._sub.text)
 	) or failed
 
-	## Shared two-panel view: trunk + stage present; section titles live on the panels.
+	## Headers must be large (≥24).
 	failed = _check(
 		failed,
-		"%s.trunk_panel" % tag,
-		br._view != null and br._view.trunk_panel != null and br._view.trunk_panel.visible
+		"%s.loot_head.size" % tag,
+		int(br._loot_head.min_font_size) >= 24 and int(br._loot_head.max_font_size) >= 24,
+		"min=%s max=%s" % [br._loot_head.min_font_size, br._loot_head.max_font_size]
 	) or failed
 	failed = _check(
 		failed,
-		"%s.stage_panel" % tag,
-		br._view != null and br._view.stage_panel != null and br._view.stage_panel.visible
-	) or failed
-	failed = _check(
-		failed,
-		"%s.stage_no_trunk" % tag,
-		br._view != null and br._view.stage_has_no_trunk()
+		"%s.foe_head.size" % tag,
+		int(br._foe_head.min_font_size) >= 24 and int(br._foe_head.max_font_size) >= 24,
+		"min=%s max=%s" % [br._foe_head.min_font_size, br._foe_head.max_font_size]
 	) or failed
 
 	## Fill tiles without awaiting the full play loop.
@@ -260,27 +242,8 @@ func _ui_contract(vp: Vector2) -> bool:
 	br.call("_fill_tiers", br._foe_grids, foes, 1)
 	br.size = vp
 	br.call("_fit_cards")
-	if br._view != null:
-		br._view._reveal_all_immediate()
 	await process_frame
 	await process_frame
-
-	## Paginated ~3/side: every unlock reachable; current page shows a few large cards.
-	var reachable := 0
-	if br._view != null:
-		reachable = int(br._view.reachable_count())
-	failed = _check(
-		failed,
-		"%s.reachable" % tag,
-		reachable == loot.size() + foes.size(),
-		"%s vs %s+%s" % [reachable, loot.size(), foes.size()]
-	) or failed
-	failed = _check(
-		failed,
-		"%s.pages" % tag,
-		br._view != null and br._view.page_count() >= 2,
-		str(br._view.page_count() if br._view else -1)
-	) or failed
 
 	var item_tiles: Array = []
 	var monster_tiles: Array = []
@@ -294,15 +257,15 @@ func _ui_contract(vp: Vector2) -> bool:
 			item_tiles.append(c)
 	failed = _check(
 		failed,
-		"%s.item_page_count" % tag,
-		item_tiles.size() >= 1 and item_tiles.size() <= 3,
-		str(item_tiles.size())
+		"%s.item_count" % tag,
+		item_tiles.size() == loot.size(),
+		"%s vs %s" % [item_tiles.size(), loot.size()]
 	) or failed
 	failed = _check(
 		failed,
-		"%s.monster_page_count" % tag,
-		monster_tiles.size() >= 1 and monster_tiles.size() <= 3,
-		str(monster_tiles.size())
+		"%s.monster_count" % tag,
+		monster_tiles.size() == foes.size(),
+		"%s vs %s" % [monster_tiles.size(), foes.size()]
 	) or failed
 
 	## Item tiles: rarity border + Common/Uncommon/Rare badge (never "Tier").
@@ -372,40 +335,9 @@ func _ui_contract(vp: Vector2) -> bool:
 	failed = _check(failed, "%s.monster.hp_atk_present" % tag, saw_hp and saw_atk) or failed
 	failed = _check(failed, "%s.monster.rank_badge" % tag, saw_monster_rank) or failed
 
-	## Progressive rank sizing: sample Minion/Elite/Boss sizes while each page lives.
-	var size_by_rank := {1: Vector2.ZERO, 2: Vector2.ZERO, 3: Vector2.ZERO}
-	if br._view != null:
-		for pi in br._view.page_count():
-			br._view.goto_page(pi)
-			br._view._kill_active_tweens()
-			br._view._reveal_all_immediate()
-			await process_frame
-			for c2 in br.card_controls():
-				if not (c2 is Control):
-					continue
-				if str((c2 as Control).get_meta("card_kind", "")) != "monster":
-					continue
-				var rk: int = clampi(int((c2 as Control).get_meta("tier", 1)), 1, 3)
-				if (size_by_rank[rk] as Vector2) == Vector2.ZERO:
-					size_by_rank[rk] = (c2 as Control).custom_minimum_size
-	failed = _tier_size_from_map(failed, tag, size_by_rank) or failed
+	## Progressive tier sizing: T1 < T2 < T3 by height and area.
+	failed = _tier_size_pass(failed, tag, monster_tiles) or failed
 
-	## Rebuild current-page tile lists after paging (old Control refs were freed).
-	if br._view != null:
-		br._view.goto_page(0)
-		br._view._kill_active_tweens()
-		br._view._reveal_all_immediate()
-		await process_frame
-		await process_frame
-	item_tiles.clear()
-	monster_tiles.clear()
-	for c3 in br.card_controls():
-		if not (c3 is Control) or not is_instance_valid(c3):
-			continue
-		if str((c3 as Control).get_meta("card_kind", "")) == "monster":
-			monster_tiles.append(c3)
-		else:
-			item_tiles.append(c3)
 	## Distinct geometry meta.
 	if not item_tiles.is_empty() and not monster_tiles.is_empty():
 		failed = _check(
@@ -414,7 +346,7 @@ func _ui_contract(vp: Vector2) -> bool:
 			str(item_tiles[0].get_meta("card_kind")) != str(monster_tiles[0].get_meta("card_kind"))
 		) or failed
 
-	## Zero overlap between headline, section heads, tiles, Onward (current page).
+	## Zero overlap between headline, section heads, tiles, Onward.
 	failed = await _overlap_pass(failed, tag, br, item_tiles + monster_tiles) or failed
 
 	host.queue_free()
@@ -431,46 +363,74 @@ func _labels_under(n: Node) -> Array:
 	return out
 
 
-func _tier_size_from_map(failed: bool, tag: String, size_by_rank: Dictionary) -> bool:
-	var s1: Vector2 = size_by_rank.get(1, Vector2.ZERO)
-	var s2: Vector2 = size_by_rank.get(2, Vector2.ZERO)
-	var s3: Vector2 = size_by_rank.get(3, Vector2.ZERO)
-	failed = _check(
-		failed,
-		"%s.rank_rows.populated" % tag,
-		s1 != Vector2.ZERO and s2 != Vector2.ZERO and s3 != Vector2.ZERO,
-		"t1=%s t2=%s t3=%s" % [s1, s2, s3]
-	) or failed
-	if s1 == Vector2.ZERO or s2 == Vector2.ZERO or s3 == Vector2.ZERO:
-		return failed
-	var h1: float = s1.y
-	var h2: float = s2.y
-	var h3: float = s3.y
-	var a1: float = s1.x * h1
-	var a2: float = s2.x * h2
-	var a3: float = s3.x * h3
-	failed = _check(failed, "%s.rank_height.t1_lt_t2" % tag, h1 < h2 - 0.5, "h1=%s h2=%s" % [h1, h2]) or failed
-	failed = _check(failed, "%s.rank_height.t2_lt_t3" % tag, h2 < h3 - 0.5, "h2=%s h3=%s" % [h2, h3]) or failed
-	failed = _check(failed, "%s.rank_area.t1_lt_t2" % tag, a1 < a2 - 1.0, "a1=%s a2=%s" % [a1, a2]) or failed
-	failed = _check(failed, "%s.rank_area.t2_lt_t3" % tag, a2 < a3 - 1.0, "a2=%s a3=%s" % [a2, a3]) or failed
-	## Scale bands relative to Minion. Dec 24 audit: Elite ~1.12 / Boss ~1.26.
-	var r2: float = s2.x / maxf(s1.x, 1.0)
-	var r3: float = s3.x / maxf(s1.x, 1.0)
-	failed = _check(failed, "%s.rank_scale.t2_band" % tag, r2 >= 1.08 and r2 <= 1.18, "ratio=%s" % r2) or failed
-	failed = _check(failed, "%s.rank_scale.t3_band" % tag, r3 >= 1.20 and r3 <= 1.32, "ratio=%s" % r3) or failed
-	return failed
-
-
 func _tier_size_pass(failed: bool, tag: String, monster_tiles: Array) -> bool:
-	## Compat shim for older callers — prefer _tier_size_from_map with live sizes.
-	var size_by_rank := {1: Vector2.ZERO, 2: Vector2.ZERO, 3: Vector2.ZERO}
+	var by_tier := {1: [], 2: [], 3: []}
 	for mt in monster_tiles:
-		if not (mt is Control) or not is_instance_valid(mt):
+		if not (mt is Control):
 			continue
 		var tier_n: int = clampi(int((mt as Control).get_meta("tier", 1)), 1, 3)
-		if (size_by_rank[tier_n] as Vector2) == Vector2.ZERO:
-			size_by_rank[tier_n] = (mt as Control).custom_minimum_size
-	return _tier_size_from_map(failed, tag, size_by_rank)
+		(by_tier[tier_n] as Array).append(mt)
+	failed = _check(
+		failed,
+		"%s.tier_rows.populated" % tag,
+		(by_tier[1] as Array).size() >= 1
+		and (by_tier[2] as Array).size() >= 1
+		and (by_tier[3] as Array).size() >= 1,
+		"t1=%s t2=%s t3=%s"
+		% [(by_tier[1] as Array).size(), (by_tier[2] as Array).size(), (by_tier[3] as Array).size()]
+	) or failed
+	if (by_tier[1] as Array).is_empty() or (by_tier[2] as Array).is_empty() or (by_tier[3] as Array).is_empty():
+		return failed
+	var h1: float = ((by_tier[1] as Array)[0] as Control).custom_minimum_size.y
+	var h2: float = ((by_tier[2] as Array)[0] as Control).custom_minimum_size.y
+	var h3: float = ((by_tier[3] as Array)[0] as Control).custom_minimum_size.y
+	var a1: float = ((by_tier[1] as Array)[0] as Control).custom_minimum_size.x * h1
+	var a2: float = ((by_tier[2] as Array)[0] as Control).custom_minimum_size.x * h2
+	var a3: float = ((by_tier[3] as Array)[0] as Control).custom_minimum_size.x * h3
+	failed = _check(
+		failed,
+		"%s.tier_height.t1_lt_t2" % tag,
+		h1 < h2 - 0.5,
+		"h1=%s h2=%s" % [h1, h2]
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_height.t2_lt_t3" % tag,
+		h2 < h3 - 0.5,
+		"h2=%s h3=%s" % [h2, h3]
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_area.t1_lt_t2" % tag,
+		a1 < a2 - 1.0,
+		"a1=%s a2=%s" % [a1, a2]
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_area.t2_lt_t3" % tag,
+		a2 < a3 - 1.0,
+		"a2=%s a3=%s" % [a2, a3]
+	) or failed
+	## Scale bands relative to Tier 1. Dec 24 audit batch 3 tightened Elite/Boss
+	## (~1.12 / ~1.26) so plaques never cover the row above on 1680×1040.
+	var w1: float = ((by_tier[1] as Array)[0] as Control).custom_minimum_size.x
+	var w2: float = ((by_tier[2] as Array)[0] as Control).custom_minimum_size.x
+	var w3: float = ((by_tier[3] as Array)[0] as Control).custom_minimum_size.x
+	var r2: float = w2 / maxf(w1, 1.0)
+	var r3: float = w3 / maxf(w1, 1.0)
+	failed = _check(
+		failed,
+		"%s.tier_scale.t2_band" % tag,
+		r2 >= 1.08 and r2 <= 1.18,
+		"ratio=%s" % r2
+	) or failed
+	failed = _check(
+		failed,
+		"%s.tier_scale.t3_band" % tag,
+		r3 >= 1.20 and r3 <= 1.32,
+		"ratio=%s" % r3
+	) or failed
+	return failed
 
 
 func _overlap_pass(failed: bool, tag: String, br, tiles: Array) -> bool:

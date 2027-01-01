@@ -15168,11 +15168,7 @@ func _will_show_notch(notch: Dictionary) -> void:
 	if will_card == null:
 		will_card = WILL_CARD.new()
 		add_child(will_card)
-		## Restore in-game hover popup (no pale sheet) — same plate as bucket unlocks.
-		if not will_card.card_hovered.is_connected(_on_unlock_card_hovered):
-			will_card.card_hovered.connect(_on_unlock_card_hovered)
-		if not will_card.card_unhovered.is_connected(_on_unlock_card_unhovered):
-			will_card.card_unhovered.connect(_on_unlock_card_unhovered)
+		## Face-up unlock cards already print Ability. Do not also open the fight inspect plate.
 	will_card.sfx_node = sfx
 	var cards: Array = []
 	var names := {"item": [], "monster": [], "boss": []}

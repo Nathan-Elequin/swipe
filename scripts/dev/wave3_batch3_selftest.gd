@@ -285,13 +285,10 @@ func _check_flow() -> void:
 	_check("it is the unlocks page", card.page_kind() == "unlocks" and card.revealing())
 	_check("every card of the notch is tracked once", card.card_count() == item_n + monster_n)
 
-	## Locked two-panel restore: shared UnlockRevealView + Will bar.
+	## Restored click-to-flip Will reveal: Will bar + heirloom chest summons (no UnlockRevealView).
 	_check("the Will bar is on screen", bar != null and bar.is_visible_in_tree())
 	_check("the bar starts one notch short", bar.fill_shown() < float(notch_i + 1) - 0.2, "fill=%.2f" % bar.fill_shown())
-	_check("shared unlock view is present", card._unlock_view != null and card._unlock_view.visible)
-	_check("heirloom trunk panel", card._unlock_view.trunk_panel != null and card._unlock_view.trunk_panel.visible)
-	_check("spotlight stage panel", card._unlock_view.stage_panel != null and card._unlock_view.stage_panel.visible)
-	_check("stage has no trunk", card._unlock_view.stage_has_no_trunk())
+	_check("the heirloom chest is present", card._chest != null and card._chest.visible)
 	_check("the bar has a stretch for every area", bar.segment_colors().size() == SHELL.biomes_of(main._campaign.rules).size())
 	var cols := {}
 	for c in bar.segment_colors():
@@ -308,11 +305,11 @@ func _check_flow() -> void:
 	_check("the bar filled to this notch", is_equal_approx(bar.fill_shown(), float(notch_i + 1)), "fill=%.2f" % bar.fill_shown())
 	_check("it ticked on the way", bar.tick_hooks >= BAR.TICKS_PER_NOTCH, "ticks=%d" % bar.tick_hooks)
 	counts["bar_ticks"] = bar.tick_hooks
-	_check("the trunk reveal summoned", card.summons >= 1 and card._sfx.count("summon") >= 1)
-	_check("every unlock is reachable", card._unlock_view.reachable_count() == item_n + monster_n, str(card._unlock_view.reachable_count()))
+	_check("the chest summoned the first pair", card._chest.is_open and card.summons >= 1 and card._sfx.count("summon") >= 1)
+	_check("every unlock is on the page once", card.card_count() == item_n + monster_n, str(card.card_count()))
 	_check("no star node anywhere", card.find_children("Star", "", true, false).is_empty() and _star_textures(card) == 0)
 	var pale: Array = []
-	_pale_sheets(card._unlock_view, pale)
+	_pale_sheets(card, pale)
 	_check("no pale sheet behind any card or text", pale.is_empty(), str(pale))
 	var said: Array = _texts(card)
 	said.append_array([bar.callout_text(), bar.progress_text(), bar.item_badge.text(), bar.monster_badge.text(), card.foot_text(), card.title_text()])
@@ -438,14 +435,8 @@ func _check_shapes() -> void:
 		var n: int = (shape[1] as Array).size() + (shape[2] as Array).size()
 		if not _check("%s: the screen opens with %d cards" % [shape[0], n], card != null and card.is_open() and card.card_count() == n):
 			continue
-		_check("%s: shared view up" % shape[0], card._unlock_view != null and card._unlock_view.visible)
-		var has_i: bool = not (shape[1] as Array).is_empty()
-		var has_m: bool = not (shape[2] as Array).is_empty()
-		if has_i:
-			_check("%s: trunk panel" % shape[0], card._unlock_view.trunk_panel != null and card._unlock_view.trunk_panel.visible)
-		if has_m:
-			_check("%s: stage panel" % shape[0], card._unlock_view.stage_panel != null and card._unlock_view.stage_panel.visible)
-		_check("%s: stage has no trunk" % shape[0], card._unlock_view.stage_has_no_trunk())
+		_check("%s: unlocks page open" % shape[0], card.page_kind() == "unlocks" and card.revealing())
+		_check("%s: heirloom chest present" % shape[0], card._chest != null and card._chest.visible)
 		card._finish_reveal()
 		await _wait(20)
 		var closed: bool = await _until(func() -> bool:
@@ -456,9 +447,9 @@ func _check_shapes() -> void:
 		await _wait(20)
 	counts["shapes"] = shapes.size()
 
-	## Reopen after close: clean start on the shared view.
+	## Reopen after close: clean start on the click-to-flip page.
 	main._will_show_notch({"items": [items[0]], "monsters": [monsters[0]], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
-	await _until(func() -> bool: return card.summons >= 1 or (card._unlock_view != null and card._unlock_view.visible), 2000)
+	await _until(func() -> bool: return card.summons >= 1 or (card.is_open() and card.card_count() >= 2), 2000)
 	card._finish_reveal()
 	await _wait(20)
 	card.close_card()
@@ -471,12 +462,12 @@ func _check_shapes() -> void:
 		card._hurry_or_close()
 		return not card.is_open(), 3000)
 	_check("and it plays through", ok)
-	## Space turns cards too (keyboard play).
+	## Space / click path still opens the unlock page.
 	card.close_card()
 	await _wait(40)
 	main._will_show_notch({"items": [items[2]], "monsters": [], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
-	await _until(func() -> bool: return card._unlock_view != null and card._unlock_view.visible, 2000)
-	_check("Space / shared view still opens", card.is_open() and card._unlock_view.visible)
+	await _until(func() -> bool: return card.is_open() and card.page_kind() == "unlocks", 2000)
+	_check("Space / unlock page still opens", card.is_open() and card.page_kind() == "unlocks" and card._chest != null)
 	card._finish_reveal()
 	card.close_card()
 	await _wait(20)

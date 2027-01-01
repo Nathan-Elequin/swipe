@@ -11,6 +11,8 @@ const FILTER := preload("res://scripts/cabin/journal_filter.gd")
 const KW := preload("res://scripts/keyword_defs.gd")
 const HEARTS := preload("res://scripts/ui/hearts.gd")
 
+## Prefer the UI unlock trunk (pixel-art, 168×112); cabin props path is the fallback.
+const TRUNK_OPEN_UI := "res://assets/ui/unlock/trunk_open.png"
 const TRUNK_OPEN := "res://assets/dungeon/home/props/trunk_open.png"
 const ATK_ICON := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 
@@ -187,6 +189,8 @@ static func fill_ability_block(rtl: RichTextLabel, ability: String, for_item: bo
 
 
 static func trunk_texture() -> Texture2D:
+	if ResourceLoader.exists(TRUNK_OPEN_UI):
+		return load(TRUNK_OPEN_UI) as Texture2D
 	if ResourceLoader.exists(TRUNK_OPEN):
 		return load(TRUNK_OPEN) as Texture2D
 	return null
@@ -213,10 +217,11 @@ static func draw_spotlight(ci: CanvasItem, center: Vector2, reach: float, pulse:
 ## Downward spotlight beam + floor pool (Looming Spotlight Stage).
 static func draw_spotlight_beam(ci: CanvasItem, floor_center: Vector2, beam_h: float, pulse: float = 0.5) -> void:
 	var top := Vector2(floor_center.x, maxf(8.0, floor_center.y - beam_h))
-	var half_top := 18.0 + 6.0 * pulse
-	var half_bot := 70.0 + 18.0 * pulse
-	var col := Color(0.95, 0.86, 0.55, 0.10 + 0.06 * pulse)
-	var hot := Color(1.0, 0.94, 0.72, 0.16 + 0.08 * pulse)
+	var half_top := 22.0 + 8.0 * pulse
+	var half_bot := 78.0 + 20.0 * pulse
+	## Soft cone — bright enough to read on STAGE_VOID, never opaque over card text.
+	var col := Color(0.95, 0.86, 0.55, 0.18 + 0.08 * pulse)
+	var hot := Color(1.0, 0.94, 0.72, 0.26 + 0.10 * pulse)
 	ci.draw_colored_polygon(PackedVector2Array([
 		top + Vector2(-half_top, 0),
 		top + Vector2(half_top, 0),
@@ -231,9 +236,9 @@ static func draw_spotlight_beam(ci: CanvasItem, floor_center: Vector2, beam_h: f
 	]), hot)
 	## Floor pool under the figure — must read as a light circle on the stage floor.
 	draw_spotlight(ci, floor_center, half_bot * 1.05, pulse)
-	ci.draw_circle(floor_center, half_bot * 0.55, Color(1.0, 0.95, 0.8, 0.16 + 0.08 * pulse))
-	ci.draw_circle(floor_center, half_bot * 0.28, Color(1.0, 0.97, 0.85, 0.20 + 0.08 * pulse))
-	ci.draw_arc(floor_center, half_bot * 0.7, 0.0, TAU, 48, Color(0.95, 0.82, 0.45, 0.28 + 0.1 * pulse), 2.5, true)
+	ci.draw_circle(floor_center, half_bot * 0.55, Color(1.0, 0.95, 0.8, 0.22 + 0.08 * pulse))
+	ci.draw_circle(floor_center, half_bot * 0.28, Color(1.0, 0.97, 0.85, 0.28 + 0.08 * pulse))
+	ci.draw_arc(floor_center, half_bot * 0.7, 0.0, TAU, 48, Color(0.95, 0.82, 0.45, 0.38 + 0.1 * pulse), 2.8, true)
 
 
 ## Widescreen portal frame glow for biome ignition.
