@@ -4,7 +4,7 @@ status: staged
 fulfilled_by: cursor-cloud
 fulfilled_at: 2027-01-01T21:55:00Z
 machine: cloud-xvfb
-tip_sha: pending
+tip_sha: b90d713ca8f893cdd0e082cb37562e1832674d5f
 godot: soup_monster_card_shots.gd (opengl3 1680x1040)
 ---
 
