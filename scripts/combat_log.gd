@@ -471,27 +471,10 @@ func _entity_tex_for(kind: String, raw: Variant, card_id: String) -> Texture2D:
 	var id: String = card_id.strip_edges()
 	if id == "":
 		return null
+	## Same resolvers as the hand / wheel (not a raw ITEM_PNG / MONSTER_PNG load).
 	if kind == "item":
-		if DUNGEON_ART.ITEM_PNG.has(id):
-			var ip: String = str(DUNGEON_ART.ITEM_PNG[id])
-			if ResourceLoader.exists(ip):
-				return load(ip) as Texture2D
-		var by_id := "res://assets/dungeon/items/%s.png" % id
-		if ResourceLoader.exists(by_id):
-			return load(by_id) as Texture2D
-	else:
-		if DUNGEON_ART.MONSTER_PNG.has(id):
-			var mp: String = str(DUNGEON_ART.MONSTER_PNG[id])
-			if ResourceLoader.exists(mp):
-				return load(mp) as Texture2D
-		for stem in [
-			"res://assets/dungeon/anim/facing/%s_facing_idle_f0.png" % id,
-			"res://assets/dungeon/anim/wheel/%s_wheel_base.png" % id,
-			"res://assets/dungeon/extra/%s.png" % id,
-		]:
-			if ResourceLoader.exists(stem):
-				return load(stem) as Texture2D
-	return null
+		return DUNGEON_ART.item_face(id)
+	return DUNGEON_ART.monster_face(id)
 
 
 func _tight_crop(tex: Texture2D) -> Texture2D:
