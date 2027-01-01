@@ -219,7 +219,13 @@ func _long_words() -> void:
 			ok_delve = true
 			ok_pot = true
 			ok_scale = true
-			ok_prompt = not pot._heading.visible and str(pot._heading.text).strip_edges() == ""
+			var head_txt: String = str(pot._heading.text).strip_edges()
+			ok_prompt = (
+				pot._heading.visible
+				and head_txt.begins_with("Pick what the ")
+				and head_txt.ends_with(" becomes.")
+				and head_txt.to_lower().find("feels funny") < 0
+			)
 			for tile in _soup_tiles(pot):
 				if tile.global_position.x < 196.0:
 					ok_delve = false
@@ -227,6 +233,11 @@ func _long_words() -> void:
 				## Clear the clickable pot mouth (steam/rim may sit under cards).
 				if tr.intersects(Rect2(pot.POT_HIT.position, pot.POT_HIT.size)):
 					ok_pot = false
+				## Cards must stay under the directive line.
+				if pot._heading.visible and tr.intersects(Rect2(pot._heading.global_position, pot._heading.size)):
+					ok_prompt = false
+				if tr.intersects(Rect2(pot.HEAD_CLEAR.position, pot.HEAD_CLEAR.size)):
+					ok_prompt = false
 				var sc: float = float(tile.get_meta("plate_scale")) if tile.has_meta("plate_scale") else 0.0
 				## Integer 2×/1× Control.scale when enlarged that way; fractional only as last resort.
 				if sc > 1.01 and absf(sc - 2.0) > 0.01:
@@ -293,7 +304,7 @@ func _long_words() -> void:
 			"longest rank %d texts fit (tiles end %.0f, items %.0f to %.0f)" % [r, foot, held_top, held_bot],
 			ok_fit
 		)
-		_check("rank %d soup prompt line hidden" % r, ok_prompt)
+		_check("rank %d soup prompt line shown and clear of cards" % r, ok_prompt)
 		_check("rank %d soup tile frames hug RestMount cards" % r, ok_hug)
 		_check("rank %d soup tiles clear delve score" % r, ok_delve)
 		_check("rank %d soup tiles clear soup pot" % r, ok_pot)

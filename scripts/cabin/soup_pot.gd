@@ -63,10 +63,12 @@ const FAST := 3.5
 const HOLD := 7.0
 ## Picking a weaker monster: one or two trees, each a current monster over the 1–3 it can become.
 ## Slots hold the real RestMount monster card at an integer scale (2× when it fits, else 1×).
-## No on-screen prompt line — Spin owns a short directive later; freed space goes to the cards.
+## Directive line (Spin): "Pick what the {rank} becomes." — above the trees, never under cards.
 ## Stay clear of biome strip, Grandpa's Will, Waiting bosses, delve score, soup pot, Sprout,
-## holding tray, and Feedback. Background art (wall / ladder / frame / portal) may sit under cards.
-const TREE_Y := 176.0 ## under Will (~166) / biome (~124); Waiting is cleared by x when needed
+## holding tray, Feedback, and the directive line. Background art may sit under cards.
+const HEAD_Y := 168.0 ## above VITALS / hearts; question must never sit under the cards
+const TREE_Y := 244.0 ## just under the question; layout may push down, never up over the head
+const HEAD_TREE_GAP := 16.0 ## air between the question baseline and the top cards
 const TREE_GAP := 36.0
 const BIG := Vector2(720, 440) ## room for a 2× RestMount plate (~348×~200) plus frame pad
 const SMALL := Vector2(720, 440)
@@ -81,6 +83,7 @@ const WAITING_CLEAR := Rect2(1266, 6, 400, 229)
 const DELVE_CLEAR := Rect2(24, 400, 168, 300)
 const FEEDBACK_CLEAR := Rect2(1460, 968, 204, 56)
 const SPROUT_CLEAR := Rect2(720, 780, 160, 160) ## rope_exit Sprout feet ~733,795 at hub scale
+const HEAD_CLEAR := Rect2(220, 160, 1240, 64) ## directive line band; tiles must stay below it
 const FLIP_AT := Vector2(840, 590)
 const PORTAL := Vector2(1372, 660)
 const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
@@ -1408,6 +1411,19 @@ func _head(key: String, vars: Dictionary = {}) -> void:
 	_heading.visible = true
 
 
+## Downgrade directive: above the heart board and above every monster tile.
+func _place_downgrade_head() -> void:
+	_heading.position = Vector2(240, HEAD_Y)
+	_heading.size = Vector2(1200, 48)
+	_heading.z_index = 40
+	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+func _downgrade_head_bottom() -> float:
+	return _heading.position.y + maxf(_heading.size.y, _heading.get_combined_minimum_size().y)
+
+
 ## Chrome / props the downgrade cards must not cover (soup_pot local = full 1680×1040).
 ## Pot uses the clickable mouth (POT_HIT), not the full art — cards may sit over steam/rim
 ## while leaving the ladle area free, matching how Nathan's rest-room picker already reads.
@@ -1420,6 +1436,7 @@ func _downgrade_blocked_rects(held_top: float) -> Array:
 		POT_HIT,
 		SPROUT_CLEAR,
 		FEEDBACK_CLEAR,
+		HEAD_CLEAR,
 	]
 	## Holding tray band across the bottom once we know its height.
 	if held_top < 1034.0:
@@ -1449,9 +1466,10 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	_picked = null
 	_tree_picked = {}
 	_present_token(i)
-	## Spin will supply a short directive later — leave no prompt line for now.
-	_heading.visible = false
-	_heading.text = ""
+	var rank: int = int(trees[0]["from"].get("rank", 2)) if not trees.is_empty() else 2
+	rank = clampi(rank, 1, 3)
+	_place_downgrade_head()
+	_head("soup.downgrade.title", {"rank": KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank])})
 	for c in _trees.get_children():
 		_trees.remove_child(c)
 		c.queue_free()
@@ -1520,7 +1538,9 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	var n_trees: int = maxi(1, groups.size())
 	var use_option_row: bool = max_opts <= 2 and n_trees == 1
 	downgrade_option_row = use_option_row
-	tree_y = maxf(TREE_Y, maxf(WAITING_CLEAR.end.y + 8.0, WILL_CLEAR.end.y + 8.0))
+	## Keep the directive readable above the trees. Never slide trees up over it.
+	tree_y = maxf(TREE_Y, _downgrade_head_bottom() + HEAD_TREE_GAP)
+	tree_y = maxf(tree_y, maxf(WAITING_CLEAR.end.y + 8.0, WILL_CLEAR.end.y + 8.0))
 	var left_limit: float = DELVE_CLEAR_X
 	var right_limit: float = 1680.0 - 24.0
 	var band_w: float = maxf(400.0, right_limit - left_limit)
@@ -1760,11 +1780,15 @@ func _layout_downgrade_trees(
 	## Prefer the open band between delve score and Waiting / right margin.
 	var left_limit: float = DELVE_CLEAR_X
 	var right_limit: float = 1680.0 - 24.0
-	## Grandpa's Will / biome: sit under them so the top row never covers the plaques.
+	## Directive line / Will / biome: never cover the question or the plaques.
+	if _heading != null and _heading.visible:
+		tree_y = maxf(tree_y, _downgrade_head_bottom() + HEAD_TREE_GAP)
 	if tree_y < WILL_CLEAR.end.y:
 		tree_y = maxf(tree_y, WILL_CLEAR.end.y + 8.0)
 	if tree_y < BIOME_CLEAR.end.y:
 		tree_y = maxf(tree_y, BIOME_CLEAR.end.y + 8.0)
+	if tree_y < HEAD_CLEAR.end.y:
+		tree_y = maxf(tree_y, HEAD_CLEAR.end.y + 8.0)
 	## While the stack overlaps Waiting's vertical band, stay left of it.
 	if tree_y < WAITING_CLEAR.end.y and tree_y + stack_h > WAITING_CLEAR.position.y:
 		right_limit = minf(right_limit, WAITING_CLEAR.position.x - 12.0)

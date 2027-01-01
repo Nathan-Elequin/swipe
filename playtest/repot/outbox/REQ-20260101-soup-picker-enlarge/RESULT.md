@@ -14,8 +14,8 @@ Cloud staged shots only — leave inbox `open` for Cherry F5 / godot-mcp confirm
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | staged-pass | 2-source Boss trees sit right of pot mouth; no prompt; chrome clear (xvfb) |
-| 02 | staged-pass | 1-source Elite row enlarged (≥500px / 2× path); no prompt; chrome clear |
+| 01 | staged-pass | 2-source Boss trees right of pot; "Pick what the Boss becomes."; clear of prompt/chrome (xvfb) |
+| 02 | staged-pass | 1-source Elite 2× row; "Pick what the Elite becomes."; clear of prompt/chrome |
 | 03 | staged-pass | Fairweather Ability + Skeleton formula HP "?" on RestMount tiles |
 
 ## Blockers

@@ -67,7 +67,7 @@ func _capture() -> void:
 	for _i in 90:
 		await process_frame
 	_assert_picker(pot, "boss2", true)
-	_assert_no_prompt(pot)
+	_assert_prompt(pot, "Boss")
 	_assert_clear_of_chrome(pot)
 	await _shot("01_staged_boss_two_sources")
 	pot.cancel()
@@ -83,7 +83,7 @@ func _capture() -> void:
 	for _i in 50:
 		await process_frame
 	_assert_picker(pot, "elite1", false)
-	_assert_no_prompt(pot)
+	_assert_prompt(pot, "Elite")
 	_assert_clear_of_chrome(pot)
 	var saw_large := false
 	for tile in _tiles(pot):
@@ -135,12 +135,18 @@ func _brief_prefer(ids: Array) -> Dictionary:
 	return {}
 
 
-func _assert_no_prompt(pot) -> void:
-	if pot._heading.visible or str(pot._heading.text).strip_edges() != "":
-		print("SOUP_MONSTER_CARD_SHOTS_FAIL prompt line still shown")
+func _assert_prompt(pot, rank_word: String) -> void:
+	var got: String = str(pot._heading.text).strip_edges()
+	var want := "Pick what the %s becomes." % rank_word
+	if not pot._heading.visible or got != want:
+		print("SOUP_MONSTER_CARD_SHOTS_FAIL prompt want '%s' got visible=%s text='%s'" % [want, pot._heading.visible, got])
 		_failed = true
-	else:
-		print("ok prompt line hidden")
+		return
+	if got.to_lower().find("feels funny") >= 0 or got.to_lower().find("had some soup") >= 0:
+		print("SOUP_MONSTER_CARD_SHOTS_FAIL old soup prompt still present: %s" % got)
+		_failed = true
+		return
+	print("ok prompt line: %s" % got)
 
 
 func _assert_picker(pot, label: String, want_two_trees: bool) -> void:
@@ -173,7 +179,11 @@ func _assert_clear_of_chrome(pot) -> void:
 		pot.POT_HIT,
 		pot.SPROUT_CLEAR,
 		pot.FEEDBACK_CLEAR,
+		pot.HEAD_CLEAR,
 	]
+	## Live heading rect too — cards covered it once this morning.
+	if pot._heading != null and pot._heading.visible:
+		blocked.append(Rect2(pot._heading.global_position, pot._heading.size))
 	for tile in _tiles(pot):
 		var r := Rect2(tile.global_position, tile.size)
 		for b in blocked:
@@ -181,7 +191,7 @@ func _assert_clear_of_chrome(pot) -> void:
 				print("SOUP_MONSTER_CARD_SHOTS_FAIL tile hit chrome %s at %s" % [b, r])
 				_failed = true
 				return
-	print("ok tiles clear of chrome / pot / Sprout / Feedback")
+	print("ok tiles clear of chrome / pot / Sprout / Feedback / prompt")
 
 
 func _check_tile_ability(pot, id: String, needle: String) -> void:
