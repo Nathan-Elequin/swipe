@@ -11,6 +11,8 @@ const FILTER := preload("res://scripts/cabin/journal_filter.gd")
 const KW := preload("res://scripts/keyword_defs.gd")
 const HEARTS := preload("res://scripts/ui/hearts.gd")
 
+## Prefer the UI unlock trunk (pixel-art, 168×112); cabin props path is the fallback.
+const TRUNK_OPEN_UI := "res://assets/ui/unlock/trunk_open.png"
 const TRUNK_OPEN := "res://assets/dungeon/home/props/trunk_open.png"
 const ATK_ICON := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 
@@ -187,6 +189,8 @@ static func fill_ability_block(rtl: RichTextLabel, ability: String, for_item: bo
 
 
 static func trunk_texture() -> Texture2D:
+	if ResourceLoader.exists(TRUNK_OPEN_UI):
+		return load(TRUNK_OPEN_UI) as Texture2D
 	if ResourceLoader.exists(TRUNK_OPEN):
 		return load(TRUNK_OPEN) as Texture2D
 	return null
