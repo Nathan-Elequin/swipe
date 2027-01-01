@@ -3,19 +3,6 @@
 	"readme": "Editor F5 hub notes only. Newest entry first. Cursor, Spin, and Pixel all append here on every ship. Do not put player-facing Nib copy here (that is data/whats-new.json). Do not list itch unless Nathan asked for an upload.",
 	"entries": [
 		{
-			"id": "2027-01-01-keg-off-face-fill",
-			"date": "2027-01-01",
-			"kind": "fix",
-			"status": "in_f5",
-			"agent": "cursor",
-			"title": "Powder Keg Short Fuse fills the empty seat",
-			"try": "Spin with a 1-HP Powder Keg not facing you. After it dies, that seat should get a dungeon-deck monster (and loot) the same way an off-face poison death does.",
-			"bullets": [
-				"Facing Shark while Keg blows itself up used to leave a blank slice.",
-				"Stop Play, F5, then land a Spin that ticks a 1-HP off-face Keg to 0."
-			]
-		},
-		{
 			"id": "2027-01-01-f5-test-board",
 			"date": "2027-01-01",
 			"kind": "change",
