@@ -1,0 +1,124 @@
+{
+	"updated_at": "2027-01-01T21:30:00Z",
+	"readme": "Editor F5 hub notes only. Newest entry first. Cursor, Spin, and Pixel all append here on every ship. Do not put player-facing Nib copy here (that is data/whats-new.json). Do not list itch unless Nathan asked for an upload.",
+	"entries": [
+		{
+			"id": "2027-01-01-f5-test-board",
+			"date": "2027-01-01",
+			"kind": "change",
+			"status": "in_f5",
+			"agent": "cursor",
+			"title": "This notes column (new)",
+			"try": "F5 hub. Hide if it covers the vista. Reopen with the left TEST NOTES tab.",
+			"bullets": [
+				"Editor F5 only. Friends on itch never see this.",
+				"Spin / Pixel / Cursor append a dated block to scripts/dev/f5-test-board.json on every ship. Reload is every hub open, so Stop Play then F5.",
+				"Staged tests below are live F9 / Ctrl+F9 / Ctrl+Shift+F9 reel stops, not a second copy.",
+				"F12 is still the mill filter (click sprites to keep them out of draws), not the reel."
+			]
+		},
+		{
+			"id": "2027-01-01-telescope-fan",
+			"date": "2027-01-01",
+			"kind": "feel",
+			"status": "in_f5",
+			"agent": "pixel",
+			"title": "Dungeon intro: telescope fan",
+			"try": "Brand New or Continue into a campaign dungeon. First delve and a later one.",
+			"bullets": [
+				"Stone-slam intro is gone. Watch the telescope / fan keystone on dungeon enter."
+			]
+		},
+		{
+			"id": "2027-01-01-victory-seal",
+			"date": "2027-01-01",
+			"kind": "feel",
+			"status": "in_f5",
+			"agent": "pixel",
+			"title": "Victory seal outro + art v2",
+			"try": "Clear Verdant Hollow. Watch the last-monster seal: flip, rise, slam, stone chips, glint.",
+			"bullets": [
+				"New plates and relief icons on the seal.",
+				"Flow outro: flip, fitted rise, slam, stone FX, glint."
+			]
+		},
+		{
+			"id": "2027-01-01-will-midrun",
+			"date": "2027-01-01",
+			"kind": "change",
+			"status": "in_f5",
+			"agent": "cursor",
+			"title": "Will mid-run: stamp, leftover, waiting pips",
+			"try": "Middle save → fight until a Will seal fills. Rest strip should keep width; hall burst still teases.",
+			"bullets": [
+				"Rollover leftover + waiting pips on the full-road strip.",
+				"Unlock reveal: trunk/spotlights stripped; Items counter chest icon restored.",
+				"Unlock/status rows cleared; area fill is more vivid.",
+				"Dark-panel ability contrast fix on unlock."
+			]
+		},
+		{
+			"id": "2027-01-01-soup-cards",
+			"date": "2027-01-01",
+			"kind": "feel",
+			"status": "in_f5",
+			"agent": "pixel",
+			"title": "Soup downgrade tiles = Rest monster cards",
+			"try": "Rest soup. Pick a downgrade. Fairweather (and others) should match the RestMount card, not a leftover face.",
+			"bullets": [
+				"Question stays above the trees and hugs tile frames.",
+				"Postcard Boss portraits use the same wheel art resolver."
+			]
+		},
+		{
+			"id": "2027-01-01-keyword-teach",
+			"date": "2027-01-01",
+			"kind": "fix",
+			"status": "in_f5",
+			"agent": "cursor",
+			"title": "Keyword teach no longer crashes on a freed hover",
+			"try": "Hover a keyword, close the plate quickly, hover another.",
+			"bullets": [
+				"Teach path was using a Control that had already left the tree."
+			]
+		},
+		{
+			"id": "2026-12-31-dec31-restores",
+			"date": "2026-12-31",
+			"kind": "change",
+			"status": "in_f5",
+			"agent": "cursor",
+			"title": "Dec 31 restores (Fairweather, Powder Keg, Sprout home, …)",
+			"try": "Fairweather in a fight. Then clear a run and watch Sprout go home.",
+			"bullets": [
+				"Newest design wins: do not treat older catalog/tests as the spec.",
+				"Wheel center after a Defeat should stay put."
+			]
+		},
+		{
+			"id": "2026-12-gazette-outstanding",
+			"date": "2026-12-31",
+			"kind": "outstanding",
+			"status": "outstanding",
+			"agent": "pixel",
+			"title": "Workbench Gazette newspaper (workshop)",
+			"try": "Continue → workshop. Folded paper on the bench should open the parchment Gazette.",
+			"bullets": [
+				"Player What's new / Gazette is Nib voice in data/whats-new.json. This F5 column is the dev list.",
+				"Layout still wants a real look: larger paper, plaque below it, unread ribbon on the paper, What's new tag still above Feedback."
+			]
+		},
+		{
+			"id": "2026-12-itch-lag",
+			"date": "2026-12-20",
+			"kind": "outstanding",
+			"status": "outstanding",
+			"agent": "cursor",
+			"title": "itch.io playtest is not this F5",
+			"try": "Do not assume friends have today's SHA. Upload only if you ask.",
+			"bullets": [
+				"Local F5 is playtest/latest on this PC. itch stays until you say upload."
+			]
+		}
+	]
+}

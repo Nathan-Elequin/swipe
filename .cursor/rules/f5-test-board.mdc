@@ -1,0 +1,31 @@
+---
+description: Editor F5 hub notes column — Cursor, Spin, and Pixel append the same JSON
+alwaysApply: true
+---
+
+# F5 test board
+
+Editor F5 only. The hub shows `scripts/dev/f5-test-board.json` as a notes column (newest first) plus live F9 Review Reel stops. Friends on itch never see it.
+
+## Every ship (Cursor, Spin, Pixel)
+
+When you land something Nathan should test in this F5:
+
+1. Prepend a new object to `entries` in `scripts/dev/f5-test-board.json` (newest first).
+2. Unique `id` (`YYYY-MM-DD-slug`), `date`, `kind`, `status`, `agent`, `title`, `bullets`, optional `try`.
+3. `agent` is `cursor`, `spin`, `pixel`, or `nathan`.
+4. `kind`: `content` (new card/system), `change` (rule/edit), `feel` (art/anim/layout), `fix`, `copy`, `outstanding`.
+5. `status`: `in_f5` once it is on `playtest/latest` here. `outstanding` only for work that is **not** ready to try yet. Outstanding entries use `kind: outstanding`.
+6. Dev voice. Short bullets. What to press. No Nib. No player-copy. No `Tier` / `ATK`.
+7. Do not rewrite older entries except to flip `outstanding` → `in_f5` (and `kind` off outstanding) when that work lands.
+8. Do not dump git subjects. One block per testable change.
+
+Staged fights come from Review Reel playlists (`F9` / `Ctrl+F9` / `Ctrl+Shift+F9`). Do not copy those into the JSON.
+
+F12 is the mill filter, not this board.
+
+## Do not
+
+- Put this in `data/whats-new.json` or the Workbench Gazette.
+- Preload `scripts/dev/f5_test_board.gd` from runtime (`playtest_hub.gd` loads by path, editor only).
+- Ship it in the web export.
