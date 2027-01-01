@@ -1489,7 +1489,9 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 		var stack_bottom := tree_y + top - TUCK + tall
 		if stack_bottom + gap > cap_held:
 			## Extra 24px slack — labels sometimes grow another line after open.
-			tree_y = maxf(80.0, tree_y - (stack_bottom + gap - cap_held) - 24.0)
+			## Floor at 48 (was 80): newest long Ability lines on Deadly downgrades
+			## need those extra ~32px so small tiles still clear the held-item row.
+			tree_y = maxf(48.0, tree_y - (stack_bottom + gap - cap_held) - 24.0)
 			for g in groups:
 				(g as Control).position.y = tree_y
 			stack_bottom = tree_y + top - TUCK + tall
