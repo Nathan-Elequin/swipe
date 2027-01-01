@@ -61,21 +61,26 @@ const PICK_MID := Vector2(840, 590)
 const FAST := 3.5
 ## Holding Space or Shift runs the show faster still, for as long as it is held.
 const HOLD := 7.0
-## Picking a weaker monster: two trees, each a current monster over the two it can become.
-## Slots hold the real RestMount monster card (scaled to fit); landscape like that card.
-## Question sits ABOVE the trees (and above the heart board). Trees stay below it, clear of
-## the Dungeon Delve Score (left), the soup pot, and the holding tray.
-const HEAD_Y := 168.0 ## above VITALS / hearts; question must never sit under the cards
-const TREE_Y := 244.0 ## just under the question; layout may push down, never up over the head
-const HEAD_TREE_GAP := 16.0 ## air between the question baseline and the top cards
-const TREE_GAP := 48.0
-const BIG := Vector2(400, 200)
-const SMALL := Vector2(320, 210)
-const SMALL_GAP := 16.0
-const TUCK := 12.0 ## how far the option cards sit under the current one
+## Picking a weaker monster: one or two trees, each a current monster over the 1–3 it can become.
+## Slots hold the real RestMount monster card at an integer scale (2× when it fits, else 1×).
+## No on-screen prompt line — Spin owns a short directive later; freed space goes to the cards.
+## Stay clear of biome strip, Grandpa's Will, Waiting bosses, delve score, soup pot, Sprout,
+## holding tray, and Feedback. Background art (wall / ladder / frame / portal) may sit under cards.
+const TREE_Y := 176.0 ## under Will (~166) / biome (~124); Waiting is cleared by x when needed
+const TREE_GAP := 36.0
+const BIG := Vector2(720, 440) ## room for a 2× RestMount plate (~348×~200) plus frame pad
+const SMALL := Vector2(720, 440)
+const SMALL_GAP := 20.0
+const TUCK := 28.0 ## how far the option cards sit under the current one (keeps stack under the pot)
 const CARD_PAD := 8.0 ## rank-edge frame padding around the RestMount plate
 const DELVE_CLEAR_X := 200.0 ## delve score pylon BOX ends ~192; keep tiles to its right
-const POT_TOP_CLEAR := 12.0 ## keep the tree stack above the pot art when it fits
+const PLATE_SCALE_MAX := 2 ## prefer whole-number RestMount scale (Nearest); never blurry 1.5×
+const BIOME_CLEAR := Rect2(106, 16, 560, 108)
+const WILL_CLEAR := Rect2(924, 12, 330, 154)
+const WAITING_CLEAR := Rect2(1266, 6, 400, 229)
+const DELVE_CLEAR := Rect2(24, 400, 168, 300)
+const FEEDBACK_CLEAR := Rect2(1460, 968, 204, 56)
+const SPROUT_CLEAR := Rect2(720, 780, 160, 160) ## rope_exit Sprout feet ~733,795 at hub scale
 const FLIP_AT := Vector2(840, 590)
 const PORTAL := Vector2(1372, 660)
 const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
@@ -114,6 +119,8 @@ var _cooking: bool = false
 var _awake: bool = false
 var _done: bool = false
 var _live: Array[Tween] = []
+var tile_boost_factor: float = 1.0 ## RestMount re-layout factor for the live downgrade picker
+var downgrade_option_row: bool = false ## true: options in a row; false: stacked under the source
 var _pot: Control
 var _fire: AnimatedSprite2D
 var _soup: AnimatedSprite2D
@@ -1401,29 +1408,50 @@ func _head(key: String, vars: Dictionary = {}) -> void:
 	_heading.visible = true
 
 
-## Downgrade question: above the heart board and above every monster tile.
-func _place_downgrade_head() -> void:
-	_heading.position = Vector2(240, HEAD_Y)
-	_heading.size = Vector2(1200, 48)
-	_heading.z_index = 40
-	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+## Chrome / props the downgrade cards must not cover (soup_pot local = full 1680×1040).
+## Pot uses the clickable mouth (POT_HIT), not the full art — cards may sit over steam/rim
+## while leaving the ladle area free, matching how Nathan's rest-room picker already reads.
+func _downgrade_blocked_rects(held_top: float) -> Array:
+	var out: Array = [
+		BIOME_CLEAR,
+		WILL_CLEAR,
+		WAITING_CLEAR,
+		DELVE_CLEAR,
+		POT_HIT,
+		SPROUT_CLEAR,
+		FEEDBACK_CLEAR,
+	]
+	## Holding tray band across the bottom once we know its height.
+	if held_top < 1034.0:
+		out.append(Rect2(0.0, held_top - 8.0, 1680.0, 1040.0 - held_top + 8.0))
+	return out
 
 
-func _downgrade_head_bottom() -> float:
-	return _heading.position.y + maxf(_heading.size.y, _heading.get_combined_minimum_size().y)
+func _rect_hits_any(r: Rect2, blocked: Array) -> bool:
+	for b in blocked:
+		if r.intersects(b as Rect2):
+			return true
+	return false
 
 
-## Two monsters from the next dungeon, each lying over the two it could turn into. One click
-## on a small tile chooses both: which monster, and what it becomes.
-## trees: [{from: brief, to: [brief, brief]}]. held: the items in hand. Returns {from, to}.
+## Whole-number RestMount scale that fits the open area (2× preferred, else 1×).
+func _downgrade_slot_for_scale(sc: int) -> Vector2:
+	## Native RestMount is ~348 wide; leave pad for the rank frame.
+	var w: float = 348.0 * float(sc) + CARD_PAD * 2.0 + 8.0
+	var h: float = 220.0 * float(sc) + CARD_PAD * 2.0 + TUCK
+	return Vector2(w, h)
+
+
+## One or two monsters from the next dungeon, each over the 1–3 forms it could take. One click
+## on an option tile chooses both: which monster, and what it becomes.
+## trees: [{from: brief, to: [brief, ...]}]. held: the items in hand. Returns {from, to}.
 func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	_picked = null
 	_tree_picked = {}
 	_present_token(i)
-	var rank: int = int(trees[0]["from"].get("rank", 2))
-	_place_downgrade_head()
-	_head("soup.downgrade.title", {"rank": KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank])})
+	## Spin will supply a short directive later — leave no prompt line for now.
+	_heading.visible = false
+	_heading.text = ""
 	for c in _trees.get_children():
 		_trees.remove_child(c)
 		c.queue_free()
@@ -1440,16 +1468,18 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	var mines: Array = []
 	for n in trees.size():
 		var tree: Dictionary = trees[n]
+		var opts: Array = tree.get("to", [])
 		var group := Control.new()
 		group.name = "Tree%d" % n
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		group.position = Vector2(left + (wide + TREE_GAP) * float(n), TREE_Y)
 		_trees.add_child(group)
 		groups.append(group)
-		## Small ones first, so the big one lies on top of them.
+		## Options first, so the current card lies on top of them.
 		var mine: Array = []
-		for k in 2:
-			var small := _tile(tree["to"][k], false)
+		for k in opts.size():
+			var row: Dictionary = opts[k]
+			var small := _tile(row, false)
 			small.position.x = (SMALL.x + SMALL_GAP) * float(k)
 			group.add_child(small)
 			mine.append(small)
@@ -1459,8 +1489,12 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 		big.position = Vector2((wide - BIG.x) * 0.5, 0)
 		group.add_child(big)
 		bigs.append(big)
-		for k in 2:
-			var arrow := _arrow(Vector2(wide * 0.5 + (SMALL.x + SMALL_GAP) * (float(k) - 0.5), 0), RANK_EDGE[rank - 1])
+		for k in opts.size():
+			var opt_rank: int = clampi(int(opts[k].get("rank", 1)), 1, 3)
+			var arrow := _arrow(
+				Vector2(wide * 0.5 + (SMALL.x + SMALL_GAP) * (float(k) - 0.5), 0),
+				RANK_EDGE[opt_rank]
+			)
 			group.add_child(arrow)
 			arrows.append(arrow)
 			_wire_small(mine[k], tree, k, groups, group, big)
@@ -1473,39 +1507,123 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	if was != _seq:
 		return {}
 	_held.reset_size()
-	## Keep the question readable above the trees. Never slide trees up over it / the hearts.
-	## If the stack is too tall for the pot + holding tray, shrink the card slots instead.
 	var gap := 12.0
 	var floor_y := 1034.0
-	var tree_y := maxf(TREE_Y, _downgrade_head_bottom() + HEAD_TREE_GAP)
-	var max_big: Vector2 = BIG
-	var max_small: Vector2 = SMALL
+	var tree_y := TREE_Y
+	## 1 source + ≤2 options: side-by-side under the source so each plate can hit 2×.
+	## 2 sources: column under each source — a 2×2 option row would shrink every plate
+	## below stock RestMount width; a column keeps ~full tree width for Ability.
+	## 3 options: always column.
+	var max_opts: int = 1
+	for mine in mines:
+		max_opts = maxi(max_opts, (mine as Array).size())
+	var n_trees: int = maxi(1, groups.size())
+	var use_option_row: bool = max_opts <= 2 and n_trees == 1
+	downgrade_option_row = use_option_row
+	tree_y = maxf(TREE_Y, maxf(WAITING_CLEAR.end.y + 8.0, WILL_CLEAR.end.y + 8.0))
+	var left_limit: float = DELVE_CLEAR_X
+	var right_limit: float = 1680.0 - 24.0
+	var band_w: float = maxf(400.0, right_limit - left_limit)
+	var per_tree_w: float = (band_w - TREE_GAP * float(n_trees - 1)) / float(n_trees)
+	var per_card_w: float = per_tree_w
+	if use_option_row:
+		per_card_w = (per_tree_w - SMALL_GAP * float(maxi(0, max_opts - 1))) / float(max_opts)
+	## Honest band width — do not ask for 348px cards if the row cannot hold them.
+	var want_w: float = clampf(per_card_w - CARD_PAD * 2.0, 240.0, 348.0 * float(PLATE_SCALE_MAX))
+	var want_factor: float = clampf(want_w / 348.0, 1.0, float(PLATE_SCALE_MAX))
+	## Height: when the trees will park right of the pot mouth, use the full band
+	## down to Sprout (taller Ability). Otherwise keep the stack above POT_HIT.
+	var rows: float = 2.0 if use_option_row else (1.0 + float(max_opts))
+	var height_cap: float = SPROUT_CLEAR.position.y - 12.0
+	var pot_right: float = POT_HIT.end.x + 12.0
+	var right_band_w: float = maxf(0.0, right_limit - pot_right)
+	var right_per_tree: float = (right_band_w - TREE_GAP * float(n_trees - 1)) / float(n_trees)
+	var right_per_card: float = right_per_tree
+	if use_option_row:
+		right_per_card = (right_per_tree - SMALL_GAP * float(maxi(0, max_opts - 1))) / float(max_opts)
+	## 2+ source trees: park right of the pot so plates can grow taller toward Sprout.
+	## 1 source keeps the full mid-band (true 2× width) and ends above the pot mouth.
+	var can_sit_right: bool = n_trees >= 2 and right_per_card >= 320.0
+	if can_sit_right:
+		## Re-target width to the right-hand open band (ladder / frame / portal).
+		per_tree_w = right_per_tree
+		per_card_w = right_per_card
+		want_w = clampf(per_card_w - CARD_PAD * 2.0, 240.0, 348.0 * float(PLATE_SCALE_MAX))
+		want_factor = clampf(want_w / 348.0, 1.0, float(PLATE_SCALE_MAX))
+	else:
+		height_cap = minf(height_cap, POT_HIT.position.y - 24.0)
+	var height_budget: float = maxf(180.0, height_cap - tree_y)
+	var row_budget: float = (height_budget + TUCK * (rows - 1.0)) / rows
+	## When width is near stock, still grow type/portrait to fill vertical open space.
+	var height_factor: float = clampf(row_budget / 190.0, 1.0, float(PLATE_SCALE_MAX))
+	want_factor = maxf(want_factor, height_factor)
+	var max_big: Vector2 = Vector2(
+		want_w + CARD_PAD * 2.0 + 8.0,
+		minf(row_budget + CARD_PAD * 2.0, maxf(row_budget, 190.0 * want_factor) + CARD_PAD * 2.0)
+	)
+	var max_small: Vector2 = max_big
+	tile_boost_factor = want_factor
 	var layout: Dictionary = {}
-	for _pass in 10:
+	for _pass in 14:
 		await get_tree().process_frame
 		if was != _seq:
 			return {}
 		_held.reset_size()
 		var cap_held: float = floor_y - _held.size.y
-		## Prefer ending above the pot; fall back to clearing the holding tray only.
-		var pot_cap: float = POT.position.y - POT_TOP_CLEAR
-		var cap_stack: float = minf(cap_held - gap, pot_cap)
-		layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y, max_big, max_small)
-		var stack_bottom: float = float(layout.get("stack_bottom", tree_y + BIG.y + SMALL.y))
-		if stack_bottom > cap_stack + 0.5:
-			var need: float = maxf(1.0, stack_bottom - tree_y)
-			var avail: float = maxf(80.0, cap_stack - tree_y)
-			var f: float = clampf(avail / need, 0.42, 0.98)
-			max_big = Vector2(maxf(120.0, max_big.x * f), maxf(72.0, max_big.y * f))
-			max_small = Vector2(maxf(100.0, max_small.x * f), maxf(72.0, max_small.y * f))
-			layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y, max_big, max_small)
-			stack_bottom = float(layout.get("stack_bottom", tree_y))
-		## Holding tray stays at the bottom so it never climbs into the pot or the tiles.
 		_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, cap_held)
+		layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y, max_big, max_small)
+		var blocked: Array = _downgrade_blocked_rects(cap_held - gap)
+		if not _downgrade_tiles_hit(groups, mines, bigs, blocked) and _downgrade_tiles_in_view(groups, mines, bigs):
+			break
+		## Ease by reducing boost/slot — keep Control.scale at 1 when possible (no blurry shrink).
+		tile_boost_factor = maxf(1.0, tile_boost_factor * 0.9)
+		max_big = Vector2(maxf(240.0, max_big.x * 0.94), maxf(140.0, max_big.y * 0.9))
+		max_small = max_big
+	## Re-measure after Ability labels finish wrapping; keep easing until chrome is clear.
+	for _settle in 20:
+		await get_tree().process_frame
+		if was != _seq:
+			return {}
+		_held.reset_size()
+		var cap_held3: float = floor_y - _held.size.y
+		_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, cap_held3)
+		layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y, max_big, max_small)
+		var blocked3: Array = _downgrade_blocked_rects(cap_held3 - gap)
+		if not _downgrade_tiles_hit(groups, mines, bigs, blocked3) and _downgrade_tiles_in_view(groups, mines, bigs):
+			## Stay clear for a couple of frames so late RTL growth does not poke the pot.
+			var stable := true
+			for _hold in 3:
+				await get_tree().process_frame
+				if was != _seq:
+					return {}
+				layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y, max_big, max_small)
+				if _downgrade_tiles_hit(groups, mines, bigs, blocked3) or not _downgrade_tiles_in_view(groups, mines, bigs):
+					stable = false
+					break
+			if stable:
+				break
+		tile_boost_factor = maxf(1.0, tile_boost_factor * 0.88)
+		max_big = Vector2(maxf(240.0, max_big.x * 0.92), maxf(140.0, max_big.y * 0.88))
+		max_small = max_big
+	## Hard stop: if anything still kisses the pot mouth, shrink once more before freeze.
+	for _hard in 8:
+		_held.reset_size()
+		var cap_hard: float = floor_y - _held.size.y
+		_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, cap_hard)
+		layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y, max_big, max_small)
+		if not _downgrade_tiles_hit(groups, mines, bigs, _downgrade_blocked_rects(cap_hard - gap)):
+			break
+		tile_boost_factor = maxf(1.0, tile_boost_factor * 0.85)
+		max_big = Vector2(maxf(220.0, max_big.x * 0.9), maxf(120.0, max_big.y * 0.85))
+		max_small = max_big
+		await get_tree().process_frame
+		if was != _seq:
+			return {}
 	wide = float(layout.get("wide", wide))
+	_freeze_soup_plates(bigs, mines)
 	_tween().tween_property(_trees, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if not _still():
-		## The small ones slide out from under the big one.
+		## The options slide out from under the current card.
 		for s in smalls:
 			var home: Vector2 = s.position
 			s.position = Vector2((wide - s.size.x) * 0.5, 0)
@@ -1517,9 +1635,66 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	return {"from": str(got["from"]), "to": str(got["to"])}
 
 
-## Refit RestMount plates (each frame hugs its card — no shared-row stretch), keep the
-## question clear, and centre the trees without covering the delve score.
-## Returns {wide, stack_bottom} for the holding-tray / pot clearance pass.
+## Lock Ability wrap after layout so late RTL growth cannot poke the pot mouth.
+func _freeze_soup_plates(bigs: Array, mines: Array) -> void:
+	var tiles: Array = []
+	for b in bigs:
+		tiles.append(b)
+	for mine in mines:
+		for s in mine:
+			tiles.append(s)
+	for t in tiles:
+		var tile: Control = t as Control
+		if tile == null:
+			continue
+		var body: RichTextLabel = tile.find_child("InspectBody", true, false) as RichTextLabel
+		if body != null:
+			body.fit_content = false
+			body.scroll_active = false
+			body.custom_minimum_size = Vector2(body.size.x, body.size.y)
+			body.size = body.custom_minimum_size
+		var mount: Control = tile.get_node_or_null("CardMount") as Control
+		if mount != null:
+			mount.clip_contents = true
+			mount.custom_minimum_size = mount.size
+		tile.clip_contents = true
+		tile.custom_minimum_size = tile.size
+		tile.size = tile.custom_minimum_size
+
+
+func _downgrade_tile_rect(tile: Control) -> Rect2:
+	## Prefer global: PanelContainer size can lag local origin math while labels wrap.
+	if tile.is_inside_tree():
+		return Rect2(tile.global_position, tile.size)
+	return Rect2(tile.position, tile.size)
+
+
+func _downgrade_tiles_hit(groups: Array, mines: Array, bigs: Array, blocked: Array) -> bool:
+	for n in groups.size():
+		var big: Control = bigs[n] as Control
+		if _rect_hits_any(_downgrade_tile_rect(big), blocked):
+			return true
+		for s in mines[n]:
+			if _rect_hits_any(_downgrade_tile_rect(s as Control), blocked):
+				return true
+	return false
+
+
+func _downgrade_tiles_in_view(groups: Array, mines: Array, bigs: Array) -> bool:
+	var view := Rect2(8.0, 8.0, 1664.0, 1024.0)
+	for n in groups.size():
+		var big: Control = bigs[n] as Control
+		if not view.encloses(_downgrade_tile_rect(big)):
+			return false
+		for s in mines[n]:
+			if not view.encloses(_downgrade_tile_rect(s as Control)):
+				return false
+	return true
+
+
+## Refit RestMount plates (each frame hugs its card — no shared-row stretch) and centre the
+## trees in the open middle without covering chrome / pot / Sprout / tray.
+## Returns {wide, stack_bottom, stack_top, clear}.
 func _layout_downgrade_trees(
 	groups: Array,
 	mines: Array,
@@ -1540,49 +1715,95 @@ func _layout_downgrade_trees(
 		var mine: Array = mines[n]
 		var big: Control = bigs[n] as Control
 		## Hug: keep each tile at its content size (no equalised empty lower half).
-		var left_w: float = (mine[0] as Control).size.x if mine.size() > 0 else max_small.x
-		var right_w: float = (mine[1] as Control).size.x if mine.size() > 1 else max_small.x
-		var row_w: float = left_w + SMALL_GAP + right_w
+		var row_w: float = big.size.x
+		if downgrade_option_row:
+			row_w = 0.0
+			for k in mine.size():
+				row_w += (mine[k] as Control).size.x
+				if k < mine.size() - 1:
+					row_w += SMALL_GAP
+			if mine.is_empty():
+				row_w = maxf(max_small.x, big.size.x)
+			row_w = maxf(row_w, big.size.x)
+		else:
+			for s in mine:
+				row_w = maxf(row_w, (s as Control).size.x)
 		big.position = Vector2((row_w - big.size.x) * 0.5, 0)
 		var opt_y: float = big.size.y - TUCK
-		if mine.size() > 0:
-			(mine[0] as Control).position = Vector2(0, opt_y)
-		if mine.size() > 1:
-			(mine[1] as Control).position = Vector2(left_w + SMALL_GAP, opt_y)
-		var opt_h: float = 0.0
-		for s in mine:
-			opt_h = maxf(opt_h, (s as Control).size.y)
-		stack_h = maxf(stack_h, opt_y + opt_h)
+		if downgrade_option_row:
+			## Centre a short option row under the current card.
+			var opts_w: float = 0.0
+			for k in mine.size():
+				opts_w += (mine[k] as Control).size.x
+				if k < mine.size() - 1:
+					opts_w += SMALL_GAP
+			var x_opt: float = maxf(0.0, (row_w - opts_w) * 0.5)
+			var opt_h: float = 0.0
+			for s in mine:
+				var opt: Control = s as Control
+				opt.position = Vector2(x_opt, opt_y)
+				x_opt += opt.size.x + SMALL_GAP
+				opt_h = maxf(opt_h, opt.size.y)
+			stack_h = maxf(stack_h, opt_y + opt_h if not mine.is_empty() else big.size.y)
+		else:
+			## Column: each option tucked under the one above.
+			for s in mine:
+				var opt: Control = s as Control
+				opt.position = Vector2((row_w - opt.size.x) * 0.5, opt_y)
+				opt_y += opt.size.y - TUCK
+			stack_h = maxf(stack_h, opt_y + TUCK if not mine.is_empty() else big.size.y)
 		tree_widths.append(row_w)
 	var total_w: float = 0.0
 	for w in tree_widths:
 		total_w += float(w)
 	total_w += TREE_GAP * maxf(0.0, float(tree_widths.size() - 1))
-	var x0: float = PICK_MID.x - total_w * 0.5
-	## Stay clear of the Dungeon Delve Score on the left; keep a right margin.
-	if x0 < DELVE_CLEAR_X:
-		x0 = DELVE_CLEAR_X
+	## Prefer the open band between delve score and Waiting / right margin.
+	var left_limit: float = DELVE_CLEAR_X
 	var right_limit: float = 1680.0 - 24.0
+	## Grandpa's Will / biome: sit under them so the top row never covers the plaques.
+	if tree_y < WILL_CLEAR.end.y:
+		tree_y = maxf(tree_y, WILL_CLEAR.end.y + 8.0)
+	if tree_y < BIOME_CLEAR.end.y:
+		tree_y = maxf(tree_y, BIOME_CLEAR.end.y + 8.0)
+	## While the stack overlaps Waiting's vertical band, stay left of it.
+	if tree_y < WAITING_CLEAR.end.y and tree_y + stack_h > WAITING_CLEAR.position.y:
+		right_limit = minf(right_limit, WAITING_CLEAR.position.x - 12.0)
+	var x0: float = PICK_MID.x - total_w * 0.5
+	if x0 < left_limit:
+		x0 = left_limit
 	if x0 + total_w > right_limit:
-		x0 = maxf(DELVE_CLEAR_X, right_limit - total_w)
+		x0 = maxf(left_limit, right_limit - total_w)
+	## Sit right of the pot mouth whenever the row fits there and the stack
+	## reaches (or can grow into) the pot's vertical band. Early RestMount
+	## measures under-read height; waiting for stack_h > pot.y leaves tiles
+	## centred over the mouth, then Ability wrap pokes POT_HIT a few frames later.
+	var pot_right: float = POT_HIT.end.x + 12.0
+	var pot_band: bool = tree_y < POT_HIT.end.y and (tree_y + stack_h + 48.0) > POT_HIT.position.y
+	if pot_band and x0 < pot_right and x0 + total_w > POT_HIT.position.x:
+		if pot_right + total_w <= right_limit:
+			x0 = pot_right
 	var x: float = x0
 	var arrow_i := 0
 	for n in groups.size():
 		(groups[n] as Control).position = Vector2(x, tree_y)
-		var row_w: float = float(tree_widths[n])
 		var mine: Array = mines[n]
 		var big: Control = bigs[n] as Control
 		## One arrow per option, centred on the seam under the current card.
-		for k in mini(2, mine.size()):
+		for k in mine.size():
 			if arrow_i >= arrows.size():
 				break
 			var opt: Control = mine[k] as Control
 			(arrows[arrow_i] as Node2D).position = Vector2(opt.position.x + opt.size.x * 0.5, big.size.y - 1.0)
 			arrow_i += 1
-		x += row_w + TREE_GAP
+		x += float(tree_widths[n]) + TREE_GAP
+	var blocked: Array = _downgrade_blocked_rects(1034.0)
+	var clear := not _downgrade_tiles_hit(groups, mines, bigs, blocked)
+	## Pot / Sprout / Feedback checked with the live held band by the caller.
 	return {
 		"wide": float(tree_widths[0]) if not tree_widths.is_empty() else max_small.x * 2.0 + SMALL_GAP,
-		"stack_bottom": tree_y + stack_h
+		"stack_bottom": tree_y + stack_h,
+		"stack_top": tree_y,
+		"clear": clear
 	}
 
 
@@ -1641,6 +1862,7 @@ func _tile(row: Dictionary, wide: bool) -> PanelContainer:
 	tile.name = "SoupTile_%s" % str(row.get("id", rank))
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.clip_contents = false
+	tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tile.add_theme_stylebox_override("panel", _tile_box(edge, wide))
 	tile.set_meta("brief", row)
 	tile.set_meta("wide", wide)
@@ -1650,6 +1872,7 @@ func _tile(row: Dictionary, wide: bool) -> PanelContainer:
 	mount.name = "CardMount"
 	mount.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mount.clip_contents = false
+	mount.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tile.add_child(mount)
 	var card: Control = _monster_plate(row)
 	if card == null:
@@ -1661,6 +1884,7 @@ func _tile(row: Dictionary, wide: bool) -> PanelContainer:
 		tile.size = max_slot
 		return tile
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mount.add_child(card)
 	tile.set_meta("plate", card)
 	_fit_plate_in_tile(tile, max_slot)
@@ -1678,37 +1902,141 @@ func _monster_plate(row: Dictionary) -> Control:
 	return null
 
 
+## Grow a RestMount plate to fill `target_w` / `factor` by re-laying type/portrait (crisp),
+## not by blurry fractional Control.scale. `factor` may exceed width ratio so tall open
+## space still gets used when the tree row is width-capped near stock RestMount size.
+func _boost_soup_plate(card: Control, target_w: float, factor: float = -1.0) -> void:
+	if card == null:
+		return
+	target_w = maxf(target_w, 348.0)
+	if factor < 1.0:
+		factor = clampf(target_w / 348.0, 1.0, float(PLATE_SCALE_MAX))
+	factor = clampf(factor, 1.0, float(PLATE_SCALE_MAX))
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var body: RichTextLabel = card.find_child("InspectBody", true, false) as RichTextLabel
+	var name_lab: Label = card.find_child("InspectName", true, false) as Label
+	var rank_lab: Label = card.find_child("RankLabel", true, false) as Label
+	if body != null:
+		body.custom_minimum_size = Vector2(target_w - 28.0, 0)
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var fs: int = clampi(int(round(14.0 * factor)), 14, 28)
+		body.add_theme_font_size_override("normal_font_size", fs)
+		body.add_theme_font_size_override("bold_font_size", fs)
+	if name_lab != null:
+		var nfs: int = clampi(int(round(20.0 * factor)), 20, 36)
+		name_lab.add_theme_font_size_override("font_size", nfs)
+		name_lab.custom_minimum_size.x = minf(target_w * 0.55, maxf(name_lab.custom_minimum_size.x, 80.0) * factor + 8.0)
+	if rank_lab != null:
+		rank_lab.add_theme_font_size_override("font_size", clampi(int(round(12.0 * factor)), 12, 22))
+	## Portrait TextureRect under RestMountHead.
+	var head: Node = card.find_child("RestMountHead", true, false)
+	if head != null:
+		for ch in head.get_children():
+			if ch is TextureRect:
+				var pic: TextureRect = ch as TextureRect
+				var base: Vector2 = pic.custom_minimum_size
+				if base.x < 8.0:
+					base = Vector2(64, 64)
+				pic.custom_minimum_size = Vector2(roundf(base.x * factor), roundf(base.y * factor))
+				pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				break
+	card.custom_minimum_size = Vector2(target_w, 0)
+	card.size.x = target_w
+	card.reset_size()
+
+
 ## Scale the RestMount plate into the slot; wrapper size tracks the drawn card (no empty belly).
+## Prefer whole-number Control.scale (2× / 1×). When 2× will not fit, re-layout the plate
+## larger (fonts / width) so the open area is used without blurry fractional scaling.
 func _fit_plate_in_tile(tile: PanelContainer, max_slot: Vector2) -> void:
 	var mount: Control = tile.get_node_or_null("CardMount") as Control
-	var card: Control = tile.get_meta("plate") if tile.has_meta("plate") else null
-	if mount == null or card == null or not is_instance_valid(card):
+	if mount == null:
 		tile.custom_minimum_size = max_slot
 		tile.size = max_slot
 		return
+	## Rebuild from the brief every pass so font boosts never stack across layout retries.
+	var brief: Dictionary = tile.get_meta("brief") if tile.has_meta("brief") else {}
+	for ch in mount.get_children():
+		mount.remove_child(ch)
+		ch.queue_free()
+	var card: Control = _monster_plate(brief)
+	if card == null:
+		tile.custom_minimum_size = max_slot
+		tile.size = max_slot
+		return
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mount.add_child(card)
+	tile.set_meta("plate", card)
+	var wide: bool = bool(tile.get_meta("wide", true))
+	var top_pad: float = CARD_PAD + (TUCK if not wide else 0.0)
+	var pad_x: float = CARD_PAD * 2.0
+	var pad_y: float = top_pad + CARD_PAD
+	var inner := Vector2(maxf(32.0, max_slot.x - pad_x), maxf(32.0, max_slot.y - pad_y))
+	## First measure the stock RestMount plate.
+	card.scale = Vector2.ONE
 	card.reset_size()
 	var nat: Vector2 = card.get_combined_minimum_size()
 	if nat.x < 8.0:
 		nat.x = 348.0
 	if nat.y < 8.0:
 		nat.y = 160.0
-	## Pin the plate to its content size so scale is honest (no leftover HoverPanel height).
-	card.custom_minimum_size = nat
-	card.size = nat
-	var wide: bool = bool(tile.get_meta("wide", true))
-	var top_pad: float = CARD_PAD + (TUCK if not wide else 0.0)
-	var pad_x: float = CARD_PAD * 2.0
-	var pad_y: float = top_pad + CARD_PAD
-	var inner := Vector2(maxf(32.0, max_slot.x - pad_x), maxf(32.0, max_slot.y - pad_y))
-	var sc: float = minf(1.0, minf(inner.x / nat.x, inner.y / nat.y))
+	var raw: float = minf(inner.x / nat.x, inner.y / maxf(1.0, nat.y))
+	var sc: float = 1.0
+	if raw >= float(PLATE_SCALE_MAX) - 0.02:
+		## True 2× Control.scale fits — crisp Nearest pixel art.
+		sc = float(PLATE_SCALE_MAX)
+		card.custom_minimum_size = nat
+		card.size = nat
+	else:
+		## Re-layout up toward the slot (crisp fonts / portrait). Keep Control.scale at 1 —
+		## never blur with fractional scale; ease target_w / factor until the plate fits.
+		var target_w: float = clampf(inner.x, 240.0, 348.0 * float(PLATE_SCALE_MAX))
+		var factor: float = maxf(tile_boost_factor, target_w / 348.0)
+		for _try in 8:
+			var guess_h: float = 190.0 * factor
+			if guess_h > inner.y and inner.y > 80.0:
+				factor = maxf(1.0, inner.y / 190.0)
+			## Rebuild from stock each try so boosts do not stack.
+			for old in mount.get_children():
+				mount.remove_child(old)
+				old.queue_free()
+			card = _monster_plate(brief)
+			if card == null:
+				break
+			card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mount.add_child(card)
+			tile.set_meta("plate", card)
+			_boost_soup_plate(card, target_w, factor)
+			nat = card.get_combined_minimum_size()
+			if nat.x < 8.0:
+				nat.x = target_w
+			if nat.y < 8.0:
+				nat.y = 160.0
+			if nat.x <= inner.x + 1.0 and nat.y <= inner.y + 1.0:
+				break
+			target_w = maxf(240.0, target_w * 0.94)
+			factor = maxf(1.0, factor * 0.94)
+		sc = 1.0
+		card.custom_minimum_size = nat
+		card.size = nat
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	card.scale = Vector2(sc, sc)
 	card.position = Vector2.ZERO
+	tile.set_meta("plate_scale", sc)
+	tile.set_meta("plate_boost_w", card.size.x)
 	var drawn := Vector2(ceilf(nat.x * sc), ceilf(nat.y * sc))
+	## Never let the frame grow past the slot — late RTL wrap used to inflate
+	## PanelContainer past max_slot and kiss the pot mouth after settle.
+	drawn.x = minf(drawn.x, inner.x)
+	drawn.y = minf(drawn.y, inner.y)
 	mount.custom_minimum_size = drawn
 	mount.size = drawn
+	mount.clip_contents = true
 	mount.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	mount.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var wrap := Vector2(drawn.x + pad_x, drawn.y + pad_y)
+	var wrap := Vector2(minf(drawn.x + pad_x, max_slot.x), minf(drawn.y + pad_y, max_slot.y))
+	tile.clip_contents = true
 	tile.custom_minimum_size = wrap
 	tile.size = wrap
 
