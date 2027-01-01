@@ -2,7 +2,7 @@
 id: REQ-20260101-dec31-reversions
 status: open
 priority: high
-tip_sha: 6ab80c949
+tip_sha: 7bebaada8
 branch: cursor/restore-dec31-reversions-dede
 created: 2027-01-01T09:00:00Z
 created_by: cloud-agent
