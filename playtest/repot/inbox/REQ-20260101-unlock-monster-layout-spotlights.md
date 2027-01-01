@@ -3,7 +3,7 @@ id: REQ-20260101-unlock-monster-layout-spotlights
 status: open
 priority: high
 branch: cursor/unlock-monster-layout-spotlights-4890
-tip_sha: 8ad2ebac4
+tip_sha: 21e0f448d
 created: 2026-01-01T09:40:00Z
 created_by: cursor-cloud
 viewport: 1680x1040
