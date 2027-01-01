@@ -21,6 +21,7 @@ const DELVE_PYLON := preload("res://scripts/ui/delve_score_pylon.gd")
 const DEFEATED_TROPHIES := preload("res://scripts/ui/defeated_boss_trophies.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
+const BossWheel := preload("res://scripts/boss_wheel.gd")
 ## Nib's bar in this room: top left, above the soup pot, clear of the way out and the items.
 ## Nib appears only in that talk bar (bust) — no second floor sprite in the Rest Area.
 const TALK := Rect2(28, 204, 680, 244)
@@ -39,8 +40,9 @@ const POINT_AT := {
 const MAP_PINNED := Rect2(944, 372, 200, 150)
 const PX := 4.0
 const LAYOUT_PATH := "res://design/visual/layouts/rope-exit.layout.json"
-## New Sprout is 64×64. Scale 2 matches the old 128×128 loot hero and the clear-parade land (SCALE_ROPE).
-const SPROUT_SCALE := 2.0
+## Match gameplay hub draw scale (64 × HUB_SPROUT_SCALE ≈ 137px). Old 2.0 (128px)
+## made the clear-parade → Rope Exit handoff shrink Sprout after #1081.
+const SPROUT_SCALE := BossWheel.HUB_SPROUT_SCALE
 const SPROUT_IDLE_FPS := 5.0
 const SPROUT_IDLE: Array[String] = [
 	"res://assets/dungeon/anim/player/sprout_idle_f0.png",

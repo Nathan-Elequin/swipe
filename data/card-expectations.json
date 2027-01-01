@@ -1008,7 +1008,7 @@
 		},
 		{
 			"card": "powder_keg",
-			"says": "On Spin, I Lose 1 HP. If you are facing me when I am Defeated, I Attack you twice more.",
+			"says": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
 			"scene": {
 				"face": "powder_keg",
 				"hand": [
@@ -1028,9 +1028,9 @@
 			"do": [],
 			"expect": {
 				"face_hp": 3,
-				"face_atk": 2
+				"face_atk": 5
 			},
-			"name": "On Spin loses 1 HP"
+			"name": "Spin alone does not trip Short Fuse"
 		},
 		{
 			"card": "snowball",

@@ -5787,7 +5787,7 @@
 			"ops": {
 				"kind": "freeze_ray"
 			},
-			"pool": 3,
+			"pool": 2,
 			"priority": 2,
 			"rarity": "uncommon",
 			"reminder": "",
@@ -9389,8 +9389,8 @@
 			"tier": 1
 		},
 		{
-			"ability": "On Spin, I Lose 1 HP. If you are facing me when I am Defeated, I Attack you twice more.",
-			"atk_base": 2,
+			"ability": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
+			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
 			"call_name": "Short Fuse",
@@ -9399,14 +9399,14 @@
 			"count": 1,
 			"defined": "Whenever Powder Keg takes Attack damage (>0 actual Attack HP loss): if not Silenced, Short Fuse fires once. Slash cut-in (accelerates on chain). Deal 1 Attack damage to each living Neighbor (left then right), then 1 Attack damage to itself, then 1 Attack to you (normal Block path). Lethal Attack hits still fire Short Fuse once before death. Self-damage that leaves or reaches 0 HP still counts as Attack damage and re-triggers until HP was already 0 before the self hit. Neighbor Powder Kegs hit by Short Fuse fire their own Short Fuse. Defeat (_begin_slay / instant Defeat) does not trigger. Silence / Quiet Bell / Nope / silenced state disables Short Fuse. Undo restores wheel HP and player HP/Block.",
 			"exceptions": "Pool 3 Ashen Crypt Minion. Additive. Design traits + Attack damage reaction. Pixel art wired 2026-12-25.",
-			"explainer": "On every Spin I lose 1 HP. Defeated while you face me: two extra Attacks. Take while that happens is three Attacks total. Dying on another seat does nothing extra. Glows at 1 HP.",
+			"explainer": "When Powder Keg takes Attack damage, Short Fuse deals 1 damage to both Neighbors, itself, and you. A lethal Attack hit still fires once. Self-damage keeps chaining until Powder Keg is at 0 HP. Neighbor Powder Kegs chain too. Defeat does not trigger it. Silence stops it. Your Block stops the hit to you.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
 			"flow": "Whenever Powder Keg takes Attack damage (>0 actual Attack HP loss): if not Silenced, Short Fuse fires once. Slash cut-in (accelerates on chain). Deal 1 Attack damage to each living Neighbor (left then right), then 1 Attack damage to itself, then 1 Attack to you (normal Block path). Lethal Attack hits still fire Short Fuse once before death. Self-damage that leaves or reaches 0 HP still counts as Attack damage and re-triggers until HP was already 0 before the self hit. Neighbor Powder Kegs hit by Short Fuse fire their own Short Fuse. Defeat (_begin_slay / instant Defeat) does not trigger. Silence / Quiet Bell / Nope / silenced state disables Short Fuse. Undo restores wheel HP and player HP/Block.",
-			"hp_base": 4,
+			"hp_base": 3,
 			"hp_formula": "",
 			"id": "powder_keg",
 			"kind": "monster",
