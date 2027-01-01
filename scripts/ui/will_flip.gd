@@ -15,8 +15,11 @@ const REST := Vector2(1180, 90)
 const AWAY_X := 1960.0
 ## The monster turns over this long after the item.
 const BEHIND_S := 1.0
+## Mid-run multi-notch teases run shorter so several can play back to back.
+const QUICK_SCALE := 0.55
 
 var _playing: bool = false
+var _quick: bool = false
 
 
 func _ready() -> void:
@@ -32,9 +35,12 @@ func playing() -> bool:
 
 
 ## `item` and `monster` are {name, tex, rank}; either may be {}. Done when both are gone.
-func play(item: Dictionary, monster: Dictionary, cue: Callable) -> void:
+## `quick` shortens the tease for mid-run rollover chains (still skippable by rest/defeat).
+func play(item: Dictionary, monster: Dictionary, cue: Callable, quick: bool = false) -> void:
 	stop()
 	_playing = true
+	_quick = quick
+	var behind: float = BEHIND_S * (QUICK_SCALE if quick else 1.0)
 	if JUICE.reduce_motion_enabled(self):
 		var x := REST.x - 60.0
 		for c in [item, monster]:
@@ -44,19 +50,19 @@ func play(item: Dictionary, monster: Dictionary, cue: Callable) -> void:
 				_uncover(still)
 				x += CARD.x + 30.0
 		cue.call("board_light_chime_5")
-		await _wait(1.6)
+		await _wait(1.6 * (QUICK_SCALE if quick else 1.0))
 		stop()
 		return
 	if not item.is_empty():
 		_fly(_card(item), Vector2(REST.x, REST.y), "board_whoosh_gold", cue)
 	if not monster.is_empty():
 		if not item.is_empty():
-			await _wait(BEHIND_S)
+			await _wait(behind)
 		if not _playing or not is_inside_tree():
 			return
 		await _fly(_card(monster), Vector2(REST.x - 90.0, REST.y + 20.0), "cab_item_whoosh", cue)
 	else:
-		await _wait(1.9)
+		await _wait(1.9 * (QUICK_SCALE if quick else 1.0))
 	stop()
 
 
@@ -68,30 +74,31 @@ func stop() -> void:
 
 
 func _fly(card: Control, at: Vector2, whoosh: String, cue: Callable) -> void:
+	var s: float = QUICK_SCALE if _quick else 1.0
 	card.position = at + Vector2(0, 40)
 	card.modulate.a = 0.0
 	card.scale = Vector2(0.7, 0.7)
 	var tw := _tween(card)
-	tw.tween_property(card, "modulate:a", 1.0, 0.16)
-	tw.parallel().tween_property(card, "position", at, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.28)
+	tw.tween_property(card, "modulate:a", 1.0, 0.16 * s)
+	tw.parallel().tween_property(card, "position", at, 0.24 * s).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.24 * s).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.28 * s)
 	## Turn over: thin to an edge, change, widen again.
-	tw.tween_property(card, "scale:x", 0.04, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(card, "scale:x", 0.04, 0.13 * s).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		_uncover(card)
 		cue.call("card_place_1")
 		cue.call("board_light_chime_5")
 	)
-	tw.tween_property(card, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(card, "scale", Vector2.ONE, 0.10)
-	tw.tween_interval(0.42)
+	tw.tween_property(card, "scale", Vector2(1.12, 1.12), 0.18 * s).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.10 * s)
+	tw.tween_interval(0.42 * s)
 	## A step back, then away.
-	tw.tween_property(card, "position:x", at.x - 46.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "position:x", at.x - 46.0, 0.14 * s).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void: cue.call(whoosh))
-	tw.tween_property(card, "position", Vector2(AWAY_X, at.y - 60.0), 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(card, "rotation", 0.32, 0.46)
-	await _wait(2.12)
+	tw.tween_property(card, "position", Vector2(AWAY_X, at.y - 60.0), 0.46 * s).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(card, "rotation", 0.32, 0.46 * s)
+	await _wait(2.12 * s)
 
 
 func _uncover(card: Control) -> void:

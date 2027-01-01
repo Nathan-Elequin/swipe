@@ -425,6 +425,7 @@ check_gd will_rules_selftest.gd WILL_RULES_OK strict            # Grandpa's Will
 check_gd will_points_selftest.gd WILL_POINTS_OK                 # Grandpa's Will: points earned in the real game, Undo, home and fall
 check_gd will_reveals_selftest.gd WILL_REVEALS_OK             # Grandpa's Will: cards open one by one, new ones reach the next deal and the soup
 check_gd will_screen_selftest.gd WILL_SCREEN_OK               # Grandpa's Will on screen: the scroll, the cards it turns over, the pot waits for them
+check_gd will_midrun_rollover_selftest.gd WILL_MIDRUN_ROLLOVER_OK  # Grandpa's Will mid-run seal stamp, leftover share, waiting pips, area burst
 check_gd will_areas_selftest.gd WILL_AREAS_OK                 # Grandpa's Will: which areas open, the Abyss wants the Lantern, clearing it opens Endless
 check_gd will_cabinets_selftest.gd WILL_CABINETS_OK           # Grandpa's Will: three shelves by rank, every item once, outline / revealed / brought home
 mkdir -p "$SANDBOX/fresh" # this one writes old saves, so it wants a save folder nobody has used

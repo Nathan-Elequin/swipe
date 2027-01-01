@@ -55,9 +55,11 @@ const WILL_VALUE := preload("res://scripts/will_value.gd")
 const SLICE7_FEEL := preload("res://scripts/fx/slice7_feel.gd")
 const WILL_TALLY := preload("res://scripts/will_tally.gd")
 const WILL_STRIP := preload("res://scripts/ui/will_strip.gd")
+const WILL_STRIP_MODEL := preload("res://scripts/ui/will_strip_model.gd")
 const WILL_CARD := preload("res://scripts/ui/will_reveal_card.gd")
 const UNLOCK_MODEL := preload("res://scripts/ui/unlock_reveal_model.gd")
 const WILL_FLIP := preload("res://scripts/ui/will_flip.gd")
+const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
 const RUN_DARES := preload("res://scripts/run_dares.gd")
 const RUN_BESTS := preload("res://scripts/run_bests.gd")
 const RUN_LEAVE_GUARD := preload("res://scripts/run_leave_guard.gd")
@@ -14820,12 +14822,17 @@ func _will_begin() -> void:
 	_will_stars()
 	_outing["will_used"] = [] ## items used in this dungeon
 	_outing["will_blocks"] = [] ## monsters already paid for a full Block
+	## Mid-run tease cursor starts at what home has already opened.
+	_will_teased = int(_outing["will"].get("shown", 0))
+	_will_area_home_line = ""
+	_will_fill_pool = ""
 
 
 ## Back from a closed tab: the campaign's save has the newest points.
 func _will_resume() -> void:
 	if _outing_open() and _outing.has("will"):
 		_outing["will"] = WILL_RULES.clean(_campaign.state.get("will", {}))
+		_will_teased = maxi(_will_teased, int(_outing["will"].get("shown", 0)))
 
 
 func _will_live() -> bool:
@@ -14853,6 +14860,12 @@ var will_card
 var will_flip
 ## Points the scroll has already shown.
 var _will_seen: int = 0
+## In-run cursor: notches teased mid-run but not yet opened at home (`shown` stays put).
+var _will_teased: int = 0
+## Mid-run banner after an area seal stamps; cleared when home opens notches.
+var _will_area_home_line: String = ""
+## After an area seal stamps mid-run, the bar fill uses that area's stretch colour.
+var _will_fill_pool: String = ""
 ## Notes played since the last rest room; each one is higher.
 var _will_notes: int = 0
 var _will_tick_queued: bool = false
@@ -14903,31 +14916,72 @@ func _will_display_points() -> int:
 	return maxi(0, int(_will_now().get("points", 0)) - _will_visual_hold)
 
 
-## What the scroll shows at `points`: the bar toward the next notch the player has not
-## watched, and the outlines of its first item and monster.
+## What the scroll shows at `points`: the bar toward the next mid-run tease cursor notch
+## (not `shown` — home still opens those in full), plus the thin full-road and waiting pips.
 func _will_face(points: int) -> Dictionary:
+	return _will_face_at(points, _will_teased, _will_area_home_line)
+
+
+func _will_face_at(points: int, cursor: int, area_home: String = "") -> Dictionary:
 	var plan: Array = _will_plan()
-	var i: int = int(_will_now().get("shown", 0))
+	var shown: int = int(_will_now().get("shown", 0))
+	var i: int = clampi(cursor, 0, plan.size())
+	var names := _will_biome_names()
+	var road: Dictionary = WILL_STRIP_MODEL.road_marker(plan, points, names)
+	var tl: Dictionary = road.get("timeline", {})
+	var waiting: int = WILL_STRIP_MODEL.waiting_count(plan, points, shown)
 	if i >= plan.size():
-		return {"done": true, "share": 1.0}
+		return {
+			"done": true,
+			"share": 1.0,
+			"waiting": waiting,
+			"road_segments": tl.get("segments", []),
+			"road_share": float(road.get("share", 1.0)),
+			"progress": PLAYER_COPY.fill("will.reveal.progress", {"n": plan.size(), "total": plan.size()}, "Unlock {n} of {total}."),
+			"next": area_home,
+			"fill_color": BIOME_COLORS.of_id(_will_fill_pool) if _will_fill_pool != "" else Color("f2c14e"),
+		}
 	var notch: Dictionary = plan[i]
+	var share: float = WILL_STRIP_MODEL.share_toward(plan, points, i)
 	var face := {
-		"share": (points - (int(notch["at"]) - int(notch["cost"]))) / float(notch["cost"]),
-		"gold": str(notch["opens"]) != "",
+		"share": share,
+		"gold": str(notch.get("opens", "")) != "",
 		"item": tex_by_item.get(str(notch["items"][0]), null) if not (notch["items"] as Array).is_empty() else null,
 		"monster": _monster_brief(str(notch["monsters"][0])).get("tex", null) if not (notch["monsters"] as Array).is_empty() else null,
+		"waiting": waiting,
+		"road_segments": tl.get("segments", []),
+		"road_share": float(road.get("share", 0.0)),
+		## Gold until an area seal stamps mid-run; then that area's stretch colour.
+		"fill_color": BIOME_COLORS.of_id(_will_fill_pool) if _will_fill_pool != "" else Color("f2c14e"),
 	}
 	var prog: Dictionary = _will_progress_at(i)
 	face["progress"] = PLAYER_COPY.fill("will.reveal.progress", {"n": int(prog.get("n", 0)), "total": int(prog.get("total", 0))}, "Unlock {n} of {total}.")
-	var area_name: String = str(prog.get("area", ""))
-	var left: int = int(prog.get("left", -1))
-	if area_name != "" and left == 0:
-		face["next"] = PLAYER_COPY.fill("will.reveal.area", {"area": area_name}, "{area} is open!")
-	elif area_name != "" and left == 1:
-		face["next"] = "1 more unlock until %s." % area_name
-	elif area_name != "" and left > 1:
-		face["next"] = PLAYER_COPY.fill("will.reveal.next_biome", {"n": left, "area": area_name}, "{n} more unlocks until {area}.")
+	if area_home != "":
+		face["next"] = area_home
+	else:
+		var area_name: String = str(prog.get("area", ""))
+		var left: int = int(prog.get("left", -1))
+		if area_name != "" and left == 0:
+			if points >= int(notch.get("at", 0)):
+				## Seal reached mid-run — home still owns the real open.
+				face["next"] = PLAYER_COPY.fill("will.strip.area_home", {"area": area_name}, "{area} is open — go home to enter")
+			else:
+				face["next"] = PLAYER_COPY.fill("will.reveal.area", {"area": area_name}, "{area} is open!")
+		elif area_name != "" and left == 1:
+			face["next"] = PLAYER_COPY.fill("will.reveal.next_biome_one", {"area": area_name}, "1 more unlock until {area}.")
+		elif area_name != "" and left > 1:
+			face["next"] = PLAYER_COPY.fill("will.reveal.next_biome", {"n": left, "area": area_name}, "{n} more unlocks until {area}.")
 	return face
+
+
+func _will_biome_names() -> Dictionary:
+	var names := {}
+	if _campaign == null:
+		return names
+	for raw in CAMPAIGN_SHELL.biomes_of(_campaign.rules):
+		if typeof(raw) == TYPE_DICTIONARY:
+			names[str(raw.get("id", ""))] = str(raw.get("name", ""))
+	return names
 
 
 ## The area below this one, opened or not.
@@ -14978,14 +15032,14 @@ func _will_tick_when_still() -> void:
 	_will_busy = true
 	_will_tick_rise = 0
 	var strip = _will_scroll()
+	_will_teased = maxi(_will_teased, int(_will_now().get("shown", 0)))
 	strip.show_state(_will_face(_will_seen))
 	strip.go("endless" if _endless_run() else "fight")
 	var was: int = _will_seen
 	var gain: int = _will_display_points() - was
-	await _will_tick(wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5, gain)
+	await _will_tick(wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5, gain, true)
 	if strip.has_method("impact_shake") and gain > 0:
 		strip.impact_shake(0.22)
-	await _will_flip_due(was)
 	await _will_pause(1.0)
 	_will_busy = false
 	if phase != "rest" and strip.dock() != "cabin":
@@ -14995,16 +15049,90 @@ func _will_tick_when_still() -> void:
 
 
 ## The bar grows from what was last shown to what is true now (shelf holds stay back).
-func _will_tick(from: Vector2, combat_gain: int = 0) -> void:
+## `tease_rollover`: mid-run fight path — stamp each crossed seal, play its quick tease,
+## then roll the bar onto the next notch with leftover points. Rest / shelf leave this off.
+func _will_tick(from: Vector2, combat_gain: int = 0, tease_rollover: bool = false) -> void:
 	var now: int = _will_display_points()
-	if now > _will_seen:
-		var strip = _will_scroll()
+	if now <= _will_seen:
+		return
+	var strip = _will_scroll()
+	_will_teased = maxi(_will_teased, int(_will_now().get("shown", 0)))
+	if tease_rollover and in_delve and phase != "rest" and phase != "defeat":
+		await _will_tick_rollover(from, _will_seen, now, combat_gain)
+	else:
 		await strip.tick(_will_face(now), from, _will_chime, _will_checkpoint, _will_mark_tick)
 		if combat_gain > 0 and strip.has_method("spawn_combat_plus"):
 			strip.spawn_combat_plus(combat_gain)
 		if strip.has_method("pulse_glow"):
 			strip.pulse_glow(0.55 if combat_gain > 0 and combat_gain < 4 else 1.0)
 	_will_seen = now
+
+
+## Fill → stamp → (area burst) → quick tease → rollover, once per crossed notch.
+func _will_tick_rollover(from: Vector2, was: int, now: int, combat_gain: int) -> void:
+	var plan: Array = _will_plan()
+	var strip = _will_scroll()
+	var cursor: int = _will_teased
+	var at_pts: int = was
+	var first_gain: bool = true
+	while at_pts < now:
+		if cursor >= plan.size():
+			await strip.tick(_will_face_at(now, cursor), from, _will_chime if first_gain else Callable(), _will_checkpoint, _will_mark_tick)
+			if first_gain and combat_gain > 0 and strip.has_method("spawn_combat_plus"):
+				strip.spawn_combat_plus(combat_gain)
+			at_pts = now
+			break
+		var notch: Dictionary = plan[cursor]
+		var gate: int = int(notch["at"])
+		var step_to: int = mini(now, gate)
+		var face: Dictionary = _will_face_at(step_to, cursor)
+		## Cap the animated fill at a full seal when this step reaches the gate.
+		if step_to >= gate:
+			face["share"] = 1.0
+		await strip.tick(face, from, _will_chime if first_gain else Callable(), _will_checkpoint, _will_mark_tick)
+		if first_gain and combat_gain > 0 and strip.has_method("spawn_combat_plus"):
+			strip.spawn_combat_plus(combat_gain)
+			first_gain = false
+		elif first_gain:
+			first_gain = false
+		if strip.has_method("pulse_glow"):
+			strip.pulse_glow(1.0 if step_to >= gate else 0.55)
+		at_pts = step_to
+		_will_seen = at_pts
+		if step_to < gate:
+			break
+		## Seal reached: stamp, maybe crack an area seal, tease, then roll over.
+		if phase == "rest" or phase == "defeat" or not in_delve:
+			return
+		if strip.has_method("stamp_press"):
+			await strip.stamp_press()
+		var opens: String = str(notch.get("opens", ""))
+		if opens != "":
+			var area_name: String = CAMPAIGN_SHELL.biome_name(_campaign.rules, opens)
+			_will_area_home_line = PLAYER_COPY.fill("will.strip.area_home", {"area": area_name}, "{area} is open — go home to enter")
+			_will_fill_pool = opens
+			var burst_face: Dictionary = _will_face_at(step_to, cursor, _will_area_home_line)
+			burst_face["share"] = 1.0
+			burst_face["gold"] = true
+			## Recolour to the newly opened area's stretch colour.
+			burst_face["fill_color"] = BIOME_COLORS.of_id(opens)
+			if strip.has_method("area_seal_burst"):
+				await strip.area_seal_burst(burst_face)
+		await _will_play_tease(notch, true)
+		if phase == "rest" or phase == "defeat" or not in_delve:
+			return
+		cursor += 1
+		_will_teased = cursor
+		var next_face: Dictionary = _will_face_at(now if now > step_to else step_to, cursor, _will_area_home_line)
+		if now <= step_to:
+			## No leftover points — show the empty next trough after the stamp.
+			next_face["share"] = 0.0
+		if strip.has_method("rollover_to"):
+			await strip.rollover_to(next_face)
+		else:
+			strip.show_state(next_face, true)
+	_will_teased = maxi(_will_teased, cursor)
+	strip.show_state(_will_face(now), true)
 
 
 ## Legacy once-per-gain landing note (kept soft; per-mark `will.tick` carries the juice).
@@ -15029,16 +15157,9 @@ func _will_checkpoint(leg: int) -> void:
 		})
 
 
-## A notch reached in the middle of a run: its first item and monster turn over in front of
-## the wheel and run off. Only a taste: the rest room or the cabin opens the real thing.
-func _will_flip_due(from_points: int) -> void:
-	var plan: Array = _will_plan()
-	var hit := {}
-	for i in range(int(_will_now().get("shown", 0)), plan.size()):
-		var at: int = int(plan[i]["at"])
-		if at > from_points and at <= _will_seen:
-			hit = plan[i]
-			break
+## One mid-run tease: first item + monster flip in front of the wheel. Does not advance
+## `shown` — rest / cabin still open the real notch. `quick` shortens multi-notch chains.
+func _will_play_tease(hit: Dictionary, quick: bool = false) -> void:
 	if hit.is_empty() or phase == "rest" or phase == "defeat" or not in_delve:
 		return
 	if will_flip == null:
@@ -15052,13 +15173,27 @@ func _will_flip_due(from_points: int) -> void:
 	var monster := {}
 	if not (hit["monsters"] as Array).is_empty():
 		monster = _monster_brief(str(hit["monsters"][0]))
-	will_flip.play(item, monster, _will_cue)
+	will_flip.play(item, monster, _will_cue, quick)
 	## Walking into the rest room, falling or giving up ends it at once.
 	while will_flip.playing():
 		if not is_inside_tree() or not in_delve or phase == "rest" or phase == "defeat":
 			will_flip.stop()
 			return
 		await get_tree().process_frame
+
+
+## Legacy entry: notches crossed since `from_points` that the rollover path has not teased
+## yet (safety net if a caller still invokes this after a plain tick).
+func _will_flip_due(from_points: int) -> void:
+	var plan: Array = _will_plan()
+	var crossed: Array = WILL_STRIP_MODEL.crossed_notches(plan, from_points, _will_seen, _will_teased)
+	for row in crossed:
+		if phase == "rest" or phase == "defeat" or not in_delve:
+			return
+		var notch: Dictionary = row.get("notch", {})
+		await _will_play_tease(notch, crossed.size() > 1)
+		_will_teased = maxi(_will_teased, int(row.get("index", _will_teased)) + 1)
+		_will_scroll().show_state(_will_face(_will_seen), true)
 
 
 func _will_cue(id: String) -> void:
@@ -15124,6 +15259,10 @@ func _will_turn_over(here: Callable) -> void:
 		var notch: Dictionary = plan[int(_will_now()["shown"])]
 		await _will_show_notch(notch)
 		_will_now()["shown"] = int(_will_now()["shown"]) + 1
+		## Home open caught up — keep the mid-run tease cursor from lagging behind.
+		_will_teased = maxi(_will_teased, int(_will_now()["shown"]))
+		_will_area_home_line = ""
+		## Keep the stretch colour if home opens the same area; clear only when leaving mid-run banner.
 		WILL_RULES.open_notch(_will_now(), notch)
 		## The map at home draws the road to a new area in fresh pencil once it is shown.
 		if str(notch["opens"]) != "" and not (_campaign.state["pencil_fresh"] as Array).has(str(notch["opens"])):
@@ -20454,15 +20593,14 @@ func _will_sparkles_after_defeat(from: Vector2) -> void:
 	if strip == null:
 		_will_busy = false
 		return
+	_will_teased = maxi(_will_teased, int(_will_now().get("shown", 0)))
 	strip.show_state(_will_face(_will_seen))
 	strip.go("endless" if _endless_run() else "fight")
 	var origin: Vector2 = from if from.is_finite() and from != Vector2.ZERO else (wheel_view.get_global_rect().get_center() if wheel_view != null else size * 0.5)
-	var was: int = _will_seen
-	var gain: int = _will_display_points() - was
-	await _will_tick(origin, gain)
+	var gain: int = _will_display_points() - _will_seen
+	await _will_tick(origin, gain, true)
 	if strip.has_method("impact_shake") and gain > 0:
 		strip.impact_shake(0.22)
-	await _will_flip_due(was)
 	_will_busy = false
 	if phase != "rest" and strip.dock() != "cabin":
 		strip.go("off")
