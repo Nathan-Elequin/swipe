@@ -2,7 +2,7 @@
 id: REQ-20270101-fairweather-keg-text
 status: open
 priority: high
-tip_sha: 8fdf10e61cb139b101cd126693ed8921e81d3d3d
+tip_sha: aef0ed1829cf4c54f87665d781e69cb9c4580648
 branch: cursor/fairweather-powder-keg-align-1c9d
 created: 2027-01-01T23:10:00Z
 created_by: cloud-agent
