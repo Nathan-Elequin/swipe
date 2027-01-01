@@ -26,9 +26,10 @@ Nathan (2027-01-01): RestMount soup downgrade cards are too small — use the op
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
-| 01 | rest soup | 2-source Boss downgrade (Death Bell + Vampire style) | large RestMount trees; "Pick what the Boss becomes."; clear of prompt/chrome/pot/tray | 01_staged_boss_two_sources.png |
-| 02 | rest soup | 1-source Elite with 2 options (row → 2× when space allows) | large cards (2× / ≥500px); "Pick what the Elite becomes."; clear of prompt | 02_staged_elite_one_source.png |
-| 03 | rest soup | Fairweather + Skeleton under one Elite | Ability text (not reminder); formula HP "?" on Skeleton | 03_staged_fairweather_skeleton_ability.png |
+| 01 | rest soup | 2-source Boss downgrade (Death Bell + Vampire style) | options side-by-side per source; no overlap; full mid-band; "Pick what the Boss becomes." | 01_staged_boss_two_sources.png |
+| 02 | rest soup | 1-source Elite with 2 options (row → 2× when space allows) | large cards (2× / ≥500px); clear of prompt | 02_staged_elite_one_source.png |
+| 03 | rest soup | 1-source Elite with 3 options | row or 2+1 grid; no overlap; Ability fully visible | 03_staged_elite_three_options.png |
+| 04 | rest soup | Fairweather + Skeleton under one Elite | Ability text (not reminder); formula HP "?" on Skeleton | 04_staged_fairweather_skeleton_ability.png |
 
 ## Pass criteria
 

@@ -69,6 +69,9 @@ func _capture() -> void:
 	_assert_picker(pot, "boss2", true)
 	_assert_prompt(pot, "Boss")
 	_assert_clear_of_chrome(pot)
+	_assert_no_tile_overlap(pot)
+	_assert_ability_unclipped(pot)
+	_assert_uses_mid_band(pot)
 	await _shot("01_staged_boss_two_sources")
 	pot.cancel()
 	await _frames(6)
@@ -85,6 +88,8 @@ func _capture() -> void:
 	_assert_picker(pot, "elite1", false)
 	_assert_prompt(pot, "Elite")
 	_assert_clear_of_chrome(pot)
+	_assert_no_tile_overlap(pot)
+	_assert_ability_unclipped(pot)
 	var saw_large := false
 	for tile in _tiles(pot):
 		var sc: float = float(tile.get_meta("plate_scale")) if tile.has_meta("plate_scale") else 0.0
@@ -98,6 +103,30 @@ func _capture() -> void:
 	else:
 		print("ok elite1 enlarged cards")
 	await _shot("02_staged_elite_one_source")
+	pot.cancel()
+	await _frames(4)
+
+	## --- 1-source Elite with 3 options (row or 2+1 grid, never overlapping) ---
+	var elite3: Dictionary = _brief_prefer(["ogre", "dire_wolf", "wraith", "harpy"])
+	var o1: Dictionary = _brief_prefer(["fairweather", "goblin", "eel"])
+	var o2: Dictionary = _brief_prefer(["skeleton", "loner", "shark"])
+	var o3: Dictionary = _brief_prefer(["bookworm", "fungal_colony", "cloud_of_daggers", "juggernaut"])
+	pot.pick_downgrade(0, [
+		{"from": elite3, "to": [o1, o2, o3]},
+	], main.hotbar)
+	for _i in 60:
+		await process_frame
+	_assert_picker(pot, "elite3", false)
+	_assert_prompt(pot, "Elite")
+	_assert_clear_of_chrome(pot)
+	_assert_no_tile_overlap(pot)
+	_assert_ability_unclipped(pot)
+	if _tiles(pot).size() < 4:
+		print("SOUP_MONSTER_CARD_SHOTS_FAIL elite3 expected 4 tiles got %d" % _tiles(pot).size())
+		_failed = true
+	else:
+		print("ok elite3 RestMount tiles (%d)" % _tiles(pot).size())
+	await _shot("03_staged_elite_three_options")
 	pot.cancel()
 	await _frames(4)
 
@@ -117,7 +146,9 @@ func _capture() -> void:
 	_check_tile_ability(pot, "fairweather", "On Spin, I Gain")
 	_check_tile_ability(pot, "skeleton", "I copy the HP")
 	_check_tile_stats(pot, "skeleton", "?")
-	await _shot("03_staged_fairweather_skeleton_ability")
+	_assert_no_tile_overlap(pot)
+	_assert_ability_unclipped(pot)
+	await _shot("04_staged_fairweather_skeleton_ability")
 	pot.cancel()
 	await _frames(4)
 
@@ -192,6 +223,64 @@ func _assert_clear_of_chrome(pot) -> void:
 				_failed = true
 				return
 	print("ok tiles clear of chrome / pot / Sprout / Feedback / prompt")
+
+
+func _assert_no_tile_overlap(pot) -> void:
+	var tiles: Array = _tiles(pot)
+	for i in tiles.size():
+		var a := Rect2(tiles[i].global_position, tiles[i].size)
+		for j in range(i + 1, tiles.size()):
+			var b := Rect2(tiles[j].global_position, tiles[j].size)
+			if a.intersects(b):
+				print("SOUP_MONSTER_CARD_SHOTS_FAIL tiles overlap %s vs %s" % [a, b])
+				_failed = true
+				return
+	print("ok no tile overlap")
+
+
+func _assert_ability_unclipped(pot) -> void:
+	for tile in _tiles(pot):
+		var body: RichTextLabel = tile.find_child("InspectBody", true, false) as RichTextLabel
+		if body == null:
+			print("SOUP_MONSTER_CARD_SHOTS_FAIL missing InspectBody")
+			_failed = true
+			return
+		var got: String = body.get_parsed_text().strip_edges()
+		if got == "":
+			print("SOUP_MONSTER_CARD_SHOTS_FAIL empty Ability text")
+			_failed = true
+			return
+		var max_w: float = maxf(80.0, tile.size.x - 16.0)
+		## Stock RestMount locks body at 324 — that must be overridden in narrower slots.
+		if body.custom_minimum_size.x > max_w + 2.0:
+			print("SOUP_MONSTER_CARD_SHOTS_FAIL Ability wrap width %.0f > slot %.0f text=%s" % [body.custom_minimum_size.x, max_w, got.substr(0, 48)])
+			_failed = true
+			return
+		var bh: float = maxf(body.size.y, body.get_content_height())
+		var bottom: float = body.global_position.y + bh
+		if bottom > tile.global_position.y + tile.size.y + 2.0:
+			print("SOUP_MONSTER_CARD_SHOTS_FAIL Ability clipped vertically bottom=%.0f tile_end=%.0f text=%s" % [bottom, tile.global_position.y + tile.size.y, got.substr(0, 48)])
+			_failed = true
+			return
+	print("ok Ability text fully inside each card")
+
+
+func _assert_uses_mid_band(pot) -> void:
+	## 2-source Boss: span most of the open band (not a narrow centre column).
+	var tiles: Array = _tiles(pot)
+	if tiles.is_empty():
+		return
+	var min_x := 9999.0
+	var max_x := 0.0
+	for tile in tiles:
+		min_x = minf(min_x, tile.global_position.x)
+		max_x = maxf(max_x, tile.global_position.x + tile.size.x)
+	var span: float = max_x - min_x
+	if min_x > 280.0 or span < 1100.0:
+		print("SOUP_MONSTER_CARD_SHOTS_FAIL mid-band unused min_x=%.0f span=%.0f (want ≤280 and ≥1100)" % [min_x, span])
+		_failed = true
+	else:
+		print("ok mid-band used (min_x=%.0f span=%.0f)" % [min_x, span])
 
 
 func _check_tile_ability(pot, id: String, needle: String) -> void:

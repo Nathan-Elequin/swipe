@@ -2,9 +2,9 @@
 id: REQ-20260101-soup-picker-enlarge
 status: staged
 fulfilled_by: cursor-cloud
-fulfilled_at: 2027-01-01T21:27:00Z
+fulfilled_at: 2027-01-01T21:55:00Z
 machine: cloud-xvfb
-tip_sha: 91b719328
+tip_sha: pending
 godot: soup_monster_card_shots.gd (opengl3 1680x1040)
 ---
 
@@ -14,9 +14,16 @@ Cloud staged shots only — leave inbox `open` for Cherry F5 / godot-mcp confirm
 
 | id | verdict | note |
 |----|---------|------|
-| 01 | staged-pass | 2-source Boss trees right of pot; "Pick what the Boss becomes."; clear of prompt/chrome (xvfb) |
-| 02 | staged-pass | 1-source Elite 2× row; "Pick what the Elite becomes."; clear of prompt/chrome |
-| 03 | staged-pass | Fairweather Ability + Skeleton formula HP "?" on RestMount tiles |
+| 01 | staged-pass | 2-source Boss: options side-by-side under each source; no overlap; Ability unclipped; mid-band Delve→right (span 1416 from x=240); "Pick what the Boss becomes." |
+| 02 | staged-pass | 1-source Elite 2 options; cards ≥500px wide; Ability unclipped; "Pick what the Elite becomes." |
+| 03 | staged-pass | 1-source Elite 3 options in a row; no overlap; Ability unclipped |
+| 04 | staged-pass | Fairweather Ability + Skeleton formula HP "?" on RestMount tiles |
+
+## Asserts
+
+- No two card rects intersect.
+- Each card's Ability label content height sits inside its tile.
+- Mid-band used (Boss 2-source span fills Delve clear → right margin).
 
 ## Blockers
 

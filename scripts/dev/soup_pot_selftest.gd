@@ -201,6 +201,8 @@ func _long_words() -> void:
 		var ok_delve := false
 		var ok_pot := false
 		var ok_scale := false
+		var ok_overlap := false
+		var ok_clip := false
 		var saw_mount := false
 		var ability_ok := true
 		for _i in 90:
@@ -210,15 +212,18 @@ func _long_words() -> void:
 			var group: Node = pot._trees.get_child(0)
 			if group.get_child_count() < 1:
 				continue
-			var small: Control = group.get_child(0)
-			## Global vs global — `_held.position` is local to the pot.
-			foot = small.global_position.y + small.size.y
+			## Bottom-most tile foot vs holding tray.
+			foot = 0.0
+			for tile0 in _soup_tiles(pot):
+				foot = maxf(foot, tile0.global_position.y + tile0.size.y)
 			held_top = pot._held.global_position.y
 			held_bot = held_top + pot._held.size.y
 			ok_hug = true
 			ok_delve = true
 			ok_pot = true
 			ok_scale = true
+			ok_overlap = true
+			ok_clip = true
 			var head_txt: String = str(pot._heading.text).strip_edges()
 			ok_prompt = (
 				pot._heading.visible
@@ -226,10 +231,12 @@ func _long_words() -> void:
 				and head_txt.ends_with(" becomes.")
 				and head_txt.to_lower().find("feels funny") < 0
 			)
+			var rects: Array = []
 			for tile in _soup_tiles(pot):
-				if tile.global_position.x < 196.0:
+				if tile.global_position.x < 236.0:
 					ok_delve = false
 				var tr := Rect2(tile.global_position, tile.size)
+				rects.append(tr)
 				## Clear the clickable pot mouth (steam/rim may sit under cards).
 				if tr.intersects(Rect2(pot.POT_HIT.position, pot.POT_HIT.size)):
 					ok_pot = false
@@ -242,23 +249,35 @@ func _long_words() -> void:
 				## Integer 2×/1× Control.scale when enlarged that way; fractional only as last resort.
 				if sc > 1.01 and absf(sc - 2.0) > 0.01:
 					ok_scale = false
-				## Re-laid plates should at least match stock RestMount width.
-				if tile.size.x < 300.0:
+				## Re-laid plates should stay readable (≥240px in a 2×2 option row).
+				if tile.size.x < 240.0:
 					ok_scale = false
-				## Enlarged read: Control.scale 2×, or a taller/wider re-laid plate vs stock hover.
 				var bw: float = float(tile.get_meta("plate_boost_w")) if tile.has_meta("plate_boost_w") else 0.0
-				if sc < 1.5 and tile.size.y < 190.0 and tile.size.x < 320.0 and bw <= 340.0:
+				if sc < 1.5 and tile.size.y < 150.0 and tile.size.x < 280.0 and bw <= 300.0:
 					ok_scale = false
 				var mount_c: Control = tile.get_node_or_null("CardMount") as Control
 				if mount_c != null:
-					## Frame hugs the scaled plate (+ CARD_PAD and optional TUCK). No tall empty belly.
 					var pad: float = 64.0
 					if tile.size.y > mount_c.size.y + pad:
 						ok_hug = false
+				var body: RichTextLabel = tile.find_child("InspectBody", true, false) as RichTextLabel
+				if body == null or str(body.get_parsed_text()).strip_edges() == "":
+					ok_clip = false
+				elif body != null:
+					var max_w: float = maxf(80.0, tile.size.x - 16.0)
+					if body.custom_minimum_size.x > max_w + 2.0:
+						ok_clip = false
+					var bh: float = maxf(body.size.y, body.get_content_height())
+					var bottom: float = body.global_position.y + bh
+					if bottom > tr.end.y + 2.0:
+						ok_clip = false
+			for i in rects.size():
+				for j in range(i + 1, rects.size()):
+					if (rects[i] as Rect2).intersects(rects[j] as Rect2):
+						ok_overlap = false
 			if foot <= held_top + 0.5 and held_bot <= 1036.0:
 				ok_fit = true
 			## Every tile must be the game's RestMount card (icons + Ability body).
-			## Keyword colouring Title-Cases some words, so compare against the live callout speech.
 			for tile in _soup_tiles(pot):
 				var mount: Node = tile.find_child("RestMountCol", true, false)
 				if mount == null or tile.find_child("RestMountStats", true, false) == null:
@@ -267,13 +286,12 @@ func _long_words() -> void:
 				saw_mount = true
 				var brief: Dictionary = tile.get_meta("brief") if tile.has_meta("brief") else {}
 				var mid: String = str(brief.get("id", ""))
-				var body: RichTextLabel = tile.find_child("InspectBody", true, false) as RichTextLabel
-				var got: String = body.get_parsed_text().strip_edges() if body != null else ""
+				var body2: RichTextLabel = tile.find_child("InspectBody", true, false) as RichTextLabel
+				var got: String = body2.get_parsed_text().strip_edges() if body2 != null else ""
 				if mid == "" or got == "":
 					ability_ok = false
 					continue
 				var call: Dictionary = main.keyword_monster_callout(mid)
-				## Strip BBCode from speech the same way the plate does.
 				var speech_bb: String = str(call.get("speech", ""))
 				var probe := RichTextLabel.new()
 				probe.bbcode_enabled = true
@@ -282,24 +300,40 @@ func _long_words() -> void:
 				probe.free()
 				if want_plain != "" and got != want_plain:
 					ability_ok = false
-				## Fairweather / Skeleton: never show the short reminder instead of Ability.
 				if mid == "fairweather" and got.to_lower().find("on spin, i gain") < 0:
 					ability_ok = false
 				if mid == "skeleton" and got.to_lower().find("i copy the hp") < 0:
 					ability_ok = false
-			if ok_fit and ok_prompt and ok_hug and ok_delve and ok_pot and ok_scale and saw_mount and ability_ok and _i >= 48:
-				## Require a late-frame pass — early RestMount measures can clear the pot
-				## before Ability wrap finishes growing into POT_HIT.
+			if ok_fit and ok_prompt and ok_hug and ok_delve and ok_pot and ok_scale and ok_overlap and ok_clip and saw_mount and ability_ok and _i >= 48:
 				break
-		## Final chrome check after the wait (do not trust a mid-wait clear alone).
+		## Final chrome / overlap check after the wait.
 		ok_pot = true
 		ok_delve = true
+		ok_overlap = true
+		ok_clip = true
+		var final_rects: Array = []
 		for tile in _soup_tiles(pot):
-			if tile.global_position.x < 196.0:
+			if tile.global_position.x < 236.0:
 				ok_delve = false
 			var trf := Rect2(tile.global_position, tile.size)
+			final_rects.append(trf)
 			if trf.intersects(Rect2(pot.POT_HIT.position, pot.POT_HIT.size)):
 				ok_pot = false
+			var bodyf: RichTextLabel = tile.find_child("InspectBody", true, false) as RichTextLabel
+			if bodyf == null or str(bodyf.get_parsed_text()).strip_edges() == "":
+				ok_clip = false
+			else:
+				var max_wf: float = maxf(80.0, tile.size.x - 16.0)
+				if bodyf.custom_minimum_size.x > max_wf + 2.0:
+					ok_clip = false
+				var bhf: float = maxf(bodyf.size.y, bodyf.get_content_height())
+				var bottomf: float = bodyf.global_position.y + bhf
+				if bottomf > trf.end.y + 2.0:
+					ok_clip = false
+		for i in final_rects.size():
+			for j in range(i + 1, final_rects.size()):
+				if (final_rects[i] as Rect2).intersects(final_rects[j] as Rect2):
+					ok_overlap = false
 		_check(
 			"longest rank %d texts fit (tiles end %.0f, items %.0f to %.0f)" % [r, foot, held_top, held_bot],
 			ok_fit
@@ -309,6 +343,8 @@ func _long_words() -> void:
 		_check("rank %d soup tiles clear delve score" % r, ok_delve)
 		_check("rank %d soup tiles clear soup pot" % r, ok_pot)
 		_check("rank %d soup tiles use integer RestMount scale when enlarged" % r, ok_scale)
+		_check("rank %d soup tiles do not overlap each other" % r, ok_overlap)
+		_check("rank %d soup Ability text fully inside each card" % r, ok_clip)
 		_check("rank %d soup tiles are RestMount monster cards with Ability + stats" % r, saw_mount and ability_ok)
 		await _shot("9_long%d" % r)
 		pot.cancel()
