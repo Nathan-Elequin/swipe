@@ -1031,6 +1031,44 @@ func monster_portrait_frames(card_id: String, hold: bool = false) -> Array:
 	return out
 
 
+## Wheel seat / hover / postcard monster face — first cropped portrait frame
+## (same source as main._monster_brief tex). Falls back to monster_still.
+func monster_portrait_tex(card_id: String) -> Texture2D:
+	var frames: Array = monster_portrait_frames(card_id)
+	if not frames.is_empty() and frames[0] is Texture2D:
+		return frames[0] as Texture2D
+	return monster_still(card_id)
+
+
+## Shared off-tree DungeonArt for UI that is not main.gd (postcard, combat log).
+## Keeps one setup() so callers do not invent a second art path.
+static var _shared_art: Node = null
+
+
+static func shared_art() -> Node:
+	if _shared_art == null or not is_instance_valid(_shared_art):
+		_shared_art = (load("res://scripts/dungeon_art.gd") as GDScript).new()
+		if _shared_art.has_method("setup"):
+			_shared_art.setup()
+	return _shared_art
+
+
+## Player-facing monster portrait — same helper postcard / combat log / brief use.
+static func monster_face(card_id: String) -> Texture2D:
+	var art: Node = shared_art()
+	if art != null and art.has_method("monster_portrait_tex"):
+		return art.monster_portrait_tex(card_id)
+	return null
+
+
+## Player-facing item art — same path as the hand / item cards (item_tex).
+static func item_face(card_id: String) -> Texture2D:
+	var art: Node = shared_art()
+	if art != null and art.has_method("item_tex"):
+		return art.item_tex(card_id)
+	return null
+
+
 func _knock_backdrop(img: Image) -> void:
 	var w: int = img.get_width()
 	var h: int = img.get_height()

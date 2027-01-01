@@ -7326,7 +7326,10 @@ func _monster_brief(id: String) -> Dictionary:
 	if line == "---":
 		line = ""
 	var tex: Texture2D = null
-	if art != null:
+	if art != null and art.has_method("monster_portrait_tex"):
+		tex = art.monster_portrait_tex(id)
+	elif art != null:
+		## Older art nodes without the shared helper keep the prior order.
 		var frames: Array = art.monster_portrait_frames(id) if art.has_method("monster_portrait_frames") else []
 		if not frames.is_empty() and frames[0] is Texture2D:
 			tex = frames[0]

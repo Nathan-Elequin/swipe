@@ -653,40 +653,27 @@ func _lookup_monster(nm: String) -> Dictionary:
 
 
 func _item_tex(id: String, nm: String) -> Texture2D:
-	if id != "" and DUNGEON_ART.ITEM_PNG.has(id):
-		var path: String = str(DUNGEON_ART.ITEM_PNG[id])
-		if ResourceLoader.exists(path):
-			return load(path) as Texture2D
+	## Same resolver as the hand / item cards (DungeonArt.item_tex), not a raw ITEM_PNG load.
 	if id != "":
-		var by_id := "res://assets/dungeon/items/%s.png" % id
-		if ResourceLoader.exists(by_id):
-			return load(by_id) as Texture2D
+		var by_id: Texture2D = DUNGEON_ART.item_face(id)
+		if by_id != null:
+			return by_id
 	var slug: String = nm.strip_edges().to_lower().replace(" ", "_").replace("'", "")
-	var by_name := "res://assets/dungeon/items/%s.png" % slug
-	if ResourceLoader.exists(by_name):
-		return load(by_name) as Texture2D
+	if slug != "" and slug != id:
+		return DUNGEON_ART.item_face(slug)
 	return null
 
 
 func _monster_tex(id: String, nm: String) -> Texture2D:
-	if id != "" and DUNGEON_ART.MONSTER_PNG.has(id):
-		var path: String = str(DUNGEON_ART.MONSTER_PNG[id])
-		if ResourceLoader.exists(path):
-			return load(path) as Texture2D
+	## Same resolver as the wheel seat / hover brief (DungeonArt.monster_portrait_tex).
+	## Do not load MONSTER_PNG / assets/dungeon/extra — those are older stills.
 	if id != "":
-		for stem in [
-			"res://assets/dungeon/monsters/%s.png" % id,
-			"res://assets/dungeon/monsters/%s_f0.png" % id,
-		]:
-			if ResourceLoader.exists(stem):
-				return load(stem) as Texture2D
+		var by_id: Texture2D = DUNGEON_ART.monster_face(id)
+		if by_id != null:
+			return by_id
 	var slug: String = nm.strip_edges().to_lower().replace(" ", "_").replace("'", "")
-	for stem2 in [
-		"res://assets/dungeon/monsters/%s.png" % slug,
-		"res://assets/dungeon/monsters/%s_f0.png" % slug,
-	]:
-		if ResourceLoader.exists(stem2):
-			return load(stem2) as Texture2D
+	if slug != "" and slug != id:
+		return DUNGEON_ART.monster_face(slug)
 	return null
 
 
