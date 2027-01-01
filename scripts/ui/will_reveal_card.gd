@@ -64,6 +64,7 @@ var _bar: Control
 var _chest: Chest
 var _prompt: Label
 var _sfx: Node
+var _stage_beams: Control = null
 var _showing: int = 0
 var _revealing: bool = false
 ## Every card of this page, in the order they are turned over.
@@ -156,6 +157,12 @@ func setup() -> void:
 	_heads = Control.new()
 	_heads.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_heads)
+	_stage_beams = WillStageBeams.new()
+	_stage_beams.name = "WillStageBeams"
+	_stage_beams.position = Vector2.ZERO
+	_stage_beams.size = VIEW
+	_stage_beams.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(_stage_beams)
 	_row = Control.new()
 	_row.name = "Cards"
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -548,6 +555,7 @@ func _summon_pair(p: int, gen: int, mine: int) -> void:
 			return
 		i += 1
 	await _wait(0.36)
+	_refresh_will_beams()
 	## Trunk slides/fades once cards have landed so it never covers a face-up card.
 	if _chest != null and _chest.visible:
 		var hide_tw: Tween = _tween()
@@ -557,6 +565,25 @@ func _summon_pair(p: int, gen: int, mine: int) -> void:
 func _safe_cue(name: String) -> void:
 	if _cue.is_valid():
 		_cue.call(name)
+
+
+## Stage-level cone + floor pool behind monster plaques (reads even when the card face is opaque).
+func _refresh_will_beams() -> void:
+	if _stage_beams == null or not is_instance_valid(_stage_beams):
+		return
+	var centers: Array = []
+	for s in _slots:
+		if s == null or not is_instance_valid(s):
+			continue
+		if str(s.kind) != "monster":
+			continue
+		if not s.visible or s.chipped:
+			continue
+		var r: Rect2 = s.get_global_rect()
+		var local: Vector2 = _stage_beams.get_global_transform_with_canvas().affine_inverse() * (r.position + Vector2(r.size.x * 0.5, r.size.y * 0.88))
+		centers.append(local)
+	(_stage_beams as WillStageBeams).spot_centers = centers
+	(_stage_beams as WillStageBeams).queue_redraw()
 
 
 func _make_summon_arc(s: Control, from: Vector2, land: Vector2, arc_h: float) -> Callable:
@@ -760,6 +787,7 @@ func _snap_to(k: int) -> void:
 	if not _slots.is_empty():
 		_chest.open_up(false)
 	_prompt.visible = false
+	_refresh_will_beams()
 
 
 func _finish_reveal() -> void:
@@ -1098,12 +1126,15 @@ class Slot extends Control:
 		if kind == "monster":
 			_spotlight = MonsterSpotlight.new()
 			_spotlight.name = "MonsterSpotlight"
-			_spotlight.position = Vector2(-48, -110)
-			_spotlight.size = full_size + Vector2(96, 160)
-			_spotlight.z_index = -1
+			## Cone starts well above the plaque; floor pool under the feet. Never covers Ability text.
+			_spotlight.position = Vector2(-full_size.x * 0.45, -full_size.y * 0.70)
+			_spotlight.size = Vector2(full_size.x * 1.9, full_size.y * 1.85)
+			_spotlight.z_index = -2
 			_spotlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_spotlight.show_behind_parent = true
 			(_spotlight as MonsterSpotlight).strength = 0.0
 			add_child(_spotlight)
+			move_child(_spotlight, 0)
 		_crate = _monster_back(c) if kind == "monster" else _item_back(c)
 		_crate.name = "CardBack"
 		add_child(_crate)
@@ -1661,7 +1692,37 @@ class BackArt extends Control:
 			draw_arc(mid, medal - 4.0, 0.0, TAU, 56, Color(col, 0.45), 1.5, true)
 
 
+## Stage beams behind Will monster cards (same StageCanvas look as UnlockRevealView).
+class WillStageBeams extends Control:
+	var pulse: float = 0.5
+	var spot_centers: Array = []
+	var _clock: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(true)
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree() or spot_centers.is_empty():
+			return
+		_clock += delta
+		pulse = 0.5 + 0.5 * sin(_clock * 1.6)
+		queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 4.0 or size.y < 4.0:
+			return
+		for c in spot_centers:
+			if typeof(c) != TYPE_VECTOR2:
+				continue
+			var floor_c: Vector2 = c
+			STYLE.draw_spotlight_beam(self, floor_c, maxf(220.0, floor_c.y - 40.0), pulse)
+			draw_circle(floor_c, 70.0, Color(1.0, 0.92, 0.7, 0.14 + 0.06 * pulse))
+			draw_arc(floor_c, 60.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.38 + 0.12 * pulse), 3.0, true)
+
+
 ## Soft light cone + floor pool behind a monster card (ported from UnlockRevealView).
+## Cone must read above/around the plaque — not only a radial glow on the art.
 class MonsterSpotlight extends Control:
 	var strength: float = 0.0:
 		set(v):
@@ -1684,11 +1745,12 @@ class MonsterSpotlight extends Control:
 	func _draw() -> void:
 		if strength <= 0.01 or size.x < 2.0 or size.y < 2.0:
 			return
-		modulate = Color(1, 1, 1, strength)
-		var floor_c := Vector2(size.x * 0.5, size.y * 0.72)
-		STYLE.draw_spotlight_beam(self, floor_c, maxf(140.0, floor_c.y - 12.0), pulse)
-		draw_circle(floor_c, 54.0, Color(1.0, 0.92, 0.7, 0.10 + 0.05 * pulse))
-		draw_arc(floor_c, 48.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.28 + 0.1 * pulse), 3.0, true)
+		modulate = Color(1, 1, 1, clampf(strength * 1.45, 0.0, 1.0))
+		## Floor under the card feet; beam reaches well above the plaque top.
+		var floor_c := Vector2(size.x * 0.5, size.y * 0.78)
+		STYLE.draw_spotlight_beam(self, floor_c, maxf(180.0, floor_c.y - 8.0), pulse)
+		draw_circle(floor_c, 64.0, Color(1.0, 0.92, 0.7, 0.14 + 0.06 * pulse))
+		draw_arc(floor_c, 56.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.36 + 0.12 * pulse), 3.0, true)
 
 
 ## The small heirloom chest the cards come out of.

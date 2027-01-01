@@ -80,17 +80,23 @@ func _run() -> void:
 		br._item_trunk.visible = true
 	br._fitted = Vector2(-1, -1)
 	br.call("_fit_cards")
+	if br.has_method("_place_trunk_overlay"):
+		br.call("_place_trunk_overlay")
 	await _frames(10)
-	## Kick fly and freeze mid-arc.
+	## Kick fly and freeze mid-arc (card-back ghosts + open trunk still up).
 	br._fly_items_from_trunk(cards)
-	## Sample while ghosts are still arcing.
-	await _frames(8)
+	## Sample while several ghosts are still arcing (staggered starts).
+	await _frames(22)
 	await _shot("01_pool1_mid_fly.png")
 
-	## Finish fly + force settled readable state.
-	Engine.time_scale = 10.0
-	await _frames(120)
+	## Finish fly, clear any leftover ghosts, then force settled readable state.
+	Engine.time_scale = 12.0
+	await _frames(220)
 	Engine.time_scale = 1.0
+	if br._fly_layer != null:
+		for g in br._fly_layer.get_children():
+			g.queue_free()
+	await _frames(2)
 	for c in cards:
 		var slot: Control = c.get("slot")
 		if slot == null:
@@ -114,11 +120,14 @@ func _run() -> void:
 			if spot != null:
 				spot.strength = 1.0
 				spot.visible = true
+				spot.queue_redraw()
 	if br._item_trunk_host != null:
 		br._item_trunk_host.visible = false
+	if br.has_method("_refresh_foe_beams"):
+		br.call("_refresh_foe_beams")
 	br._next.modulate.a = 1.0
 	br._next.disabled = false
-	await _frames(8)
+	await _frames(12)
 	await _shot("02_pool1_settled.png")
 	br.visible = false
 	br._playing = false
@@ -168,18 +177,27 @@ func _run() -> void:
 	Engine.time_scale = 8.0
 	await _frames(100)
 	Engine.time_scale = 1.0
-	## Settled face-up.
+	## Settled face-up — force monster cone + floor pool on.
 	if card.has_method("skip_to"):
 		card.skip_to(card._slots.size())
 	await _frames(10)
+	for cand in card._slots:
+		if str(cand.kind) == "monster" and cand.has_method("fade_spotlight"):
+			cand.fade_spotlight(1.0, 0.0)
+			if cand._spotlight != null:
+				cand._spotlight.visible = true
+				cand._spotlight.queue_redraw()
+	if card.has_method("_refresh_will_beams"):
+		card.call("_refresh_will_beams")
+	await _frames(10)
 	await _shot("04_will_settled.png")
 	## Hover a face-up card.
-	for cand in card._slots:
-		if cand.flipped:
-			if cand.has_method("_on_in"):
-				cand._on_in()
+	for cand2 in card._slots:
+		if cand2.flipped:
+			if cand2.has_method("_on_in"):
+				cand2._on_in()
 			if main.has_method("_on_unlock_card_hovered"):
-				main._on_unlock_card_hovered(str(cand.kind), str(cand.card_id), cand)
+				main._on_unlock_card_hovered(str(cand2.kind), str(cand2.card_id), cand2)
 			break
 	await _frames(8)
 	await _shot("05_will_settled_hover.png")

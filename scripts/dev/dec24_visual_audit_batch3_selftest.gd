@@ -72,6 +72,8 @@ func _check_src_contracts() -> void:
 	_check("monster wrap allows spotlight", br.find("wrap.clip_contents = false") >= 0)
 	_check("trunk fly-out", br.find("_fly_items_from_trunk") >= 0)
 	_check("monster spotlight class", br.find("SpotlightBehind") >= 0)
+	_check("stage beams class", br.find("class StageBeams") >= 0)
+	_check("card-back fly ghosts", br.find("_make_fly_ghost") >= 0)
 	_check("spotlight beams drawn", _src("res://scripts/ui/unlock_reveal_style.gd").find("draw_spotlight_beam") >= 0)
 	var kit := _src("res://scripts/cabin/cabin_kit.gd")
 	## Newest design wins — keep tip's story-bar trim contract (do not restore older values).

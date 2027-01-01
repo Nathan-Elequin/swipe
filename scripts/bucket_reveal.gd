@@ -23,7 +23,8 @@ const ATK_ICON_ALT := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 const MONSTER_BOSS := Color("c41e1e")
 const HEADLINE := "Grandpa's Will fills — new heirlooms await"
 ## Monster plaque height/width vs tile width (items use ITEM_H_RATIO).
-const MONSTER_H_RATIO := 1.55
+## Slightly shorter than the Dec 24 1.55 so Minion/Elite/Boss keep a real gap on 1680×1040.
+const MONSTER_H_RATIO := 1.42
 const ITEM_H_RATIO := 1.22
 ## Progressive plaque scale by rank relative to Minion (Nathan: size by rank).
 ## Elite ~1.12×, Boss ~1.26× — readable step-up without covering the row above
@@ -46,6 +47,7 @@ var _loot_side: Control = null
 var _foe_side: Control = null
 var _item_trunk: TextureRect = null
 var _item_trunk_host: Control = null
+var _foe_beams: Control = null
 var _fly_layer: Control = null
 var _stirring: Control = null
 var _stirring_row: HBoxContainer = null
@@ -273,6 +275,8 @@ func _section(text: String) -> Control:
 
 func _half(trunk: bool) -> Dictionary:
 	## Outer panel: Heirloom Trunk warmth (items) or Spotlight Stage void (monsters).
+	## Trunk / beams sit as overlays so they never steal height from the card stack
+	## (pre-#1093 row spacing must stay exact — no overlap).
 	var shell := PanelContainer.new()
 	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -291,12 +295,27 @@ func _half(trunk: bool) -> Dictionary:
 	shell_sb.content_margin_top = 8
 	shell_sb.content_margin_bottom = 8
 	shell.add_theme_stylebox_override("panel", shell_sb)
+	var root := Control.new()
+	root.name = "HalfRoot"
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.add_child(root)
+	## Stage beams under monster plaques (UnlockRevealView StageCanvas look).
+	if not trunk:
+		var beams := StageBeams.new()
+		beams.name = "MonsterStageBeams"
+		beams.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		beams.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		beams.z_index = 0
+		root.add_child(beams)
+		_foe_beams = beams
 	var side := VBoxContainer.new()
-	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	side.add_theme_constant_override("separation", 6)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shell.add_child(side)
+	side.z_index = 1
+	root.add_child(side)
 	var head := _section("")
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_child(head)
@@ -326,12 +345,13 @@ func _half(trunk: bool) -> Dictionary:
 		band.add_child(_center(grid))
 		stack.add_child(band)
 		grids.append(grid)
-	## Open heirloom trunk at the bottom-center of the items column (fly-out origin).
+	## Open trunk overlays the items column bottom — not a VBox sibling (keeps pre-#1093 fit).
 	if trunk:
-		var trunk_host := CenterContainer.new()
+		var trunk_host := Control.new()
 		trunk_host.name = "ItemTrunkHost"
 		trunk_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		trunk_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		trunk_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		trunk_host.z_index = 2
 		var trunk_art := TextureRect.new()
 		trunk_art.name = "ItemTrunk"
 		var tex: Texture2D = STYLE.trunk_texture()
@@ -346,7 +366,7 @@ func _half(trunk: bool) -> Dictionary:
 		trunk_art.size = TRUNK_NATIVE
 		trunk_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		trunk_host.add_child(trunk_art)
-		side.add_child(trunk_host)
+		root.add_child(trunk_host)
 		_item_trunk = trunk_art
 		_item_trunk_host = trunk_host
 	return {"side": shell, "head": head, "grids": grids}
@@ -691,10 +711,14 @@ func _trunk_mouth_global() -> Vector2:
 
 
 ## Item cards launch from the trunk mouth into their grid seats (arc + overshoot), staggered.
+## Ghosts are the same card backs the flip starts from (rank rim + silhouette art), not bare dark blobs.
 func _fly_items_from_trunk(cards: Array) -> void:
+	if _item_trunk_host != null:
+		_item_trunk_host.visible = true
 	if _item_trunk != null:
 		_item_trunk.modulate.a = 1.0
 		_item_trunk.visible = true
+		_place_trunk_overlay()
 	var items: Array = []
 	for card in cards:
 		var slot: Control = card.get("slot") as Control
@@ -710,6 +734,7 @@ func _fly_items_from_trunk(cards: Array) -> void:
 	## Let the grid finish seating so we know each landing rect.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_place_trunk_overlay()
 	var mouth: Vector2 = _trunk_mouth_global()
 	var i: int = 0
 	## Real cards stay in the grid (hidden). Ghost plaques fly so layout never breaks.
@@ -717,30 +742,14 @@ func _fly_items_from_trunk(cards: Array) -> void:
 		var slot: Control = card["slot"]
 		slot.modulate.a = 0.0
 	var ghosts: Array = []
+	var last_tw: Tween = null
 	for card in items:
 		if not visible:
 			return
 		var slot: Control = card["slot"]
 		var seat_global: Vector2 = slot.global_position
 		var seat_size: Vector2 = slot.size if slot.size.x > 1.0 else slot.custom_minimum_size
-		var ghost := ColorRect.new()
-		ghost.color = Color(0.12, 0.08, 0.05, 0.95)
-		ghost.size = seat_size
-		ghost.custom_minimum_size = seat_size
-		ghost.pivot_offset = seat_size * 0.5
-		ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		## Silhouette art on the ghost.
-		var tex_rect: TextureRect = card.get("tex") as TextureRect
-		if tex_rect != null and tex_rect.texture != null:
-			var pic := TextureRect.new()
-			pic.texture = tex_rect.texture
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			pic.modulate = Color(0.04, 0.03, 0.025, 1)
-			pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ghost.add_child(pic)
+		var ghost := _make_fly_ghost(card, seat_size)
 		if _fly_layer != null:
 			_fly_layer.add_child(ghost)
 		else:
@@ -759,12 +768,17 @@ func _fly_items_from_trunk(cards: Array) -> void:
 		tw.tween_property(ghost, "scale", Vector2(1.06, 1.06), dur * 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(ghost, "rotation", 0.0, dur * 0.75)
 		tw.chain().tween_property(ghost, "scale", Vector2.ONE, 0.08)
+		last_tw = tw
 		ghosts.append(ghost)
 		if sfx != null and sfx.has_method("play_event"):
 			sfx.play_event(&"bucket.card_pop")
 		await _pause_safe_wait(0.10)
 		i += 1
-	await _pause_safe_wait(0.36)
+	## Trunk stays until the last card lands, then fades.
+	if last_tw != null:
+		await last_tw.finished
+	else:
+		await _pause_safe_wait(0.36)
 	for g in ghosts:
 		if g != null and is_instance_valid(g):
 			g.queue_free()
@@ -781,7 +795,6 @@ func _fly_items_from_trunk(cards: Array) -> void:
 			(card["name"] as CanvasItem).modulate.a = 0.0
 		if slot.has_meta("chips"):
 			(slot.get_meta("chips") as CanvasItem).modulate.a = 0.0
-	## Trunk fades away so it never covers a landed card or the Onward row.
 	if _item_trunk != null and is_instance_valid(_item_trunk):
 		var fade := create_tween()
 		fade.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -790,6 +803,81 @@ func _fly_items_from_trunk(cards: Array) -> void:
 			if _item_trunk_host != null:
 				_item_trunk_host.visible = false
 		)
+
+
+## Card-back ghost matching the pre-flip silhouette plaque (rank rim + dark art).
+func _make_fly_ghost(card: Dictionary, seat_size: Vector2) -> Control:
+	var slot: Control = card.get("slot") as Control
+	var panel: PanelContainer = null
+	if slot != null and slot.has_meta("panel"):
+		panel = slot.get_meta("panel") as PanelContainer
+	var ghost := PanelContainer.new()
+	ghost.size = seat_size
+	ghost.custom_minimum_size = seat_size
+	ghost.pivot_offset = seat_size * 0.5
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("241810")
+	sb.border_color = Color("c9a227")
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	if panel != null and panel.has_meta("edge"):
+		var edge: StyleBoxFlat = panel.get_meta("edge")
+		if edge != null:
+			## Same plaque fill/rim the flip starts from (silhouette art on the face).
+			sb.bg_color = edge.bg_color
+			sb.border_color = edge.border_color
+			sb.set_border_width_all(edge.get_border_width(SIDE_LEFT))
+			sb.set_corner_radius_all(edge.get_corner_radius(CORNER_TOP_LEFT))
+	ghost.add_theme_stylebox_override("panel", sb)
+	var inner := VBoxContainer.new()
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_theme_constant_override("separation", 2)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.add_child(inner)
+	## Rank chip on the back, matching the seated plaque.
+	var rank_lab := Label.new()
+	var tier: int = 1
+	if slot != null:
+		tier = clampi(int(slot.get_meta("tier", 1)), 1, 3)
+	rank_lab.text = ["", "Common", "Uncommon", "Rare"][tier]
+	rank_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rank_lab.add_theme_font_size_override("font_size", 11)
+	rank_lab.add_theme_color_override("font_color", Color("f0d78a"))
+	rank_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(rank_lab)
+	var tex_rect: TextureRect = card.get("tex") as TextureRect
+	if tex_rect != null and tex_rect.texture != null:
+		var pic := TextureRect.new()
+		pic.texture = tex_rect.texture
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		## Same silhouette the swell/flip starts from.
+		pic.modulate = Color(0.04, 0.03, 0.025, 1)
+		pic.custom_minimum_size = Vector2(maxf(24.0, seat_size.x - 18.0), maxf(28.0, seat_size.y * 0.42))
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(pic)
+	return ghost
+
+
+func _place_trunk_overlay() -> void:
+	if _item_trunk == null or _item_trunk_host == null:
+		return
+	if not is_instance_valid(_item_trunk) or not is_instance_valid(_item_trunk_host):
+		return
+	var host_size: Vector2 = _item_trunk_host.size
+	if host_size.x < 4.0 or host_size.y < 4.0:
+		return
+	_item_trunk.size = TRUNK_NATIVE
+	_item_trunk.position = Vector2(
+		(host_size.x - TRUNK_NATIVE.x) * 0.5,
+		host_size.y - TRUNK_NATIVE.y - 10.0
+	)
 
 
 ## Bound arc updater for one item fly-out (ease-out + slight overshoot).
@@ -1326,18 +1414,34 @@ func _fit_cards() -> void:
 		return
 	# 48px margins, a 2px divider, and the 28px gap between the halves.
 	var half_w: float = maxf(220.0, (size.x - 126.0) * 0.5)
-	## Reserve title + Stirring Next (when lit) + Onward so plaques never collide with chrome.
-	var reserve: float = 300.0
+	## Use the live panel height (minus Items/Monsters header) so plaques match pre-#1093
+	## spacing. Window-based reserve over-estimated stack_h and let rows cover each other.
+	var panel_h: float = size.y - 300.0
+	if _loot_side != null and _loot_side.size.y > 80.0:
+		panel_h = minf(panel_h, _loot_side.size.y)
+	if _foe_side != null and _foe_side.size.y > 80.0:
+		panel_h = minf(panel_h, _foe_side.size.y)
+	## Header label + underline + separations inside the half.
+	var stack_h: float = maxf(160.0, panel_h - 64.0)
 	if _stirring != null and _stirring.visible:
-		reserve = 420.0
-	var stack_h: float = maxf(160.0, size.y - reserve)
+		stack_h = maxf(140.0, stack_h - 80.0)
 	var tile: float = _tile_for(half_w, stack_h, _loot_grids, _foe_grids)
-	var loot_spread: int = _row_spread_for(stack_h, _loot_grids, tile, false)
+	## Cap near pre-#1093 Minion tile (~84 → ~118px tall with MONSTER_H_RATIO 1.40).
+	tile = minf(tile, 84.0)
+	## Shrink until monster rows keep a real gap — never allow Elite/Boss to cover Minion.
 	var foe_spread: int = _row_spread_for(stack_h, _foe_grids, tile, true)
+	var guard: int = 0
+	while foe_spread < 16 and tile > 52.0 and guard < 48:
+		tile = maxf(52.0, tile - 2.0)
+		foe_spread = _row_spread_for(stack_h, _foe_grids, tile, true)
+		guard += 1
+	var loot_spread: int = _row_spread_for(stack_h, _loot_grids, tile, false)
 	_apply_tile(_loot_grids, tile, false)
 	_spread_rows(_loot_grids, loot_spread)
 	_apply_tile(_foe_grids, tile, true)
 	_spread_rows(_foe_grids, foe_spread)
+	_place_trunk_overlay()
+	call_deferred("_refresh_foe_beams")
 
 
 func _tile_for(half_w: float, stack_h: float, loot_grids: Array, foe_grids: Array) -> float:
@@ -1460,6 +1564,12 @@ func _apply_tile(grids: Array, tile: float, monsters: bool) -> void:
 				if edge != null:
 					edge.set_border_width_all(6 if tier >= 3 else (5 if tier >= 2 else 4))
 					panel_node.add_theme_stylebox_override("panel", edge)
+				## Per-card accent: short cone + floor under this plaque only (panel StageBeams owns the tall beams).
+				if wrap.has_meta("spotlight"):
+					var spot: Control = wrap.get_meta("spotlight")
+					if spot != null and is_instance_valid(spot):
+						spot.position = Vector2(-w * 0.18, -h * 0.12)
+						spot.size = Vector2(w * 1.36, h * 1.28)
 			else:
 				tex_rect.custom_minimum_size = Vector2(w - 18.0, h * 0.48)
 				name.custom_minimum_size = Vector2(w - 12.0, 26.0 if tile >= 100.0 else 22.0)
@@ -1497,6 +1607,27 @@ func _on_next() -> void:
 	_go = true
 
 
+func _refresh_foe_beams() -> void:
+	if _foe_beams == null or not is_instance_valid(_foe_beams):
+		return
+	var centers: Array = []
+	for grid in _foe_grids:
+		if not (grid is GridContainer):
+			continue
+		for child in (grid as GridContainer).get_children():
+			if not (child is Control):
+				continue
+			var wrap: Control = child
+			if str(wrap.get_meta("card_kind", "")) != "monster":
+				continue
+			## Floor pool sits under the plaque feet, in beams-local space.
+			var gr: Rect2 = wrap.get_global_rect()
+			var local: Vector2 = _foe_beams.get_global_transform_with_canvas().affine_inverse() * (gr.position + Vector2(gr.size.x * 0.5, gr.size.y * 0.92))
+			centers.append(local)
+	(_foe_beams as StageBeams).spot_centers = centers
+	(_foe_beams as StageBeams).queue_redraw()
+
+
 ## Soft light cone + elliptical floor pool drawn behind a monster plaque (UnlockRevealView port).
 class SpotlightBehind extends Control:
 	var strength: float = 0.0:
@@ -1520,10 +1651,43 @@ class SpotlightBehind extends Control:
 	func _draw() -> void:
 		if strength <= 0.01 or size.x < 2.0 or size.y < 2.0:
 			return
-		var floor_c := Vector2(size.x * 0.5, size.y * 0.78)
-		var beam_h: float = maxf(90.0, floor_c.y - 8.0)
-		## Brighten for small plaques — still soft/additive feel, never over text.
+		var floor_c := Vector2(size.x * 0.5, size.y * 0.88)
+		## Short local cone — tall panel beams come from StageBeams so rows never look stacked.
+		var beam_h: float = maxf(48.0, size.y * 0.55)
 		modulate = Color(1, 1, 1, clampf(strength * 1.35, 0.0, 1.0))
 		STYLE.draw_spotlight_beam(self, floor_c, beam_h, pulse)
-		draw_circle(floor_c, 48.0, Color(1.0, 0.92, 0.7, 0.14 + 0.08 * pulse))
-		draw_arc(floor_c, 42.0, 0.0, TAU, 40, Color(0.95, 0.8, 0.4, 0.35 + 0.12 * pulse), 2.5, true)
+		draw_circle(floor_c, 36.0, Color(1.0, 0.92, 0.7, 0.16 + 0.08 * pulse))
+		draw_arc(floor_c, 30.0, 0.0, TAU, 40, Color(0.95, 0.8, 0.4, 0.36 + 0.12 * pulse), 2.5, true)
+
+
+## Panel-level beams behind the monster grid (same StageCanvas look as UnlockRevealView).
+class StageBeams extends Control:
+	var pulse: float = 0.5
+	var spot_centers: Array = []
+	var _clock: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(true)
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree() or spot_centers.is_empty():
+			return
+		_clock += delta
+		pulse = 0.5 + 0.5 * sin(_clock * 1.6)
+		queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 4.0 or size.y < 4.0:
+			return
+		## Soft floor wash under the lowest row only — do not paint a slab behind upper rows.
+		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y * 0.28), Color(0.04, 0.03, 0.06, 0.40), true)
+		for c in spot_centers:
+			if typeof(c) != TYPE_VECTOR2:
+				continue
+			var floor_c: Vector2 = c
+			## Beam height capped so the cone stays behind this plaque, not the row above.
+			var beam_h: float = minf(150.0, maxf(90.0, size.y * 0.22))
+			STYLE.draw_spotlight_beam(self, floor_c, beam_h, pulse)
+			draw_circle(floor_c, 44.0, Color(1.0, 0.92, 0.7, 0.14 + 0.05 * pulse))
+			draw_arc(floor_c, 38.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.34 + 0.1 * pulse), 3.0, true)
