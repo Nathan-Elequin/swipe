@@ -76,9 +76,11 @@ func _copy_contract() -> bool:
 		src.find(NEW_TITLE) >= 0 or src.find(FALLBACK_TITLE) >= 0 or src.find("bucket.title") >= 0
 	) or failed
 	failed = _check(failed, "src.trunk_fly", src.find("_fly_items_from_trunk") >= 0) or failed
-	failed = _check(failed, "src.monster_spotlight", src.find("SpotlightBehind") >= 0) or failed
 	failed = _check(failed, "src.stage_beams", src.find("class StageBeams") >= 0) or failed
+	failed = _check(failed, "src.monster_clip", src.find("wrap.clip_contents = true") >= 0) or failed
 	failed = _check(failed, "src.fly_ghost_backs", src.find("_make_fly_ghost") >= 0) or failed
+	var style_src := FileAccess.get_file_as_string("res://scripts/ui/unlock_reveal_style.gd")
+	failed = _check(failed, "src.plaque_spotlight", style_src.find("draw_plaque_spotlight") >= 0) or failed
 	failed = _check(failed, "src.no_unlock_view", src.find("unlock_reveal_view") < 0) or failed
 	failed = _check(failed, "src.monster_plaque", src.find("_make_monster_card") >= 0) or failed
 	failed = _check(failed, "src.item_card", src.find("_make_item_card") >= 0) or failed
