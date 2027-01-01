@@ -19786,9 +19786,6 @@ func _on_spin() -> void:
 	## Rock of Ages: every living Crystal Warden Freezes one random non-Frozen Item.
 	if phase == "fighting":
 		await _apply_crystal_warden_on_spin()
-	## Powder Keg Short Fuse: every living keg loses 1 HP on a real Spin.
-	if phase == "fighting":
-		await _apply_powder_keg_on_spin()
 	_sync_wheel_stats()
 	await _apply_queen_eggs_on_spin()
 	if phase == "fighting":
@@ -24111,13 +24108,6 @@ func _on_owner_defeated(index: int, from_bag: bool = false) -> void:
 	m = wheel[index]
 	var cid: String = str(m.get("card_id", ""))
 	var quiet: bool = _is_silenced(m)
-	if cid == "powder_keg" and not quiet and index == facing_index:
-		if await _powder_keg_extra_attacks(index):
-			return
-		if index < 0 or index >= wheel.size():
-			return
-		m = wheel[index]
-		cid = str(m.get("card_id", ""))
 	## A bag you already used rewrites that same card. That removal is still a
 	## Defeat for everyone else. Collector does not hand over a second bag.
 	if not from_bag:
@@ -38538,17 +38528,23 @@ func _apply_fairweather_on_spin() -> void:
 		var atk_before: int = int(wheel[idx].get("atk", 0))
 		wheel[idx]["fairweather_hp_bonus"] = int(wheel[idx].get("fairweather_hp_bonus", 0)) + 2
 		wheel[idx]["fairweather_bonus"] = int(wheel[idx].get("fairweather_bonus", 0)) + 2
-		if bool(wheel[idx].get("spin_locked", false)):
-			wheel[idx]["hp"] = hp_before + 2
-			wheel[idx]["hp_max"] = max_before + 2
-			wheel[idx]["atk"] = atk_before + 2
-			if wheel[idx].has("atk_innate"):
-				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 2
-			else:
-				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk", 0))
+		## Always bump live stats (same as the Lose-HP half). Sticky bonuses alone
+		## can lag a frame behind inspect / callout when the seat is not spin-locked.
+		wheel[idx]["hp"] = hp_before + 2
+		wheel[idx]["hp_max"] = max_before + 2
+		wheel[idx]["atk"] = atk_before + 2
+		if wheel[idx].has("atk_innate"):
+			wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 2
+		else:
+			wheel[idx]["atk_innate"] = int(wheel[idx].get("atk", 0))
 		_log("on_spin", "Fairweather  →  +2 HP +2 Attack")
 		_sfx_ability("fairweather")
 		_sync_wheel_stats()
+		## Re-assert after sync so unlocked seats keep the Spin growth visible.
+		if idx < wheel.size() and str(wheel[idx].get("card_id", "")) == "fairweather":
+			wheel[idx]["hp"] = maxi(int(wheel[idx].get("hp", 0)), hp_before + 2)
+			wheel[idx]["hp_max"] = maxi(int(wheel[idx].get("hp_max", 0)), max_before + 2)
+			wheel[idx]["atk"] = maxi(int(wheel[idx].get("atk", 0)), atk_before + 2)
 		var hp_after: int = int(wheel[idx].get("hp", 0))
 		var atk_after: int = int(wheel[idx].get("atk", 0))
 		await _play_stat_count(idx, true, hp_before, hp_after, _slice_from(idx))
@@ -41349,7 +41345,16 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 			_present_thorns_fx(-1, true)
 			if await _player_take_atk(2, DEFEAT_RECAP.by_monster(_recap_monster(m))):
 				return true
-	## Powder Keg Short Fuse (old Attack-damage blast) retired 2026-12-29.
+	## Powder Keg Short Fuse: Attack damage (>0 HP loss) including lethal. Defeat / chip skip this path.
+	if (
+		str(m.get("card_id", "")) == "powder_keg"
+		and not _powder_keg_fuse_skip
+		and not _is_silenced(m)
+		and before_hp > 0
+		and before_hp > int(m.get("hp", 0))
+	):
+		if await _powder_keg_short_fuse(index):
+			return true
 	if before_hp > int(m["hp"]):
 		var actual_atk_hp: int = before_hp - int(m["hp"])
 		if _item_resolve_depth > 0 and not _powder_keg_fuse_skip and not _watch_skip_thorns:
@@ -41365,90 +41370,62 @@ func _deal_atk_at(index: int, n: int, skip_twins: bool = false, skip_redirect: b
 	return false
 
 
-## Powder Keg: On Spin Lose 1 HP. Facing Defeat Attacks twice more (Take land = 3).
-func _apply_powder_keg_on_spin() -> void:
-	if phase != "fighting":
-		return
-	var seats: Array = []
-	for i in range(wheel.size()):
-		if typeof(wheel[i]) != TYPE_DICTIONARY:
-			continue
-		if str(wheel[i].get("card_id", "")) != "powder_keg":
-			continue
-		if int(wheel[i].get("hp", 0)) <= 0:
-			continue
-		if _is_silenced(wheel[i]):
-			continue
-		seats.append(i)
-	if seats.is_empty():
-		return
-	var keg_rep: int = 0
-	for si in seats:
-		var idx: int = int(si)
-		if idx < 0 or idx >= wheel.size():
-			continue
-		if str(wheel[idx].get("card_id", "")) != "powder_keg":
-			continue
-		if int(wheel[idx].get("hp", 0)) <= 0:
-			continue
-		if _is_silenced(wheel[idx]):
-			continue
-		var ds: float = JUICE.repeat_dur_scale(keg_rep)
-		var dest: Vector2 = _slice_hp_pos(idx)
-		if dest == Vector2.ZERO:
-			dest = _slice_from(idx)
-		await _announce_slice(idx, dest, false, true, ds)
-		_sfx_ability("powder_keg")
-		var before: int = int(wheel[idx].get("hp", 0))
-		await _chip_hp(idx, 1)
-		_log("on_spin", "Short Fuse  →  −1 HP")
-		if idx < 0 or idx >= wheel.size():
-			keg_rep += 1
-			continue
-		if int(wheel[idx].get("hp", 0)) <= 0:
-			if idx == facing_index:
-				wheel[idx]["keg_land_lethal"] = true
-			await _maybe_slay_down(idx)
-			if hp <= 0 or phase != "fighting":
-				return
-		elif before != int(wheel[idx].get("hp", 0)):
-			_sync_wheel_stats()
-		keg_rep += 1
-	_refresh()
-
-
+## Powder Keg Short Fuse: one blast per Attack-damage event, then self-chain until
+## the keg was already at 0 HP before the self hit. Neighbor Powder Kegs chain via
+## their own `_deal_atk_at` hook. Defeat / Silence never enter here.
+## Restored after Dec 29 / tip-smoke On-Spin reversion — catalog Ability + defined win.
 func _powder_keg_short_fuse(index: int) -> bool:
-	return await _powder_keg_extra_attacks(index)
-
-
-func _powder_keg_extra_attacks(index: int) -> bool:
-	if index < 0 or index >= wheel.size():
-		return false
-	if index != facing_index:
-		return false
-	var m: Dictionary = wheel[index]
-	if str(m.get("card_id", "")) != "powder_keg":
-		return false
-	if _is_silenced(m):
-		return false
-	if bool(m.get("short_fuse_paid", false)):
-		return false
-	m["short_fuse_paid"] = true
-	wheel[index] = m
-	var land: bool = bool(m.get("keg_land_lethal", false))
-	var swings: int = 3 if land else 2
-	var n: int = maxi(1, int(m.get("atk", 2)))
+	_powder_keg_fuse_nest += 1
 	var player_died := false
-	for k in swings:
+	while not player_died:
 		if index < 0 or index >= wheel.size():
 			break
-		m = wheel[index]
-		var dur_scale: float = maxf(0.22, pow(0.65, float(k)))
+		var m: Dictionary = wheel[index]
+		if str(m.get("card_id", "")) != "powder_keg":
+			break
+		if _is_silenced(m):
+			break
+		_powder_keg_fuse_blasts += 1
+		var depth: int = _powder_keg_fuse_blasts
+		## Accelerate repeat cut-ins when the fuse chains.
+		var dur_scale: float = maxf(0.22, pow(0.65, float(depth - 1)))
 		_sfx_ability("powder_keg")
-		await _announce_slice(index, _hub_hp_pos(), k > 0, true, dur_scale)
-		if await _player_take_atk(n, DEFEAT_RECAP.by_monster(_recap_monster(m))):
+		await _announce_slice(index, _hub_hp_pos(), depth > 1, true, dur_scale)
+		## Neighbors first (full Attack path so Neighbor Powder Kegs can chain).
+		for ni in _neighbors_of(index):
+			if ni < 0 or ni >= wheel.size():
+				continue
+			if int(wheel[ni].get("hp", 0)) <= 0:
+				continue
+			if await _deal_atk_at(ni, 1, false, false, true):
+				player_died = true
+				break
+		if player_died:
+			break
+		if index < 0 or index >= wheel.size():
+			break
+		## Self 1 Attack damage. Skip auto Short Fuse re-entry; this loop continues instead.
+		var before_self: int = int(wheel[index].get("hp", 0))
+		_powder_keg_fuse_skip = true
+		if await _deal_atk_at(index, 1, false, false, true):
+			_powder_keg_fuse_skip = false
 			player_died = true
 			break
+		_powder_keg_fuse_skip = false
+		if index >= 0 and index < wheel.size():
+			m = wheel[index]
+		if await _player_take_atk(1, DEFEAT_RECAP.by_monster(_recap_monster(m))):
+			player_died = true
+			break
+		## Self-damage that hit a still-living keg (including lethal 1→0) chains again.
+		## Already-dead (before_self == 0) stops the chain.
+		if before_self <= 0:
+			break
+	_powder_keg_fuse_nest = maxi(0, _powder_keg_fuse_nest - 1)
+	if _powder_keg_fuse_nest <= 0:
+		_powder_keg_fuse_nest = 0
+		_powder_keg_fuse_blasts = 0
+		_powder_keg_fuse_skip = false
 	return player_died
 
 

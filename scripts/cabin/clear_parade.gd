@@ -13,7 +13,8 @@ const GEAR_NATIVE := 96.0
 ## Was hard-coded 1.5 (96px) from the pre–Wave-2 hub. Gameplay hub is ~137px
 ## (HUB_SPROUT_SCALE 2.145 → hub_sprout_draw_px()). Keep Sprout that size for the
 ## whole seal / proud / jump — do not pop back to the old 96px overlay.
-const SCALE_ROPE := 2.0
+## Match Rope Exit / hub draw scale so the fall-in handoff does not shrink Sprout.
+const SCALE_ROPE := BossWheel.HUB_SPROUT_SCALE
 
 ## Relative beats after the seal grind ends (~2.20s).
 const T_CHROME_END := 0.20

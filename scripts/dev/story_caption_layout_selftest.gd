@@ -1,6 +1,8 @@
 extends SceneTree
-## Story stills: the caption bar must not cover the picture (the characters stand at the
-## bottom of it), and Skip / Autoplay must clear the frame's top rim.
+## Story stills: Dec 24 batch 3 grew the caption bar (STORY_BAR_TRIM +28) so multi-line
+## opening lines fit. That seats the bar into the bottom of the still on purpose —
+## prefer readable captions over keeping the bar fully below the picture. Skip /
+## Autoplay must still clear the frame's top rim.
 ## Run: godot --headless --path . --script res://scripts/dev/story_caption_layout_selftest.gd
 ## Expect: STORY_CAPTION_LAYOUT_OK
 
@@ -20,7 +22,13 @@ func _init() -> void:
 	var bar: Rect2 = L["bar"]
 	var inner: Rect2 = L["inner"]
 	failed = _check(failed, "picture_in_frame", frame.encloses(picture)) or failed
-	failed = _check(failed, "bar_below_picture", bar.position.y >= picture.end.y) or failed
+	## Newest design: positive trim (28). Tip-smoke had flipped this to −44 to match the
+	## old "bar fully below picture" rule; that clipped multi-line opening captions.
+	failed = _check(failed, "dec24_positive_trim", KIT.STORY_BAR_TRIM >= 28.0) or failed
+	## Bar may cover the lower picture (characters) so two Wave-2 font lines still fit.
+	failed = _check(failed, "bar_covers_picture_bottom", bar.position.y < picture.end.y and bar.end.y > picture.end.y) or failed
+	## Keep the upper half of the still clear of the caption bar.
+	failed = _check(failed, "bar_clears_picture_mid", bar.position.y >= picture.position.y + picture.size.y * 0.5) or failed
 	failed = _check(failed, "bar_on_screen", bar.end.y <= view.y and bar.position.y >= 0.0) or failed
 	failed = _check(failed, "frame_on_screen", frame.position.y >= 0.0 and frame.end.y <= view.y) or failed
 	## Room for the portrait and the Next prompt inside the bar.

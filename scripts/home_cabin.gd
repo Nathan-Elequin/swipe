@@ -8105,6 +8105,9 @@ func _set_wide_offset(on: bool) -> void:
 ## Current Sprout walk/idle (anim/player). Exterior walk-in used the old 128²
 ## hero_walk_* sheets and read as the worse model in the void.
 const SPROUT_RUN := "res://assets/dungeon/anim/player/sprout_run_f%d.png"
+## Horizontal cabin return / exterior walk uses side-profile run (same as Rope Exit
+## portal run-in). Front `sprout_run` faces the camera and reads wrong sideways.
+const SPROUT_SIDE_RUN := "res://assets/dungeon/anim/player/sprout_side_run_f%d.png"
 const SPROUT_IDLE := "res://assets/dungeon/anim/player/sprout_idle_f%d.png"
 const SPROUT_SIDE_IDLE := "res://assets/dungeon/anim/player/sprout_side_idle_f%d.png"
 ## Old hero sheets were 128²; Wave 1.5 sprout_run/idle are uniform 64² → 2× to match.
@@ -8187,11 +8190,18 @@ func _set_hero_frame(family: String, i: int) -> void:
 	var use_sprout := false
 	var sprout_scale := 1.0
 	if family.begins_with("hero_walk"):
-		var run_path: String = SPROUT_RUN % clampi(i, 0, 3)
-		if ResourceLoader.exists(run_path):
-			tex = load(run_path) as Texture2D
+		## Prefer side-run for left/right cabin walks; fall back to front run.
+		var side_path: String = SPROUT_SIDE_RUN % clampi(i, 0, 3)
+		if ResourceLoader.exists(side_path):
+			tex = load(side_path) as Texture2D
 			use_sprout = tex != null
 			sprout_scale = SPROUT_WALK_SCALE
+		if tex == null:
+			var run_path: String = SPROUT_RUN % clampi(i, 0, 3)
+			if ResourceLoader.exists(run_path):
+				tex = load(run_path) as Texture2D
+				use_sprout = tex != null
+				sprout_scale = SPROUT_WALK_SCALE
 	elif family == "hero_side_idle":
 		var side_path: String = SPROUT_SIDE_IDLE % clampi(i, 0, 3)
 		if ResourceLoader.exists(side_path):
