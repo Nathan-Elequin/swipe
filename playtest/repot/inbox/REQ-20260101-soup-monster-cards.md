@@ -3,6 +3,7 @@ id: REQ-20260101-soup-monster-cards
 status: open
 priority: high
 branch: cursor/soup-monster-card-match-c9c1
+tip_sha: 906a6d092b4aa02180aeaf13f2b4291365f6e56c
 created: 2027-01-01T18:40:00Z
 created_by: cloud-agent
 viewport: 1680x1040
