@@ -66,14 +66,14 @@ func _check_src_contracts() -> void:
 	var br := _src("res://scripts/bucket_reveal.gd")
 	_check("portal_only skips trunk/stage", br.find("portal_only") >= 0)
 	_check("row spread allows zero gap", br.find("slack <= 0.0") >= 0)
-	## Restored bucket reveal: item trunk fly-out + subtle stage spotlights (no UnlockRevealView).
+	## Bucket reveal: no UnlockRevealView, no trunk fly-out, no stage spotlights.
 	_check("no shared unlock view", not FileAccess.file_exists("res://scripts/ui/unlock_reveal_view.gd"))
 	_check("item wrap clips plaques", br.find("wrap.clip_contents = true") >= 0)
 	_check("monster wrap clips plaques", br.find("wrap.clip_contents = true") >= 0)
-	_check("trunk fly-out", br.find("_fly_items_from_trunk") >= 0)
-	_check("stage beams class", br.find("class StageBeams") >= 0)
-	_check("card-back fly ghosts", br.find("_make_fly_ghost") >= 0)
-	_check("plaque spotlight drawn", _src("res://scripts/ui/unlock_reveal_style.gd").find("draw_plaque_spotlight") >= 0)
+	_check("no trunk fly-out", br.find("_fly_items_from_trunk") < 0)
+	_check("no stage beams class", br.find("class StageBeams") < 0)
+	_check("no card-back fly ghosts", br.find("_make_fly_ghost") < 0)
+	_check("no item trunk node", br.find("ItemTrunk") < 0 and br.find("_item_trunk") < 0)
 	var kit := _src("res://scripts/cabin/cabin_kit.gd")
 	## Newest design wins — keep tip's story-bar trim contract (do not restore older values).
 	_check("story bar trim positive", kit.find("STORY_BAR_TRIM := -44.0") >= 0 or kit.find("STORY_BAR_TRIM := -44") >= 0 or kit.find("STORY_BAR_TRIM := 28.0") >= 0)
@@ -184,9 +184,10 @@ func _check_unlock_boards() -> void:
 	for _i in 8:
 		await process_frame
 
-	_check("unlock.trunk_panel", br._loot_side != null and br._loot_side.visible, str(br._loot_side))
-	_check("unlock.stage_panel", br._foe_side != null and br._foe_side.visible, str(br._foe_side))
-	_check("unlock.item_trunk", br._item_trunk != null and br._item_trunk.visible, str(br._item_trunk))
+	_check("unlock.items_panel", br._loot_side != null and br._loot_side.visible, str(br._loot_side))
+	_check("unlock.monsters_panel", br._foe_side != null and br._foe_side.visible, str(br._foe_side))
+	_check("unlock.no_item_trunk", br.get("_item_trunk") == null and br.find_child("ItemTrunk", true, false) == null)
+	_check("unlock.no_stage_beams", br.find_child("MonsterStageBeams", true, false) == null)
 	_check("unlock.all_cards_present", br.card_controls().size() == entries.size(), str(br.card_controls().size()))
 
 	## Real containment: every visible card rect inside its panel; no dismiss overlap.

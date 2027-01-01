@@ -2,7 +2,8 @@ extends Control
 ## Own screen after a dungeon ends, before the next one is seated.
 ## The wheel, hand, and inspect panel stay hidden while this is up.
 ## Hover opens the same fight callout as the wheel and the hotbar.
-## Visual Picker (Dec 24 2026): Heirloom Trunk items + Looming Spotlight monsters.
+## Pool / bucket unlock board: Items + Monsters plaques, flip/swell into place.
+## No Heirloom Trunk, no monster spotlights / overhead beam.
 ## Portal unlocks: Portal Ignition cinemascope framing + Stirring Next forecast.
 ## Never shows the word "Tier". Presentation only — unlock math unchanged.
 
@@ -45,10 +46,6 @@ var _loot_grids: Array = []
 var _foe_grids: Array = []
 var _loot_side: Control = null
 var _foe_side: Control = null
-var _item_trunk: TextureRect = null
-var _item_trunk_host: Control = null
-var _foe_beams: Control = null
-var _fly_layer: Control = null
 var _stirring: Control = null
 var _stirring_row: HBoxContainer = null
 var _next: Button
@@ -58,8 +55,6 @@ var _portal_mode: bool = false
 var _portal_tint: Color = Color("e8b84a")
 var _art = null
 var _anim_slots: Array = []
-const TRUNK_NATIVE := Vector2(168, 112)
-const TRUNK_UI := "res://assets/ui/unlock/trunk_open.png"
 
 
 func _ready() -> void:
@@ -72,12 +67,6 @@ func _ready() -> void:
 	## Opt-in for key_scan / ModalDim — unlock / reward reveal is a real modal.
 	add_to_group("key_modal")
 	_build()
-	_fly_layer = Control.new()
-	_fly_layer.name = "FlyLayer"
-	_fly_layer.set_anchors_preset(PRESET_FULL_RECT)
-	_fly_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fly_layer.z_index = 40
-	add_child(_fly_layer)
 
 
 func _process(delta: float) -> void:
@@ -119,8 +108,6 @@ func _draw() -> void:
 		draw_circle(c + Vector2(0, -40), reach * 0.55, Color(0.16, 0.10, 0.05, 0.22 + 0.06 * pulse))
 		draw_arc(c + Vector2(0, -20), reach * 0.46, 0, TAU, 128, Color(0.91, 0.72, 0.32, 0.16 + 0.1 * pulse), 3.0, true)
 		draw_arc(c + Vector2(0, -20), reach * 0.34, 0, TAU, 96, Color(0.91, 0.76, 0.4, 0.07), 1.5, true)
-		var shaft := Color(0.95, 0.82, 0.45, 0.035 + 0.02 * pulse)
-		draw_rect(Rect2(s.x * 0.5 - 90.0, 0, 180, s.y * 0.42), shaft, true)
 		for i in range(18):
 			var p2: float = fmod(_t * 0.08 + float(i) * 0.137, 1.0)
 			var x2: float = fmod(float(i) * 97.0 + _t * 18.0, s.x)
@@ -273,16 +260,14 @@ func _section(text: String) -> Control:
 	return l
 
 
-func _half(trunk: bool) -> Dictionary:
-	## Outer panel: Heirloom Trunk warmth (items) or Spotlight Stage void (monsters).
-	## Trunk / beams sit as overlays so they never steal height from the card stack
-	## (pre-#1093 row spacing must stay exact — no overlap).
+func _half(items_side: bool) -> Dictionary:
+	## Outer panel: warm items column or cooler monsters column. No trunk overlay, no beams.
 	var shell := PanelContainer.new()
 	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shell_sb := StyleBoxFlat.new()
-	if trunk:
+	if items_side:
 		shell_sb.bg_color = Color("1c1410")
 		shell_sb.border_color = Color("8a5a28")
 	else:
@@ -301,15 +286,6 @@ func _half(trunk: bool) -> Dictionary:
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shell.add_child(root)
-	## Stage beams under monster plaques (UnlockRevealView StageCanvas look).
-	if not trunk:
-		var beams := StageBeams.new()
-		beams.name = "MonsterStageBeams"
-		beams.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		beams.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		beams.z_index = 0
-		root.add_child(beams)
-		_foe_beams = beams
 	var side := VBoxContainer.new()
 	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	side.add_theme_constant_override("separation", 6)
@@ -324,7 +300,7 @@ func _half(trunk: bool) -> Dictionary:
 	rule_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rule := ColorRect.new()
 	rule.custom_minimum_size = Vector2(160, 3)
-	rule.color = Color(0.91, 0.72, 0.32, 0.9) if trunk else Color(0.75, 0.35, 0.38, 0.9)
+	rule.color = Color(0.91, 0.72, 0.32, 0.9) if items_side else Color(0.75, 0.35, 0.38, 0.9)
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule_host.add_child(rule)
 	side.add_child(rule_host)
@@ -345,30 +321,6 @@ func _half(trunk: bool) -> Dictionary:
 		band.add_child(_center(grid))
 		stack.add_child(band)
 		grids.append(grid)
-	## Open trunk overlays the items column bottom — not a VBox sibling (keeps pre-#1093 fit).
-	if trunk:
-		var trunk_host := Control.new()
-		trunk_host.name = "ItemTrunkHost"
-		trunk_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		trunk_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		trunk_host.z_index = 2
-		var trunk_art := TextureRect.new()
-		trunk_art.name = "ItemTrunk"
-		var tex: Texture2D = STYLE.trunk_texture()
-		if tex == null and ResourceLoader.exists(TRUNK_UI):
-			tex = load(TRUNK_UI) as Texture2D
-		trunk_art.texture = tex
-		trunk_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		trunk_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		trunk_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		## 1× native (168×112) — integer scale, Nearest.
-		trunk_art.custom_minimum_size = TRUNK_NATIVE
-		trunk_art.size = TRUNK_NATIVE
-		trunk_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		trunk_host.add_child(trunk_art)
-		root.add_child(trunk_host)
-		_item_trunk = trunk_art
-		_item_trunk_host = trunk_host
 	return {"side": shell, "head": head, "grids": grids}
 
 
@@ -580,7 +532,7 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 	var loot: Array = []
 	var foes: Array = []
 	## Portal Ignition (biome unlock): dedicated cinemascope + Stirring Next — never the
-	## Items/Monsters trunk+stage board (audit screen 26).
+	## Items/Monsters board (audit screen 26).
 	var portal_only: bool = not portal_ctx.is_empty()
 	if not portal_only:
 		for entry in entries:
@@ -612,11 +564,6 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 		## Clear leftover tier tiles from a prior non-portal reveal.
 		_fill_tiers(_loot_grids, [], bucket_n)
 		_fill_tiers(_foe_grids, [], bucket_n)
-	if _item_trunk_host != null:
-		_item_trunk_host.visible = (not portal_only) and (not loot.is_empty())
-	if _item_trunk != null:
-		_item_trunk.modulate.a = 1.0
-		_item_trunk.visible = _item_trunk_host != null and _item_trunk_host.visible
 	_fitted = Vector2(-1, -1)
 	_fit_cards()
 	if sfx != null and sfx.has_method("play"):
@@ -633,8 +580,7 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 	if _cabinet_progress != null and _cabinet_progress.visible:
 		tin.parallel().tween_property(_cabinet_progress, "modulate:a", 1.0, 0.45)
 	await _pause_safe_wait(0.28)
-	## Items fly out of the open trunk into their seats, then the usual swell / flip plays.
-	await _fly_items_from_trunk(cards)
+	## Cards appear in place and swell / flip (pre-trunk behavior).
 	for card in cards:
 		if not visible:
 			break
@@ -643,9 +589,6 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 		## Hover already flipped this one to color — do not pop it or silhouette it again.
 		if _card_is_revealed(slot):
 			continue
-		## Monster spotlight fades in behind the plaque as the reveal starts.
-		if str(slot.get_meta("card_kind", "")) == "monster":
-			_fade_monster_spotlight(slot, 1.0, 0.28)
 		slot.modulate.a = 0.0
 		slot.scale = Vector2(0.82, 0.82)
 		slot.pivot_offset = slot.custom_minimum_size * 0.5
@@ -696,210 +639,6 @@ func play(bucket_n: int, entries: Array, portal_ctx: Dictionary = {}) -> void:
 	_anim_slots.clear()
 	card_unhovered.emit()
 	finished.emit()
-
-
-## Mouth of the open trunk in global space (items launch from here).
-func _trunk_mouth_global() -> Vector2:
-	if _item_trunk != null and is_instance_valid(_item_trunk):
-		var r: Rect2 = _item_trunk.get_global_rect()
-		## Lid opening — slightly above the trunk centerline.
-		return Vector2(r.position.x + r.size.x * 0.5, r.position.y + r.size.y * 0.28)
-	if _loot_side != null and is_instance_valid(_loot_side):
-		var side: Rect2 = _loot_side.get_global_rect()
-		return Vector2(side.position.x + side.size.x * 0.5, side.end.y - 40.0)
-	return get_global_rect().get_center()
-
-
-## Item cards launch from the trunk mouth into their grid seats (arc + overshoot), staggered.
-## Ghosts are the same card backs the flip starts from (rank rim + silhouette art), not bare dark blobs.
-func _fly_items_from_trunk(cards: Array) -> void:
-	if _item_trunk_host != null:
-		_item_trunk_host.visible = true
-	if _item_trunk != null:
-		_item_trunk.modulate.a = 1.0
-		_item_trunk.visible = true
-		_place_trunk_overlay()
-	var items: Array = []
-	for card in cards:
-		var slot: Control = card.get("slot") as Control
-		if slot == null:
-			continue
-		if str(slot.get_meta("card_kind", "")) != "item":
-			continue
-		if _card_is_revealed(slot):
-			continue
-		items.append(card)
-	if items.is_empty():
-		return
-	## Let the grid finish seating so we know each landing rect.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_place_trunk_overlay()
-	var mouth: Vector2 = _trunk_mouth_global()
-	var i: int = 0
-	## Real cards stay in the grid (hidden). Ghost plaques fly so layout never breaks.
-	for card in items:
-		var slot: Control = card["slot"]
-		slot.modulate.a = 0.0
-	var ghosts: Array = []
-	var last_tw: Tween = null
-	for card in items:
-		if not visible:
-			return
-		var slot: Control = card["slot"]
-		var seat_global: Vector2 = slot.global_position
-		var seat_size: Vector2 = slot.size if slot.size.x > 1.0 else slot.custom_minimum_size
-		var ghost := _make_fly_ghost(card, seat_size)
-		if _fly_layer != null:
-			_fly_layer.add_child(ghost)
-		else:
-			add_child(ghost)
-		ghost.global_position = mouth - seat_size * 0.5
-		ghost.scale = Vector2(0.18, 0.18)
-		ghost.modulate.a = 0.0
-		ghost.rotation = -0.28 if (i % 2) == 0 else 0.28
-		var dur: float = 0.42
-		var arc_h: float = 70.0 + float(i % 3) * 18.0
-		var tw := create_tween()
-		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tw.set_parallel(true)
-		tw.tween_property(ghost, "modulate:a", 1.0, 0.10)
-		tw.tween_method(_make_item_arc(ghost, mouth, seat_global, seat_size, arc_h), 0.0, 1.0, dur)
-		tw.tween_property(ghost, "scale", Vector2(1.06, 1.06), dur * 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(ghost, "rotation", 0.0, dur * 0.75)
-		tw.chain().tween_property(ghost, "scale", Vector2.ONE, 0.08)
-		last_tw = tw
-		ghosts.append(ghost)
-		if sfx != null and sfx.has_method("play_event"):
-			sfx.play_event(&"bucket.card_pop")
-		await _pause_safe_wait(0.10)
-		i += 1
-	## Trunk stays until the last card lands, then fades.
-	if last_tw != null:
-		await last_tw.finished
-	else:
-		await _pause_safe_wait(0.36)
-	for g in ghosts:
-		if g != null and is_instance_valid(g):
-			g.queue_free()
-	for card in items:
-		var slot: Control = card["slot"]
-		if slot == null or not is_instance_valid(slot):
-			continue
-		## Stay hidden until the shared swell/flip pass (silhouette → color) below.
-		slot.modulate.a = 0.0
-		var tex_rect2: TextureRect = card.get("tex") as TextureRect
-		if tex_rect2 != null:
-			tex_rect2.modulate = Color(0.04, 0.03, 0.025, 1)
-		if card.has("name") and card["name"] is CanvasItem:
-			(card["name"] as CanvasItem).modulate.a = 0.0
-		if slot.has_meta("chips"):
-			(slot.get_meta("chips") as CanvasItem).modulate.a = 0.0
-	if _item_trunk != null and is_instance_valid(_item_trunk):
-		var fade := create_tween()
-		fade.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		fade.tween_property(_item_trunk, "modulate:a", 0.0, 0.22)
-		fade.tween_callback(func() -> void:
-			if _item_trunk_host != null:
-				_item_trunk_host.visible = false
-		)
-
-
-## Card-back ghost matching the pre-flip silhouette plaque (rank rim + dark art).
-func _make_fly_ghost(card: Dictionary, seat_size: Vector2) -> Control:
-	var slot: Control = card.get("slot") as Control
-	var panel: PanelContainer = null
-	if slot != null and slot.has_meta("panel"):
-		panel = slot.get_meta("panel") as PanelContainer
-	var ghost := PanelContainer.new()
-	ghost.size = seat_size
-	ghost.custom_minimum_size = seat_size
-	ghost.pivot_offset = seat_size * 0.5
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("241810")
-	sb.border_color = Color("c9a227")
-	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	if panel != null and panel.has_meta("edge"):
-		var edge: StyleBoxFlat = panel.get_meta("edge")
-		if edge != null:
-			## Same plaque fill/rim the flip starts from (silhouette art on the face).
-			sb.bg_color = edge.bg_color
-			sb.border_color = edge.border_color
-			sb.set_border_width_all(edge.get_border_width(SIDE_LEFT))
-			sb.set_corner_radius_all(edge.get_corner_radius(CORNER_TOP_LEFT))
-	ghost.add_theme_stylebox_override("panel", sb)
-	var inner := VBoxContainer.new()
-	inner.alignment = BoxContainer.ALIGNMENT_CENTER
-	inner.add_theme_constant_override("separation", 2)
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ghost.add_child(inner)
-	## Rank chip on the back, matching the seated plaque.
-	var rank_lab := Label.new()
-	var tier: int = 1
-	if slot != null:
-		tier = clampi(int(slot.get_meta("tier", 1)), 1, 3)
-	rank_lab.text = ["", "Common", "Uncommon", "Rare"][tier]
-	rank_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rank_lab.add_theme_font_size_override("font_size", 11)
-	rank_lab.add_theme_color_override("font_color", Color("f0d78a"))
-	rank_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_child(rank_lab)
-	var tex_rect: TextureRect = card.get("tex") as TextureRect
-	if tex_rect != null and tex_rect.texture != null:
-		var pic := TextureRect.new()
-		pic.texture = tex_rect.texture
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		## Same silhouette the swell/flip starts from.
-		pic.modulate = Color(0.04, 0.03, 0.025, 1)
-		pic.custom_minimum_size = Vector2(maxf(24.0, seat_size.x - 18.0), maxf(28.0, seat_size.y * 0.42))
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(pic)
-	return ghost
-
-
-func _place_trunk_overlay() -> void:
-	if _item_trunk == null or _item_trunk_host == null:
-		return
-	if not is_instance_valid(_item_trunk) or not is_instance_valid(_item_trunk_host):
-		return
-	var host_size: Vector2 = _item_trunk_host.size
-	if host_size.x < 4.0 or host_size.y < 4.0:
-		return
-	_item_trunk.size = TRUNK_NATIVE
-	_item_trunk.position = Vector2(
-		(host_size.x - TRUNK_NATIVE.x) * 0.5,
-		host_size.y - TRUNK_NATIVE.y - 10.0
-	)
-
-
-## Bound arc updater for one item fly-out (ease-out + slight overshoot).
-func _make_item_arc(slot: Control, mouth: Vector2, land: Vector2, seat_size: Vector2, arc_h: float) -> Callable:
-	return func(t: float) -> void:
-		if slot == null or not is_instance_valid(slot):
-			return
-		var p: float = clampf(t, 0.0, 1.0)
-		var over: float = 1.08
-		var u: float = 1.0 - pow(1.0 - minf(p / 0.85, 1.0), 2.4)
-		if p > 0.85:
-			u = lerpf(over, 1.0, (p - 0.85) / 0.15)
-		var pos: Vector2 = mouth.lerp(land + seat_size * 0.5, minf(u, over)) - seat_size * 0.5
-		pos.y -= arc_h * sin(PI * minf(p, 1.0))
-		slot.global_position = pos
-
-
-func _fade_monster_spotlight(_slot: Control, to: float, _dur: float) -> void:
-	## Spotlights live on the panel StageBeams (one cone per card), not on overflowing wrap children.
-	if _foe_beams != null and is_instance_valid(_foe_beams):
-		(_foe_beams as StageBeams).strength = to
-		_refresh_foe_beams()
 
 
 func _card_is_revealed(slot: Control) -> bool:
@@ -1021,7 +760,7 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if extra:
 		slot.modulate = Color(0.78, 0.78, 0.78, 1)
-	## Heirloom Trunk relic: rarity metal rim (Common copper / Uncommon silver / Rare gold).
+	## Item plaque: rarity metal rim (Common copper / Uncommon silver / Rare gold).
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = fill
 	sb.border_color = metal
@@ -1117,7 +856,7 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	var card_id := str(entry.get("id", ""))
 	var metal: Color = _monster_rim(tier, card_id)
 	var slot := PanelContainer.new()
-	## Spotlight Stage plaque — taller than Heirloom Trunk relics.
+	## Monster plaque — taller than item relics.
 	slot.custom_minimum_size = Vector2(88, 148)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if extra:
@@ -1397,7 +1136,7 @@ func _monster_scale(tier: int) -> float:
 func _fit_cards() -> void:
 	_fitted = size
 	if _portal_mode:
-		## Portal Ignition: no trunk/stage tiles — Stirring Next + Onward only.
+		## Portal Ignition: no Items/Monsters tiles — Stirring Next + Onward only.
 		return
 	# 48px margins, a 2px divider, and the 28px gap between the halves.
 	var half_w: float = maxf(220.0, (size.x - 126.0) * 0.5)
@@ -1420,8 +1159,6 @@ func _fit_cards() -> void:
 	_spread_rows(_loot_grids, loot_spread)
 	_apply_tile(_foe_grids, tile, true)
 	_spread_rows(_foe_grids, foe_spread)
-	_place_trunk_overlay()
-	call_deferred("_refresh_foe_beams")
 
 
 func _tile_for(half_w: float, stack_h: float, loot_grids: Array, foe_grids: Array) -> float:
@@ -1581,65 +1318,3 @@ func _on_next() -> void:
 	if _next.disabled:
 		return
 	_go = true
-
-
-func _refresh_foe_beams() -> void:
-	if _foe_beams == null or not is_instance_valid(_foe_beams):
-		return
-	var spots: Array = []
-	for grid in _foe_grids:
-		if not (grid is GridContainer):
-			continue
-		for child in (grid as GridContainer).get_children():
-			if not (child is Control):
-				continue
-			var wrap: Control = child
-			if str(wrap.get_meta("card_kind", "")) != "monster":
-				continue
-			## Floor under the plaque bottom, centered on that card (Control → beams-local).
-			var gr: Rect2 = wrap.get_global_rect()
-			if gr.size.x < 2.0 or gr.size.y < 2.0:
-				continue
-			var floor_global := Vector2(gr.position.x + gr.size.x * 0.5, gr.end.y - 2.0)
-			## Control has no to_local; invert the canvas transform instead.
-			var local: Vector2 = _foe_beams.get_global_transform_with_canvas().affine_inverse() * floor_global
-			## Beam starts above the plaque so the shaft reads in the row gap (card is opaque).
-			var beam_h: float = maxf(72.0, gr.size.y + 40.0)
-			spots.append({"c": local, "w": gr.size.x, "h": beam_h})
-	(_foe_beams as StageBeams).spots = spots
-	(_foe_beams as StageBeams).queue_redraw()
-
-
-## Panel-level spotlights: one narrow cone per monster card, centered, behind the plaques.
-class StageBeams extends Control:
-	var strength: float = 1.0:
-		set(v):
-			strength = clampf(v, 0.0, 1.0)
-			queue_redraw()
-	var pulse: float = 0.5
-	## Array of {c: Vector2, w: float, h: float} in local space.
-	var spots: Array = []
-	var _clock: float = 0.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_process(true)
-
-	func _process(delta: float) -> void:
-		if not is_visible_in_tree() or spots.is_empty() or strength <= 0.01:
-			return
-		_clock += delta
-		pulse = 0.5 + 0.5 * sin(_clock * 1.6)
-		queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 4.0 or size.y < 4.0 or strength <= 0.01:
-			return
-		modulate = Color(1, 1, 1, strength)
-		for s in spots:
-			if typeof(s) != TYPE_DICTIONARY:
-				continue
-			var floor_c: Vector2 = s.get("c", Vector2.ZERO)
-			var card_w: float = float(s.get("w", 80.0))
-			var beam_h: float = float(s.get("h", 90.0))
-			STYLE.draw_plaque_spotlight(self, floor_c, card_w, beam_h, pulse)
