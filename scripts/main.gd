@@ -1161,6 +1161,10 @@ var _cleric_line: String = ""
 var _cleric_talk_index: int = -1
 var _berserk_line: String = ""
 var _berserk_talk_index: int = -1
+## Adventure "dungeon gets more dangerous" after seating upgrades (survives _place_speech).
+var _scarier_line: String = ""
+var _scarier_talk_si: int = -1
+var _scarier_seq: int = -1
 var _mill_seq: int = 0
 var _mill_beat: String = ""
 var refusals_left: int = REFUSALS_MAX
@@ -3917,6 +3921,7 @@ func _reset_run() -> void:
 	_cleric_talk_index = -1
 	_berserk_line = ""
 	_berserk_talk_index = -1
+	_clear_scarier_speech()
 	_mill_beat = ""
 	in_delve = false
 	_campaign_on = false
@@ -7368,6 +7373,7 @@ func _prep_next_dungeon(fresh_hp: bool = true) -> void:
 	_cleric_talk_index = -1
 	_berserk_line = ""
 	_berserk_talk_index = -1
+	_clear_scarier_speech()
 	_mill_beat = ""
 	refusals_left = REFUSALS_MAX
 	if draft_gate:
@@ -9642,6 +9648,10 @@ func _delve_seat_dungeon(upgrade: bool) -> void:
 		await _phantom_opening_show()
 	elif seq == _mill_seq:
 		await _phantom_release_enters()
+	## Heavy wood hold skips adventure.scarier during _upgrade_two_openers; show it
+	## once seating (and the clockwise slam) has finished.
+	if upgrade and seq == _mill_seq:
+		_present_scarier_after_seat()
 	_refresh()
 	_layout_play_field()
 
@@ -11701,6 +11711,55 @@ func _take_monster_of_tier(tier: int) -> String:
 	return id
 
 
+func _first_upgraded_monster_seat() -> int:
+	for raw in _upgraded_slices:
+		var si: int = int(raw)
+		if si < 0 or si >= wheel.size():
+			continue
+		if typeof(wheel[si]) != TYPE_DICTIONARY:
+			continue
+		if str(wheel[si].get("kind", "")) != "monster":
+			continue
+		if int(wheel[si].get("hp", 0)) <= 0:
+			continue
+		return si
+	return -1
+
+
+func _clear_scarier_speech() -> void:
+	_scarier_line = ""
+	_scarier_talk_si = -1
+	_scarier_seq = -1
+
+
+func _present_scarier_after_seat() -> void:
+	## Same copy as _upgrade_two_openers, shown after the hold/slam so the portrait exists.
+	if speech_box == null or wheel_view == null:
+		return
+	if _upgraded_slices.is_empty():
+		return
+	var talk_si: int = _first_upgraded_monster_seat()
+	if talk_si < 0:
+		return
+	_scarier_talk_si = talk_si
+	_scarier_seq = _mill_seq
+	_scarier_line = PLAYER_COPY.text("adventure.scarier", "The dungeon is getting more dangerous.")
+	speech_box.present(wheel_view.slice_portrait_global(talk_si), _scarier_line)
+	## Linger long enough to read (and for headless/xvfb shots before the clear).
+	_clear_scarier_speech_later(2.5, _scarier_seq)
+
+
+func _clear_scarier_speech_later(sec: float, seq: int) -> void:
+	if get_tree() == null:
+		return
+	await get_tree().create_timer(sec).timeout
+	if seq != _mill_seq or seq != _scarier_seq:
+		return
+	_clear_scarier_speech()
+	if speech_box:
+		speech_box.hide_speech()
+
+
 func _upgrade_two_openers() -> void:
 	if overlay:
 		overlay.visible = false
@@ -11727,9 +11786,14 @@ func _upgrade_two_openers() -> void:
 		_upgraded_slices.append(int(pick))
 	if speech_box and wheel_view and not picks.is_empty() and not _phantom_hold_enter:
 		var talk_si: int = int(picks[0])
+		## Non-hold path (tutorial catch-up / direct upgrade): keep the bubble alive
+		## through _place_speech the same way as the after-seat restore.
+		_scarier_talk_si = talk_si
+		_scarier_seq = seq
+		_scarier_line = PLAYER_COPY.text("adventure.scarier", "The dungeon is getting more dangerous.")
 		speech_box.present(
 			wheel_view.slice_portrait_global(talk_si),
-			PLAYER_COPY.text("adventure.scarier", "The dungeon is getting more dangerous.")
+			_scarier_line
 		)
 	## Opening hold: no full-screen purple flash — that read as "wheel goes dark then
 	## refills" before the clockwise seat pop (Heavy wood Pass 2).
@@ -11768,6 +11832,9 @@ func _upgrade_two_openers() -> void:
 	if speech_box:
 		await get_tree().create_timer(0.7).timeout
 		if seq == _mill_seq:
+			## Hold path shows the line after seating; leave _scarier_line alone here.
+			if not _phantom_hold_enter and _scarier_seq == seq:
+				_clear_scarier_speech()
 			speech_box.hide_speech()
 
 
@@ -50434,6 +50501,15 @@ func _place_speech() -> void:
 			return
 		speech_box.hide_speech()
 		return
+	if _scarier_line != "" and wheel_view != null:
+		var talk_si: int = _scarier_talk_si
+		if talk_si < 0 or talk_si >= wheel.size() or str(wheel[talk_si].get("kind", "")) != "monster":
+			talk_si = _first_upgraded_monster_seat()
+			_scarier_talk_si = talk_si
+		if talk_si >= 0:
+			speech_box.present(wheel_view.slice_portrait_global(talk_si), _scarier_line)
+			return
+		_clear_scarier_speech()
 	speech_box.hide_speech()
 
 
