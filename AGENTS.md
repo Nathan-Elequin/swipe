@@ -99,6 +99,7 @@ reviewer would: plain gameplay words, no file paths or ids in the prose.
 | The soup pot | Rules: `scripts/soup_rules.gd`. The show (pot, flying items, rewards, HP and Moves board): `scripts/cabin/soup_pot.gd`. Game state: the `_soup_*` functions in `scripts/main.gd`. Stand-in art: `tools/art/make_soup_pot.py` |
 | The next dungeon's monsters, dealt on entering the rest room | `_campaign_deal_ahead` in `scripts/main.gd`, kept on the run as `ahead`. The Boss list over the portal (`scripts/ui/boss_preview.gd`) reads it |
 | The "What's new" note at the cabin | `data/whats-new.json` (add a note with a new id at the top; every line must be true of the build) and `scripts/ui/whats_new_card.gd` |
+| Editor F5 test notes (hub column) | `scripts/dev/f5-test-board.json` plus `scripts/dev/f5_test_board.gd`. Cursor / Spin / Pixel prepend a dated block on every ship. Editor F5 only; itch never sees it. F9 Review Reel stops are listed live from the playlists. |
 | A plain parchment pop-up card (title, text, buttons, Esc to close) | `scripts/ui/parchment_card.gd`. Extend it; do not build another |
 | Self-tests | `scripts/dev/*selftest*.gd`, run by `tools/qa/run_tip_smoke.sh` |
 | Play-test bot (fast rules copy plus a referee that replays fights in the real game) | `tools/playbot/` |

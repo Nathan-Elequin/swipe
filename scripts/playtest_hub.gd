@@ -27,6 +27,8 @@ var _audio = null
 var _built: bool = false
 var _option_ids: Array[StringName] = []
 var _hub_tw: Tween = null
+## Editor-only notes column. Loaded by path; never preloaded (web export drops scripts/dev).
+var _f5_board: Node = null
 
 
 func setup() -> void:
@@ -69,6 +71,7 @@ func open_hub(can_continue: bool, _see_through: bool = false) -> void:
 		_hub_tw.tween_property(_title_screen, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		if _title_screen.has_method("hub_stagger_in"):
 			_title_screen.hub_stagger_in(self)
+	_show_f5_board()
 	call_deferred("_focus_default")
 
 
@@ -104,6 +107,7 @@ func close_hub() -> void:
 		_hub_tw = null
 	if _title_screen == null:
 		visible = false
+		_hide_f5_board()
 		return
 	var tw := JuiceUi.process_tween(self)
 	_hub_tw = tw
@@ -111,6 +115,7 @@ func close_hub() -> void:
 	tw.tween_callback(func() -> void:
 		visible = false
 		_title_screen.modulate.a = 1.0
+		_hide_f5_board()
 	)
 
 
@@ -184,6 +189,28 @@ func _apply_menu_state(has_save: bool) -> void:
 		_option_ids.append(&"tutorial")
 	if _title_screen and _title_screen.has_method("set_options"):
 		_title_screen.set_options(_option_ids.duplicate())
+
+
+func _show_f5_board() -> void:
+	if OS.has_feature("web"):
+		return
+	if not OS.has_feature("editor"):
+		return
+	const BOARD_PATH := "res://scripts/dev/f5_test_board.gd"
+	if not ResourceLoader.exists(BOARD_PATH):
+		return
+	if _f5_board == null or not is_instance_valid(_f5_board):
+		var scr: Script = load(BOARD_PATH) as Script
+		if scr == null:
+			return
+		_f5_board = scr.call("attach", self) as Node
+	if _f5_board != null and _f5_board.has_method("show_board"):
+		_f5_board.call("show_board")
+
+
+func _hide_f5_board() -> void:
+	if _f5_board != null and is_instance_valid(_f5_board) and _f5_board.has_method("hide_board"):
+		_f5_board.call("hide_board")
 
 
 func _build() -> void:
