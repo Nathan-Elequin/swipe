@@ -82,11 +82,18 @@ func _run() -> void:
 	br.call("_fit_cards")
 	if br.has_method("_place_trunk_overlay"):
 		br.call("_place_trunk_overlay")
-	await _frames(10)
+	if br._foe_beams != null:
+		br._foe_beams.strength = 1.0
+	if br.has_method("_refresh_foe_beams"):
+		br.call("_refresh_foe_beams")
+	await _frames(12)
 	## Kick fly and freeze mid-arc (card-back ghosts + open trunk still up).
 	br._fly_items_from_trunk(cards)
 	## Sample while several ghosts are still arcing (staggered starts).
 	await _frames(22)
+	if br.has_method("_refresh_foe_beams"):
+		br.call("_refresh_foe_beams")
+	await _frames(2)
 	await _shot("01_pool1_mid_fly.png")
 
 	## Finish fly, clear any leftover ghosts, then force settled readable state.
@@ -115,19 +122,15 @@ func _run() -> void:
 			(slot.get_meta("stats") as CanvasItem).modulate.a = 1.0
 		if slot.has_meta("chips"):
 			(slot.get_meta("chips") as CanvasItem).modulate.a = 1.0
-		if str(slot.get_meta("card_kind", "")) == "monster":
-			var spot = slot.get_meta("spotlight")
-			if spot != null:
-				spot.strength = 1.0
-				spot.visible = true
-				spot.queue_redraw()
 	if br._item_trunk_host != null:
 		br._item_trunk_host.visible = false
+	if br._foe_beams != null:
+		br._foe_beams.strength = 1.0
 	if br.has_method("_refresh_foe_beams"):
 		br.call("_refresh_foe_beams")
 	br._next.modulate.a = 1.0
 	br._next.disabled = false
-	await _frames(12)
+	await _frames(14)
 	await _shot("02_pool1_settled.png")
 	br.visible = false
 	br._playing = false

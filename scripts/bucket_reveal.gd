@@ -23,8 +23,8 @@ const ATK_ICON_ALT := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
 const MONSTER_BOSS := Color("c41e1e")
 const HEADLINE := "Grandpa's Will fills — new heirlooms await"
 ## Monster plaque height/width vs tile width (items use ITEM_H_RATIO).
-## Slightly shorter than the Dec 24 1.55 so Minion/Elite/Boss keep a real gap on 1680×1040.
-const MONSTER_H_RATIO := 1.42
+## Match pre-#1093 exactly — same ratios, clipped plaques, real row gaps (no overlap).
+const MONSTER_H_RATIO := 1.55
 const ITEM_H_RATIO := 1.22
 ## Progressive plaque scale by rank relative to Minion (Nathan: size by rank).
 ## Elite ~1.12×, Boss ~1.26× — readable step-up without covering the row above
@@ -895,16 +895,11 @@ func _make_item_arc(slot: Control, mouth: Vector2, land: Vector2, seat_size: Vec
 		slot.global_position = pos
 
 
-func _fade_monster_spotlight(slot: Control, to: float, dur: float) -> void:
-	if slot == null or not slot.has_meta("spotlight"):
-		return
-	var spot = slot.get_meta("spotlight")
-	if spot == null or not is_instance_valid(spot):
-		return
-	spot.visible = true
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(spot, "strength", to, dur)
+func _fade_monster_spotlight(_slot: Control, to: float, _dur: float) -> void:
+	## Spotlights live on the panel StageBeams (one cone per card), not on overflowing wrap children.
+	if _foe_beams != null and is_instance_valid(_foe_beams):
+		(_foe_beams as StageBeams).strength = to
+		_refresh_foe_beams()
 
 
 func _card_is_revealed(slot: Control) -> bool:
@@ -1233,16 +1228,9 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	wrap.custom_minimum_size = Vector2(88, 148)
-	## Spotlight beam draws outside the plaque — do not clip it.
-	wrap.clip_contents = false
-	var spot := SpotlightBehind.new()
-	spot.name = "MonsterSpotlight"
-	spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spot.strength = 0.0
-	spot.position = Vector2(-28, -90)
-	spot.size = Vector2(88 + 56, 148 + 120)
-	spot.z_index = -1
-	wrap.add_child(spot)
+	## Pre-#1093: clip plaques so taller Elite/Boss never paint over the row above.
+	## Stage beams sit on the panel behind the grid (not as overflowing wrap children).
+	wrap.clip_contents = true
 	wrap.add_child(slot)
 	slot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	slot.clip_contents = true
@@ -1254,7 +1242,6 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	wrap.set_meta("extra", extra)
 	wrap.set_meta("card_kind", "monster")
 	wrap.set_meta("tier", tier)
-	wrap.set_meta("spotlight", spot)
 	wrap.set_meta("home_grid", row)
 	row.add_child(wrap)
 	wrap.mouse_entered.connect(_on_card_enter.bind(slot, tex_rect, name, entry))
@@ -1414,27 +1401,20 @@ func _fit_cards() -> void:
 		return
 	# 48px margins, a 2px divider, and the 28px gap between the halves.
 	var half_w: float = maxf(220.0, (size.x - 126.0) * 0.5)
-	## Use the live panel height (minus Items/Monsters header) so plaques match pre-#1093
-	## spacing. Window-based reserve over-estimated stack_h and let rows cover each other.
-	var panel_h: float = size.y - 300.0
-	if _loot_side != null and _loot_side.size.y > 80.0:
-		panel_h = minf(panel_h, _loot_side.size.y)
-	if _foe_side != null and _foe_side.size.y > 80.0:
-		panel_h = minf(panel_h, _foe_side.size.y)
-	## Header label + underline + separations inside the half.
-	var stack_h: float = maxf(160.0, panel_h - 64.0)
+	## Pre-#1093 stack height: title/Onward reserve on the full view.
+	var reserve: float = 300.0
 	if _stirring != null and _stirring.visible:
-		stack_h = maxf(140.0, stack_h - 80.0)
+		reserve = 420.0
+	var stack_h: float = maxf(160.0, size.y - reserve)
 	var tile: float = _tile_for(half_w, stack_h, _loot_grids, _foe_grids)
-	## Cap near pre-#1093 Minion tile (~84 → ~118px tall with MONSTER_H_RATIO 1.40).
-	tile = minf(tile, 84.0)
-	## Shrink until monster rows keep a real gap — never allow Elite/Boss to cover Minion.
+	## Prefer real gaps over overlap — shrink tiles until Minion/Elite/Boss keep ≥18px.
 	var foe_spread: int = _row_spread_for(stack_h, _foe_grids, tile, true)
 	var guard: int = 0
-	while foe_spread < 16 and tile > 52.0 and guard < 48:
+	while foe_spread < 18 and tile > 52.0 and guard < 48:
 		tile = maxf(52.0, tile - 2.0)
 		foe_spread = _row_spread_for(stack_h, _foe_grids, tile, true)
 		guard += 1
+	foe_spread = maxi(foe_spread, 18)
 	var loot_spread: int = _row_spread_for(stack_h, _loot_grids, tile, false)
 	_apply_tile(_loot_grids, tile, false)
 	_spread_rows(_loot_grids, loot_spread)
@@ -1508,8 +1488,10 @@ func _row_spread_for(stack_h: float, grids: Array, tile: float, monsters: bool) 
 	## plaques to cover the row above (audit screens 25–26).
 	if slack <= 0.0:
 		return 0
-	## Prefer breathing room above Onward; clamp so plaques never collide.
-	return int(clampf(slack / float(rows - 1), 4.0, 56.0))
+	## Prefer breathing room above Onward. Allow larger gaps when revealed
+	## monster plaques are taller than the old clipped look (panel has room below).
+	var cap: float = 88.0 if monsters else 56.0
+	return int(clampf(slack / float(rows - 1), 4.0, cap))
 
 
 func _spread_rows(grids: Array, spread: int) -> void:
@@ -1564,12 +1546,6 @@ func _apply_tile(grids: Array, tile: float, monsters: bool) -> void:
 				if edge != null:
 					edge.set_border_width_all(6 if tier >= 3 else (5 if tier >= 2 else 4))
 					panel_node.add_theme_stylebox_override("panel", edge)
-				## Per-card accent: short cone + floor under this plaque only (panel StageBeams owns the tall beams).
-				if wrap.has_meta("spotlight"):
-					var spot: Control = wrap.get_meta("spotlight")
-					if spot != null and is_instance_valid(spot):
-						spot.position = Vector2(-w * 0.18, -h * 0.12)
-						spot.size = Vector2(w * 1.36, h * 1.28)
 			else:
 				tex_rect.custom_minimum_size = Vector2(w - 18.0, h * 0.48)
 				name.custom_minimum_size = Vector2(w - 12.0, 26.0 if tile >= 100.0 else 22.0)
@@ -1610,7 +1586,7 @@ func _on_next() -> void:
 func _refresh_foe_beams() -> void:
 	if _foe_beams == null or not is_instance_valid(_foe_beams):
 		return
-	var centers: Array = []
+	var spots: Array = []
 	for grid in _foe_grids:
 		if not (grid is GridContainer):
 			continue
@@ -1620,21 +1596,29 @@ func _refresh_foe_beams() -> void:
 			var wrap: Control = child
 			if str(wrap.get_meta("card_kind", "")) != "monster":
 				continue
-			## Floor pool sits under the plaque feet, in beams-local space.
+			## Floor under the plaque bottom, centered on that card (Control → beams-local).
 			var gr: Rect2 = wrap.get_global_rect()
-			var local: Vector2 = _foe_beams.get_global_transform_with_canvas().affine_inverse() * (gr.position + Vector2(gr.size.x * 0.5, gr.size.y * 0.92))
-			centers.append(local)
-	(_foe_beams as StageBeams).spot_centers = centers
+			if gr.size.x < 2.0 or gr.size.y < 2.0:
+				continue
+			var floor_global := Vector2(gr.position.x + gr.size.x * 0.5, gr.end.y - 2.0)
+			## Control has no to_local; invert the canvas transform instead.
+			var local: Vector2 = _foe_beams.get_global_transform_with_canvas().affine_inverse() * floor_global
+			## Beam starts above the plaque so the shaft reads in the row gap (card is opaque).
+			var beam_h: float = maxf(72.0, gr.size.y + 40.0)
+			spots.append({"c": local, "w": gr.size.x, "h": beam_h})
+	(_foe_beams as StageBeams).spots = spots
 	(_foe_beams as StageBeams).queue_redraw()
 
 
-## Soft light cone + elliptical floor pool drawn behind a monster plaque (UnlockRevealView port).
-class SpotlightBehind extends Control:
-	var strength: float = 0.0:
+## Panel-level spotlights: one narrow cone per monster card, centered, behind the plaques.
+class StageBeams extends Control:
+	var strength: float = 1.0:
 		set(v):
 			strength = clampf(v, 0.0, 1.0)
 			queue_redraw()
 	var pulse: float = 0.5
+	## Array of {c: Vector2, w: float, h: float} in local space.
+	var spots: Array = []
 	var _clock: float = 0.0
 
 	func _ready() -> void:
@@ -1642,52 +1626,20 @@ class SpotlightBehind extends Control:
 		set_process(true)
 
 	func _process(delta: float) -> void:
-		if not is_visible_in_tree() or strength <= 0.01:
+		if not is_visible_in_tree() or spots.is_empty() or strength <= 0.01:
 			return
 		_clock += delta
 		pulse = 0.5 + 0.5 * sin(_clock * 1.6)
 		queue_redraw()
 
 	func _draw() -> void:
-		if strength <= 0.01 or size.x < 2.0 or size.y < 2.0:
+		if size.x < 4.0 or size.y < 4.0 or strength <= 0.01:
 			return
-		var floor_c := Vector2(size.x * 0.5, size.y * 0.88)
-		## Short local cone — tall panel beams come from StageBeams so rows never look stacked.
-		var beam_h: float = maxf(48.0, size.y * 0.55)
-		modulate = Color(1, 1, 1, clampf(strength * 1.35, 0.0, 1.0))
-		STYLE.draw_spotlight_beam(self, floor_c, beam_h, pulse)
-		draw_circle(floor_c, 36.0, Color(1.0, 0.92, 0.7, 0.16 + 0.08 * pulse))
-		draw_arc(floor_c, 30.0, 0.0, TAU, 40, Color(0.95, 0.8, 0.4, 0.36 + 0.12 * pulse), 2.5, true)
-
-
-## Panel-level beams behind the monster grid (same StageCanvas look as UnlockRevealView).
-class StageBeams extends Control:
-	var pulse: float = 0.5
-	var spot_centers: Array = []
-	var _clock: float = 0.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_process(true)
-
-	func _process(delta: float) -> void:
-		if not is_visible_in_tree() or spot_centers.is_empty():
-			return
-		_clock += delta
-		pulse = 0.5 + 0.5 * sin(_clock * 1.6)
-		queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 4.0 or size.y < 4.0:
-			return
-		## Soft floor wash under the lowest row only — do not paint a slab behind upper rows.
-		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y * 0.28), Color(0.04, 0.03, 0.06, 0.40), true)
-		for c in spot_centers:
-			if typeof(c) != TYPE_VECTOR2:
+		modulate = Color(1, 1, 1, strength)
+		for s in spots:
+			if typeof(s) != TYPE_DICTIONARY:
 				continue
-			var floor_c: Vector2 = c
-			## Beam height capped so the cone stays behind this plaque, not the row above.
-			var beam_h: float = minf(150.0, maxf(90.0, size.y * 0.22))
-			STYLE.draw_spotlight_beam(self, floor_c, beam_h, pulse)
-			draw_circle(floor_c, 44.0, Color(1.0, 0.92, 0.7, 0.14 + 0.05 * pulse))
-			draw_arc(floor_c, 38.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.34 + 0.1 * pulse), 3.0, true)
+			var floor_c: Vector2 = s.get("c", Vector2.ZERO)
+			var card_w: float = float(s.get("w", 80.0))
+			var beam_h: float = float(s.get("h", 90.0))
+			STYLE.draw_plaque_spotlight(self, floor_c, card_w, beam_h, pulse)

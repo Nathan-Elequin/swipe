@@ -66,15 +66,14 @@ func _check_src_contracts() -> void:
 	var br := _src("res://scripts/bucket_reveal.gd")
 	_check("portal_only skips trunk/stage", br.find("portal_only") >= 0)
 	_check("row spread allows zero gap", br.find("slack <= 0.0") >= 0)
-	## Restored bucket reveal: item trunk fly-out + monster spotlight (no UnlockRevealView).
+	## Restored bucket reveal: item trunk fly-out + subtle stage spotlights (no UnlockRevealView).
 	_check("no shared unlock view", not FileAccess.file_exists("res://scripts/ui/unlock_reveal_view.gd"))
 	_check("item wrap clips plaques", br.find("wrap.clip_contents = true") >= 0)
-	_check("monster wrap allows spotlight", br.find("wrap.clip_contents = false") >= 0)
+	_check("monster wrap clips plaques", br.find("wrap.clip_contents = true") >= 0)
 	_check("trunk fly-out", br.find("_fly_items_from_trunk") >= 0)
-	_check("monster spotlight class", br.find("SpotlightBehind") >= 0)
 	_check("stage beams class", br.find("class StageBeams") >= 0)
 	_check("card-back fly ghosts", br.find("_make_fly_ghost") >= 0)
-	_check("spotlight beams drawn", _src("res://scripts/ui/unlock_reveal_style.gd").find("draw_spotlight_beam") >= 0)
+	_check("plaque spotlight drawn", _src("res://scripts/ui/unlock_reveal_style.gd").find("draw_plaque_spotlight") >= 0)
 	var kit := _src("res://scripts/cabin/cabin_kit.gd")
 	## Newest design wins — keep tip's story-bar trim contract (do not restore older values).
 	_check("story bar trim positive", kit.find("STORY_BAR_TRIM := -44.0") >= 0 or kit.find("STORY_BAR_TRIM := -44") >= 0 or kit.find("STORY_BAR_TRIM := 28.0") >= 0)
@@ -199,7 +198,7 @@ func _check_unlock_boards() -> void:
 		var r: Rect2 = c.get_global_rect()
 		_check("unlock.card_%d.inside_view" % i, _inside_view(r), str(r))
 		if str(c.get_meta("card_kind", "")) == "monster":
-			_check("unlock.card_%d.has_spotlight" % i, c.has_meta("spotlight") and c.get_meta("spotlight") != null)
+			_check("unlock.card_%d.monster_clipped" % i, c.clip_contents)
 		if dismiss_r.size.x > 1.0:
 			_check(
 				"unlock.card_%d.vs_onward.zero_overlap" % i,
