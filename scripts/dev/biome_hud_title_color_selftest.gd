@@ -80,21 +80,21 @@ func _chrome_matches_wax() -> bool:
 		host.add_child(splash)
 		await splash.play_in(id, {"biome_name": bname, "dungeon_index": 2, "delves": 0})
 		await process_frame
-		var want: Color = BIOME_COLORS.of_id(id)
+		## Parchment corner plate (2026-12-21+): biome title + dungeon/delves use dark ink.
+		## Wax biome colors still tint other splash art; chrome labels stay readable brown.
+		var plated: bool = ResourceLoader.exists("res://assets/dungeon/home/ui/tooltip_parchment_9.png")
+		var title_ink: Color = Color("2a1810") if plated else BIOME_COLORS.of_id(id)
+		var line_ink: Color = Color("3a2414") if plated else Color("EFE0B6")
 		var got: Color = Color.WHITE
 		if splash._chrome_biome != null:
 			got = splash._chrome_biome.get_theme_color("font_color")
-		failed = _check(failed, "%s.title_color" % id, got.is_equal_approx(want)) or failed
+		failed = _check(failed, "%s.title_color" % id, got.is_equal_approx(title_ink)) or failed
 		failed = _check(
 			failed,
 			"%s.outline" % id,
 			splash._chrome_biome != null
 			and splash._chrome_biome.get_theme_constant("outline_size") >= 2
 		) or failed
-		## Dungeon / Delves are dark ink on the parchment corner plate (2026-12-21), cream if the
-		## plate art is missing. Only the biome title is wax-colored.
-		var plated: bool = ResourceLoader.exists("res://assets/dungeon/home/ui/tooltip_parchment_9.png")
-		var line_ink: Color = Color("3a2414") if plated else Color("EFE0B6")
 		if splash._chrome_dungeon != null:
 			var dun: Color = splash._chrome_dungeon.get_theme_color("font_color")
 			failed = _check(failed, "%s.dungeon_ink" % id, dun.is_equal_approx(line_ink)) or failed

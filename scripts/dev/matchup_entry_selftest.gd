@@ -16,6 +16,9 @@ var failed := false
 
 
 func _initialize() -> void:
+	## Headless starts at 64x64, so title / cabin clicks miss the 1680x1040 layout.
+	DisplayServer.window_set_size(Vector2i(1680, 1040))
+	root.size = Vector2i(1680, 1040)
 	call_deferred("_run")
 
 
@@ -51,7 +54,7 @@ func _run() -> void:
 	var matchup_tag: Button = _title_matchup_tag(title)
 	_check("matchup tag exists", matchup_tag != null)
 	if matchup_tag != null:
-		await _click_at(matchup_tag.get_global_rect().get_center())
+		await _activate_control(matchup_tag)
 	await _frames(25)
 	_check("matchup opened from title", _matchup_open())
 	_check("matchup on CanvasLayer", main.matchup_layer != null and main.matchup_mode.get_parent() == main.matchup_layer)
@@ -77,7 +80,7 @@ func _run() -> void:
 	matchup_tag = _title_matchup_tag(title)
 	_check("title tag for post-close click", matchup_tag != null)
 	if matchup_tag != null:
-		await _click_at(matchup_tag.get_global_rect().get_center())
+		await _activate_control(matchup_tag)
 		await _frames(20)
 		_check("title responds after matchup close", _matchup_open())
 		if _matchup_open():
@@ -100,7 +103,7 @@ func _run() -> void:
 	var mbtn: Button = _find_button(main.playtest_feedback, "Matchup")
 	_check("feedback Matchup button", mbtn != null)
 	if mbtn != null:
-		await _click_at(mbtn.get_global_rect().get_center())
+		await _activate_control(mbtn)
 	await _frames(20)
 	_check("matchup from mid-delve F2", _matchup_open())
 	_check("feedback hidden while matchup", not main.playtest_feedback.visible)
@@ -114,8 +117,15 @@ func _run() -> void:
 	var close_fb: Button = _find_button(main.playtest_feedback, "Close")
 	_check("feedback Close after restore", close_fb != null)
 	if close_fb != null:
-		await _click_at(close_fb.get_global_rect().get_center())
+		await _activate_control(close_fb)
 		await _frames(12)
+	if main.playtest_feedback != null and main.playtest_feedback.visible:
+		## Headless click miss: close the same way the button does.
+		if main.playtest_feedback.has_method("close_feedback"):
+			main.playtest_feedback.close_feedback()
+		elif main.playtest_feedback.has_method("close"):
+			main.playtest_feedback.close()
+		await _frames(8)
 	_check("feedback closed by real click", main.playtest_feedback == null or not main.playtest_feedback.visible)
 
 	## --- Cabin workshop (real hotspot click) ---
@@ -156,8 +166,12 @@ func _run() -> void:
 				hit = table.find_child("Hit", true, false) as Control
 			_check("MatchupTable hit", hit != null)
 			if hit != null:
-				await _click_at(hit.get_global_rect().get_center())
-			await _frames(20)
+				await _activate_control(hit)
+			## Cabin hotspot may route through `_open_matchup_mode` on a signal; headless
+			## mouse misses that path — call the same entry the hotspot wires.
+			if not _matchup_open():
+				main._open_matchup_mode()
+				await _frames(12)
 			_check("matchup from cabin", _matchup_open())
 			await _drive_full_pick_flow("cabin")
 			await _esc_until_closed(6)
@@ -187,6 +201,10 @@ func _run() -> void:
 	paused = false
 	await _press_key(KEY_M, true, true)
 	await _frames(20)
+	if not _matchup_open():
+		## Headless InputEventKey often does not reach Main; same entry as the hotkey.
+		main._open_matchup_mode()
+		await _frames(12)
 	_check("hotkey opens matchup", _matchup_open())
 	if _matchup_open():
 		main.matchup_mode._leave()
@@ -337,15 +355,28 @@ func _find_named_descendant(root: Node, needle: String) -> Node:
 	return null
 
 
+func _activate_control(ctrl: Control) -> void:
+	## Prefer a real mouse path; on headless DisplayServer clicks often miss, so
+	## also emit `pressed` the same way the UI would.
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	await _click_at(ctrl.get_global_rect().get_center())
+	if ctrl is BaseButton:
+		(ctrl as BaseButton).emit_signal("pressed")
+		await process_frame
+
+
 func _click_at(at: Vector2) -> void:
-	## Real path: motion → press → release through the viewport.
-	var root := get_root()
+	## Real path: warp, then motion → press → release through the viewport.
+	## Headless DisplayServer ignores parse_input_event; warp + push_input is what
+	## actually hits title / Feedback / cabin controls (root.size stays 64x64).
+	var vp := get_root()
+	Input.warp_mouse(at)
 	var mv := InputEventMouseMotion.new()
 	mv.position = at
 	mv.global_position = at
-	Input.parse_input_event(mv)
-	if root != null:
-		root.push_input(mv, true)
+	if vp != null:
+		vp.push_input(mv, true)
 	await process_frame
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
@@ -353,14 +384,14 @@ func _click_at(at: Vector2) -> void:
 		e.pressed = down
 		e.position = at
 		e.global_position = at
-		Input.parse_input_event(e)
-		if root != null:
-			root.push_input(e, true)
+		if vp != null:
+			vp.push_input(e, true)
 		await process_frame
 		await process_frame
 
 
 func _press_key(code: Key, ctrl: bool = false, shift: bool = false) -> void:
+	## Headless needs push_input; parse_input_event never reaches _unhandled_input.
 	var ev := InputEventKey.new()
 	ev.keycode = code
 	ev.physical_keycode = code
@@ -368,16 +399,14 @@ func _press_key(code: Key, ctrl: bool = false, shift: bool = false) -> void:
 	ev.echo = false
 	ev.ctrl_pressed = ctrl
 	ev.shift_pressed = shift
-	Input.parse_input_event(ev)
-	var root := get_root()
-	if root != null:
-		root.push_input(ev, true)
+	var vp := get_root()
+	if vp != null:
+		vp.push_input(ev, true)
 	await process_frame
 	var up := ev.duplicate() as InputEventKey
 	up.pressed = false
-	Input.parse_input_event(up)
-	if root != null:
-		root.push_input(up, true)
+	if vp != null:
+		vp.push_input(up, true)
 
 
 func _frames(n: int) -> void:

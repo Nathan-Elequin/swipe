@@ -177,7 +177,8 @@ func _rest_room() -> bool:
 			main.will_card.close_card() ## the next notch, if any, opens at once
 		if i % 5 == 0 and main.rope_exit.lesson_open():
 			main.rope_exit._dialog.advance_or_pick()
-		if i > 30 and not main._will_showing() and not main._will_busy and (main.soup_waiting() or not main._way_down_open()):
+		## Soup waiting, soup already done (go deeper), or no way down (climb home).
+		if i > 30 and not main._will_showing() and not main._will_busy and (main.soup_waiting() or main.soup_done() or not main._way_down_open()):
 			return true
 		await process_frame
 	print("stuck: ", [main.phase, main._will_showing(), main._will_busy, main.soup_waiting(), main._way_down_open(), main.rope_exit.lesson_open(), main.rope_exit.visible])

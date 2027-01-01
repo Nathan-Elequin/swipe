@@ -255,7 +255,7 @@ func _check_slash_tier_and_2x() -> void:
 func _check_courier_face_suppress() -> void:
 	var main := _src("res://scripts/main.gd")
 	_has(main, "_courier_walk_busy", "courier walk busy flag")
-	_has(main, "if _courier_walk_busy:", "suppress face while courier walks")
+	_has(main, "or _courier_walk_busy", "suppress face while courier walks")
 	_has(main, "pick-2 does not hitch", "draft settle after monster seat")
 
 

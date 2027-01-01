@@ -5,7 +5,7 @@ extends SceneTree
 
 func _init() -> void:
 	var code: int = 0
-	var F: GDScript = load("res://scripts/dev/mill_filter.gd")
+	var F: GDScript = load("res://scripts/tools/mill_filter.gd")
 	if F == null:
 		push_error("mill_filter_selftest: missing mill_filter.gd")
 		quit(1)

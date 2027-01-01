@@ -461,29 +461,14 @@
 			"monster": "lurker"
 		},
 		{
-			"n": 89,
-			"item": "love_potion",
-			"monster": ""
-		},
-		{
 			"n": 90,
 			"item": "stone_wall",
 			"monster": "prism"
 		},
 		{
-			"n": 91,
-			"item": "recycler",
-			"monster": ""
-		},
-		{
 			"n": 92,
 			"item": "wastebasket",
 			"monster": "blood_diamond"
-		},
-		{
-			"n": 93,
-			"item": "shrapnel_gun",
-			"monster": ""
 		},
 		{
 			"n": 94,
@@ -495,6 +480,18 @@
 		{
 			"kind": "item",
 			"id": "blightblade"
+		},
+		{
+			"kind": "item",
+			"id": "love_potion"
+		},
+		{
+			"kind": "item",
+			"id": "recycler"
+		},
+		{
+			"kind": "item",
+			"id": "shrapnel_gun"
 		}
 	],
 	"ghosts": [

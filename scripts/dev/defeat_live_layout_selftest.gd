@@ -52,8 +52,11 @@ func _initialize() -> void:
 	_check("snapshot shows first-promise Will", shown_pts == int(plan[0].at))
 	var unlocks: Array = snap.get("unlocks", [])
 	var unlock_blob := ",".join(PackedStringArray(unlocks)).to_lower()
-	_check("snapshot names Helmet", unlock_blob.find("helmet") >= 0)
-	_check("snapshot names Skeleton", unlock_blob.find("skeleton") >= 0)
+	## First Will notch pair (live plan) — not a hard-coded Helmet/Skeleton pair.
+	var first_item := str(plan[0].items[0]).to_lower()
+	var first_monster := str(plan[0].monsters[0]).to_lower()
+	_check("snapshot names first Will item", unlock_blob.find(first_item) >= 0)
+	_check("snapshot names first Will monster", unlock_blob.find(first_monster) >= 0)
 
 	## Real death path (same _player_down → play_sequence as in-game).
 	Engine.time_scale = 12.0

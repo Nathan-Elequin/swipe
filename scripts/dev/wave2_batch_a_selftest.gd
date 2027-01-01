@@ -1,6 +1,6 @@
 extends SceneTree
 ## Wave 2 Batch A: pause 5-button root, death feedback copy, goal picker titles,
-## tutorial B41.2 three-moves line, postcard sign-off.
+## tutorial B41 Moves-left line, postcard sign-off.
 ## Run: godot --headless --path . --script res://scripts/dev/wave2_batch_a_selftest.gd
 
 
@@ -18,8 +18,9 @@ func _run() -> void:
 		COPY.text("playtest.tier.deeper.title", "") == "Reach Crystal Cavern") or failed
 	failed = _check(failed, "goal defeat abyss",
 		COPY.text("playtest.tier.big.title", "").find("Defeat the shadow") >= 0) or failed
-	failed = _check(failed, "B41.2 three moves",
-		COPY.text("tutorial.line.B41.2", "").find("three moves remaining") >= 0) or failed
+	## B41.2 was folded into locked B41.1 ("You've got Moves left to finish this.").
+	failed = _check(failed, "B41.1 moves left",
+		COPY.text("tutorial.line.B41.1", "").find("Moves left") >= 0) or failed
 	failed = _check(failed, "postcard signoff",
 		COPY.text("postcard.signoff", "").find("Come back soon") >= 0) or failed
 	failed = _check(failed, "defeat feedback bug",

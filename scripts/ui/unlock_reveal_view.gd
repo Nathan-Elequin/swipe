@@ -444,6 +444,107 @@ func reachable_count() -> int:
 	return total_count()
 
 
+func is_busy() -> bool:
+	return _busy
+
+
+## How many cards are face-up across the whole unlock set (flip order).
+## Earlier pages count as fully revealed; the current page uses `_revealed_on_page`.
+func revealed_count() -> int:
+	var order: Array = MODEL.flip_order(_items.size(), _monsters.size())
+	var n := 0
+	for step in order:
+		var kind := str(step.get("kind", "item"))
+		var i: int = int(step.get("i", 0))
+		var page: int = int(i / PER_PAGE)
+		if page < _page_i:
+			n += 1
+			continue
+		if page > _page_i:
+			break
+		var key := "%s:%d" % [kind, i]
+		if bool(_revealed_on_page.get(key, false)):
+			n += 1
+	return n
+
+
+## Freeze the page so exactly `k` cards in flip order are face-up. Stops auto-reveal
+## so the Review Reel / skip_to can stand on one state without racing the ceremony.
+func snap_revealed(k: int) -> void:
+	var order: Array = MODEL.flip_order(_items.size(), _monsters.size())
+	k = clampi(k, 0, order.size())
+	var target_page := 0
+	if k > 0:
+		target_page = int(int(order[k - 1].get("i", 0)) / PER_PAGE)
+	_page_i = target_page
+	_rebuild_page_frozen()
+	var page_items := _page_slice(_items)
+	var page_mons := _page_slice(_monsters)
+	_flip_queue = MODEL.flip_order(page_items.size(), page_mons.size())
+	var revealed_in_queue := 0
+	for gi in k:
+		var step: Dictionary = order[gi]
+		if int(int(step.get("i", 0)) / PER_PAGE) != _page_i:
+			continue
+		var local_i: int = int(step.get("i", 0)) % PER_PAGE
+		var slot: Control = null
+		if str(step.get("kind", "")) == "item" and local_i < _item_slots.size():
+			slot = _item_slots[local_i]
+		elif str(step.get("kind", "")) == "monster" and local_i < _monster_slots.size():
+			slot = _monster_slots[local_i]
+		if slot == null or not is_instance_valid(slot):
+			continue
+		slot.modulate = Color.WHITE
+		slot.scale = Vector2.ONE
+		if slot.has_meta("back"):
+			var back = slot.get_meta("back")
+			if back != null and is_instance_valid(back):
+				(back as CanvasItem).visible = false
+		_mark_revealed(slot)
+		revealed_in_queue += 1
+	## Waiting cards: item backs up; monster silhouettes stay dark until emerge.
+	for slot2 in card_controls():
+		if not (slot2 is Control) or not is_instance_valid(slot2):
+			continue
+		var c := slot2 as Control
+		if bool(c.get_meta("revealed", false)):
+			continue
+		c.modulate = Color.WHITE
+		c.scale = Vector2.ONE
+		if c.has_meta("back"):
+			var b = c.get_meta("back")
+			if b != null and is_instance_valid(b):
+				(b as CanvasItem).visible = true
+	_flip_i = revealed_in_queue
+	_busy = false
+
+
+## Place the current page with no auto-flip and no reveal-all (Review Reel staging).
+func _rebuild_page_frozen() -> void:
+	_busy = false
+	_flip_queue.clear()
+	_flip_i = 0
+	_kill_active_tweens()
+	_clear_host(_item_host)
+	_clear_host(_monster_host)
+	_item_slots.clear()
+	_monster_slots.clear()
+	_revealed_on_page.clear()
+	_reduce_motion = JUICE.reduce_motion_enabled(self)
+	var page_items := _page_slice(_items)
+	var page_mons := _page_slice(_monsters)
+	_place_items(page_items, false)
+	_place_monsters(page_mons, false)
+	_rebuild_dots()
+	_size_trunk()
+	if _stage_stage is StageCanvas:
+		(_stage_stage as StageCanvas).spot_count = page_mons.size()
+		(_stage_stage as StageCanvas).queue_redraw()
+	page_changed.emit(_page_i, page_count())
+	call_deferred("_layout_item_arc")
+	call_deferred("_layout_monster_row")
+
+
 func card_controls() -> Array:
 	var out: Array = []
 	out.append_array(_item_slots)

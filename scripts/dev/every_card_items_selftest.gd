@@ -14,6 +14,7 @@ const NOTHING_EXPECTED := {
 	## Passive On-Spin — click is refused; fires from Spin only (same idea as Pacemaker's Unplayable line).
 	"big_boulder": "The Boulder is passive. Clicking it does nothing; it fires on Spin.",
 	"ouroboros_band": "Ouroboros Band is unplayable. Clicking it does nothing; it fires on Spin.",
+	"venom_veins": "Venom Veins is On Spin only. Clicking it does nothing.",
 }
 
 ## The fight an item is used in when the plain one does not suit it.
@@ -28,7 +29,12 @@ const SCENES := {
 	"grief_jar": {"hand": ["shield", "arrow_head"], "use_first": ["arrow_head"]},
 	"quiet_bell": {"face": "dragon"},
 	"last_match": {"hand": ["shield"]},
-	"chakram": {"hand": []},
+	"chakram": {"hand": [], "main": {"chakram_bank": 4}},
+	"mirror_shard": {"main": {"peak_blk_gain": 3}},
+	"blood_bank": {"face_hp": 2, "main": {"hp_lost_dungeon": 5}},
+	"freeze_ray": {"hand": ["shield", "double_axe"], "freeze_hand": true},
+	"nebula": {"hand": ["shield", "double_axe"]},
+	"homunculus": {"hand": ["shield", "arrow_head", "sai"]},
 	"measuring_tape": {"hp": 2},
 	"orb": {"blk": 5},
 	"tesla_coil": {"blk": 6},
@@ -107,6 +113,14 @@ func _one(id: String) -> void:
 		main.delve_deck.append(LIB.PLAIN_A)
 		main.delve_deck.append(LIB.PLAIN_B)
 	lib.set_face(int(scene.get("face_hp", -1)), int(scene.get("face_atk", -1)))
+	for mk in scene.get("main", {}).keys():
+		main.set(str(mk), scene["main"][mk])
+	if bool(scene.get("freeze_hand", false)):
+		for other in main.hotbar:
+			if str(other.get("card_id", "")) == id:
+				continue
+			other["petrified"] = true
+			other["petrify_source"] = "freeze_ray"
 	var uid: int = lib.uid_of(id)
 	if uid < 0:
 		lib.fail(id, "did not arrive in the hand")

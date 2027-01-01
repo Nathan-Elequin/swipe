@@ -64,7 +64,8 @@ func _init() -> void:
 	var mute: Dictionary = _item(cat, "mute_stone")
 	failed = _check(failed, "chaos_stone_tier_1", int(mute.get("tier", 0)) == 1) or failed
 
-	failed = _check(failed, "boulder_after_hex", main_src.find("The Boulder resolves after Poison + Hex") >= 0) or failed
+	## Boulder now waits until every other On Spin has finished, not only Poison + Hex.
+	failed = _check(failed, "boulder_after_hex", main_src.find("The Boulder waits until") >= 0) or failed
 	failed = _check(failed, "boulder_defer_flag", main_src.find("boulder_defer") >= 0) or failed
 	failed = _check(failed, "damsel_includes_self_atk", main_src.find("Damsel's own Attack + left neighbor") >= 0) or failed
 	failed = _check(failed, "tabled_backlog", FileAccess.file_exists("res://playtest/TABLED_BACKLOG.md")) or failed

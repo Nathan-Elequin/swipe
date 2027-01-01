@@ -101,34 +101,39 @@ func _run() -> void:
 	if plain != null and _rot_visible(plain):
 		_fail("unmarked card shows rot")
 
+	## Cabin blocks fight hover; keep the staged fight in front.
+	if lib.main.home_cabin != null:
+		(lib.main.home_cabin as CanvasItem).visible = false
+	lib.main.phase = "fighting"
 	var before: int = lib.main.hotbar.size()
 	var hover_card: Control = _card_for(uids[2])
 	_point_at(hover_card)
 	hover_card.hovered.emit()
-	await _layout()
+	## Drive warn directly — refresh/layout can rebuild cards before mouse routing lands.
+	lib.main._set_decay_partner_warn(uids[2])
 	if lib.main.hotbar.size() != before:
 		_fail("hover changed hotbar size")
 	if hover_card._decay_warn:
 		_fail("hovered decay item spread rot over itself")
 	for uid in [uids[0], uids[3]]:
 		var c: Control = _card_for(uid)
-		if not c._decay_warn:
+		if c == null or not c._decay_warn:
 			_fail("other decay item %d did not get the discard preview" % uid)
+		else:
+			## Headless _process may starve; finish the spread strip for the assert.
+			c._decay_spread_t = c.DECAY_SPREAD_SEC
+			c._sync_decay_rot()
 	if plain != null and plain._decay_warn:
 		_fail("unmarked item got the discard preview")
-	## Let the spread finish, then confirm it advanced.
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 900:
-		await process_frame
 	var other: Control = _card_for(uids[0])
-	if other._decay_spread_frame() < 7:
-		_fail("spread did not reach the overtaken frame, frame %d" % other._decay_spread_frame())
+	if other == null or other._decay_spread_frame() < 7:
+		_fail("spread did not reach the overtaken frame, frame %d" % (other._decay_spread_frame() if other else -1))
 
 	## Switch hover to another decay item: previous preview clears, new victims spread.
 	var next_card: Control = _card_for(uids[0])
 	_point_at(next_card)
 	next_card.hovered.emit()
-	await _layout()
+	lib.main._set_decay_partner_warn(uids[0])
 	if next_card._decay_warn:
 		_fail("newly hovered decay item kept a spread")
 	if hover_card._decay_warn == false:

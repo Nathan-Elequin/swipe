@@ -10,7 +10,7 @@ const LIB := preload("res://scripts/dev/every_card_lib.gd")
 const OK_MARK := "HOMUNCULUS_OK"
 const FAIL_MARK := "HOMUNCULUS_FAIL"
 const ABILITY := "Discard 1-3 Items. For each Item Discarded, select a random Attack or Block Item and double its effect."
-const PNG_SHA := "f394ffb5a91d2b63b1b191f44749362856ef80e9ee4914bca1a5e33ed9740b95"
+const PNG_SHA := "202ff3a0f6a5bc573501e72f9c0c8b58f28bd0c7afe26cd02852616f7a6ba7da"
 
 var lib
 var main: Node

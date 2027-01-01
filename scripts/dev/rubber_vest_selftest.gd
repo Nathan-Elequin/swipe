@@ -3,8 +3,8 @@ extends SceneTree
 ## Run: godot --headless --path . --script res://scripts/dev/rubber_vest_selftest.gd
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
-const ABILITY := "Flee, then the next Monster you Spin immediately attacks itself."
-const EXPLAINER := "Flee. The Monster you land on hits itself with its full Attack (every swing)."
+const ABILITY := "Flee, then the next Monster you Spin Attacks itself."
+const EXPLAINER := "Flee. The Monster you land on Attacks itself. On-Attack abilities still fire."
 const OK_MARK := "RUBBER_VEST_OK"
 const FAIL_MARK := "RUBBER_VEST_FAIL"
 

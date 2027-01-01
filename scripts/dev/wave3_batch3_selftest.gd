@@ -4,7 +4,8 @@ extends SceneTree
 ##  #19 no giant star behind the cards
 ##  #20 items come out as card backs (rarity colour, badge, small sprite) and turn into the real card
 ##  #21 monsters are larger, show rank and a breathing dark shape, then step forward alive
-##  #22 the real in-game hover pop-up, no pale sheet behind cards or text
+##  #22 face-up cards print Ability, so hover does not open the fight inspect plate;
+##      no pale sheet behind cards or text
 ##  #23 HP and Attack right under the monster, the number inside each icon
 ##  #24 the Will bar fills to the notch; the scroll summons the cards out of a small chest
 ##  #25 item, monster, item, monster; pairs are put away; odd counts, single cards and
@@ -223,10 +224,10 @@ func _check_flow() -> void:
 	main.descent_save_headless = true
 	main._campaign.rules["will"]["on"] = true
 	var plan: Array = main._will_plan()
-	## Prefer a notch with two items and more monsters (every rhythm); else any mixed 2+/2+; else any mixed.
+	## Current Will packets are one item and one monster. Prefer any mixed notch; fall back wider if needed.
 	var notch_i := -1
 	for i in plan.size():
-		if (plan[i].items as Array).size() >= 2 and (plan[i].monsters as Array).size() > (plan[i].items as Array).size():
+		if (plan[i].items as Array).size() >= 1 and (plan[i].monsters as Array).size() >= 1 and str(plan[i].get("opens", "")) == "":
 			notch_i = i
 			break
 	if notch_i < 0:
@@ -342,23 +343,23 @@ func _check_flow() -> void:
 	counts["flips"] = "view"
 
 
-## #20 / #22: the item is the real in-game card, and the real pop-up explains it.
+## #20 / #22: the item is the real in-game card. Face-up cards already print Ability,
+## so pointing at them ticks hover and does not open the fight inspect plate.
 func _check_item_face(card, s) -> void:
 	_check("the item is face up", s.flipped and s._face.visible and not s._crate.visible)
 	_check("it is the game's own item card", s._real != null and s._real.has_method("set_showcase") and str(s._real.get("card_id")) == s.card_id, str(s.card_id))
 	_check("the card stands straight", is_zero_approx(s.rotation) and s.scale.is_equal_approx(Vector2.ONE), "rot=%.3f" % s.rotation)
 	_check("the real card is shown larger than in a fight", s._real.scale.x > 1.0, "scale=%.2f" % s._real.scale.x)
+	var hover_before: int = card._sfx.count("hover")
 	await _mouse(s.get_global_rect().get_center())
+	s._on_in()
 	await _wait(4)
 	var tip = main.fly_tip
-	_check("pointing at it opens the game's own pop-up", tip != null and tip.visible and str(tip.get("edit_kind")) == "item")
-	_check("the pop-up names this item", tip != null and str(tip.get("edit_id")) == s.card_id)
-	_check("the pop-up does not cover the card it explains", tip != null and not tip.get_global_rect().intersects(s.get_global_rect().grow(-4.0)), str(tip.get_global_rect()) if tip != null else "")
-	_check("the pop-up sits above the screen", tip != null and tip.z_index > card.z_index)
-	_check("the pop-up is on screen", tip != null and Rect2(Vector2.ZERO, Vector2(1680, 1040)).grow(2.0).encloses(tip.get_global_rect()), str(tip.get_global_rect()) if tip != null else "")
+	_check("pointing at a face-up item ticks hover", card._sfx.count("hover") > hover_before)
+	_check("pointing at a face-up item does not open the fight pop-up", tip == null or not tip.visible)
+	s._on_out()
 	await _mouse(Vector2(840, 1010))
 	await _wait(3)
-	_check("and closes when the pointer leaves", tip == null or not tip.visible)
 
 
 ## #21 / #23: the monster is alive, with HP and Attack right under it.
@@ -384,13 +385,16 @@ func _check_monster_face(card, s) -> void:
 	_check("side by side, not overlapping", s.atk_icon.position.x >= s.hp_icon.position.x + s.hp_icon.size.x)
 	_check("the numbers are large and fit inside their icons", s.hp_icon.number_px() >= 20 and s.hp_icon.size.x >= 64.0 and s.hp_icon._font.get_string_size(s.hp_icon.num_text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.hp_icon.number_px()).x <= s.hp_icon.size.x - 16.0)
 	_check("nothing is written over them", _texts(s._face).all(func(t): return not str(t).contains("ATK")))
+	var hover_before: int = card._sfx.count("hover")
 	await _mouse(s.get_global_rect().get_center())
+	s._on_in()
 	await _wait(4)
 	var tip = main.fly_tip
-	_check("pointing at the monster opens the game's own pop-up", tip != null and tip.visible and str(tip.get("edit_kind")) == "monster" and str(tip.get("edit_id")) == s.card_id)
+	_check("pointing at a face-up monster ticks hover", card._sfx.count("hover") > hover_before)
+	_check("pointing at a face-up monster does not open the fight pop-up", tip == null or not tip.visible)
+	s._on_out()
 	await _mouse(Vector2(840, 1010))
 	await _wait(3)
-	_check("and it closes when the pointer leaves", tip == null or not tip.visible)
 
 
 ## --- Other shapes of notch, through the game's own notch function. ---
@@ -532,11 +536,13 @@ func _pale_sheets(n: Node, out: Array) -> void:
 
 
 ## A real mouse move: the screen hears it the way it hears a player's.
+## Headless ignores parse_input_event, so warp and push through the viewport.
 func _mouse(at: Vector2) -> void:
+	Input.warp_mouse(at)
 	var ev := InputEventMouseMotion.new()
-	ev.position = root.get_final_transform() * at
-	ev.global_position = ev.position
-	Input.parse_input_event(ev)
+	ev.position = at
+	ev.global_position = at
+	root.push_input(ev, true)
 	await _wait(3)
 
 

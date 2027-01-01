@@ -264,8 +264,10 @@ func _poison_bonus_unchanged() -> int:
 	if int(view.get("n", -1)) != 4:
 		return _fail("bonus: hotbar n want 4 (1+3), got %s" % str(view.get("n")))
 	var rule: Dictionary = main._item_rule(_find(main, "blightblade"))
-	if str(rule.get("equation", "")).find("Poison") < 0:
-		return _fail("bonus: inspect equation should mention Poison, got %s" % str(rule.get("equation")))
+	## Inspect clears equation (Ability body carries the live line); Poison must still read there.
+	var inspect_text := "%s %s" % [str(rule.get("equation", "")), str(rule.get("body", ""))]
+	if inspect_text.find("Poison") < 0:
+		return _fail("bonus: inspect should mention Poison, got equation=%s body=%s" % [str(rule.get("equation")), str(rule.get("body"))])
 	## Strike path must pass aimed Poison into juice so venom layer can fire.
 	var strike_body := _func_body(FileAccess.get_file_as_string("res://scripts/main.gd"), "_play_item_strike_fx")
 	if strike_body.find("blightblade_strike") < 0 or strike_body.find("poison_bonus") < 0:

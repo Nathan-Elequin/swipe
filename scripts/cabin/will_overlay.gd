@@ -223,9 +223,9 @@ func _build_folio() -> void:
 	frame.position = frame_pos
 	frame.size = frame_sz
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
-	## Translucent mahogany rim over the folio art so cabin never reads as a white sheet.
+	## Opaque dark-oak rim over the folio art so cabin never reads as a white sheet.
 	var frame_sb := _wood_sb()
-	frame_sb.bg_color = Color(WOOD.r, WOOD.g, WOOD.b, 0.35)
+	frame_sb.bg_color = Color(WOOD.r, WOOD.g, WOOD.b, 1.0)
 	frame.add_theme_stylebox_override("panel", frame_sb)
 	frame.z_index = 1
 	_folio.add_child(frame)

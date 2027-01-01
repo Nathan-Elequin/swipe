@@ -83,7 +83,9 @@ func _contracts() -> bool:
 	bad = _check("release seats via bag seat helper", src.find("_seat_released_bag(seated)") >= 0) or bad
 	bad = _check("release sets cube_entered", _func_body(src, "_try_release_cube", 2200).find('seated["cube_entered"] = true') >= 0) or bad
 	bad = _check("release suppresses copy", _func_body(src, "_try_release_cube", 2200).find("_cube_curse_suppress_copy = true") >= 0) or bad
-	bad = _check("clear guards cube curse", _func_body(src, "_enter_dungeon_clear", 900).find("_find_cube_curse()") >= 0) or bad
+	## Window grew past 900 when Phoenix Egg / delve_deck clear guards were added
+	## above the Cube Curse backup (intentional; those returns must stay first).
+	bad = _check("clear guards cube curse", _func_body(src, "_enter_dungeon_clear", 2200).find("_find_cube_curse()") >= 0) or bad
 	bad = _check("ITEM_OPS cube_devour", src.find('"gelatinous_cube_curse": {"kind": "cube_devour"}') >= 0) or bad
 	bad = _check("slash portrait f0", FileAccess.file_exists("res://assets/dungeon/anim/slash/gelatinous_cube_slash_f0.png")) or bad
 	bad = _check("slash portrait f4", FileAccess.file_exists("res://assets/dungeon/anim/slash/gelatinous_cube_slash_f4.png")) or bad

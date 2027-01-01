@@ -115,7 +115,7 @@ const WEB_RESOLVE_FX_WARM := preload("res://scripts/web_resolve_fx_warm.gd")
 const HOT_EMPTY := preload("res://scripts/hot_empty_slot.gd")
 const REVIEW_STAGE := preload("res://scripts/review_stage.gd")
 const RECENT_EDITS := preload("res://scripts/recent_edits.gd")
-const MILL_FILTER := preload("res://scripts/dev/mill_filter.gd")
+const MILL_FILTER := preload("res://scripts/tools/mill_filter.gd")
 const MILL_FILTER_UI := preload("res://scripts/ui/mill_filter_overlay.gd")
 const SLOT_ORDER := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const FLOOR_Y := 560.0
@@ -4181,6 +4181,9 @@ func _end_item_resolve() -> void:
 func _enter_dungeon_clear() -> void:
 	## A monster drawn from the Dungeon Deck is still on its way to the wheel: the
 	## dungeon is not over (final-monster Phoenix leaving its Egg, 2026-12-26).
+	if in_delve and not delve_deck.is_empty() and _monsters_left() == 0:
+		## Egg / leftover deck card is waiting; hole fill owns the next seat.
+		return
 	if in_delve and not _deck_transit.is_empty():
 		if not _deck_draw_fx_ctx.is_empty():
 			return
@@ -11233,7 +11236,8 @@ func _delve_after_fight() -> void:
 	if survivors_after == 0 and wheel_view != null and wheel_view.has_method("capture_live_wood_atlas"):
 		## A leftover Bag / Cube Curse still dumps onto this wheel. The wood-only
 		## atlas hold would hide that monster (Collector dying mid-bag dump).
-		if not _hand_will_refill_empty_wheel():
+		## Phoenix laying an Egg also refills from the deck after this capture.
+		if not _hand_will_refill_empty_wheel() and not _phoenix_will_leave_egg() and delve_deck.is_empty():
 			_hide_clear_resolve_chrome()
 			await wheel_view.capture_live_wood_atlas()
 	## Now resolve rewards + vacate (panel clears with each death).
@@ -11266,7 +11270,8 @@ func _delve_after_fight() -> void:
 	_log("var", "Block 0")
 	_log("var", "defeated %s" % mobs_defeated)
 	## When the dungeon is empty, skip hole-collapse dead air — clear owns the empty wheel.
-	var dungeon_cleared_now: bool = _monsters_left() == 0
+	## A Phoenix Egg (or any leftover deck card) still has to be drawn onto the hole.
+	var dungeon_cleared_now: bool = _monsters_left() == 0 and delve_deck.is_empty() and _deck_transit.is_empty()
 	if not dungeon_cleared_now:
 		await _delve_resolve_holes(start)
 		if _undo_stale(token):
@@ -11286,7 +11291,7 @@ func _delve_after_fight() -> void:
 	phase = "ready"
 	## The fight is over from here: the Spins below belong to the next one.
 	_ending_seat_uid = -1
-	if _monsters_left() == 0:
+	if _monsters_left() == 0 and delve_deck.is_empty() and _deck_transit.is_empty():
 		## Final resolution kills (defeat beats already finished above). Earlier empties follow in collapse.
 		_clear_final_kills = _fight_vacate_order.duplicate()
 		if await _try_release_bag():
@@ -11321,6 +11326,10 @@ func _delve_after_fight() -> void:
 		call_deferred("_tutorial_after_fight")
 	elif in_delve and _monsters_left() > 0:
 		await _maybe_auto_spin()
+	elif in_delve and (not delve_deck.is_empty() or not _deck_transit.is_empty()):
+		await _delve_resolve_holes(start)
+		if _monsters_left() > 0:
+			await _maybe_auto_spin()
 
 
 func _hide_dead_monster_panel(index: int) -> void:
@@ -19573,6 +19582,9 @@ func _on_spin() -> void:
 			await _flush_held_on_spin_slay()
 			_on_spin_flee_pending = false
 			return
+	## Fairweather: every living Fairweather grows on a real Spin before Flee/Defeat bonus Spins.
+	if phase == "fighting":
+		await _apply_fairweather_on_spin()
 	if await _apply_hydra_on_spin():
 		_undo_arm()
 		await _unlock_if_fighting()
@@ -19674,9 +19686,6 @@ func _on_spin() -> void:
 	## Rock of Ages: every living Crystal Warden Freezes one random non-Frozen Item.
 	if phase == "fighting":
 		await _apply_crystal_warden_on_spin()
-	## Fairweather: every living Fairweather on a real Spin Heals 1, then grows if it landed.
-	if phase == "fighting":
-		await _apply_fairweather_on_spin()
 	## Powder Keg Short Fuse: every living keg loses 1 HP on a real Spin.
 	if phase == "fighting":
 		await _apply_powder_keg_on_spin()
@@ -25476,6 +25485,23 @@ func _hand_will_refill_empty_wheel() -> bool:
 	## Last wheel monster is gone, but a loaded Bag or Cube Curse still sits the
 	## captive back down. Treat that as a fight continuing, not dungeon clear.
 	return not _find_loaded_bag().is_empty() or not _find_cube_curse().is_empty()
+
+
+func _phoenix_will_leave_egg() -> bool:
+	## Capture runs before defeat lays the Egg onto the deck.
+	for s in wheel:
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
+		if str(s.get("card_id", "")) != "phoenix":
+			continue
+		if bool(s.get("egg_laid", false)):
+			continue
+		if int(s.get("hp", 0)) > 0 and not bool(s.get("crossbowed", false)):
+			continue
+		var quiet: bool = _is_silenced(s)
+		if P1.phoenix_lays_egg(bool(s.get("has_attacked", false)), quiet):
+			return true
+	return false
 
 
 func _resume_live_wheel_after_hand_dump() -> void:
@@ -38363,7 +38389,7 @@ func _apply_admirer_on_spin() -> void:
 	_walker_busy = false
 	_refresh()
 
-## Fairweather: real Spin while she lives — Heal you 1. If that Heal added HP, +2 HP and +2 Attack.
+## Fairweather: real Spin while she lives — +2 HP and +2 Attack (catalog).
 ## Silence / Bag of Holding freezes it. Move never calls this.
 func _apply_fairweather_on_spin() -> void:
 	if phase != "fighting":
@@ -38394,16 +38420,13 @@ func _apply_fairweather_on_spin() -> void:
 		if _is_silenced(wheel[idx]):
 			continue
 		var ds: float = JUICE.repeat_dur_scale(fw_rep)
-		var dest: Vector2 = _hub_hp_pos()
+		var dest: Vector2 = _slice_from(idx)
+		if dest == Vector2.ZERO:
+			dest = _hub_hp_pos()
 		if ability_slash != null:
 			await _announce_slice(idx, dest, false, true, ds)
 		else:
 			_sfx_ability("fairweather")
-		var healed: int = await _present_monster_heal(1, idx, false)
-		if healed <= 0:
-			_log("on_spin", "Fairweather  →  Heal 0")
-			fw_rep += 1
-			continue
 		var hp_before: int = int(wheel[idx].get("hp", 0))
 		var max_before: int = int(wheel[idx].get("hp_max", hp_before))
 		var atk_before: int = int(wheel[idx].get("atk", 0))
@@ -38417,7 +38440,7 @@ func _apply_fairweather_on_spin() -> void:
 				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk_innate", 0)) + 2
 			else:
 				wheel[idx]["atk_innate"] = int(wheel[idx].get("atk", 0))
-		_log("on_spin", "Fairweather  →  Heal 1, +2 HP +2 Attack")
+		_log("on_spin", "Fairweather  →  +2 HP +2 Attack")
 		_sfx_ability("fairweather")
 		_sync_wheel_stats()
 		var hp_after: int = int(wheel[idx].get("hp", 0))
@@ -38429,9 +38452,8 @@ func _apply_fairweather_on_spin() -> void:
 	_refresh()
 
 
-## Fairweather shrink-on-hurt retired 2026-12-29.
+## Fairweather: when you Lose HP, she loses 3 HP and 3 Attack (catalog).
 func _fairweather_on_hp_lost() -> void:
-	return
 	if phase != "fighting" and phase != "slaying":
 		return
 	var seats: Array = []

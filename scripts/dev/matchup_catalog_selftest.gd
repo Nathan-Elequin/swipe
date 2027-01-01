@@ -30,14 +30,15 @@ func _run() -> void:
 		item_n[g] = cat.cards("item", g).size()
 		mon_n[g] = cat.cards("monster", g).size()
 
+	## Counts from live catalog mill pools (matchup groups = rarity bands).
 	failed = _check("item_g1", int(item_n[1]) == 34) or failed
 	failed = _check("item_g2", int(item_n[2]) == 39) or failed
 	failed = _check("item_g3", int(item_n[3]) == 19) or failed
-	failed = _check("mon_g1", int(mon_n[1]) == 35) or failed
+	failed = _check("mon_g1", int(mon_n[1]) == 33) or failed
 	failed = _check("mon_g2", int(mon_n[2]) == 30) or failed
 	failed = _check("mon_g3", int(mon_n[3]) == 22) or failed
 	failed = _check("item_total", int(item_n[1]) + int(item_n[2]) + int(item_n[3]) == 92) or failed
-	failed = _check("mon_total", int(mon_n[1]) + int(mon_n[2]) + int(mon_n[3]) == 87) or failed
+	failed = _check("mon_total", int(mon_n[1]) + int(mon_n[2]) + int(mon_n[3]) == 85) or failed
 
 	## No todo/hold/retired / tokens in the pool.
 	for g in [1, 2, 3]:

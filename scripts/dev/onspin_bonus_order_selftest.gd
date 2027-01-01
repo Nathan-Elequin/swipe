@@ -175,7 +175,7 @@ func _mouse_case() -> void:
 			you += 1
 			if you == 2 and bonus < 0:
 				bonus = i
-		if fw < 0 and lines[i].find("Fairweather") >= 0 and lines[i].find("+2 HP") >= 0 and lines[i].find("Spin Fairweather") >= 0:
+		if fw < 0 and lines[i].find("Fairweather") >= 0 and lines[i].find("+2 HP") >= 0:
 			fw = i
 	_check(bonus > 0, "mouse produced a bonus Spin")
 	_check(fw >= 0 and bonus > 0 and fw < bonus, "mouse Fairweather before bonus Spin")

@@ -105,7 +105,8 @@ func _source_wiring() -> void:
 	)
 	_check(
 		"nebula silence fx",
-		_func_contains(main_src, "_apply_nebula_on_spin", "_present_silence_fx")
+		## Silence plays on Use now; On Spin hook stays for order but is a no-op body.
+		_func_contains(main_src, "_use_nebula", "_present_silence_fx")
 	)
 	_check(
 		"thorns cue wired",

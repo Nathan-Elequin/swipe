@@ -86,8 +86,12 @@ func _strip_unit() -> void:
 	strip.go("off", true)
 	_check("tuck hides strip", not strip.visible)
 	## Combat-sized path: size stays SIZE (wheel untouched — strip-only).
+	## Exact Vector2 == flakes after impact_shake float noise (~92.00003); approx is enough.
 	strip.go("fight", true)
-	_check("fight dock size unchanged", strip.size == WILL_STRIP.SIZE)
+	_check(
+		"fight dock size unchanged",
+		is_equal_approx(strip.size.x, WILL_STRIP.SIZE.x) and is_equal_approx(strip.size.y, WILL_STRIP.SIZE.y)
+	)
 	strip.queue_free()
 	host.queue_free()
 

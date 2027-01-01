@@ -14,6 +14,7 @@ var notes: Array = []
 var _sfx_map: Dictionary = {}
 ## Which option to take when the game offers a choice (0 = the first).
 var pick_option: int = 0
+var pick_option_id: String = ""
 
 
 func boot(t: SceneTree) -> bool:
@@ -85,6 +86,7 @@ func live_ids(kind: String) -> Array:
 func stage(monsters: Array, face: String, items: Array) -> bool:
 	_clear_pending()
 	pick_option = 0
+	pick_option_id = ""
 	var res: String = str(main.qa_staging_fight(monsters, face, items, false))
 	if not res.begins_with("ok"):
 		return false
@@ -203,7 +205,7 @@ func run(step: Callable, secs: float = 20.0) -> bool:
 
 
 func asking() -> String:
-	for key in ["pending_choice", "pending_mark", "pending_waste", "pending_feed", "pending_item", "pending_chaos", "pending_nebula", "pending_monster"]:
+	for key in ["pending_choice", "pending_mark", "pending_waste", "pending_feed", "pending_item", "pending_chaos", "pending_nebula", "pending_homunculus", "pending_monster"]:
 		if key in main and not main.get(key).is_empty():
 			return key
 	if main.delve_draft_ui != null and main.delve_draft_ui.visible:
@@ -289,6 +291,11 @@ func _answer(ask: String) -> void:
 			var want: int = clampi(pick_option, 0, opts.size() - 1)
 			if typeof(opts[want]) != TYPE_DICTIONARY:
 				want = 0
+			if pick_option_id != "":
+				for i in opts.size():
+					if typeof(opts[i]) == TYPE_DICTIONARY and str(opts[i].get("id", "")) == pick_option_id:
+						want = i
+						break
 			await main._choose_option(opts[want])
 		"pending_mark":
 			var kind: String = str(main.pending_mark.get("kind", ""))
@@ -342,6 +349,25 @@ func _answer(ask: String) -> void:
 				main.pending_nebula.clear()
 				return
 			await main._use_item(neb_pick)
+		"pending_homunculus":
+			## Homunculus: pick other items to discard, then Done finishes the fuse.
+			var picks: Array = main.pending_homunculus.get("picks", [])
+			var need: int = int(main.pending_homunculus.get("need", 1))
+			if picks.size() < need:
+				var basket: int = int(main.pending_homunculus.get("uid", -1))
+				var options: Array = main._homunculus_options(basket) if main.has_method("_homunculus_options") else []
+				var pick_uid := -1
+				for c in options:
+					var cu: int = int(c)
+					if not picks.has(cu) and not picks.has(c):
+						pick_uid = cu
+						break
+				if pick_uid < 0:
+					await main._on_done()
+					return
+				await main._use_item(pick_uid)
+				return
+			await main._on_done()
 		"pending_feed":
 			var allowed: Array = main.pending_feed.get("uids", [])
 			var uid := -1
