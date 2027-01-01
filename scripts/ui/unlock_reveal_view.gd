@@ -256,8 +256,8 @@ func _make_trunk_panel() -> Control:
 	_item_host.z_index = 2
 	root.add_child(_item_host)
 
-	## Large open heirloom trunk (opt_A). Positioned in _size_trunk() — repo trunk_open.png
-	## is marker-sparse, so HeirloomTrunkProp draws the locked geometric open trunk.
+	## Large open heirloom trunk (opt_A). Positioned in _size_trunk() — sprite at
+	## assets/ui/unlock/trunk_open.png (not the cabin prop path).
 	_trunk_art = HeirloomTrunkProp.new()
 	_trunk_art.name = "HeirloomTrunk"
 	_trunk_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1246,12 +1246,15 @@ class CabinPanelBg extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.03, 0.02, 0.32), true)
 
 
-## Large open heirloom trunk. Prefers trunk_open.png when it has real pixels;
-## otherwise draws the locked opt_A geometric open trunk (repo PNG is marker-sparse).
+## Large open heirloom trunk. Draws assets/ui/unlock/trunk_open.png (pixel art).
+## Falls back to the locked opt_A geometric open trunk only if that texture is missing.
 class HeirloomTrunkProp extends Control:
+	var _tex: Texture2D = null
+
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tex = load("res://assets/ui/unlock/trunk_open.png") as Texture2D
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED or what == NOTIFICATION_VISIBILITY_CHANGED:
@@ -1260,8 +1263,10 @@ class HeirloomTrunkProp extends Control:
 	func _draw() -> void:
 		if size.x < 8.0 or size.y < 8.0:
 			return
-		## Geometric open trunk matching unlocks_opt_A (wood body, open cavity, latch).
-		## Repo trunk_open.png is marker-sparse (~7 opaque px) so it cannot be the prop.
+		if _tex != null:
+			draw_texture_rect(_tex, Rect2(Vector2.ZERO, size), false)
+			return
+		## Fallback geometric open trunk (wood body, open cavity, latch).
 		var body := Rect2(size.x * 0.02, size.y * 0.40, size.x * 0.96, size.y * 0.56)
 		var wood := Color("a06a30")
 		var wood_dark := Color("5a3818")
