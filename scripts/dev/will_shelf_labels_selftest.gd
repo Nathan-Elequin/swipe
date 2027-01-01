@@ -65,8 +65,13 @@ func _strip_unit() -> void:
 	strip.fx_host = host
 	var lab: Label = strip.spawn_float_plus(12, Vector2(840, 520), true, "+12 First time home!")
 	_check("float first-time text", lab != null and is_instance_valid(lab) and lab.text == "+12 First time home!")
+	## Shelf line uses parchment + ink (Will strip title contrast), not dim gold-on-dark.
+	var ink: Color = lab.get_theme_color("font_color")
+	_check("float first-time ink contrast", ink.r + ink.g + ink.b < 1.2)
+	_check("float first-time parchment wrap", lab.has_meta("will_float_wrap") and lab.get_meta("will_float_wrap") is PanelContainer)
 	var plain: Label = strip.spawn_float_plus(8, Vector2(900, 400), false)
 	_check("plain +N still works", plain != null and plain.text == "+8")
+	_check("plain +N has no parchment wrap", not plain.has_meta("will_float_wrap"))
 	strip.queue_free()
 	host.queue_free()
 

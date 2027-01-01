@@ -2027,17 +2027,23 @@ func _will_burst_face_home_count(board, face_i: int) -> int:
 func _clear_will_float_labels() -> void:
 	if main == null or not is_instance_valid(main):
 		return
-	for c in main.get_children():
-		if c is Label and (c as Label).has_meta("will_float_plus"):
-			(c as Label).queue_free()
-		elif c is Control and (c as Control).has_meta("will_shelf_stamp"):
-			(c as Control).queue_free()
+	_clear_will_float_under(main)
 	if main.will_strip != null and is_instance_valid(main.will_strip):
-		for c in main.will_strip.get_children():
-			if c is Label and (c as Label).has_meta("will_float_plus"):
+		_clear_will_float_under(main.will_strip)
+
+
+func _clear_will_float_under(node: Node) -> void:
+	for c in node.get_children():
+		if c is Label and (c as Label).has_meta("will_float_plus"):
+			## Shelf lines sit inside a parchment PanelContainer — free the wrap.
+			var wrap = (c as Label).get_meta("will_float_wrap", null) if (c as Label).has_meta("will_float_wrap") else null
+			if wrap is Node and is_instance_valid(wrap):
+				(wrap as Node).queue_free()
+			else:
 				(c as Label).queue_free()
-			elif c is Control and (c as Control).has_meta("will_shelf_stamp"):
-				(c as Control).queue_free()
+		elif c is Control and ((c as Control).has_meta("will_float_plus") \
+				or (c as Control).has_meta("will_shelf_stamp")):
+			(c as Control).queue_free()
 
 
 ## Face index that holds `card_id` on the trophy board (-1 if missing).
