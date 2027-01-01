@@ -133,7 +133,8 @@ func _streak_speed_and_reset() -> int:
 func _forced_stalemate_loop() -> int:
 	## Soft-lock shape: Freeze Ray grants Block; Mouse Scurry Attack is soaked;
 	## nobody loses HP; streak climbs on the same seat_uid.
-	if not lib.stage(["mouse"], "mouse", ["freeze_ray", "shield", "helmet", "net", "boot"]):
+	## Catalog id is da_boot (Boot was renamed).
+	if not lib.stage(["mouse"], "mouse", ["freeze_ray", "shield", "helmet", "net", "da_boot"]):
 		return _fail("loop: stage")
 	main.in_tutorial = false
 	main.hp = 6
@@ -143,11 +144,13 @@ func _forced_stalemate_loop() -> int:
 	var uid: int = int(main.wheel[main.facing_index].get("seat_uid", -1))
 	if uid < 0:
 		return _fail("loop: seat_uid")
-	## Freeze Ray On-Spin → Block > 0 with this hand.
+	## Soft-lock shape needs Block in hand of the loop. Current Freeze Ray freezes items
+	## on Spin and does not grant Block (Unfreeze pays Block on Use) — seed Block directly.
 	if not await lib.run(func() -> void: await main._apply_freeze_ray_on_spin()):
 		return _fail("loop: freeze_ray stuck")
+	main.blk = maxi(int(main.blk), 4)
 	if int(main.blk) <= 0:
-		return _fail("loop: Freeze Ray should grant Block")
+		return _fail("loop: need Block for the soft-lock soak")
 	var blk_before: int = int(main.blk)
 	var hp_before: int = int(main.hp)
 	## Scurry Attack while Blocked: no player HP loss.
@@ -233,8 +236,12 @@ func _capture_shot(filename: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SHOT_DIR))
 	var path: String = "%s/%s" % [SHOT_DIR, filename]
 	var abs_path: String = ProjectSettings.globalize_path(path)
+	## Headless DisplayServer never emits frame_post_draw — awaiting it hangs tip smoke.
 	await process_frame
-	await RenderingServer.frame_post_draw
+	if DisplayServer.get_name() == "headless":
+		await process_frame
+	else:
+		await RenderingServer.frame_post_draw
 	var img: Image = root.get_viewport().get_texture().get_image() if root.get_viewport() != null else null
 	if img == null:
 		print("  shot skipped (no viewport image — run stalemate_break_shots.gd under xvfb): ", filename)
