@@ -179,10 +179,30 @@ func _long_words() -> void:
 		var hi: Array = by[r]
 		var lo: Array = by[r - 1]
 		pot.pick_downgrade(0, [{"from": hi[0], "to": [lo[0], lo[1]]}, {"from": hi[1], "to": [lo[2], lo[3]]}], main.hotbar)
-		await _frames(30)
-		var small: Control = pot._trees.get_child(0).get_child(0)
-		var foot: float = small.global_position.y + small.size.y
-		_check("longest rank %d texts fit (tiles end %.0f, items %.0f to %.0f)" % [r, foot, pot._held.position.y, pot._held.position.y + pot._held.size.y], foot <= pot._held.position.y and pot._held.position.y + pot._held.size.y <= 1036.0)
+		## Layout remeasures across several frames as wrapped Ability labels grow.
+		var foot := 0.0
+		var held_top := 0.0
+		var held_bot := 0.0
+		var ok_fit := false
+		for _i in 90:
+			await process_frame
+			if pot._trees.get_child_count() < 1:
+				continue
+			var group: Node = pot._trees.get_child(0)
+			if group.get_child_count() < 1:
+				continue
+			var small: Control = group.get_child(0)
+			## Global vs global — `_held.position` is local to the pot.
+			foot = small.global_position.y + small.size.y
+			held_top = pot._held.global_position.y
+			held_bot = held_top + pot._held.size.y
+			if foot <= held_top + 0.5 and held_bot <= 1036.0:
+				ok_fit = true
+				break
+		_check(
+			"longest rank %d texts fit (tiles end %.0f, items %.0f to %.0f)" % [r, foot, held_top, held_bot],
+			ok_fit
+		)
 		await _shot("9_long%d" % r)
 		pot.cancel()
 		await _frames(3)

@@ -10241,6 +10241,43 @@ func _sync_wheel_view_seat(index: int) -> void:
 	wheel_view.queue_redraw()
 
 
+## After the wheel length changes (empty-deck collapse, flee remove, …), paint
+## N equal slices immediately. Do not wait for a deferred `_refresh` — item
+## resolve depth / phase=slaying can hold that refresh until after auto-Spin
+## has already aimed with the old seat count, leaving the facing Monster off
+## its wedge and the wedges looking uneven.
+func _commit_wheel_seat_layout(face: int = -1) -> void:
+	_reseat_slots()
+	_sync_wheel_stats()
+	if wheel_view == null or not is_instance_valid(wheel_view):
+		return
+	var face_i: int = face
+	if face_i < 0:
+		face_i = facing_index
+	if face_i >= wheel.size():
+		face_i = -1
+	_stamp_atk_variants()
+	wheel_view.set_slices(_slices_for_wheel_view(), face_i, "none")
+	if face_i >= 0:
+		wheel_view.snap_to_index(face_i)
+	facing_index = face_i
+	wheel_view.facing_index = face_i
+
+
+## Belt before Spin: data seats and painted wedges must agree, collapse must
+## be clear, and the facing Monster must sit under the pointer.
+func _ensure_wheel_layout_synced() -> void:
+	if wheel_view == null or not is_instance_valid(wheel_view):
+		return
+	var need: bool = wheel_view.slices.size() != wheel.size() or wheel_view.collapse > 0.001
+	if not need and facing_index >= 0 and facing_index < wheel_view.slices.size():
+		var target: float = wheel_view.rotation_for_index(facing_index)
+		if absf(fposmod(wheel_view.rot - target + PI, TAU) - PI) > 0.02:
+			need = true
+	if need:
+		_commit_wheel_seat_layout(facing_index)
+
+
 func _begin_simul() -> void:
 	_death_batch += 1
 	_simul_depth += 1
@@ -11194,8 +11231,8 @@ func _delve_refill_or_collapse(index: int) -> void:
 		facing_index -= 1
 	if wheel_view:
 		wheel_view.facing_index = facing_index
-	_reseat_slots()
-	_sync_wheel_stats()
+	## Commit equal n-1 wedges now (not only via deferred `_refresh`).
+	_commit_wheel_seat_layout(facing_index)
 	_refresh()
 
 
@@ -21187,6 +21224,10 @@ func _maybe_auto_spin() -> void:
 	# so Oligarch can force a use, and so Spin is not waiting on that click.
 	# Commit first so on-use flips land before this Spin zeros combat counts.
 	await _close_fight_item_use()
+	## Item resolve no longer holds full refresh — flush any layout that waited
+	## through empty-deck collapse / Smoke leave before this Spin aims.
+	_flush_deferred_refresh()
+	_ensure_wheel_layout_synced()
 	if phase == "devtest":
 		return
 	if _qa_busy() and not in_delve:
@@ -21203,6 +21244,7 @@ func _maybe_auto_spin() -> void:
 		await _delve_resolve_holes(0)
 		if phase != "ready":
 			return
+		_ensure_wheel_layout_synced()
 	if _drink_hp_due:
 		_drink_hp_due = false
 		if await _bleed(1):
@@ -21276,7 +21318,8 @@ func _remove_facing() -> void:
 	wheel.remove_at(facing_index)
 	facing_index = -1
 	_note_seat_removed(removed_face)
-	_reseat_slots()
+	## Equal wedges now — same contract as empty-deck delve collapse.
+	_commit_wheel_seat_layout(-1)
 
 
 func _discard_spent_items() -> void:
@@ -32160,7 +32203,7 @@ func _slay_ohhhhhgr_at(index: int) -> void:
 	wheel.remove_at(index)
 	mobs_defeated += 1
 	_note_seat_removed(index)
-	_reseat_slots()
+	_commit_wheel_seat_layout(facing_index)
 	_refresh()
 
 
@@ -32240,7 +32283,7 @@ func _slay_ogre_at(index: int) -> void:
 	wheel.remove_at(index)
 	mobs_defeated += 1
 	_note_seat_removed(index)
-	_reseat_slots()
+	_commit_wheel_seat_layout(facing_index)
 	_refresh()
 
 
@@ -50797,6 +50840,19 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 	_item_hold = false
 	_item_resolve_depth = 0
 	_auto_spin_lock = false
+	## Abort leftover Fight coroutines from a prior staged case (Rubber Vest
+	## bounce unlock, hit-tree leave, deferred auto-Spin). Without this, the next
+	## case can see `_defer_slay > 0` and a stale unlock still removing seats.
+	_undo_gen += 1
+	_fight_epoch += 1
+	_defer_slay = 0
+	_on_spin_held_slay = false
+	_on_spin_held_slay_uid = -1
+	_on_spin_held_slay_banner = "slay"
+	_auto_spin_again = false
+	_rubber_vest_due = false
+	_saucer_blk_due = 0
+	_drink_hp_due = false
 	hp = 6
 	blk = 2
 	hp_lost_dungeon = 0
