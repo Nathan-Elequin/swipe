@@ -1464,15 +1464,20 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	_held.reset_size()
 	## Long Ability lines can make the trees taller than the gap above the item row.
 	## Slide the whole tree block up (keep full wording) so tiles still clear `_held`.
-	## Re-measure after a couple of frames: wrapped labels often grow once fonts settle.
+	## Re-measure across several frames: wrapped labels often grow once fonts settle
+	## (Tip smoke / Godot 4.7.2 under load can need more than three frames).
 	var gap := 12.0
 	var floor_y := 1034.0
-	var cap_held := floor_y - _held.size.y
+	## Floor at 16 (was 48→80): Deadly downgrade Ability wraps can need ~900px of
+	## stack; 48 left a ~4px overlap on CI when labels finished growing late.
+	var tree_floor := 16.0
 	var tree_y := TREE_Y
-	for _pass in 3:
+	for _pass in 8:
 		await get_tree().process_frame
 		if was != _seq:
 			return {}
+		_held.reset_size()
+		var cap_held: float = floor_y - _held.size.y
 		top = BIG.y
 		for b in bigs:
 			top = maxf(top, (b as Control).get_combined_minimum_size().y)
@@ -1488,10 +1493,8 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 			(s as Control).position.y = top - TUCK
 		var stack_bottom := tree_y + top - TUCK + tall
 		if stack_bottom + gap > cap_held:
-			## Extra 24px slack — labels sometimes grow another line after open.
-			## Floor at 48 (was 80): newest long Ability lines on Deadly downgrades
-			## need those extra ~32px so small tiles still clear the held-item row.
-			tree_y = maxf(48.0, tree_y - (stack_bottom + gap - cap_held) - 24.0)
+			## Extra 32px slack — labels sometimes grow another line after open.
+			tree_y = maxf(tree_floor, tree_y - (stack_bottom + gap - cap_held) - 32.0)
 			for g in groups:
 				(g as Control).position.y = tree_y
 			stack_bottom = tree_y + top - TUCK + tall
