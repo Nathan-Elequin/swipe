@@ -240,6 +240,10 @@ var nest_visual_scale: Vector2 = Vector2.ONE
 var nest_visual_active: bool = false
 ## Outline-only nest: rim ring + hub (+ Sprout). No wedges / seats.
 var nest_outline_only: bool = false
+## Telescope-fan intro: draw nothing of the base wheel (overlay owns the look).
+var intro_blank: bool = false
+## Telescope-fan capture: wedges + rim through the hub, no hub disc / Sprout.
+var intro_hubless_draw: bool = false
 ## Per-seat pop-in 0..1 (1 = fully seated). Empty = no pop anim.
 var seat_pop: Dictionary = {}
 ## Stone-slam flight 0..1 (0 = outside, 1 = seated). Whole wedge+chrome.
@@ -1673,6 +1677,8 @@ func reset_nest_visual() -> void:
 	nest_visual_scale = Vector2.ONE
 	nest_visual_active = false
 	nest_outline_only = false
+	intro_blank = false
+	intro_hubless_draw = false
 	seat_slam.clear()
 	seat_inertia.clear()
 	## Clear Control-scale nest squash (Sprout draws via normal hub path).
@@ -4615,6 +4621,13 @@ func _draw() -> void:
 	if fold > 0.001:
 		_draw_fold(c, radius)
 		return
+	## Telescope-fan intro overlay owns the wheel look; base draw stays blank.
+	if intro_blank:
+		if _wood_poly_layer != null and is_instance_valid(_wood_poly_layer):
+			_wood_poly_layer.visible = false
+		if _pip_ring != null and is_instance_valid(_pip_ring):
+			_pip_ring.visible = false
+		return
 	## Victory seal exit: once the seal face is open (and after it grinds away),
 	## draw nothing of the base wheel — background only. Seal node (child) still
 	## paints itself; Sprout lives on the clear_parade overlay.
@@ -4655,7 +4668,18 @@ func _draw() -> void:
 	draw_arc(c, radius, 0.0, TAU, 80, RING, 3.0, true)
 	## Wood-only capture: wedges + rim, then LIVE hub/Sprout (never skip the hub).
 	if wood_chrome_suppress:
-		_draw_live_hub_over_atlas(c, radius)
+		if not intro_hubless_draw:
+			_draw_live_hub_over_atlas(c, radius)
+		return
+	## Telescope-fan hubless capture: keep wedges + outer rim; no hub disc / Sprout.
+	if intro_hubless_draw:
+		for i in top:
+			_draw_slice(c, radius, starts[i], starts[i] + _span(i), i)
+		var font_h: Font = get_theme_default_font()
+		if font_h == null:
+			font_h = ThemeDB.fallback_font
+		for i2 in n:
+			_draw_slice_contents(font_h, c, radius, starts[i2], _span(i2), i2)
 		return
 	draw_circle(c, radius * HUB_FRAC, HUB)
 	draw_arc(c, radius * HUB_FRAC, 0.0, TAU, 48, RING, 2.6, true)
