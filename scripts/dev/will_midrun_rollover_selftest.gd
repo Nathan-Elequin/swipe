@@ -107,7 +107,8 @@ func _initialize() -> void:
 		_check("area: go-home line names the area", next_line.contains("go home") or next_line.to_lower().contains("open"))
 		_check("area: strip recorded a burst", main.will_strip.area_burst_hooks >= 1)
 		var want_col: Color = preload("res://scripts/ui/biome_colors.gd").of_id(opens)
-		_check("area: fill colour matches opened pool", main.will_strip.fill_color_shown().is_equal_approx(want_col) or main.will_strip.fill_color_shown() != Color("f2c14e"))
+		_check("area: fill colour matches opened pool", main.will_strip.fill_color_shown().is_equal_approx(want_col))
+		_check("area: fill is not gold", not main.will_strip.fill_color_shown().is_equal_approx(Color("f2c14e")))
 
 	## Rest still opens for real (shown advances) — smoke the existing path briefly.
 	main.phase = "rest"

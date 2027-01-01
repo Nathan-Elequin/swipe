@@ -11,7 +11,8 @@ const COPY := preload("res://scripts/player_copy.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
-const SIZE := Vector2(330, 112)
+## Tall enough for title, Unlock count, a full status line, pip gap, bar, and road.
+const SIZE := Vector2(360, 154)
 const PAPER := Color("e9dcc0")
 const PAPER_SHADE := Color("cdb98f")
 const EDGE := Color("3a2414")
@@ -21,6 +22,8 @@ const GOLD := Color("f2c14e")
 const GOLD_HOT := Color("fff0b0")
 const SEAL := "res://assets/dungeon/home/overlays/wax_seal.png"
 const ROLL_W := 14.0
+## Right column reserved for the wax seal + next-item silhouettes (bar row only).
+const SEAL_COL := 88.0
 ## Design viewport (matches cabin / playtest shots).
 const VIEW_W := 1680.0
 ## Comfortable right-edge breathing room so seals/icons never clip.
@@ -157,7 +160,13 @@ func show_state(s: Dictionary, now: bool = true) -> void:
 	_road_share = clampf(float(s.get("road_share", 0.0)), 0.0, 1.0)
 	if s.has("fill_color") and typeof(s.get("fill_color")) == TYPE_COLOR:
 		_fill_color = s.get("fill_color") as Color
-		_fill_hot = _fill_color.lightened(0.35).lerp(GOLD_HOT, 0.35)
+		## Area stretches keep their own hue (no wash toward gold). Gold notches stay gold-hot.
+		## Boost value so the stretch colour stays obvious on parchment (and in darkened captures).
+		if _fill_color.is_equal_approx(GOLD):
+			_fill_hot = GOLD_HOT
+		else:
+			var lit := Color.from_hsv(_fill_color.h, maxf(_fill_color.s * 0.85, 0.28), maxf(_fill_color.v, 0.92))
+			_fill_hot = lit.lightened(0.2)
 	elif not s.has("fill_color"):
 		_fill_color = GOLD
 		_fill_hot = GOLD_HOT
@@ -518,14 +527,20 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
+## Full paper ink width (silhouettes sit on the bar row only, so status may use the whole line).
+func _text_width() -> float:
+	return SIZE.x - ROLL_W * 2.0 - 24.0
+
+
 func _bar_rect() -> Rect2:
-	var y: float = 52.0 if (_progress != "" or _next_line != "") else 46.0
-	return Rect2(ROLL_W + 14.0, y, SIZE.x - ROLL_W * 2.0 - 28.0 - (0.0 if _done else 100.0), 18.0)
+	## Title (22) + Unlock count (36) + status (50) + pip gap sit above the bar.
+	var y: float = 84.0 if (_progress != "" or _next_line != "") else 62.0
+	return Rect2(ROLL_W + 14.0, y, SIZE.x - ROLL_W * 2.0 - 28.0 - (0.0 if _done else SEAL_COL + 12.0), 18.0)
 
 
 func _road_rect() -> Rect2:
 	var bar: Rect2 = _bar_rect()
-	return Rect2(bar.position.x, bar.end.y + 6.0, bar.size.x + (0.0 if _done else 100.0), 8.0)
+	return Rect2(bar.position.x, bar.end.y + 6.0, bar.size.x + (0.0 if _done else SEAL_COL + 12.0), 8.0)
 
 
 func _draw() -> void:
@@ -539,23 +554,30 @@ func _draw() -> void:
 		draw_rect(Rect2(x + 3, 3, ROLL_W - 6, SIZE.y - 6), PAPER_SHADE)
 		draw_rect(Rect2(x + 3, 3, 3, SIZE.y - 6), PAPER)
 	var title: String = COPY.text("will.strip.title", "Grandpa's Will")
-	draw_string(_font, Vector2(ROLL_W + 14, 30), title, HORIZONTAL_ALIGNMENT_LEFT, _bar_rect().size.x + 8.0, 18, INK)
-	## When an area "go home" line is up, park Unlock X of Y on the title row so the
-	## under-line can use the full width. Otherwise keep the old single hint under the title.
+	var tw: float = _text_width()
+	draw_string(_font, Vector2(ROLL_W + 14, 22), title, HORIZONTAL_ALIGNMENT_LEFT, tw, 18, INK)
+	## Unlock count always under the title — never shares a row with the silhouettes.
+	if _progress != "":
+		draw_string(_font, Vector2(ROLL_W + 14, 36), _progress, HORIZONTAL_ALIGNMENT_LEFT, tw, 12, INK)
+	## Status / go-home line on its own row with full ink width (silhouettes live on the bar row).
 	if _next_line != "":
-		if _progress != "":
-			draw_string(_font, Vector2(ROLL_W + 14, 30), _progress, HORIZONTAL_ALIGNMENT_RIGHT, SIZE.x - ROLL_W * 2.0 - 28.0, 12, INK)
-		draw_string(_font, Vector2(ROLL_W + 14, 44), _next_line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - ROLL_W * 2.0 - 28.0, 11, INK)
-	elif _progress != "":
-		draw_string(_font, Vector2(ROLL_W + 14, 44), _progress, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - ROLL_W * 2.0 - 28.0, 11, INK)
+		draw_string(_font, Vector2(ROLL_W + 14, 50), _next_line, HORIZONTAL_ALIGNMENT_LEFT, tw, 11, INK)
 	var bar: Rect2 = _bar_rect()
 	draw_rect(bar.grow(3), EDGE)
 	draw_rect(bar, TROUGH)
 	var fill := Rect2(bar.position, Vector2(bar.size.x * (1.0 if _done else _shown_share), bar.size.y))
 	if fill.size.x > 0.5:
-		var col: Color = _fill_color.lerp(_fill_hot, _glow)
-		draw_rect(fill, col)
-		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 4)), _fill_hot)
+		## Area fills keep their stretch hue (same wax as the road / map); gold notches flash gold-hot.
+		if _fill_color.is_equal_approx(GOLD):
+			var col: Color = _fill_color.lerp(_fill_hot, _glow)
+			draw_rect(fill, col)
+			draw_rect(Rect2(fill.position, Vector2(fill.size.x, 4)), GOLD_HOT)
+		else:
+			## Obvious stretch recolour: same hue as the road model, high value so it can't read as gold.
+			var body: Color = Color.from_hsv(_fill_color.h, maxf(_fill_color.s * 0.75, 0.3), clampf(_fill_color.v + 0.35 + 0.1 * _glow, 0.0, 1.0))
+			draw_rect(fill, body)
+			draw_rect(Rect2(fill.position, Vector2(fill.size.x, 4)), _fill_hot)
+			draw_rect(Rect2(fill.position + Vector2(0, fill.size.y - 3), Vector2(fill.size.x, 3)), body.darkened(0.12))
 	_draw_track(bar)
 	_draw_road()
 	_draw_waiting_pips(bar)
@@ -614,7 +636,9 @@ func _draw_road() -> void:
 				var seg: Dictionary = legs[j]
 				var col: Color = seg.get("color", TROUGH) as Color
 				var r := Rect2(road.position.x + w * j, road.position.y, w, road.size.y)
-				draw_rect(r, col.darkened(0.45))
+				## Keep stretch hues readable (Crystal stays icy blue). Slightly muted vs the fill.
+				var road_col: Color = Color.from_hsv(col.h, maxf(col.s * 0.8, 0.25), maxf(col.v * 0.72, 0.45))
+				draw_rect(r, road_col)
 				if j > 0:
 					draw_rect(Rect2(r.position.x - 1.0, r.position.y, 2.0, r.size.y), EDGE)
 	## You-are-here marker at the true point total.
@@ -626,11 +650,12 @@ func _draw_road() -> void:
 func _draw_waiting_pips(bar: Rect2) -> void:
 	if _waiting <= 0:
 		return
-	var base := Vector2(bar.position.x + 4.0, bar.position.y - 7.0)
+	## Sit in the gap between the status baseline (~50) and the bar — clear of both.
+	var base := Vector2(bar.position.x + 4.0, bar.position.y - 14.0)
 	for i in mini(_waiting, 8):
-		var at := base + Vector2(i * 9.0, 0.0)
-		draw_circle(at, 3.2, EDGE)
-		draw_circle(at, 2.2, GOLD)
+		var at := base + Vector2(i * 10.0, 0.0)
+		draw_circle(at, 3.0, EDGE)
+		draw_circle(at, 2.0, GOLD)
 
 
 func _stud(at: Vector2, r: float, col: Color) -> void:
@@ -640,18 +665,22 @@ func _stud(at: Vector2, r: float, col: Color) -> void:
 ## The wax seal at the end of the bar, and the outlines of what it holds.
 func _draw_next(bar: Rect2) -> void:
 	var c := Vector2(bar.end.x + 4.0, bar.get_center().y)
-	var spots: Array = [[_item_tex, Vector2(SIZE.x - ROLL_W - 68.0, 34.0)], [_monster_tex, Vector2(SIZE.x - ROLL_W - 28.0, 42.0)]]
+	## Silhouettes hug the seal on the bar/road row only — never the title / Unlock / status rows.
+	var spots: Array = [
+		[_item_tex, Vector2(SIZE.x - ROLL_W - 52.0, bar.get_center().y - 2.0)],
+		[_monster_tex, Vector2(SIZE.x - ROLL_W - 22.0, bar.get_center().y + 12.0)],
+	]
 	for s in spots:
 		var tex: Texture2D = s[0]
 		if tex == null:
 			continue
-		var side: float = 40.0
+		var side: float = 22.0
 		var scale_f: float = side / maxf(1.0, maxf(tex.get_width(), tex.get_height()))
 		var d: Vector2 = tex.get_size() * scale_f
 		draw_texture_rect(tex, Rect2((s[1] as Vector2) - d * 0.5, d), false, Color(0.13, 0.08, 0.04, 0.82))
 	if _seal_tex != null:
 		var press: float = 1.0 + 0.35 * sin(PI * _stamp) + 0.45 * sin(PI * _seal_kick)
-		var r: float = (34.0 if _gold else 28.0) * press
+		var r: float = (30.0 if _gold else 24.0) * press
 		var tex: Texture2D = _gold_tex if _gold and _gold_tex != null else _seal_tex
 		draw_texture_rect(tex, Rect2(c - Vector2(r, r) * 0.5, Vector2(r, r)), false)
 		if _crack > 0.0:

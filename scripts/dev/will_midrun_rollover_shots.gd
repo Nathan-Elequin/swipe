@@ -141,3 +141,18 @@ func shot(id: String) -> void:
 	var path: String = dir.path_join(id + ".png") if dir.find("://") < 0 else ProjectSettings.globalize_path(dir.path_join(id + ".png"))
 	img.save_png(path)
 	print("shot ", path)
+	## Top-right strip crop + padded HUD crop for review.
+	var strip = main.will_strip
+	if strip == null or img == null:
+		return
+	var gp: Vector2 = strip.global_position
+	var ss: Vector2 = strip.size
+	var strip_r := Rect2i(int(gp.x), int(gp.y), int(ss.x), int(ss.y))
+	strip_r = strip_r.intersection(Rect2i(0, 0, img.get_width(), img.get_height()))
+	if strip_r.size.x > 0 and strip_r.size.y > 0:
+		img.get_region(strip_r).save_png(path.replace(".png", "_strip.png"))
+	var pad := 24
+	var tr := Rect2i(int(gp.x) - pad, int(gp.y) - pad, int(ss.x) + pad * 2, int(ss.y) + pad * 2)
+	tr = tr.intersection(Rect2i(0, 0, img.get_width(), img.get_height()))
+	if tr.size.x > 0 and tr.size.y > 0:
+		img.get_region(tr).save_png(path.replace(".png", "_tr.png"))
