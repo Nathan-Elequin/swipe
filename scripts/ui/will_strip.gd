@@ -1,16 +1,17 @@
 extends Control
 ## Grandpa's Will on screen: a small scroll in the top-right corner. Between fights it
 ## slides in, gold sparks fly to it, the bar fills with a rising note, and it tucks away.
-## In the rest room and the cabin it stays, with the outlines of what its next notch holds.
+## Mid-run, a full seal stamps, teases the notch, then rolls over toward the next. In the
+## rest room and the cabin it stays, with the outlines of what its next notch holds.
 ##
 ## It only draws. main.gd says where to stand and what to show; the rules are in
-## scripts/will_rules.gd.
+## scripts/will_rules.gd. Full-road colours come from unlock_reveal_model.timeline.
 
 const COPY := preload("res://scripts/player_copy.gd")
 const JUICE := preload("res://scripts/fx/juice_ui.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
-const SIZE := Vector2(330, 92)
+const SIZE := Vector2(330, 112)
 const PAPER := Color("e9dcc0")
 const PAPER_SHADE := Color("cdb98f")
 const EDGE := Color("3a2414")
@@ -67,6 +68,8 @@ var _gold_tex: Texture2D
 var _font: Font
 var _glow: float = 0.0
 var _seal_kick: float = 0.0
+var _stamp: float = 0.0
+var _crack: float = 0.0
 var _dock: String = "off"
 var _tw: Tween
 var _sparks: Array = [] ## {from, to, bend, t0, dur}
@@ -80,10 +83,21 @@ var _shake_tw: Tween
 var tick_sfx_hooks: int = 0
 var checkpoint_hooks: int = 0
 var impact_hooks: int = 0
+var stamp_hooks: int = 0
+var rollover_hooks: int = 0
+var area_burst_hooks: int = 0
 ## Optional host that owns floating +N labels (usually main).
 var fx_host: Node = null
 ## Comfort: juice_ui.reduce_motion_enabled walks parents for this flag.
 var reduce_motion: bool = false
+## Waiting-to-open pips (reached mid-run, not opened at home).
+var _waiting: int = 0
+## Thin full-road under the bar.
+var _road_segments: Array = []
+var _road_share: float = 0.0
+## Fill colour for the current notch's area stretch (falls back to gold).
+var _fill_color: Color = GOLD
+var _fill_hot: Color = GOLD_HOT
 
 
 func setup() -> void:
@@ -138,6 +152,15 @@ func show_state(s: Dictionary, now: bool = true) -> void:
 	_monster_tex = s.get("monster", null)
 	_progress = str(s.get("progress", ""))
 	_next_line = str(s.get("next", ""))
+	_waiting = maxi(0, int(s.get("waiting", 0)))
+	_road_segments = s.get("road_segments", []) if typeof(s.get("road_segments", [])) == TYPE_ARRAY else []
+	_road_share = clampf(float(s.get("road_share", 0.0)), 0.0, 1.0)
+	if s.has("fill_color") and typeof(s.get("fill_color")) == TYPE_COLOR:
+		_fill_color = s.get("fill_color") as Color
+		_fill_hot = _fill_color.lightened(0.35).lerp(GOLD_HOT, 0.35)
+	elif not s.has("fill_color"):
+		_fill_color = GOLD
+		_fill_hot = GOLD_HOT
 	if now:
 		_shown_share = _share
 	queue_redraw()
@@ -145,6 +168,18 @@ func show_state(s: Dictionary, now: bool = true) -> void:
 
 func share_shown() -> float:
 	return _shown_share
+
+
+func waiting_pips() -> int:
+	return _waiting
+
+
+func road_share_shown() -> float:
+	return _road_share
+
+
+func fill_color_shown() -> Color:
+	return _fill_color
 
 
 func dock() -> String:
@@ -330,7 +365,63 @@ func tick(s: Dictionary, from: Vector2, note: Callable, checkpoint: Callable = C
 			checkpoint.call(leg)
 	if _share >= 1.0:
 		_seal_kick = 1.0
-		await _wait(0.35)
+		await _wait(0.18)
+
+
+## Press the wax stamp on a full seal (mid-run rollover).
+func stamp_press() -> void:
+	stamp_hooks += 1
+	_stamp = 1.0
+	_seal_kick = 1.0
+	_glow = 1.0
+	queue_redraw()
+	if JUICE.reduce_motion_enabled(self) or not is_inside_tree():
+		await _wait(0.12)
+		_stamp = 0.0
+		return
+	await _wait(0.28)
+	_stamp = 0.0
+	queue_redraw()
+
+
+## After a seal: snap the fill back and show the next notch's leftover share.
+func rollover_to(s: Dictionary) -> void:
+	rollover_hooks += 1
+	show_state(s, false)
+	if JUICE.reduce_motion_enabled(self) or not is_inside_tree():
+		_shown_share = _share
+		queue_redraw()
+		await _wait(0.08)
+		return
+	_shown_share = 0.0
+	queue_redraw()
+	await _wait(0.08)
+	var tw: Tween = _tween()
+	var to: float = _share
+	tw.tween_method(func(v: float) -> void:
+		_shown_share = v
+		queue_redraw()
+	, 0.0, to, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await _wait(0.24)
+	_shown_share = to
+	queue_redraw()
+
+
+## Area-opening seal: crack the wax, recolour the fill to the new stretch, keep the line.
+func area_seal_burst(s: Dictionary) -> void:
+	area_burst_hooks += 1
+	_crack = 1.0
+	_seal_kick = 1.0
+	_glow = 1.0
+	show_state(s, true)
+	queue_redraw()
+	if JUICE.reduce_motion_enabled(self) or not is_inside_tree():
+		await _wait(0.2)
+		_crack = 0.0
+		return
+	await _wait(0.55)
+	_crack = 0.0
+	queue_redraw()
 
 
 func _fire_marks(before: float, after: float, mark: Callable) -> void:
@@ -414,9 +505,11 @@ func _process(_delta: float) -> void:
 		return
 	var step: float = _delta / maxf(0.01, Engine.time_scale)
 	_clock += step
-	var live: bool = _glow > 0.0 or _seal_kick > 0.0 or not _sparks.is_empty() or _shown_share != _share
+	var live: bool = _glow > 0.0 or _seal_kick > 0.0 or _stamp > 0.0 or _crack > 0.0 or not _sparks.is_empty() or _shown_share != _share
 	_glow = maxf(0.0, _glow - step * 1.8)
 	_seal_kick = maxf(0.0, _seal_kick - step * 2.2)
+	_stamp = maxf(0.0, _stamp - step * 2.8)
+	_crack = maxf(0.0, _crack - step * 1.6)
 	for i in LEGS:
 		live = live or _pops[i] > 0.0
 		_pops[i] = maxf(0.0, _pops[i] - step * 2.4)
@@ -426,12 +519,17 @@ func _process(_delta: float) -> void:
 
 
 func _bar_rect() -> Rect2:
-	var y: float = 58.0 if (_progress != "" or _next_line != "") else 52.0
-	return Rect2(ROLL_W + 14.0, y, SIZE.x - ROLL_W * 2.0 - 28.0 - (0.0 if _done else 100.0), 20.0)
+	var y: float = 52.0 if (_progress != "" or _next_line != "") else 46.0
+	return Rect2(ROLL_W + 14.0, y, SIZE.x - ROLL_W * 2.0 - 28.0 - (0.0 if _done else 100.0), 18.0)
+
+
+func _road_rect() -> Rect2:
+	var bar: Rect2 = _bar_rect()
+	return Rect2(bar.position.x, bar.end.y + 6.0, bar.size.x + (0.0 if _done else 100.0), 8.0)
 
 
 func _draw() -> void:
-	var paper := Rect2(ROLL_W, 7.0, SIZE.x - ROLL_W * 2.0, SIZE.y - 14.0)
+	var paper := Rect2(ROLL_W, 5.0, SIZE.x - ROLL_W * 2.0, SIZE.y - 12.0)
 	draw_rect(paper.grow_individual(0, 3, 0, 3), EDGE)
 	draw_rect(paper, PAPER)
 	draw_rect(Rect2(paper.position, Vector2(paper.size.x, 5)), PAPER_SHADE)
@@ -441,18 +539,26 @@ func _draw() -> void:
 		draw_rect(Rect2(x + 3, 3, ROLL_W - 6, SIZE.y - 6), PAPER_SHADE)
 		draw_rect(Rect2(x + 3, 3, 3, SIZE.y - 6), PAPER)
 	var title: String = COPY.text("will.strip.title", "Grandpa's Will")
-	draw_string(_font, Vector2(ROLL_W + 14, 37), title, HORIZONTAL_ALIGNMENT_LEFT, _bar_rect().size.x + 8.0, 21, INK)
-	if _progress != "" or _next_line != "":
-		var hint: String = _progress if _next_line == "" else (_progress + "  " + _next_line if _progress != "" else _next_line)
-		draw_string(_font, Vector2(ROLL_W + 14, 50), hint, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - ROLL_W * 2.0 - 28.0, 12, INK)
+	draw_string(_font, Vector2(ROLL_W + 14, 30), title, HORIZONTAL_ALIGNMENT_LEFT, _bar_rect().size.x + 8.0, 18, INK)
+	## When an area "go home" line is up, park Unlock X of Y on the title row so the
+	## under-line can use the full width. Otherwise keep the old single hint under the title.
+	if _next_line != "":
+		if _progress != "":
+			draw_string(_font, Vector2(ROLL_W + 14, 30), _progress, HORIZONTAL_ALIGNMENT_RIGHT, SIZE.x - ROLL_W * 2.0 - 28.0, 12, INK)
+		draw_string(_font, Vector2(ROLL_W + 14, 44), _next_line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - ROLL_W * 2.0 - 28.0, 11, INK)
+	elif _progress != "":
+		draw_string(_font, Vector2(ROLL_W + 14, 44), _progress, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - ROLL_W * 2.0 - 28.0, 11, INK)
 	var bar: Rect2 = _bar_rect()
 	draw_rect(bar.grow(3), EDGE)
 	draw_rect(bar, TROUGH)
 	var fill := Rect2(bar.position, Vector2(bar.size.x * (1.0 if _done else _shown_share), bar.size.y))
 	if fill.size.x > 0.5:
-		draw_rect(fill, GOLD.lerp(GOLD_HOT, _glow))
-		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 5)), GOLD_HOT)
+		var col: Color = _fill_color.lerp(_fill_hot, _glow)
+		draw_rect(fill, col)
+		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 4)), _fill_hot)
 	_draw_track(bar)
+	_draw_road()
+	_draw_waiting_pips(bar)
 	if not _done:
 		_draw_next(bar)
 	for p in _sparks:
@@ -474,7 +580,7 @@ func _draw_track(bar: Rect2) -> void:
 		if i % TICKS_PER_LEG == 0:
 			continue
 		var x: float = roundf(bar.position.x + bar.size.x * i / float(many))
-		draw_rect(Rect2(x - 1.0, bar.end.y - 6.0, 2.0, 6.0), Color(EDGE, 0.55))
+		draw_rect(Rect2(x - 1.0, bar.end.y - 5.0, 2.0, 5.0), Color(EDGE, 0.55))
 	var share: float = 1.0 if _done else _shown_share
 	for leg in range(1, LEGS + 1):
 		## The last checkpoint is the wax seal itself, while there is one.
@@ -483,11 +589,48 @@ func _draw_track(bar: Rect2) -> void:
 		var at := Vector2(roundf(bar.position.x + bar.size.x * leg / float(LEGS)), bar.get_center().y)
 		draw_rect(Rect2(at.x - 1.5, bar.position.y, 3.0, bar.size.y), EDGE)
 		var on: bool = legs_done(share) >= leg
-		var r: float = 8.0 * (1.0 + 0.9 * sin(PI * float(_pops[leg - 1])))
+		var r: float = 7.0 * (1.0 + 0.9 * sin(PI * float(_pops[leg - 1])))
 		_stud(at, r + 3.0, EDGE)
 		_stud(at, r, GOLD_HOT if on else TROUGH.lightened(0.25))
 		if on:
 			_stud(at, r * 0.5, GOLD)
+
+
+func _draw_road() -> void:
+	var road: Rect2 = _road_rect()
+	draw_rect(road.grow(2), EDGE)
+	if _road_segments.is_empty():
+		draw_rect(road, TROUGH.darkened(0.15))
+	else:
+		var legs: Array = []
+		for seg in _road_segments:
+			if int(seg.get("to", 0)) > int(seg.get("from", 0)):
+				legs.append(seg)
+		if legs.is_empty():
+			draw_rect(road, TROUGH.darkened(0.15))
+		else:
+			var w: float = road.size.x / float(legs.size())
+			for j in legs.size():
+				var seg: Dictionary = legs[j]
+				var col: Color = seg.get("color", TROUGH) as Color
+				var r := Rect2(road.position.x + w * j, road.position.y, w, road.size.y)
+				draw_rect(r, col.darkened(0.45))
+				if j > 0:
+					draw_rect(Rect2(r.position.x - 1.0, r.position.y, 2.0, r.size.y), EDGE)
+	## You-are-here marker at the true point total.
+	var mx: float = road.position.x + road.size.x * clampf(_road_share, 0.0, 1.0)
+	draw_rect(Rect2(mx - 1.5, road.position.y - 2.0, 3.0, road.size.y + 4.0), GOLD_HOT)
+	draw_circle(Vector2(mx, road.get_center().y), 3.5, GOLD)
+
+
+func _draw_waiting_pips(bar: Rect2) -> void:
+	if _waiting <= 0:
+		return
+	var base := Vector2(bar.position.x + 4.0, bar.position.y - 7.0)
+	for i in mini(_waiting, 8):
+		var at := base + Vector2(i * 9.0, 0.0)
+		draw_circle(at, 3.2, EDGE)
+		draw_circle(at, 2.2, GOLD)
 
 
 func _stud(at: Vector2, r: float, col: Color) -> void:
@@ -497,15 +640,22 @@ func _stud(at: Vector2, r: float, col: Color) -> void:
 ## The wax seal at the end of the bar, and the outlines of what it holds.
 func _draw_next(bar: Rect2) -> void:
 	var c := Vector2(bar.end.x + 4.0, bar.get_center().y)
-	var spots: Array = [[_item_tex, Vector2(SIZE.x - ROLL_W - 68.0, 36.0)], [_monster_tex, Vector2(SIZE.x - ROLL_W - 28.0, 44.0)]]
+	var spots: Array = [[_item_tex, Vector2(SIZE.x - ROLL_W - 68.0, 34.0)], [_monster_tex, Vector2(SIZE.x - ROLL_W - 28.0, 42.0)]]
 	for s in spots:
 		var tex: Texture2D = s[0]
 		if tex == null:
 			continue
-		var side: float = 44.0
+		var side: float = 40.0
 		var scale_f: float = side / maxf(1.0, maxf(tex.get_width(), tex.get_height()))
 		var d: Vector2 = tex.get_size() * scale_f
 		draw_texture_rect(tex, Rect2((s[1] as Vector2) - d * 0.5, d), false, Color(0.13, 0.08, 0.04, 0.82))
 	if _seal_tex != null:
-		var r: float = (34.0 if _gold else 28.0) * (1.0 + 0.45 * sin(PI * _seal_kick))
-		draw_texture_rect(_gold_tex if _gold and _gold_tex != null else _seal_tex, Rect2(c - Vector2(r, r) * 0.5, Vector2(r, r)), false)
+		var press: float = 1.0 + 0.35 * sin(PI * _stamp) + 0.45 * sin(PI * _seal_kick)
+		var r: float = (34.0 if _gold else 28.0) * press
+		var tex: Texture2D = _gold_tex if _gold and _gold_tex != null else _seal_tex
+		draw_texture_rect(tex, Rect2(c - Vector2(r, r) * 0.5, Vector2(r, r)), false)
+		if _crack > 0.0:
+			var ink: Color = Color(EDGE, 0.85 * _crack)
+			draw_line(c + Vector2(-r * 0.35, -r * 0.1), c + Vector2(r * 0.4, r * 0.25), ink, 2.0)
+			draw_line(c + Vector2(-r * 0.1, -r * 0.4), c + Vector2(r * 0.15, r * 0.45), ink, 2.0)
+			draw_line(c + Vector2(r * 0.05, -r * 0.35), c + Vector2(-r * 0.4, r * 0.2), ink, 1.6)

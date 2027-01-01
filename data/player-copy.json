@@ -10617,6 +10617,13 @@
 			"where": "Wave 2 Batch D"
 		},
 		{
+			"cat": "Will",
+			"draft": true,
+			"key": "will.strip.area_home",
+			"text": "{area} is open — go home to enter",
+			"where": "In-run Will strip after an area seal stamps; home still opens the road"
+		},
+		{
 			"key": "will.reveal.next_biome",
 			"text": "{n} more unlocks until {area}.",
 			"draft": true,
