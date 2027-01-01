@@ -23,9 +23,19 @@ func _initialize() -> void:
 	code = maxi(code, _source_wired())
 	code = maxi(code, _no_player_atk())
 	code = maxi(code, await _survive_self_hit_leaves_take_open())
+	## Survive's bounce unlock can still hold `_defer_slay` for a few frames after
+	## the due flag clears — drain it before the next staged wheel.
+	if not await _await_combat_quiet(lib.main):
+		code = maxi(code, _fail("quiet: survive unlock still draining"))
 	code = maxi(code, await _multi_hit_bounces_all_swings())
+	if not await _await_combat_quiet(lib.main):
+		code = maxi(code, _fail("quiet: multi unlock still draining"))
 	code = maxi(code, await _lethal_self_hit_defeats())
+	if not await _await_combat_quiet(lib.main):
+		code = maxi(code, _fail("quiet: lethal unlock still draining"))
 	code = maxi(code, await _solo_last_monster_self_hits())
+	if not await _await_combat_quiet(lib.main):
+		code = maxi(code, _fail("quiet: solo unlock still draining"))
 	code = maxi(code, await _bodyguard_redirects_self_attack())
 	if code != 0:
 		print(FAIL_MARK)
@@ -210,7 +220,11 @@ func _wait_bounce_done(main: Node, secs: float = 25.0) -> bool:
 		if bool(main._rubber_vest_due):
 			continue
 		## Flag cleared: bounce ran (or was skipped). Prefer a quiet fighting seat.
-		if bool(main._spin_inflight) or bool(main._walker_busy):
+		if bool(main._spin_inflight) or bool(main._walker_busy) or bool(main._slay_busy):
+			continue
+		## Hit-tree / unlock can still be unwinding after due clears — wait it out
+		## or the next staged case races a stale Flee/remove on the new wheel.
+		if int(main._defer_slay) > 0:
 			continue
 		if str(main.phase) == "fighting":
 			return true
@@ -219,7 +233,33 @@ func _wait_bounce_done(main: Node, secs: float = 25.0) -> bool:
 		## Dungeon clear / ready after the last monster died from the bounce.
 		if str(main.phase) == "ready" and int(main._monsters_left()) == 0:
 			return true
-	return not bool(main._rubber_vest_due)
+	return not bool(main._rubber_vest_due) and int(main._defer_slay) <= 0
+
+
+func _await_combat_quiet(main: Node, secs: float = 8.0) -> bool:
+	## Between staged cases: no hit-tree, no Spin, no slay still draining.
+	var t0: int = Time.get_ticks_msec()
+	var quiet: int = 0
+	while float(Time.get_ticks_msec() - t0) / 1000.0 < secs:
+		if Engine.time_scale < LIB.FAST:
+			Engine.time_scale = LIB.FAST
+		if lib.tree.paused:
+			lib.tree.paused = false
+		await lib.tree.process_frame
+		if (
+			int(main._defer_slay) > 0
+			or bool(main._spin_inflight)
+			or bool(main._walker_busy)
+			or bool(main._slay_busy)
+			or bool(main._rubber_vest_due)
+			or int(main._item_resolve_depth) > 0
+		):
+			quiet = 0
+			continue
+		quiet += 1
+		if quiet >= 6:
+			return true
+	return int(main._defer_slay) <= 0 and not bool(main._spin_inflight)
 
 
 func _survive_self_hit_leaves_take_open() -> int:
@@ -271,6 +311,10 @@ func _multi_hit_bounces_all_swings() -> int:
 	if not lib.stage(["hornet_swarm", "golem", "hornet_swarm", "golem", "hornet_swarm", "golem"], "hornet_swarm", ["rubber_vest"]):
 		return _fail("multi: could not stage")
 	var main: Node = lib.main
+	## Staging bumps undo_gen; give one quiet beat so a cancelled unlock cannot
+	## Flee/remove the new facing seat mid-grant.
+	if not await _await_combat_quiet(main, 4.0):
+		return _fail("multi: staging not quiet (defer=%s)" % str(main._defer_slay))
 	main.hp = 6
 	main.blk = 0
 	var hi: int = main.facing_index
@@ -285,10 +329,19 @@ func _multi_hit_bounces_all_swings() -> int:
 	main.phase = "fighting"
 	main._refresh()
 	var before: int = int(main.wheel[hi].get("hp", 0))
+	var n_before: int = main.wheel.size()
 	main._rubber_vest_due = true
 	if not await lib.run(func() -> void: await main._grant_rubber_vest_bounce(), 20.0):
 		return _fail("multi: grant stuck")
-	var after: int = int(main.wheel[hi].get("hp", 0))
+	## Re-read the facing seat — a stale Flee used to collapse index 0 into a Golem.
+	if main.facing_index < 0 or main.facing_index >= main.wheel.size():
+		return _fail("multi: lost facing after grant (n %d→%d)" % [n_before, main.wheel.size()])
+	if str(main.wheel[main.facing_index].get("card_id", "")) != "hornet_swarm":
+		return _fail(
+			"multi: facing should stay Hornet after grant, got %s (n %d→%d)"
+			% [str(main.wheel[main.facing_index].get("card_id", "?")), n_before, main.wheel.size()]
+		)
+	var after: int = int(main.wheel[main.facing_index].get("hp", 0))
 	var lost: int = before - after
 	if lost < atk_n * 2:
 		return _fail("multi: expected 2 swings (%d), lost %d (before=%d after=%d)" % [atk_n * 2, lost, before, after])

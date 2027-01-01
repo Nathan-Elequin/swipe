@@ -50791,6 +50791,19 @@ func qa_staging_fight(monsters: Array, face_id: String, items: Array, log_open: 
 	_item_hold = false
 	_item_resolve_depth = 0
 	_auto_spin_lock = false
+	## Abort leftover Fight coroutines from a prior staged case (Rubber Vest
+	## bounce unlock, hit-tree leave, deferred auto-Spin). Without this, the next
+	## case can see `_defer_slay > 0` and a stale unlock still removing seats.
+	_undo_gen += 1
+	_fight_epoch += 1
+	_defer_slay = 0
+	_on_spin_held_slay = false
+	_on_spin_held_slay_uid = -1
+	_on_spin_held_slay_banner = "slay"
+	_auto_spin_again = false
+	_rubber_vest_due = false
+	_saucer_blk_due = 0
+	_drink_hp_due = false
 	hp = 6
 	blk = 2
 	hp_lost_dungeon = 0
