@@ -1,7 +1,7 @@
 ---
 id: REQ-20260101-unlock-trunk-sprite
 status: staged
-tip_sha: pending
+tip_sha: e90233c3b
 branch: cursor/unlock-trunk-sprite-d3ea
 ---
 
