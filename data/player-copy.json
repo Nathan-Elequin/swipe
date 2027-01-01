@@ -10865,6 +10865,24 @@
 		},
 		{
 			"cat": "Will",
+			"key": "will.shelf.first",
+			"text": "+{n} First time home!",
+			"where": "Homecoming trophy shelf float when an unused item pays Grandpa's Will for the first time"
+		},
+		{
+			"cat": "Will",
+			"key": "will.shelf.already",
+			"text": "Already in the Will",
+			"where": "Homecoming trophy shelf stamp when a repeat item pays nothing because it was already counted"
+		},
+		{
+			"cat": "Will",
+			"key": "will.shelf.dungeon",
+			"text": "Paid in the dungeon",
+			"where": "Homecoming trophy shelf stamp when a used item pays nothing at the shelf because half was already paid on clear"
+		},
+		{
+			"cat": "Will",
 			"key": "map.lantern.forces_verdant",
 			"text": "Grandpa's Lantern is lit. Start from Verdant Hollow. Break it for 3 Defeats, or carry it unlit all the way to the Shadow Abyss to open Grandpa's Bellyvault.",
 			"where": "Held map tip when a lit Lantern blocks starting mid-mountain"

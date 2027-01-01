@@ -118,14 +118,17 @@ func _main_flow() -> void:
 	main._will_seen = before
 	main._will_visual_hold = 0
 	main._will_shelf_pts.clear()
+	main._will_shelf_kind.clear()
 	main._will_close(true)
 	_check("shelf pts sledgehammer 16", int(main._will_shelf_pts.get("sledgehammer", -1)) == 16)
 	_check("shelf pts shield 8", int(main._will_shelf_pts.get("shield", -1)) == 8)
+	_check("shelf kind first for sledge", str(main._will_shelf_kind.get("sledgehammer", "")) == "first")
 	_check("visual hold is 24", main._will_visual_hold == 24)
 	_check("display == points − hold", main._will_display_points() == int(main._will_now().get("points", 0)) - 24)
 
-	## 0-pt skip
+	## Unknown 0-pt with no kind still skips (silent).
 	main._will_shelf_pts["net"] = 0
+	main._will_shelf_kind.erase("net")
 	var hold_before: int = main._will_visual_hold
 	await main._will_shelf_burst("net")
 	_check("0-pt item skips burst", main._will_visual_hold == hold_before)
@@ -187,6 +190,7 @@ func _set_out() -> void:
 	main.dungeons_cleared = 0
 	main._will_visual_hold = 0
 	main._will_shelf_pts.clear()
+	main._will_shelf_kind.clear()
 	main._will_hall_ceremony = false
 	main._will_seen = int(main._outing.get("will", {}).get("points", 0)) if main._outing.has("will") else 0
 	await process_frame

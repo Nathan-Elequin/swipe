@@ -432,6 +432,8 @@ mkdir -p "$SANDBOX/fresh" # this one writes old saves, so it wants a save folder
 CHECK_GD_SANDBOX="$SANDBOX/fresh" check_gd will_fresh_start_selftest.gd WILL_FRESH_START_OK     # An older save starts over: areas and collection reset, journal kept, old files set aside
 unset CHECK_GD_SANDBOX
 check_gd will_long_game_selftest.gd WILL_LONG_GAME_OK     # A whole game of Grandpa's Will, fights skipped: everything comes out, nothing sticks
+check_gd will_shelf_labels_selftest.gd WILL_SHELF_LABELS_OK  # Trophy shelf Will labels: first-time float, already / dungeon stamps
+check_gd will_shelf_burst_sfx_selftest.gd WILL_SHELF_BURST_SFX_OK  # Shelf→Will burst + rising tick SFX + 0-pt skip
 check_gd run_end_cause_selftest.gd RUN_END_CAUSE_OK strict      # what ended a run, as the playtest board is told it
 check_gd cheer_rules_selftest.gd CHEER_RULES_OK strict          # cheers: every trigger, ranks, the off switch, the words
 check_gd death_ask_selftest.gd DEATH_ASK_OK strict              # "This will kill you. Do it anyway?" rules

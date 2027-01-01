@@ -14873,6 +14873,9 @@ var _will_busy: bool = false
 var _will_room_done: bool = false
 ## Per-item home Will points from `_will_close(true)` — card_id → pts (0 for already-paid).
 var _will_shelf_pts: Dictionary = {}
+## Per-item shelf outcome: "first" | "already" | "dungeon" (empty = silent / ignore).
+## Keeps payout math in will_rules; this only drives landing labels.
+var _will_shelf_kind: Dictionary = {}
 ## Points already in will.points but held off the visual strip until shelf bursts land.
 var _will_visual_hold: int = 0
 ## Hall homecoming ceremony: keep WillStrip slid in at cabin dock despite hall hide.
@@ -15513,22 +15516,38 @@ func _will_dungeon_clear() -> void:
 ## they came home, and in full only if they were never used.
 ## Home shelf points are recorded per card and held off the visual strip until
 ## homecoming `item_placed` bursts release them (`_will_shelf_burst`).
+## Zero-point landings still get a shelf kind so the trophy shelf can stamp
+## "Already in the Will" / "Paid in the dungeon" instead of landing silently.
 func _will_close(home: bool) -> void:
 	if not _will_live():
 		return
 	if home:
 		_will_shelf_pts.clear()
+		_will_shelf_kind.clear()
 		_will_visual_hold = 0
 		var used: Dictionary = _outing.get("used", {})
+		var will: Dictionary = _outing["will"]
+		var homed: Dictionary = will.get("homed", {}) if typeof(will.get("homed", null)) == TYPE_DICTIONARY else {}
 		for it in _home_haul_raw():
-			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)) or used.has(str(int(it.get("uid", -1)))):
+			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
 				continue
 			var id: String = str(it.get("card_id", ""))
-			var pts: int = WILL_RULES.bring_home(_campaign.rules, _outing["will"], id, _will_item_rank(id))
-			if id != "":
-				_will_shelf_pts[id] = pts
+			if id == "":
+				continue
+			## Used this outing: half already paid on dungeon clear (or would have).
+			## Still record a shelf kind so the landing stamp explains the zero.
+			if used.has(str(int(it.get("uid", -1)))):
+				_will_shelf_pts[id] = 0
+				_will_shelf_kind[id] = "dungeon"
+				continue
+			var already: bool = homed.has(id)
+			var pts: int = WILL_RULES.bring_home(_campaign.rules, will, id, _will_item_rank(id))
+			_will_shelf_pts[id] = pts
 			if pts > 0:
+				_will_shelf_kind[id] = "first"
 				_will_visual_hold += pts
+			elif already:
+				_will_shelf_kind[id] = "already"
 			## Tally + save without kicking the mid-fight tick queue (shelf owns the juice).
 			WILL_TALLY.add(_outing["will_from"], "home", pts)
 			_will_save()
@@ -15542,6 +15561,25 @@ func _will_shelf_has_scoring() -> bool:
 		if int(_will_shelf_pts[k]) > 0:
 			return true
 	return false
+
+
+## Infer a shelf label kind when `_will_close` did not record one (replay / skip paths).
+func _will_shelf_kind_for(card_id: String) -> String:
+	if card_id == "" or not _will_live():
+		return ""
+	var used: Dictionary = _outing.get("used", {}) if typeof(_outing.get("used", null)) == TYPE_DICTIONARY else {}
+	for it in _home_haul_raw():
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		if str(it.get("card_id", "")) != card_id:
+			continue
+		if used.has(str(int(it.get("uid", -1)))):
+			return "dungeon"
+	var homed: Dictionary = _will_now().get("homed", {}) if typeof(_will_now().get("homed", null)) == TYPE_DICTIONARY else {}
+	## Already counted on a prior trip (full or half) → repeat stamp.
+	if homed.has(card_id):
+		return "already"
+	return ""
 
 
 ## Global point for the shelf +N float. Homecoming slides the trophy board to the
@@ -15590,24 +15628,47 @@ func _will_shelf_prepare() -> void:
 		await _will_tick(size * 0.5)
 
 
-## One shelved item: ring +N, fly gold, impact shake, tick the bar by exact pts.
-## Already-paid / used items (pts == 0) skip cleanly.
+## One shelved item: ring +N with a first-time label, or stamp a zero-point reason.
+## First-time: Will burst + "+N First time home!".
+## Repeat: "Already in the Will" stamp, no points / no burst.
+## Used: "Paid in the dungeon" stamp, no points / no burst.
 func _will_shelf_burst(card_id: String) -> void:
 	var pts: int = int(_will_shelf_pts.get(card_id, 0))
+	var kind: String = str(_will_shelf_kind.get(card_id, ""))
+	if kind == "" and pts <= 0:
+		kind = _will_shelf_kind_for(card_id)
+	if pts <= 0 and kind != "already" and kind != "dungeon":
+		return
+	var from: Vector2 = _will_float_anchor(card_id)
+	## Zero-point stamps: no Will-bar ceremony, just a clear tag as the item lands.
 	if pts <= 0:
+		var stamp_key: String = "will.shelf.already" if kind == "already" else "will.shelf.dungeon"
+		var stamp_fb: String = "Already in the Will" if kind == "already" else "Paid in the dungeon"
+		var stamp_text: String = PLAYER_COPY.text(stamp_key, stamp_fb)
+		var strip0 = _will_scroll()
+		if strip0 != null and strip0.has_method("spawn_shelf_stamp"):
+			strip0.spawn_shelf_stamp(stamp_text, from)
+		_will_shelf_pts[card_id] = 0
+		_will_shelf_kind[card_id] = ""
+		await _will_pause(0.22)
 		return
 	if not _will_hall_ceremony:
 		await _will_shelf_prepare()
 	var strip = _will_scroll()
-	var from: Vector2 = _will_float_anchor(card_id)
-	## Ring out the literal point number over the shelf slot (or strip if off-screen).
+	## Ring out the first-time home line over the shelf slot (or strip if off-screen).
+	var first_line: String = PLAYER_COPY.fill(
+		"will.shelf.first",
+		{"n": pts},
+		"+{n} First time home!"
+	)
 	if strip.has_method("spawn_float_plus"):
-		strip.spawn_float_plus(pts, from, true)
+		strip.spawn_float_plus(pts, from, true, first_line)
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"will.burst_launch")
 	## Release this item's hold so the bar may advance by exact pts.
 	_will_visual_hold = maxi(0, _will_visual_hold - pts)
 	_will_shelf_pts[card_id] = 0
+	_will_shelf_kind[card_id] = ""
 	var target: int = mini(_will_seen + pts, _will_display_points())
 	var still: bool = JuiceUi.reduce_motion_enabled(self)
 	if still:
@@ -15638,6 +15699,7 @@ func _will_shelf_finish() -> void:
 		_will_visual_hold = 0
 	for k in _will_shelf_pts.keys():
 		_will_shelf_pts[k] = 0
+	_will_shelf_kind.clear()
 	var strip = _will_scroll() if will_strip != null or _will_hall_ceremony else null
 	var was_ceremony: bool = _will_hall_ceremony
 	if strip != null:
