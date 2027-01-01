@@ -1563,9 +1563,10 @@ func _scene_unlock_reveal(stop: Dictionary) -> String:
 			break
 	if card == null or not card.is_open():
 		return "the unlock screen did not open"
-	var flipped: int = int(stop.get("flipped", -1))
-	if flipped >= 0:
-		card.skip_to(flipped)
+	## Always snap: UnlockRevealView auto-plays the ceremony, and without a freeze the
+	## reel races it. Missing `flipped` means "backs / silhouettes only" (0 face-up).
+	var flipped: int = int(stop.get("flipped", 0))
+	card.skip_to(maxi(0, flipped))
 	await _frames(3)
 	if main.settings_ui != null and bool(main.settings_ui.get("reduce_motion")):
 		stop_notes.append("Reduce motion is on, so every card is already face up.")
@@ -1573,7 +1574,7 @@ func _scene_unlock_reveal(stop: Dictionary) -> String:
 
 
 ## Click the Unlock Reveal screen `n` times, each once the last click has finished
-## playing: a click turns the next card, or brings out the next pair.
+## playing: a click finishes the current UnlockRevealView page (or the next Will step).
 func _do_reveal_click(n: int, fx: int) -> String:
 	var card = main.get("will_card")
 	if card == null or not card.is_open():
@@ -1589,14 +1590,34 @@ func _do_reveal_click(n: int, fx: int) -> String:
 			return ""
 		var was_flipped: int = int(card.flipped_count())
 		var was_summons: int = int(card.summons)
+		var view = card.get("_unlock_view")
+		var was_view: int = 0
+		if view != null and view.visible and view.has_method("revealed_count"):
+			was_view = int(view.revealed_count())
 		card._hurry_or_close()
 		while Time.get_ticks_msec() < end_ms:
 			await _frames(1)
 			if fx != _fx_gen or not active or not _main_ok():
 				return ""
-			if not card.step_busy() and (int(card.flipped_count()) > was_flipped or int(card.summons) > was_summons):
+			var view_now: int = was_view
+			if view != null and is_instance_valid(view) and view.visible and view.has_method("revealed_count"):
+				view_now = int(view.revealed_count())
+			if not card.step_busy() and (
+				int(card.flipped_count()) > was_flipped
+				or int(card.summons) > was_summons
+				or view_now > was_view
+				or not card.revealing()
+			):
 				break
-		if int(card.flipped_count()) == was_flipped and int(card.summons) == was_summons:
+		var view_after: int = was_view
+		if view != null and is_instance_valid(view) and view.visible and view.has_method("revealed_count"):
+			view_after = int(view.revealed_count())
+		if (
+			int(card.flipped_count()) == was_flipped
+			and int(card.summons) == was_summons
+			and view_after == was_view
+			and card.revealing()
+		):
 			return "the click turned nothing"
 	return ""
 

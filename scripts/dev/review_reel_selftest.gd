@@ -484,8 +484,8 @@ func _hung_stop_cannot_block(total: int) -> void:
 ## --- per-stop checks: is the real thing on screen? ---
 
 ## The Unlock Reveal stops: the screen is open on its unlocks page, with `flipped` cards
-## face up and never more than two on the table.
-## Will notches are one item + one monster (will_rules); older 2+2 wording is stale.
+## face up. Will notches are one item + one monster (will_rules). UnlockRevealView owns
+## the faces (trunk + spotlight); legacy Slot chips on the table are hidden proxies.
 func _unlock_reveal_check(flipped: int) -> String:
 	var card = main.will_card
 	if card == null or not card.is_open() or card.page_kind() != "unlocks":
@@ -494,7 +494,11 @@ func _unlock_reveal_check(flipped: int) -> String:
 		return "the notch has %d cards, not an item and a monster" % card.card_count()
 	if flipped >= 0 and int(card.flipped_count()) != flipped:
 		return "%d cards are face up, not %d" % [int(card.flipped_count()), flipped]
-	if card._slots.filter(func(s): return s.visible and not s.chipped).size() > 2:
+	var view = card.get("_unlock_view")
+	if view != null and view.visible:
+		if flipped >= 0 and view.has_method("revealed_count") and int(view.revealed_count()) != flipped:
+			return "%d unlock faces are up, not %d" % [int(view.revealed_count()), flipped]
+	elif card._slots.filter(func(s): return s.visible and not s.chipped).size() > 2:
 		return "more than two cards are on the table"
 	if not card._bar.is_visible_in_tree() or card._bar.segment_colors().size() < 5:
 		return "the Will bar's area stretches are not showing"
@@ -793,15 +797,33 @@ func _replayed_check(id: String) -> String:
 		"unlock_reveal_summon":
 			return _unlock_reveal_check(0)
 		"unlock_reveal_item":
-			var why_item := _unlock_reveal_check(1)
+			## UnlockRevealView hurry finishes the whole current page (1 item + 1 monster).
+			var why_item := _unlock_reveal_check(2)
 			if why_item == "" and main.will_card._bar.item_badge.value != int(main.will_card._timeline()["items_before"]) + 1:
 				return "the Items counter did not tick up"
 			return why_item
 		"unlock_reveal_monster":
 			## One item + one monster: after both faces, flipped_count is 2.
 			var why_mon := _unlock_reveal_check(2)
-			if why_mon == "" and (main.will_card._slots[1].hp_icon == null or main.will_card._slots[1].atk_icon == null):
-				return "the monster shows no HP and Attack"
+			if why_mon == "":
+				var view_m = main.will_card.get("_unlock_view")
+				if view_m != null and view_m.visible:
+					var saw_stats := false
+					for slot in view_m.card_controls():
+						if not (slot is Control):
+							continue
+						var c := slot as Control
+						if str(c.get_meta("card_kind", "")) != "monster":
+							continue
+						if not bool(c.get_meta("revealed", false)):
+							continue
+						if c.get_meta("stats", null) != null:
+							saw_stats = true
+							break
+					if not saw_stats:
+						return "the monster shows no HP and Attack"
+				elif main.will_card._slots[1].hp_icon == null or main.will_card._slots[1].atk_icon == null:
+					return "the monster shows no HP and Attack"
 			return why_mon
 		"unlock_reveal_counters":
 			## 1+1 notch: flipped=2 means both faces are up. Chips land on the next

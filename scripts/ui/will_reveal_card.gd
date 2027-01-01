@@ -717,6 +717,32 @@ func skip_to(k: int) -> void:
 		if revealing():
 			_finish_reveal()
 		return
+	## UnlockRevealView owns the faces when embedded — snap it and mirror `_flipped`.
+	if _unlock_view != null and _unlock_view.visible:
+		_step_gen += 1
+		_busy = false
+		_unlock_view.snap_revealed(maxi(0, k))
+		_flipped = maxi(0, k)
+		summons = maxi(summons, 1 if k > 0 else summons)
+		var tl_uv: Dictionary = _timeline()
+		var items_uv := 0
+		var monsters_uv := 0
+		for i in mini(k, _slots.size()):
+			if _slots[i].kind == "monster":
+				monsters_uv += 1
+			else:
+				items_uv += 1
+		_bar.set_fill(float(tl_uv.get("n", 0)))
+		_bar.item_badge.set_value(int(tl_uv.get("items_before", 0)) + items_uv)
+		_bar.monster_badge.set_value(int(tl_uv.get("monsters_before", 0)) + monsters_uv)
+		## Proxies stay hidden; keep their flipped flags in sync for older accessors.
+		for i2 in _slots.size():
+			_slots[i2].flipped = i2 < k
+			_slots[i2].visible = false
+		_row.visible = false
+		_btn.visible = true
+		_sync_prompt()
+		return
 	_snap_to(maxi(0, k))
 	_btn.visible = true
 	_sync_prompt()
@@ -816,7 +842,33 @@ func card_count() -> int:
 
 
 func step_busy() -> bool:
-	return _busy
+	if _busy:
+		return true
+	if _unlock_view != null and _unlock_view.visible and _unlock_view.has_method("is_busy") and bool(_unlock_view.is_busy()):
+		return true
+	return false
+
+
+## Mirror UnlockRevealView face-up progress onto Will `_flipped` / badges / proxies.
+func _sync_progress_from_unlock_view() -> void:
+	if _unlock_view == null:
+		return
+	var n: int = int(_unlock_view.revealed_count()) if _unlock_view.has_method("revealed_count") else 0
+	_flipped = clampi(n, 0, _slots.size())
+	if _flipped > 0:
+		summons = maxi(summons, 1)
+	var tl: Dictionary = _timeline()
+	var items := 0
+	var monsters := 0
+	for i in _flipped:
+		if i < _slots.size() and _slots[i].kind == "monster":
+			monsters += 1
+		elif i < _slots.size():
+			items += 1
+	_bar.item_badge.set_value(int(tl.get("items_before", 0)) + items)
+	_bar.monster_badge.set_value(int(tl.get("monsters_before", 0)) + monsters)
+	for i2 in _slots.size():
+		_slots[i2].flipped = i2 < _flipped
 
 
 ## Do the next thing: finish / page the shared view, then the next Will page, then close.
@@ -828,6 +880,7 @@ func _hurry_or_close() -> void:
 			## First: finish current view page reveals; then advance internal pages; then finish.
 			if _unlock_view.next_page_or_dismiss():
 				_sfx.cue("click")
+				_sync_progress_from_unlock_view()
 				return
 			_finish_reveal()
 		elif page_kind() == "unlocks":
