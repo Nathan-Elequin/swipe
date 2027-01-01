@@ -43,11 +43,15 @@ func setup() -> void:
 
 
 func present(mouth_global: Vector2, text: String, look: Dictionary = {}, prefer_left: bool = false, keep_left_of: float = -1.0) -> void:
-	_kill_present_tw()
-	_text = text.strip_edges()
-	if _text == "":
+	var next: String = text.strip_edges()
+	if next == "":
+		_kill_present_tw()
 		hide_speech()
 		return
+	## _place_speech re-calls present every frame for managed lines. Same text already
+	## up: only re-anchor — do not restart the appear tween (that pinned alpha at 0).
+	var same_line: bool = visible and _text == next
+	_text = next
 	_mouth = mouth_global
 	_rim = look.get("metal", Color("c4a574"))
 	var font: Font = get_theme_default_font()
@@ -73,9 +77,12 @@ func present(mouth_global: Vector2, text: String, look: Dictionary = {}, prefer_
 	var local_mouth: Vector2 = _mouth - global_position
 	pivot_offset = local_mouth
 	visible = true
+	queue_redraw()
+	if same_line:
+		return
+	_kill_present_tw()
 	modulate.a = 0.0
 	scale = Vector2.ONE
-	queue_redraw()
 	var reduce: bool = JUICE.reduce_motion_on(self)
 	_present_tw = create_tween()
 	_present_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
