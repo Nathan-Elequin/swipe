@@ -1752,6 +1752,13 @@ func set_showcase(on: bool) -> void:
 		_ability.add_theme_font_size_override("normal_font_size", body_px)
 		_ability.add_theme_font_size_override("bold_font_size", body_px)
 		_ability.custom_minimum_size = Vector2(body_w if on else 196.0, 0)
+		## Dark showcase plates (Will unlock / draft): outline so Attack/Keep chips stay
+		## readable on mahogany fills. Does not change keyword hex colors globally.
+		if on:
+			_ability.add_theme_color_override("font_outline_color", Color("100e0c"))
+			_ability.add_theme_constant_override("outline_size", 5)
+		else:
+			_ability.add_theme_constant_override("outline_size", 0)
 		## Nunito body on slabs (Crimson is title-only).
 		if slab:
 			const GF := preload("res://scripts/ui/game_fonts.gd")

@@ -816,15 +816,15 @@ func _make_item_card(row: GridContainer, entry: Dictionary, bucket_n: int) -> Di
 	inner.add_child(name)
 
 	## Crisp ability summary with Option B keyword chips (compact, clipped — never bleed
-	## into the next rarity row).
+	## into the next rarity row). Dark plaque → outline + bright chip inks (not paper brown).
 	var ability := str(entry.get("ability", "")).strip_edges()
-	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"))
+	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"), true)
 	chips.fit_content = false
 	chips.scroll_active = false
 	chips.custom_minimum_size = Vector2(72, 20)
 	chips.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	chips.modulate.a = 0.0
-	chips.text = STYLE.keyword_chips_bb(ability, true)
+	chips.text = STYLE.keyword_chips_bb(ability, true, false)
 	chips.visible = chips.text.strip_edges() != ""
 	inner.add_child(chips)
 
@@ -941,13 +941,13 @@ func _make_monster_card(row: GridContainer, entry: Dictionary, bucket_n: int) ->
 	## Ability chips under the portrait — fixed height, clipped so Elite/Boss never cover
 	## the Minion/Elite stats row below (audit screens 25–26).
 	var ability := str(entry.get("ability", "")).strip_edges()
-	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"))
+	var chips := STYLE.make_ability_rtl(11, Color("e6d7c4"), true)
 	chips.fit_content = false
 	chips.scroll_active = false
 	chips.custom_minimum_size = Vector2(72, 18)
 	chips.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	chips.modulate.a = 0.0
-	chips.text = STYLE.keyword_chips_bb(ability, false)
+	chips.text = STYLE.keyword_chips_bb(ability, false, false)
 	chips.visible = chips.text.strip_edges() != ""
 	inner.add_child(chips)
 

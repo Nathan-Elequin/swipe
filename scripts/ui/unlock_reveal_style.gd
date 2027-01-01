@@ -107,7 +107,12 @@ static func rarity_badge(kind: String, tier: int) -> PanelContainer:
 	return wrap
 
 
-static func keyword_chips_bb(ability: String, for_item: bool = true) -> String:
+static func keyword_chips_bb(ability: String, for_item: bool = true, on_paper: bool = false) -> String:
+	## `for_item` kept for call-site clarity; keyword scan is the same either way.
+	## `on_paper`: parchment tags use brown paper inks. Unlock dark cards must stay false
+	## so Attack / Keep read as bright chips (not #6A3C00 on brown wood).
+	if for_item:
+		pass
 	var row := {"ability": ability}
 	var kids: Array = FILTER.keywords_in_row(row)
 	var pills: PackedStringArray = PackedStringArray()
@@ -129,11 +134,16 @@ static func keyword_chips_bb(ability: String, for_item: bool = true) -> String:
 				ink = UX.HEAL
 			_:
 				ink = UX.ALWAYS
-		pills.append(UX.chip_bbcode(title, str(kid), ink, false, true))
+		pills.append(UX.chip_bbcode(title, str(kid), ink, on_paper, true))
 	return "  ".join(pills)
 
 
-static func painted_ability(ability: String, for_item: bool = true) -> String:
+static func painted_ability(ability: String, for_item: bool = true, on_paper: bool = false) -> String:
+	## Unlock dark panels (Will / Pool / codesigner): on_paper=false → bright Option B inks.
+	## Parchment tags (trophy board): pass on_paper=true.
+	## Do not pass for_item as UX.paint's paper_inks — that painted Attack/Keep brown.
+	if for_item:
+		pass
 	var line := ability.strip_edges()
 	if line == "" or line == "---":
 		return ""
@@ -147,7 +157,7 @@ static func painted_ability(ability: String, for_item: bool = true) -> String:
 		false,
 		PackedStringArray(),
 		PackedStringArray(),
-		for_item
+		on_paper
 	)
 
 
@@ -166,7 +176,7 @@ static func resolve_step_markers(text: String) -> String:
 	return out
 
 
-static func make_ability_rtl(px: int = 16, ink: Color = TRUNK_INK) -> RichTextLabel:
+static func make_ability_rtl(px: int = 16, ink: Color = TRUNK_INK, dark_panel: bool = false) -> RichTextLabel:
 	var rtl := RichTextLabel.new()
 	rtl.bbcode_enabled = true
 	rtl.fit_content = true
@@ -174,18 +184,22 @@ static func make_ability_rtl(px: int = 16, ink: Color = TRUNK_INK) -> RichTextLa
 	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rtl.add_theme_color_override("default_color", ink)
+	## Dark unlock wood / void panels: outline so body + chips stay readable.
+	if dark_panel:
+		rtl.add_theme_color_override("font_outline_color", Color("100e0c"))
+		rtl.add_theme_constant_override("outline_size", 4)
 	GAME_FONTS.dress_rtl(rtl, px)
 	return rtl
 
 
-static func fill_ability_block(rtl: RichTextLabel, ability: String, for_item: bool, chips_rtl: RichTextLabel = null) -> void:
-	var chips := keyword_chips_bb(ability, for_item)
+static func fill_ability_block(rtl: RichTextLabel, ability: String, for_item: bool, chips_rtl: RichTextLabel = null, on_paper: bool = false) -> void:
+	var chips := keyword_chips_bb(ability, for_item, on_paper)
 	if chips_rtl != null:
 		chips_rtl.bbcode_enabled = true
 		chips_rtl.text = chips
 		chips_rtl.visible = chips.strip_edges() != ""
 	rtl.bbcode_enabled = true
-	rtl.text = painted_ability(ability, for_item)
+	rtl.text = painted_ability(ability, for_item, on_paper)
 
 
 static func trunk_texture() -> Texture2D:
