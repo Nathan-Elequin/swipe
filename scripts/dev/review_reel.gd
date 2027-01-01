@@ -1843,6 +1843,10 @@ func _do_will_burst(id: String, pts: int) -> String:
 	main.hotbar = [main._make_item(id)]
 	main._hotbar_sig = ""
 	main._will_seen = base
+	## Mid-run cursor must match shown — a stale `_will_teased` pins the bar at share 1.0.
+	main._will_teased = int(will.get("shown", 0))
+	main._will_fill_pool = ""
+	main._will_area_home_line = ""
 	## Real earn: points land on the outing Will, held off the strip until the burst.
 	var paid: int = WILL_RULES.bring_home(rules, main._outing["will"], id, main._will_item_rank(id))
 	if paid <= 0:

@@ -12,7 +12,8 @@ const JUICE := preload("res://scripts/fx/juice_ui.gd")
 const GAME_FONTS := preload("res://scripts/ui/game_fonts.gd")
 
 ## Tall enough for title, Unlock count, a full status line, pip gap, bar, and road.
-const SIZE := Vector2(360, 154)
+## Width stays 330 so Rest dock (x 924) clears the Boss list at x 1266 (924+330=1254).
+const SIZE := Vector2(330, 154)
 const PAPER := Color("e9dcc0")
 const PAPER_SHADE := Color("cdb98f")
 const EDGE := Color("3a2414")

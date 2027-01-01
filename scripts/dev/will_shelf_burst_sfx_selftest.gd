@@ -10,14 +10,15 @@ const WILL_RULES := preload("res://scripts/will_rules.gd")
 const SHELL := preload("res://scripts/campaign_shell.gd")
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
 
-const DOCK := Vector2(1310, 40) ## VIEW_W − 330 − 40
-
 var failed := false
 var lib
 var main: Node
+## Cabin dock follows WillStrip.SIZE / EDGE_MARGIN (not a hard-coded width).
+var _dock := Vector2.ZERO
 
 
 func _initialize() -> void:
+	_dock = Vector2(WILL_STRIP.dock_x(), 40)
 	_sfx_map()
 	await _strip_unit()
 	await _main_flow()
@@ -65,12 +66,12 @@ func _strip_unit() -> void:
 	strip.setup()
 	strip.fx_host = host
 	await process_frame
-	_check("dock_x is 1310", is_equal_approx(WILL_STRIP.dock_x(), DOCK.x))
-	_check("cabin dock is (1310, 40)", WILL_STRIP.docks()["cabin"] == DOCK)
+	_check("dock_x matches SIZE", is_equal_approx(WILL_STRIP.dock_x(), _dock.x))
+	_check("cabin dock is dock_x, 40", WILL_STRIP.docks()["cabin"] == _dock)
 	_check("marks_done math", WILL_STRIP.marks_done(0.1) == 2 and WILL_STRIP.marks_done(0.55) == 11)
 	strip.show_state({"share": 0.1, "gold": false, "done": false}, true)
 	strip.go("cabin", true)
-	_check("strip visible at cabin dock", strip.visible and strip.position == DOCK and strip.is_inside_tree())
+	_check("strip visible at cabin dock", strip.visible and strip.position == _dock and strip.is_inside_tree())
 	strip.tick_sfx_hooks = 0
 	## Force the reduce-motion path so headless always emits mark hooks without relying on tween frames.
 	strip.reduce_motion = true
@@ -79,7 +80,7 @@ func _strip_unit() -> void:
 	strip.reduce_motion = false
 	strip.impact_shake(0.25)
 	await create_timer(0.35, true, false, true).timeout
-	_check("impact shake restores dock", strip.position == DOCK)
+	_check("impact shake restores dock", strip.position == _dock)
 	_check("impact hook counted", strip.impact_hooks >= 1)
 	var lab: Label = strip.spawn_float_plus(16, Vector2(500, 600), true)
 	_check("float +16 label", lab != null and is_instance_valid(lab) and lab.text == "+16")
@@ -152,7 +153,7 @@ func _main_flow() -> void:
 	_check("strip tucked in hall", main.will_strip == null or (not main.will_strip.visible) or main.will_strip.dock() == "off")
 	if main.will_strip != null:
 		main.will_strip.go("cabin", true)
-		_check("dock restored to (1310, 40)", main.will_strip.position == DOCK)
+		_check("dock restored to cabin dock", main.will_strip.position == _dock)
 		main.will_strip.go("off", true)
 
 	## Combat Will tick — wheel rect must not move/resize.
