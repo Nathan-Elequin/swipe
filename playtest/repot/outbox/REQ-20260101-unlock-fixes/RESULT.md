@@ -4,7 +4,7 @@ status: open
 fulfilled_by: cloud-agent-preview
 fulfilled_at: 2027-01-01T18:46:00Z
 machine: cloud
-tip_sha: pending
+tip_sha: 36916a59
 godot: xvfb unlock_fix_shots.gd (not F5 / not godot-mcp)
 ---
 
