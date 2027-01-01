@@ -239,8 +239,8 @@ func show_in_stack(id: String, anchor: Control = null, source: String = "") -> v
 	_follow_mouse = false
 	_hover_timer = -1.0
 	_pending_show.clear()
-	_anchor = anchor
-	_source = source if source != "" else _detect_source(anchor)
+	_anchor = _live_control(anchor)
+	_source = source if source != "" else _detect_source(_anchor)
 	var kid: String = id.strip_edges().to_lower()
 	var t: String = KeywordDefs.def_of(kid)
 	if t == "" and kid != "":
@@ -283,8 +283,8 @@ func show_def(msg: String, anchor: Control = null, id: String = "", source: Stri
 		hide_def()
 		return
 	_follow_mouse = false
-	_anchor = anchor
-	_source = source if source != "" else _detect_source(anchor)
+	_anchor = _live_control(anchor)
+	_source = source if source != "" else _detect_source(_anchor)
 	if _pinned and _kind == kid:
 		_reveal(t, kid, false)
 		return
@@ -293,7 +293,7 @@ func show_def(msg: String, anchor: Control = null, id: String = "", source: Stri
 		_reveal(t, kid, false)
 		return
 	if delayed and not _first_sight and not _pinned and not visible and not stack_mode:
-		_pending_show = {"msg": t, "id": kid, "anchor": anchor, "source": _source}
+		_pending_show = {"msg": t, "id": kid, "anchor": _weak_anchor(anchor), "source": _source}
 		_hover_timer = HOVER_DELAY
 		_stop_hover_aura()
 		set_process(true)
@@ -318,8 +318,8 @@ func pin_def(msg: String, anchor: Control = null, id: String = "", source: Strin
 	var t: String = msg.strip_edges()
 	if t == "" and kid != "":
 		t = KeywordDefs.def_of(kid)
-	_anchor = anchor
-	_source = source if source != "" else _detect_source(anchor)
+	_anchor = _live_control(anchor)
+	_source = source if source != "" else _detect_source(_anchor)
 	_reveal(t, kid, false)
 	_show_seal(true)
 
@@ -444,7 +444,7 @@ func offer_teach(id: String, anchor: Control = null, source: String = "") -> voi
 			return
 	if _teach_busy and _teach_id == kid:
 		return
-	_teach_queue.append({"id": kid, "anchor": anchor, "source": source})
+	_teach_queue.append({"id": kid, "anchor": _weak_anchor(anchor), "source": source})
 	_pump_teach()
 
 
@@ -578,7 +578,7 @@ func _process(delta: float) -> void:
 			if not _pending_show.is_empty():
 				var p: Dictionary = _pending_show.duplicate()
 				_pending_show.clear()
-				_anchor = p.get("anchor")
+				_anchor = _live_control(p.get("anchor"))
 				_source = str(p.get("source", ""))
 				## First time this keyword is read: the card wears its star, once.
 				var pid: String = str(p.get("id", ""))
@@ -813,6 +813,8 @@ func _cabin() -> Node:
 func _pump_teach() -> void:
 	if _teach_busy or _teach_queue.is_empty():
 		return
+	if not is_inside_tree() or not is_instance_valid(self):
+		return
 	var job: Dictionary = _teach_queue.pop_front()
 	var kid: String = str(job.get("id", ""))
 	if kid == "" or _has_seen(kid):
@@ -823,10 +825,27 @@ func _pump_teach() -> void:
 	_teach_dismiss_pending = true
 	_first_sight = true
 	_pinned = false
-	_anchor = job.get("anchor")
-	_source = str(job.get("source", _detect_source(_anchor)))
+	## The hover Control may have been freed (inspect rebuild, Spin, scene swap)
+	## before this deferred pump. Typed `_anchor: Control` cannot take a dead Object.
+	_anchor = _live_control(job.get("anchor"))
+	_source = str(job.get("source", ""))
+	if _source == "":
+		_source = _detect_source(_anchor)
 	_reveal(KeywordDefs.def_of(kid), kid, true)
 	_pulse_then_open_star()
+
+
+func _weak_anchor(anchor: Variant) -> Variant:
+	var live: Control = _live_control(anchor)
+	return weakref(live) if live != null else null
+
+
+func _live_control(v: Variant) -> Control:
+	if v is WeakRef:
+		v = (v as WeakRef).get_ref()
+	if v == null or not is_instance_valid(v) or not (v is Control):
+		return null
+	return v as Control
 
 
 ## The blink at the end of a long hover over a keyword. `t` runs 0..AURA_TOTAL.
@@ -837,7 +856,7 @@ func _drive_hover_aura(t: float, pending: Dictionary) -> void:
 		_aura_on = true
 		aura_plays += 1
 		## The ring looks for the keyword's word inside the box being hovered.
-		_anchor = pending.get("anchor")
+		_anchor = _live_control(pending.get("anchor"))
 		_kind = str(pending.get("id", ""))
 		var halo0: Control = _ensure_teach_halo()
 		halo0.visible = true

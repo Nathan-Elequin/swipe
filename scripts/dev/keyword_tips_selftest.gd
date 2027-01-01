@@ -17,6 +17,7 @@ func _run() -> void:
 	failed = _check_wheel_returns_node() or failed
 	failed = _check_pin_ignores_other_show_def() or failed
 	failed = await _check_teach_three_pulses_then_alpha() or failed
+	failed = await _check_teach_skips_freed_anchor() or failed
 	if failed:
 		push_error("keyword_tips self-test failed")
 		quit(1)
@@ -312,6 +313,38 @@ func _check_teach_three_pulses_then_alpha() -> bool:
 		tip.queue_free()
 	if is_instance_valid(chip):
 		chip.queue_free()
+	return failed
+
+
+func _check_teach_skips_freed_anchor() -> bool:
+	## Queue a teach whose hover Control is freed before the pump (inspect rebuild / Spin).
+	var tip: PanelContainer = (load("res://scripts/keyword_tip.gd") as GDScript).new()
+	root.add_child(tip)
+	tip.setup()
+	## preview_first_sighting leaves the shared statics busy on "spin".
+	tip.set("_teach_busy", false)
+	tip.set("_teach_id", "")
+	tip.set("_teach_dismiss_pending", false)
+	tip.set("_teach_queue", [])
+	var chip := Control.new()
+	chip.name = "DeadChip"
+	root.add_child(chip)
+	tip.set("_teach_busy", true)
+	tip.call("offer_teach", "spin", chip, "item")
+	chip.free()
+	await process_frame
+	tip.set("_teach_busy", false)
+	tip.call("_pump_teach")
+	var failed := false
+	failed = _check("teach_freed_anchor_no_crash", is_instance_valid(tip)) or failed
+	failed = _check("teach_freed_anchor_null", tip.get("_anchor") == null) or failed
+	failed = _check("teach_freed_anchor_opens", str(tip.get("_kind")) == "spin") or failed
+	if is_instance_valid(tip):
+		tip.set("_teach_busy", false)
+		tip.set("_teach_id", "")
+		tip.set("_teach_dismiss_pending", false)
+		tip.set("_teach_queue", [])
+		tip.queue_free()
 	return failed
 
 
