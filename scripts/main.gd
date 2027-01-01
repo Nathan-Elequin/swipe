@@ -7320,9 +7320,10 @@ func _monster_brief(id: String) -> Dictionary:
 	if not monsters_by_id.has(id):
 		return {}
 	var card: Dictionary = monsters_by_id[id]
-	var line: String = MONSTER_LINES.reminder_of(id, card).strip_edges()
+	## Ability is what Inspect / the wheel hover card shows. Reminder is Shift / log short text.
+	var line: String = str(card.get("ability", "")).strip_edges()
 	if line == "" or line == "---":
-		line = str(card.get("ability", "")).strip_edges()
+		line = MONSTER_LINES.reminder_of(id, card).strip_edges()
 	if line == "---":
 		line = ""
 	var tex: Texture2D = null
@@ -49902,6 +49903,40 @@ func keyword_monster_callout(id: String) -> Dictionary:
 	if art != null:
 		rule["portrait"] = art.monster_still(id)
 	return rule
+
+
+## Soup downgrade picker tile: the same RestMount monster card as the rest-room Boss hover
+## (art, rank, heart + attack icons, Ability with keyword colouring). Formula stats stay "?".
+func soup_monster_card(id: String) -> Control:
+	var rule: Dictionary = keyword_monster_callout(id)
+	if rule.is_empty():
+		return null
+	var tip = HOVER_PANEL.new()
+	tip.name = "SoupMonster_%s" % id
+	tip.accept_clicks = false
+	tip.keyword_tips_enabled = false
+	var look: Dictionary = (rule.get("look", {}) as Dictionary).duplicate(true)
+	look["rest_mount"] = true
+	var brief: Dictionary = _monster_brief(id)
+	look["hp_n"] = str(brief.get("hp", look.get("hp_n", "?")))
+	look["atk_n"] = str(brief.get("atk", look.get("atk_n", "?")))
+	var port: Texture2D = rule.get("portrait", null) as Texture2D
+	if art != null and art.has_method("monster_portrait_frames"):
+		var frames: Array = art.monster_portrait_frames(id)
+		if not frames.is_empty() and frames[0] is Texture2D:
+			port = frames[0] as Texture2D
+	tip.show_rule(
+		str(rule.get("title", "")),
+		str(rule.get("value", "")),
+		"",
+		str(rule.get("speech", "")),
+		str(rule.get("warn", "")),
+		port,
+		"monster",
+		id,
+		look
+	)
+	return tip
 
 
 func keyword_item_callout(id: String) -> Dictionary:

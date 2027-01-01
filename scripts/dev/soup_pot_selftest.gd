@@ -9,6 +9,7 @@ extends SceneTree
 const MAIN_SCENE := "res://scenes/main.tscn"
 const Shell = preload("res://scripts/campaign_shell.gd")
 const R = preload("res://scripts/soup_rules.gd")
+const BucketRules = preload("res://scripts/bucket_rules.gd")
 
 var _shots := ""
 var _failed := false
@@ -165,7 +166,8 @@ func _campaign() -> void:
 	await _shot("6_next_dungeon")
 
 
-## The longest texts of every rank still leave the row of items on screen.
+## The longest Ability texts of every rank still leave the holding tray on screen,
+## and each tile is the real RestMount monster card (heart / attack icons + Ability).
 func _long_words() -> void:
 	var pot = main.rope_exit.soup
 	for r in [2, 3]:
@@ -178,12 +180,23 @@ func _long_words() -> void:
 			(by[t] as Array).sort_custom(func(a, b) -> bool: return str(a.line).length() > str(b.line).length())
 		var hi: Array = by[r]
 		var lo: Array = by[r - 1]
+		## Prefer Fairweather / Skeleton when present so Ability-vs-reminder regressions show up.
+		for prefer in ["fairweather", "skeleton", "ogre", "dire_wolf"]:
+			for bag in [hi, lo]:
+				for i in bag.size():
+					if str(bag[i].get("id", "")) == prefer:
+						var row: Dictionary = bag[i]
+						bag.remove_at(i)
+						bag.insert(0, row)
+						break
 		pot.pick_downgrade(0, [{"from": hi[0], "to": [lo[0], lo[1]]}, {"from": hi[1], "to": [lo[2], lo[3]]}], main.hotbar)
-		## Layout remeasures across several frames as wrapped Ability labels grow.
+		## Layout remeasures across several frames as RestMount Ability labels grow.
 		var foot := 0.0
 		var held_top := 0.0
 		var held_bot := 0.0
 		var ok_fit := false
+		var saw_mount := false
+		var ability_ok := true
 		for _i in 90:
 			await process_frame
 			if pot._trees.get_child_count() < 1:
@@ -198,14 +211,57 @@ func _long_words() -> void:
 			held_bot = held_top + pot._held.size.y
 			if foot <= held_top + 0.5 and held_bot <= 1036.0:
 				ok_fit = true
+			## Every tile must be the game's RestMount card (icons + Ability body).
+			## Keyword colouring Title-Cases some words, so compare against the live callout speech.
+			for tile in _soup_tiles(pot):
+				var mount: Node = tile.find_child("RestMountCol", true, false)
+				if mount == null or tile.find_child("RestMountStats", true, false) == null:
+					ability_ok = false
+					continue
+				saw_mount = true
+				var brief: Dictionary = tile.get_meta("brief") if tile.has_meta("brief") else {}
+				var mid: String = str(brief.get("id", ""))
+				var body: RichTextLabel = tile.find_child("InspectBody", true, false) as RichTextLabel
+				var got: String = body.get_parsed_text().strip_edges() if body != null else ""
+				if mid == "" or got == "":
+					ability_ok = false
+					continue
+				var call: Dictionary = main.keyword_monster_callout(mid)
+				## Strip BBCode from speech the same way the plate does.
+				var speech_bb: String = str(call.get("speech", ""))
+				var probe := RichTextLabel.new()
+				probe.bbcode_enabled = true
+				probe.text = speech_bb
+				var want_plain: String = probe.get_parsed_text().strip_edges()
+				probe.free()
+				if want_plain != "" and got != want_plain:
+					ability_ok = false
+				## Fairweather / Skeleton: never show the short reminder instead of Ability.
+				if mid == "fairweather" and got.to_lower().find("on spin, i gain") < 0:
+					ability_ok = false
+				if mid == "skeleton" and got.to_lower().find("i copy the hp") < 0:
+					ability_ok = false
+			if ok_fit and saw_mount and ability_ok:
 				break
 		_check(
 			"longest rank %d texts fit (tiles end %.0f, items %.0f to %.0f)" % [r, foot, held_top, held_bot],
 			ok_fit
 		)
+		_check("rank %d soup tiles are RestMount monster cards with Ability + stats" % r, saw_mount and ability_ok)
 		await _shot("9_long%d" % r)
 		pot.cancel()
 		await _frames(3)
+
+
+func _soup_tiles(pot) -> Array:
+	var out: Array = []
+	if pot == null or pot._trees == null:
+		return out
+	for group in pot._trees.get_children():
+		for ch in group.get_children():
+			if ch is PanelContainer and (ch as PanelContainer).has_meta("brief"):
+				out.append(ch)
+	return out
 
 
 func _dead_portal() -> void:

@@ -61,13 +61,15 @@ const PICK_MID := Vector2(840, 590)
 const FAST := 3.5
 ## Holding Space or Shift runs the show faster still, for as long as it is held.
 const HOLD := 7.0
-## Picking a weaker monster: two trees, each a wide tile lying over the two it can become.
-const TREE_Y := 396.0
-const TREE_GAP := 64.0
-const BIG := Vector2(448, 160)
-const SMALL := Vector2(276, 256)
+## Picking a weaker monster: two trees, each a current monster over the two it can become.
+## Slots hold the real RestMount monster card (scaled to fit); landscape like that card.
+const TREE_Y := 280.0
+const TREE_GAP := 48.0
+const BIG := Vector2(400, 200)
+const SMALL := Vector2(320, 210)
 const SMALL_GAP := 16.0
-const TUCK := 16.0 ## how far the small tiles sit under the big one
+const TUCK := 12.0 ## how far the option cards sit under the current one
+const CARD_PAD := 8.0 ## rank-edge frame padding around the RestMount plate
 const FLIP_AT := Vector2(840, 590)
 const PORTAL := Vector2(1372, 660)
 const RANK_COLORS := preload("res://scripts/ui/rank_colors.gd")
@@ -1408,12 +1410,14 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	_trees.position = Vector2.ZERO
 	_trees.modulate.a = 0.0
 	_trees.visible = true
+	## Initial guess; `_layout_downgrade_trees` re-centres after RestMount plates measure.
 	var wide: float = SMALL.x * 2.0 + SMALL_GAP
 	var left: float = PICK_MID.x - wide - TREE_GAP * 0.5
 	var smalls: Array = []
 	var bigs: Array = []
 	var arrows: Array = []
 	var groups: Array = []
+	var mines: Array = []
 	for n in trees.size():
 		var tree: Dictionary = trees[n]
 		var group := Control.new()
@@ -1430,6 +1434,7 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 			group.add_child(small)
 			mine.append(small)
 			smalls.append(small)
+		mines.append(mine)
 		var big := _tile(tree["from"], true)
 		big.position = Vector2((wide - BIG.x) * 0.5, 0)
 		group.add_child(big)
@@ -1441,26 +1446,12 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 			_wire_small(mine[k], tree, k, groups, group, big)
 	_show_held(held)
 	_hide_haul(true)
-	## Wrapped lines only know their height once they have been laid out.
+	## RestMount plates finish measuring once they are in the tree (fonts / RTL wrap).
 	var was := _seq
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if was != _seq:
 		return {}
-	var top: float = BIG.y
-	for b in bigs:
-		top = maxf(top, (b as Control).get_combined_minimum_size().y)
-	for b in bigs:
-		(b as Control).size = Vector2(BIG.x, top)
-	## The arrows hang from the big tile's bottom edge, into the small tile's margin.
-	for a in arrows:
-		(a as Node2D).position.y = top - 1.0
-	var tall: float = SMALL.y
-	for s in smalls:
-		tall = maxf(tall, (s as Control).get_combined_minimum_size().y)
-	for s in smalls:
-		(s as Control).size = Vector2(SMALL.x, tall)
-		(s as Control).position.y = top - TUCK
 	_held.reset_size()
 	## Long Ability lines can make the trees taller than the gap above the item row.
 	## Slide the whole tree block up (keep full wording) so tiles still clear `_held`.
@@ -1468,49 +1459,92 @@ func pick_downgrade(i: int, trees: Array, held: Array) -> Dictionary:
 	## (Tip smoke / Godot 4.7.2 under load can need more than three frames).
 	var gap := 12.0
 	var floor_y := 1034.0
-	## Floor at 16 (was 48→80): Deadly downgrade Ability wraps can need ~900px of
-	## stack; 48 left a ~4px overlap on CI when labels finished growing late.
+	## Floor at 16: long Ability wraps need headroom; keep tiles above the holding tray.
 	var tree_floor := 16.0
 	var tree_y := TREE_Y
+	var layout: Dictionary = {}
 	for _pass in 8:
 		await get_tree().process_frame
 		if was != _seq:
 			return {}
 		_held.reset_size()
 		var cap_held: float = floor_y - _held.size.y
-		top = BIG.y
-		for b in bigs:
-			top = maxf(top, (b as Control).get_combined_minimum_size().y)
-		for b in bigs:
-			(b as Control).size = Vector2(BIG.x, top)
-		for a in arrows:
-			(a as Node2D).position.y = top - 1.0
-		tall = SMALL.y
-		for s in smalls:
-			tall = maxf(tall, (s as Control).get_combined_minimum_size().y)
-		for s in smalls:
-			(s as Control).size = Vector2(SMALL.x, tall)
-			(s as Control).position.y = top - TUCK
-		var stack_bottom := tree_y + top - TUCK + tall
+		layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y)
+		var stack_bottom: float = float(layout.get("stack_bottom", tree_y + BIG.y + SMALL.y))
 		if stack_bottom + gap > cap_held:
 			## Extra 32px slack — labels sometimes grow another line after open.
 			tree_y = maxf(tree_floor, tree_y - (stack_bottom + gap - cap_held) - 32.0)
-			for g in groups:
-				(g as Control).position.y = tree_y
-			stack_bottom = tree_y + top - TUCK + tall
+			layout = _layout_downgrade_trees(groups, mines, bigs, arrows, tree_y)
+			stack_bottom = float(layout.get("stack_bottom", tree_y))
 		_held.position = Vector2(PICK_MID.x - _held.size.x * 0.5, minf(stack_bottom + gap, cap_held))
+	wide = float(layout.get("wide", wide))
 	_tween().tween_property(_trees, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if not _still():
 		## The small ones slide out from under the big one.
 		for s in smalls:
 			var home: Vector2 = s.position
-			s.position = Vector2((wide - SMALL.x) * 0.5, 0)
+			s.position = Vector2((wide - s.size.x) * 0.5, 0)
 			_tween().tween_property(s, "position", home, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	KIT.cue(_sfx(), &"cabin.item_pop")
 	var got: Variant = await _await_pick()
 	if got == null:
 		return {}
 	return {"from": str(got["from"]), "to": str(got["to"])}
+
+
+## Refit RestMount plates, equalise row heights, and centre the two trees on PICK_MID.
+## Returns {wide, stack_bottom} for the holding-tray clearance pass.
+func _layout_downgrade_trees(groups: Array, mines: Array, bigs: Array, arrows: Array, tree_y: float) -> Dictionary:
+	for b in bigs:
+		_fit_plate_in_tile(b as PanelContainer, BIG)
+	for mine in mines:
+		for s in mine:
+			_fit_plate_in_tile(s as PanelContainer, SMALL)
+	var top: float = BIG.y
+	for b in bigs:
+		top = maxf(top, (b as Control).get_combined_minimum_size().y)
+	for b in bigs:
+		var bw: float = maxf(BIG.x, (b as Control).custom_minimum_size.x)
+		(b as Control).size = Vector2(bw, top)
+	var tall: float = SMALL.y
+	for mine in mines:
+		for s in mine:
+			tall = maxf(tall, (s as Control).get_combined_minimum_size().y)
+	var tree_widths: Array = []
+	for n in groups.size():
+		var mine: Array = mines[n]
+		var left_w: float = (mine[0] as Control).size.x if mine.size() > 0 else SMALL.x
+		var right_w: float = (mine[1] as Control).size.x if mine.size() > 1 else SMALL.x
+		if mine.size() > 0:
+			(mine[0] as Control).size = Vector2(left_w, tall)
+			(mine[0] as Control).position = Vector2(0, top - TUCK)
+		if mine.size() > 1:
+			(mine[1] as Control).size = Vector2(right_w, tall)
+			(mine[1] as Control).position = Vector2(left_w + SMALL_GAP, top - TUCK)
+		var row_w: float = left_w + SMALL_GAP + right_w
+		var big: Control = bigs[n] as Control
+		big.position = Vector2((row_w - big.size.x) * 0.5, 0)
+		tree_widths.append(row_w)
+	var total_w: float = 0.0
+	for w in tree_widths:
+		total_w += float(w)
+	total_w += TREE_GAP * maxf(0.0, float(tree_widths.size() - 1))
+	var x0: float = PICK_MID.x - total_w * 0.5
+	var x: float = x0
+	var arrow_i := 0
+	for n in groups.size():
+		(groups[n] as Control).position = Vector2(x, tree_y)
+		var row_w: float = float(tree_widths[n])
+		var mine: Array = mines[n]
+		## One arrow per option, centred above that option card.
+		for k in mini(2, mine.size()):
+			if arrow_i >= arrows.size():
+				break
+			var opt: Control = mine[k] as Control
+			(arrows[arrow_i] as Node2D).position = Vector2(opt.position.x + opt.size.x * 0.5, top - 1.0)
+			arrow_i += 1
+		x += row_w + TREE_GAP
+	return {"wide": float(tree_widths[0]) if not tree_widths.is_empty() else SMALL.x * 2.0 + SMALL_GAP, "stack_bottom": tree_y + top - TUCK + tall}
 
 
 func _wire_small(small: Control, tree: Dictionary, k: int, groups: Array, group: Control, big: Control) -> void:
@@ -1547,55 +1581,90 @@ func _wire_small(small: Control, tree: Dictionary, k: int, groups: Array, group:
 
 func _tile_box(edge: Color, wide: bool, width: int = 3) -> StyleBoxFlat:
 	var sb := _board(edge, width)
-	if not wide:
-		sb.content_margin_top = 14.0 + TUCK
+	## Transparent fill — the RestMount plate paints its own oak card.
+	sb.bg_color = Color(0.08, 0.05, 0.03, 0.35)
+	sb.content_margin_left = CARD_PAD
+	sb.content_margin_right = CARD_PAD
+	sb.content_margin_top = CARD_PAD + (TUCK if not wide else 0.0)
+	sb.content_margin_bottom = CARD_PAD
 	sb.shadow_color = Color(0, 0, 0, 0.55)
 	sb.shadow_size = 6
 	sb.shadow_offset = Vector2(0, 5)
 	return sb
 
 
-## A monster tile. Wide: picture beside the words. Narrow: picture over them.
+## A monster tile: the game's RestMount hover card (same as Boss wall pop-up / wheel data),
+## scaled into the soup picker slot. No bespoke Ability / Attack-HP text renderer.
 func _tile(row: Dictionary, wide: bool) -> PanelContainer:
 	var rank: int = clampi(int(row.get("rank", 1)), 1, 3)
 	var edge: Color = RANK_EDGE[rank]
 	var tile := PanelContainer.new()
+	tile.name = "SoupTile_%s" % str(row.get("id", rank))
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.custom_minimum_size = BIG if wide else SMALL
-	tile.size = tile.custom_minimum_size
+	tile.clip_contents = false
 	tile.add_theme_stylebox_override("panel", _tile_box(edge, wide))
-	var words: float = BIG.x - 28.0 - 128.0 if wide else SMALL.x - 28.0
-	var pic_px: float = 116.0 if wide else 88.0
-	var pic := _plate(row.get("tex", null), Rect2(0, 0, pic_px, pic_px))
-	pic.custom_minimum_size = Vector2(pic_px, pic_px)
-	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER if wide else BoxContainer.ALIGNMENT_BEGIN
-	col.add_theme_constant_override("separation", 3)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if wide:
-		var side := HBoxContainer.new()
-		side.add_theme_constant_override("separation", 12)
-		side.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		side.add_child(pic)
-		side.add_child(col)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_child(side)
-	else:
-		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		col.add_child(pic)
-		tile.add_child(col)
-	var title := _label(str(row.get("name", "")), 26 if wide else 24, Color("fff3d6"), true)
-	title.custom_minimum_size = Vector2(words, 0)
-	col.add_child(title)
-	var about: String = KIT.copy_text("soup.rank.%s" % RANK_KEYS[rank])
-	col.add_child(_label(about, 17, edge))
-	col.add_child(_label(KIT.fill_text("soup.downgrade.stats", {"attack": str(row.get("atk", "?")), "hp": str(row.get("hp", "?"))}), 19, GOLD))
-	if str(row.get("line", "")) != "":
-		var line := _label(str(row.get("line", "")), 17, CREAM, true)
-		line.custom_minimum_size = Vector2(words, 0)
-		col.add_child(line)
+	tile.set_meta("brief", row)
+	tile.set_meta("wide", wide)
+	tile.set_meta("edge", edge)
+	var max_slot: Vector2 = BIG if wide else SMALL
+	var mount := Control.new()
+	mount.name = "CardMount"
+	mount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mount.clip_contents = false
+	tile.add_child(mount)
+	var card: Control = _monster_plate(row)
+	if card == null:
+		## Last-resort name only so a missing host never blanks the picker.
+		var fallback := _label(str(row.get("name", "?")), 22, CREAM, true)
+		fallback.custom_minimum_size = Vector2(max_slot.x - CARD_PAD * 2.0, 0)
+		mount.add_child(fallback)
+		tile.custom_minimum_size = max_slot
+		tile.size = max_slot
+		return tile
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mount.add_child(card)
+	tile.set_meta("plate", card)
+	_fit_plate_in_tile(tile, max_slot)
 	return tile
+
+
+## Main builds the real HoverPanel RestMount card (Ability + heart / attack icons).
+func _monster_plate(row: Dictionary) -> Control:
+	var id := str(row.get("id", ""))
+	if id == "" or room == null:
+		return null
+	var host = room.get_parent()
+	if host != null and host.has_method("soup_monster_card"):
+		return host.soup_monster_card(id)
+	return null
+
+
+## Scale the RestMount plate into the slot; wrapper size tracks the drawn card.
+func _fit_plate_in_tile(tile: PanelContainer, max_slot: Vector2) -> void:
+	var mount: Control = tile.get_node_or_null("CardMount") as Control
+	var card: Control = tile.get_meta("plate") if tile.has_meta("plate") else null
+	if mount == null or card == null or not is_instance_valid(card):
+		tile.custom_minimum_size = max_slot
+		tile.size = max_slot
+		return
+	card.reset_size()
+	var nat: Vector2 = card.get_combined_minimum_size()
+	if nat.x < 8.0:
+		nat.x = 348.0
+	if nat.y < 8.0:
+		nat.y = 160.0
+	var inner := Vector2(maxf(32.0, max_slot.x - CARD_PAD * 2.0), maxf(32.0, max_slot.y - CARD_PAD * 2.0))
+	var sc: float = minf(1.0, minf(inner.x / nat.x, inner.y / nat.y))
+	card.scale = Vector2(sc, sc)
+	card.position = Vector2.ZERO
+	var drawn := Vector2(ceilf(nat.x * sc), ceilf(nat.y * sc))
+	mount.custom_minimum_size = drawn
+	mount.size = drawn
+	var wide: bool = bool(tile.get_meta("wide", true))
+	var top_pad: float = CARD_PAD + (TUCK if not wide else 0.0)
+	var wrap := Vector2(drawn.x + CARD_PAD * 2.0, drawn.y + top_pad + CARD_PAD)
+	tile.custom_minimum_size = wrap
+	tile.size = wrap
 
 
 ## The back of a wide tile: nothing but the colour of its rank.
