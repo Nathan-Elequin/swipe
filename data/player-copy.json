@@ -10273,7 +10273,7 @@
 			"cat": "Soup",
 			"draft": true,
 			"key": "soup.downgrade.title",
-			"text": "One {rank} had some soup and feels funny. What does it turn into?",
+			"text": "Pick what the {rank} becomes.",
 			"where": "Title over the pick of which monster in the next dungeon gets weaker, and what it becomes ({rank} = Elite, Boss)"
 		},
 		{
