@@ -905,8 +905,8 @@ func _lay_unlocks(items: Array, monsters: Array) -> void:
 	_banner.visible = false
 	_portal_frame.visible = false
 	var skull: Texture2D = load(SKULL) as Texture2D if ResourceLoader.exists(SKULL) else null
-	## Keep trunk_open.png unused — item counter needs no trunk icon.
-	_bar.show_timeline(_timeline(), null, skull)
+	## Small chest icon on the Items counter only (not the big Heirloom Trunk stage prop).
+	_bar.show_timeline(_timeline(), STYLE.trunk_texture(), skull)
 	for step in MODEL.flip_order(items.size(), monsters.size()):
 		var is_monster: bool = str(step["kind"]) == "monster"
 		var c: Dictionary = (monsters if is_monster else items)[int(step["i"])]

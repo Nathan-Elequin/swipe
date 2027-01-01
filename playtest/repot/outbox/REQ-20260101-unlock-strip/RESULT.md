@@ -18,7 +18,7 @@ Local Cherry should confirm in F5 (this RESULT stays `open` until then).
 | pass (cloud) | `shots/before_will_settled.png` | Base tip: trunk + beam + caption under cards |
 | pass (cloud) | `shots/before_will_mid_flip.png` | Base tip mid-flip / summon |
 | pass (cloud) | `shots/before_pool1_settled.png` | Base tip Pool 1 with trunk/spotlights era |
-| pass (cloud) | `shots/after_will_settled.png` | No trunk, no beam/cones, no under-card caption; bar+counters+Got it |
+| pass (cloud) | `shots/after_will_settled.png` | No big trunk / beam / caption; Items counter small chest icon restored; bar+counters+Got it |
 | pass (cloud) | `shots/after_will_mid_flip.png` | In-place swell/flip, no chest |
 | pass (cloud) | `shots/after_pool1_settled.png` | Full Pool 1 board, no trunk / stage lights |
 
