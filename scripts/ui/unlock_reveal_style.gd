@@ -214,6 +214,45 @@ static func draw_spotlight(ci: CanvasItem, center: Vector2, reach: float, pulse:
 	ci.draw_arc(center, reach * 0.9, 0, TAU, 64, Color(0.91, 0.72, 0.32, 0.18 + 0.1 * pulse), 2.5, true)
 
 
+## Subtle per-plaque spotlight for the Pool1 bucket monsters panel.
+## One narrow cone centered on the card + a small low-alpha floor ellipse (~card width).
+## No concentric rings / blob pools — cards and stats stay readable.
+static func draw_plaque_spotlight(
+	ci: CanvasItem,
+	floor_center: Vector2,
+	card_w: float,
+	beam_h: float,
+	pulse: float = 0.5
+) -> void:
+	var w: float = maxf(40.0, card_w)
+	var top := Vector2(floor_center.x, maxf(4.0, floor_center.y - beam_h))
+	## Narrow cone — tip above the plaque, base ~card width at the floor.
+	var half_top := 3.5 + 1.2 * pulse
+	var half_bot := w * 0.38
+	var col := Color(0.98, 0.90, 0.62, 0.14 + 0.05 * pulse)
+	var hot := Color(1.0, 0.95, 0.78, 0.18 + 0.06 * pulse)
+	ci.draw_colored_polygon(PackedVector2Array([
+		top + Vector2(-half_top, 0),
+		top + Vector2(half_top, 0),
+		floor_center + Vector2(half_bot, 2),
+		floor_center + Vector2(-half_bot, 2),
+	]), col)
+	ci.draw_colored_polygon(PackedVector2Array([
+		top + Vector2(-half_top * 0.4, 0),
+		top + Vector2(half_top * 0.4, 0),
+		floor_center + Vector2(half_bot * 0.35, 1),
+		floor_center + Vector2(-half_bot * 0.35, 1),
+	]), hot)
+	## Small floor ellipse under the card bottom (~card width, low alpha). No rings.
+	var rx: float = w * 0.42
+	var ry: float = maxf(7.0, w * 0.11)
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a: float = TAU * float(i) / 24.0
+		pts.append(floor_center + Vector2(cos(a) * rx, sin(a) * ry))
+	ci.draw_colored_polygon(pts, Color(1.0, 0.95, 0.80, 0.10 + 0.04 * pulse))
+
+
 ## Downward spotlight beam + floor pool (Looming Spotlight Stage).
 static func draw_spotlight_beam(ci: CanvasItem, floor_center: Vector2, beam_h: float, pulse: float = 0.5) -> void:
 	var top := Vector2(floor_center.x, maxf(8.0, floor_center.y - beam_h))
