@@ -3,7 +3,7 @@ id: REQ-20260101-telescope-fan-intro
 status: open
 priority: high
 pr:
-tip_sha: 8985d4644
+tip_sha: 60ddb08f2
 branch: playtest/latest
 created: 2027-01-01T20:40:00Z
 created_by: cloud-agent
