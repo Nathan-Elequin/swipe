@@ -1,5 +1,5 @@
 extends SceneTree
-## Real OpenGL frames for homecoming Will shelf labels (first / already / dungeon).
+## Real OpenGL frames for homecoming Will shelf labels (animate ⇔ pts > 0).
 ## MUST run windowed (xvfb + opengl3) — headless dummy SubViewports give blank plates.
 ##
 ##   xvfb-run -a -s "-screen 0 1680x1040x24" godot --path . --rendering-driver opengl3 \
@@ -50,7 +50,7 @@ func _run() -> void:
 		quit(1)
 		return
 	main = lib.main
-	## Shots need real wall-clock so floats/stamps are still readable.
+	## Shots need real wall-clock so floats are still readable.
 	Engine.time_scale = 1.0
 	Engine.max_fps = 60
 	paused = false
@@ -59,15 +59,17 @@ func _run() -> void:
 	for _i in 40:
 		await process_frame
 	main._campaign.rules["will"]["on"] = true
+	main._will_animate_used_new_shelf = true
 	if "reduce_motion" in main:
 		main.reduce_motion = true
 	if main.home_cabin != null and "reduce_motion" in main.home_cabin:
 		main.home_cabin.reduce_motion = true
 	_hide_chrome()
 
+	## Silent frame first so leftover burst hearts from scoring shots do not pollute it.
+	await _shot_already_silent(design_abs)
 	await _shot_first(design_abs)
-	await _shot_already(design_abs)
-	await _shot_dungeon(design_abs)
+	await _shot_used_remainder(design_abs)
 	await _shot_composite(design_abs)
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://will_shelf_labels_shots.json"))
@@ -92,16 +94,17 @@ func _shot_first(design_abs: String) -> void:
 	if str(main._will_shelf_kind.get("sledgehammer", "")) != "first":
 		_fail("first kind missing")
 		return
+	if int(main._will_shelf_pts.get("sledgehammer", 0)) <= 0:
+		_fail("first pts missing")
+		return
 	_ok("first kind + pts=%d" % int(main._will_shelf_pts.get("sledgehammer", 0)))
 	await main._will_shelf_prepare()
 	await _clear_labels()
-	## Drive the real burst (points / bar), then pin a matching float for the frame.
-	var pts: int = 16
+	var pts: int = int(main._will_shelf_pts.get("sledgehammer", 16))
 	await main._will_shelf_burst("sledgehammer")
 	var strip = main._will_scroll()
 	var line: String = COPY.fill("will.shelf.first", {"n": pts}, "+{n} First time home!")
 	var lab: Label = strip.spawn_float_plus(pts, Vector2(840, 420), true, line)
-	## Freeze fade so the PNG is readable.
 	if lab != null:
 		lab.modulate.a = 1.0
 		lab.z_index = 4096
@@ -114,89 +117,90 @@ func _shot_first(design_abs: String) -> void:
 	await _capture("will-shelf-01-first-time", design_abs)
 
 
-func _shot_already(design_abs: String) -> void:
-	await _set_out()
-	(main._outing["will"]["homed"] as Dictionary)["da_boot"] = "full"
-	main._campaign.state["will"] = (main._outing["will"] as Dictionary).duplicate(true)
-	main.hotbar = [main._make_item("da_boot")]
-	main._will_shelf_pts.clear()
-	main._will_shelf_kind.clear()
-	main._will_visual_hold = 0
-	main._will_close(true)
-	if str(main._will_shelf_kind.get("da_boot", "")) != "already":
-		_fail("already kind missing")
-		return
-	_ok("already kind set")
-	await _clear_labels()
-	await main._will_shelf_burst("da_boot")
-	## Re-pin stamp at full alpha for the capture.
-	var strip = main._will_scroll()
-	var text: String = COPY.text("will.shelf.already", "Already in the Will")
-	var stamp: Control = strip.spawn_shelf_stamp(text, Vector2(840, 420))
-	if stamp != null:
-		stamp.modulate.a = 1.0
-		stamp.z_index = 4096
-	await _hold_frame()
-	if _find_stamp(text) == null:
-		_fail("already stamp not on screen")
-	else:
-		_ok("already stamp present")
-	await _capture("will-shelf-02-already", design_abs)
-
-
-func _shot_dungeon(design_abs: String) -> void:
+func _shot_used_remainder(design_abs: String) -> void:
 	await _set_out()
 	main.hotbar = [main._make_item("net")]
 	var net_uid: String = str(int(main.hotbar[0].uid))
 	(main._outing["used"] as Dictionary)[net_uid] = true
 	WILL_RULES.use_and_clear(main._campaign.rules, main._outing["will"], "net", main._will_item_rank("net"))
 	main._will_save()
+	main.home_cabin.bank_pending = ["net"]
 	main._will_shelf_pts.clear()
 	main._will_shelf_kind.clear()
 	main._will_visual_hold = 0
 	main._will_close(true)
-	if str(main._will_shelf_kind.get("net", "")) != "dungeon":
-		_fail("dungeon kind missing")
+	var pts: int = int(main._will_shelf_pts.get("net", 0))
+	if str(main._will_shelf_kind.get("net", "")) != "first" or pts <= 0:
+		_fail("used-new remainder kind/pts missing")
 		return
-	_ok("dungeon kind set")
+	_ok("used-new remainder pts=%d" % pts)
+	await main._will_shelf_prepare()
 	await _clear_labels()
 	await main._will_shelf_burst("net")
 	var strip = main._will_scroll()
-	var text: String = COPY.text("will.shelf.dungeon", "Paid in the dungeon")
-	var stamp: Control = strip.spawn_shelf_stamp(text, Vector2(840, 420))
-	if stamp != null:
-		stamp.modulate.a = 1.0
-		stamp.z_index = 4096
+	var line: String = COPY.fill("will.shelf.first", {"n": pts}, "+{n} First time home!")
+	var lab: Label = strip.spawn_float_plus(pts, Vector2(840, 420), true, line)
+	if lab != null:
+		lab.modulate.a = 1.0
+		lab.z_index = 4096
 	await _hold_frame()
-	if _find_stamp(text) == null:
-		_fail("dungeon stamp not on screen")
+	if _find_float_substr("First time home") == null:
+		_fail("used-new float not on screen")
 	else:
-		_ok("dungeon stamp present")
-	await _capture("will-shelf-03-dungeon", design_abs)
+		_ok("used-new float text=%s" % line)
+	await _capture("will-shelf-02-used-remainder", design_abs)
+
+
+func _shot_already_silent(design_abs: String) -> void:
+	## Already-on-shelf / already-homed: no float, no stamp — quiet stage proof.
+	await _set_out()
+	(main._outing["will"]["homed"] as Dictionary)["da_boot"] = "full"
+	main._campaign.state["will"] = (main._outing["will"] as Dictionary).duplicate(true)
+	main.hotbar = [main._make_item("da_boot")]
+	main.home_cabin.swiped["da_boot"] = true
+	main.home_cabin.bank_pending.clear()
+	main._will_shelf_pts.clear()
+	main._will_shelf_kind.clear()
+	main._will_visual_hold = 0
+	main._will_close(true)
+	if int(main._will_shelf_pts.get("da_boot", 0)) != 0 \
+			or str(main._will_shelf_kind.get("da_boot", "")) != "":
+		_fail("already-on-shelf should have no shelf pts/kind")
+		return
+	if main._will_shelf_should_animate("da_boot"):
+		_fail("already-on-shelf must not animate")
+		return
+	_ok("already-on-shelf silent (no animate, no pts)")
+	await _clear_labels()
+	await main._will_shelf_burst("da_boot")
+	## Explicitly no labels — stage only.
+	if main.will_strip != null:
+		main.will_strip.go("cabin", true)
+	await _hold_frame()
+	if _find_float_substr("First time home") != null or _find_stamp_any() != null:
+		_fail("already-on-shelf leaked a label")
+	else:
+		_ok("already-on-shelf frame has no Will shelf label")
+	await _capture("will-shelf-03-already-silent", design_abs)
 
 
 func _shot_composite(design_abs: String) -> void:
-	## One frame with all three labels so Nathan can compare side by side.
+	## Side-by-side: unused full + used remainder (both "+N First time home!").
 	await _clear_labels()
 	var strip = main._will_scroll()
 	strip.go("cabin", true)
-	var first: String = COPY.fill("will.shelf.first", {"n": 12}, "+{n} First time home!")
-	var already: String = COPY.text("will.shelf.already", "Already in the Will")
-	var dungeon: String = COPY.text("will.shelf.dungeon", "Paid in the dungeon")
-	var a: Label = strip.spawn_float_plus(12, Vector2(420, 360), true, first)
-	var b: Control = strip.spawn_shelf_stamp(already, Vector2(840, 360))
-	var c: Control = strip.spawn_shelf_stamp(dungeon, Vector2(1260, 360))
+	var a_line: String = COPY.fill("will.shelf.first", {"n": 16}, "+{n} First time home!")
+	var b_line: String = COPY.fill("will.shelf.first", {"n": 4}, "+{n} First time home!")
+	var a: Label = strip.spawn_float_plus(16, Vector2(560, 360), true, a_line)
+	var b: Label = strip.spawn_float_plus(4, Vector2(1120, 360), true, b_line)
 	if a != null:
 		a.modulate.a = 1.0
 		a.z_index = 4096
 	if b != null:
 		b.modulate.a = 1.0
 		b.z_index = 4096
-	if c != null:
-		c.modulate.a = 1.0
-		c.z_index = 4096
 	await _hold_frame()
-	await _capture("will-shelf-04-all-three", design_abs)
+	await _capture("will-shelf-04-first-and-remainder", design_abs)
 
 
 func _hide_chrome() -> void:
@@ -206,7 +210,6 @@ func _hide_chrome() -> void:
 			(n as CanvasItem).visible = false
 	if main.campaign_map != null and main.campaign_map.has_method("hide_map"):
 		main.campaign_map.hide_map()
-	## Any leftover held-map Control still covering the view.
 	for c in main.get_children():
 		if c is CanvasItem and c.get_script() != null \
 				and str(c.get_script().resource_path).ends_with("held_map.gd"):
@@ -232,7 +235,6 @@ func _capture(stem: String, design_abs: String) -> void:
 	if img == null or img.get_width() < 8:
 		_fail("empty image for " + stem)
 		return
-	## Reject pure-black dummy captures.
 	var black := 0
 	var samples := 0
 	for y in [100, 520, 900]:
@@ -263,12 +265,10 @@ func _find_float_substr(part: String) -> Label:
 	return null
 
 
-func _find_stamp(want: String) -> Control:
+func _find_stamp_any() -> Control:
 	for c in main.get_children():
 		if c is Control and (c as Control).has_meta("will_shelf_stamp"):
-			for child in (c as Control).get_children():
-				if child is Label and (child as Label).text == want:
-					return c as Control
+			return c as Control
 	return null
 
 
@@ -294,8 +294,9 @@ func _set_out() -> void:
 	main._will_shelf_kind.clear()
 	main._will_hall_ceremony = false
 	main._will_seen = int(main._outing.get("will", {}).get("points", 0)) if main._outing.has("will") else 0
+	if main.home_cabin != null:
+		main.home_cabin.bank_pending = []
 	_hide_chrome()
-	## Keep a quiet fight dock so the Will strip + labels read on a clear stage.
 	if main.will_strip != null:
 		main.will_strip.go("cabin", true)
 	await process_frame

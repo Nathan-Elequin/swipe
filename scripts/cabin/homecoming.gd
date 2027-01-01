@@ -76,6 +76,8 @@ var _pace: float = 1.0
 var _lever_ring: Control = null
 ## Snapshot of face readiness before this haul's claims (banked minus haul ids).
 var _ready_before: Dictionary = {}
+## True when Will-on filter silent-claimed at least one 0-pt item this ceremony.
+var _silent_claimed_any: bool = false
 
 
 ## Entry. Adds self under cabin (or board), runs the timeline, then frees.
@@ -144,6 +146,8 @@ func _run() -> void:
 	## Quicker only once a full first unpack has been seen (not the tutorial walk-in).
 	_pace = REPEAT_PACE if _cabin_flag("first_return_homecoming_done") else 1.0
 	var pending: Array = _ordered_pending()
+	## Will on: never animate a 0-pt shelf land — silent-claim those, keep only pts > 0.
+	pending = _filter_will_animate(pending)
 	_snapshot_ready_before(pending)
 	## Open on first pending face (instant — satchel rise is the first motion).
 	if not pending.is_empty():
@@ -156,6 +160,12 @@ func _run() -> void:
 	if is_first_return:
 		await _say_keys(["nib.board.first_look"], {})
 		if pending.is_empty():
+			## Silent-claimed under Will still counts as an unpack (items are home).
+			if _silent_claimed_any:
+				first_return_branch = "unpack"
+				_mark_first_return_done()
+				_finish()
+				return
 			first_return_branch = "empty"
 			await _say_keys(["nib.board.first_empty"], {})
 			_mark_first_return_done()
@@ -163,9 +173,10 @@ func _run() -> void:
 			return
 		first_return_branch = "unpack"
 		await _say_keys(["nib.board.first_unpack"], {})
-	## Empty pending (later returns) → Nib line, no satchel.
+	## Empty pending (later returns) → Nib line, no satchel — unless Will silent-claimed.
 	elif pending.is_empty():
-		await _say_empty_or_loss()
+		if not _silent_claimed_any:
+			await _say_empty_or_loss()
 		_finish()
 		return
 	_build_skip_button()
@@ -441,6 +452,51 @@ func _ordered_pending() -> Array:
 	haul = build_haul(cabin)
 	_apply_haul_to_cabin(haul)
 	return (haul.get("ordered_ids", []) as Array).duplicate()
+
+
+## When Grandpa's Will is on, drop 0-pt items from the satchel fly list and claim
+## them quietly so shelf animation always means pts > 0.
+func _filter_will_animate(pending: Array) -> Array:
+	_silent_claimed_any = false
+	var main_n = _main_for_will()
+	if main_n == null or not main_n.has_method("_will_on") or not bool(main_n.call("_will_on")):
+		return pending
+	if not main_n.has_method("_will_shelf_should_animate"):
+		return pending
+	var animate: Array = []
+	var silent: Array = []
+	for raw in pending:
+		var id := str(raw)
+		if id == "":
+			continue
+		if bool(main_n.call("_will_shelf_should_animate", id)):
+			animate.append(id)
+		else:
+			silent.append(id)
+	for sid_raw in silent:
+		var sid := str(sid_raw)
+		_claim_item(sid)
+		if not placed_order.has(sid):
+			placed_order.append(sid)
+		_silent_claimed_any = true
+	if silent.is_empty():
+		return pending
+	## Keep haul / cabin queues aligned with what will actually fly.
+	if not haul.is_empty():
+		haul["ordered_ids"] = animate.duplicate()
+		haul["count"] = animate.size()
+	_apply_haul_to_cabin({"ordered_ids": animate})
+	return animate
+
+
+func _main_for_will():
+	if cabin == null:
+		return null
+	if cabin.has_method("_main_ref"):
+		return cabin._main_ref()
+	if "main" in cabin:
+		return cabin.get("main")
+	return null
 
 
 func _snapshot_ready_before(pending: Array) -> void:

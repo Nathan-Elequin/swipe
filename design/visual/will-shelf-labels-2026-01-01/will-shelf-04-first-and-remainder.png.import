@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dflrek61j6njw"
-path="res://.godot/imported/will-shelf-02-already.png-a1de7dc75f11366241821af0b21ccfa6.ctex"
+uid="uid://06ce7d2df1d85"
+path="res://.godot/imported/will-shelf-04-first-and-remainder.png-64d201052809f8e99af6cc23681f9a0e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://design/visual/will-shelf-labels-2026-01-01/will-shelf-02-already.png"
-dest_files=["res://.godot/imported/will-shelf-02-already.png-a1de7dc75f11366241821af0b21ccfa6.ctex"]
+source_file="res://design/visual/will-shelf-labels-2026-01-01/will-shelf-04-first-and-remainder.png"
+dest_files=["res://.godot/imported/will-shelf-04-first-and-remainder.png-64d201052809f8e99af6cc23681f9a0e.ctex"]
 
 [params]
 

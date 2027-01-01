@@ -10867,19 +10867,7 @@
 			"cat": "Will",
 			"key": "will.shelf.first",
 			"text": "+{n} First time home!",
-			"where": "Homecoming trophy shelf float when an unused item pays Grandpa's Will for the first time"
-		},
-		{
-			"cat": "Will",
-			"key": "will.shelf.already",
-			"text": "Already in the Will",
-			"where": "Homecoming trophy shelf stamp when a repeat item pays nothing because it was already counted"
-		},
-		{
-			"cat": "Will",
-			"key": "will.shelf.dungeon",
-			"text": "Paid in the dungeon",
-			"where": "Homecoming trophy shelf stamp when a used item pays nothing at the shelf because half was already paid on clear"
+			"where": "Homecoming trophy shelf float when an item first lands on the shelf and pays Grandpa's Will (pts > 0). Already-on-shelf items never animate or show a stamp."
 		},
 		{
 			"cat": "Will",

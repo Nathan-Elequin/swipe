@@ -125,6 +125,25 @@ static func use_and_clear(rules: Dictionary, will: Dictionary, id: String, rank:
 	return _home(rules, will, id, rank, "half")
 
 
+## Remaining half when a half-homed item first lands on the trophy shelf.
+## Clear half + this remainder equals one full home. Upgrades half → full once.
+## Additive — does not change bring_home / use_and_clear / _home.
+static func shelf_after_half(rules: Dictionary, will: Dictionary, id: String, rank: int) -> int:
+	(will["fresh"] as Array).erase(id)
+	var worth: int = _by_rank(rules, "home", rank)
+	if id == "" or worth <= 0:
+		return 0
+	var homed: Dictionary = will["homed"] as Dictionary
+	if str(homed.get(id, "")) != "half":
+		return 0
+	var paid: int = int(worth / 2.0)
+	var rest: int = worth - paid
+	if rest <= 0:
+		return 0
+	homed[id] = "full"
+	return _earn(will, rest)
+
+
 ## Either way an item pays once, ever.
 static func _home(rules: Dictionary, will: Dictionary, id: String, rank: int, how: String) -> int:
 	(will["fresh"] as Array).erase(id)

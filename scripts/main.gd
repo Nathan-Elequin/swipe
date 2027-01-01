@@ -14871,10 +14871,10 @@ var _will_notes: int = 0
 var _will_tick_queued: bool = false
 var _will_busy: bool = false
 var _will_room_done: bool = false
-## Per-item home Will points from `_will_close(true)` — card_id → pts (0 for already-paid).
+## Per-item home Will points from `_will_close(true)` — card_id → pts (>0 only).
+## Animated shelf placement and Will points always go together: pts > 0 ⇔ animate.
 var _will_shelf_pts: Dictionary = {}
-## Per-item shelf outcome: "first" | "already" | "dungeon" (empty = silent / ignore).
-## Keeps payout math in will_rules; this only drives landing labels.
+## Per-item shelf label kind. Only "first" (pts > 0). Empty = no burst / no animate.
 var _will_shelf_kind: Dictionary = {}
 ## Points already in will.points but held off the visual strip until shelf bursts land.
 var _will_visual_hold: int = 0
@@ -14882,6 +14882,10 @@ var _will_visual_hold: int = 0
 var _will_hall_ceremony: bool = false
 ## Rising pitch step across consecutive will.tick marks (combat + shelf).
 var _will_tick_rise: int = 0
+## Open case (Nathan): used item new to the shelf already paid half in-run.
+## true → animate onto the shelf and pay the remaining half there (total = full).
+## false → no shelf animation / no remainder (half in-run was enough). Flip only here.
+var _will_animate_used_new_shelf: bool = true
 
 
 func _will_on() -> bool:
@@ -15517,7 +15521,9 @@ func _will_dungeon_clear() -> void:
 ## Home shelf points are recorded per card and held off the visual strip until
 ## homecoming `item_placed` bursts release them (`_will_shelf_burst`).
 ## Zero-point landings still get a shelf kind so the trophy shelf can stamp
-## "Already in the Will" / "Paid in the dungeon" instead of landing silently.
+## Shelf placement and Will points are the same accomplishment.
+## Animate only never-on-shelf items that pay pts > 0 (burst + "+N First time home!").
+## Already-on-shelf: no animation, no burst, no points (stays where it sits).
 func _will_close(home: bool) -> void:
 	if not _will_live():
 		return
@@ -15527,27 +15533,27 @@ func _will_close(home: bool) -> void:
 		_will_visual_hold = 0
 		var used: Dictionary = _outing.get("used", {})
 		var will: Dictionary = _outing["will"]
-		var homed: Dictionary = will.get("homed", {}) if typeof(will.get("homed", null)) == TYPE_DICTIONARY else {}
 		for it in _home_haul_raw():
 			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
 				continue
 			var id: String = str(it.get("card_id", ""))
 			if id == "":
 				continue
-			## Used this outing: half already paid on dungeon clear (or would have).
-			## Still record a shelf kind so the landing stamp explains the zero.
+			var rank: int = _will_item_rank(id)
+			var pts: int = 0
 			if used.has(str(int(it.get("uid", -1)))):
-				_will_shelf_pts[id] = 0
-				_will_shelf_kind[id] = "dungeon"
-				continue
-			var already: bool = homed.has(id)
-			var pts: int = WILL_RULES.bring_home(_campaign.rules, will, id, _will_item_rank(id))
-			_will_shelf_pts[id] = pts
+				## Used this outing: half usually paid on clear. New-to-shelf remainder
+				## is isolated behind `_will_animate_used_new_shelf` (Nathan open case).
+				if _will_shelf_is_new(id):
+					pts = _will_shelf_pay_used_new(id, rank, will)
+			else:
+				## Unused: once-ever full home pay (0 if already counted).
+				pts = WILL_RULES.bring_home(_campaign.rules, will, id, rank)
+			## Never record a 0-pt shelf outcome — no animate-with-0-points path.
 			if pts > 0:
+				_will_shelf_pts[id] = pts
 				_will_shelf_kind[id] = "first"
 				_will_visual_hold += pts
-			elif already:
-				_will_shelf_kind[id] = "already"
 			## Tally + save without kicking the mid-fight tick queue (shelf owns the juice).
 			WILL_TALLY.add(_outing["will_from"], "home", pts)
 			_will_save()
@@ -15555,7 +15561,27 @@ func _will_close(home: bool) -> void:
 	_will_reveal()
 
 
-## True when at least one unused unique item will ring shelf Will points.
+## True when this card id is new to the trophy shelf this return (queued for ceremony).
+func _will_shelf_is_new(card_id: String) -> bool:
+	if card_id == "" or home_cabin == null:
+		return false
+	if home_cabin.bank_pending is Array and (home_cabin.bank_pending as Array).has(card_id):
+		return true
+	if "_just_mounted" in home_cabin and home_cabin._just_mounted is Array \
+			and (home_cabin._just_mounted as Array).has(card_id):
+		return true
+	return false
+
+
+## Flip helper for used-and-new-to-shelf (already paid half in-run).
+## Returns remainder points when `_will_animate_used_new_shelf` is true; else 0.
+func _will_shelf_pay_used_new(id: String, rank: int, will: Dictionary) -> int:
+	if not _will_animate_used_new_shelf:
+		return 0
+	return WILL_RULES.shelf_after_half(_campaign.rules, will, id, rank)
+
+
+## True when at least one shelf item will ring Will points (and therefore animate).
 func _will_shelf_has_scoring() -> bool:
 	for k in _will_shelf_pts.keys():
 		if int(_will_shelf_pts[k]) > 0:
@@ -15563,23 +15589,14 @@ func _will_shelf_has_scoring() -> bool:
 	return false
 
 
-## Infer a shelf label kind when `_will_close` did not record one (replay / skip paths).
-func _will_shelf_kind_for(card_id: String) -> String:
-	if card_id == "" or not _will_live():
-		return ""
-	var used: Dictionary = _outing.get("used", {}) if typeof(_outing.get("used", null)) == TYPE_DICTIONARY else {}
-	for it in _home_haul_raw():
-		if typeof(it) != TYPE_DICTIONARY:
-			continue
-		if str(it.get("card_id", "")) != card_id:
-			continue
-		if used.has(str(int(it.get("uid", -1)))):
-			return "dungeon"
-	var homed: Dictionary = _will_now().get("homed", {}) if typeof(_will_now().get("homed", null)) == TYPE_DICTIONARY else {}
-	## Already counted on a prior trip (full or half) → repeat stamp.
-	if homed.has(card_id):
-		return "already"
-	return ""
+## Homecoming gate: when Will is on, animate only items with pts > 0.
+## When Will is off, keep the normal collection ceremony.
+func _will_shelf_should_animate(card_id: String) -> bool:
+	if card_id == "":
+		return false
+	if not _will_on():
+		return true
+	return int(_will_shelf_pts.get(card_id, 0)) > 0
 
 
 ## Global point for the shelf +N float. Homecoming slides the trophy board to the
@@ -15628,30 +15645,16 @@ func _will_shelf_prepare() -> void:
 		await _will_tick(size * 0.5)
 
 
-## One shelved item: ring +N with a first-time label, or stamp a zero-point reason.
-## First-time: Will burst + "+N First time home!".
-## Repeat: "Already in the Will" stamp, no points / no burst.
-## Used: "Paid in the dungeon" stamp, no points / no burst.
+## One shelved item: Will burst + "+N First time home!" only when pts > 0.
+## No zero-point stamps. No animate-with-0-points path — callers must not fly
+## an item onto the shelf unless `_will_shelf_should_animate` is true.
 func _will_shelf_burst(card_id: String) -> void:
 	var pts: int = int(_will_shelf_pts.get(card_id, 0))
-	var kind: String = str(_will_shelf_kind.get(card_id, ""))
-	if kind == "" and pts <= 0:
-		kind = _will_shelf_kind_for(card_id)
-	if pts <= 0 and kind != "already" and kind != "dungeon":
-		return
-	var from: Vector2 = _will_float_anchor(card_id)
-	## Zero-point stamps: no Will-bar ceremony, just a clear tag as the item lands.
 	if pts <= 0:
-		var stamp_key: String = "will.shelf.already" if kind == "already" else "will.shelf.dungeon"
-		var stamp_fb: String = "Already in the Will" if kind == "already" else "Paid in the dungeon"
-		var stamp_text: String = PLAYER_COPY.text(stamp_key, stamp_fb)
-		var strip0 = _will_scroll()
-		if strip0 != null and strip0.has_method("spawn_shelf_stamp"):
-			strip0.spawn_shelf_stamp(stamp_text, from)
 		_will_shelf_pts[card_id] = 0
 		_will_shelf_kind[card_id] = ""
-		await _will_pause(0.22)
 		return
+	var from: Vector2 = _will_float_anchor(card_id)
 	if not _will_hall_ceremony:
 		await _will_shelf_prepare()
 	var strip = _will_scroll()
