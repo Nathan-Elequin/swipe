@@ -1214,11 +1214,12 @@ class Slot extends Control:
 		pic.custom_minimum_size = Vector2(150, 150)
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(pic)
-		var body := STYLE.make_ability_rtl(maxi(16, LEGIBLE.FLOOR_CARD_RULES), Color("e6d7c4"))
+		## Dark trunk wood: cream body + bright keyword chips (never parchment paper inks).
+		var body := STYLE.make_ability_rtl(maxi(16, LEGIBLE.FLOOR_CARD_RULES), Color("e6d7c4"), true)
 		body.custom_minimum_size = Vector2(full_size.x - 36, 80)
 		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		col.add_child(body)
-		STYLE.fill_ability_block(body, str(c.get("line", "")), true)
+		STYLE.fill_ability_block(body, str(c.get("line", "")), true, null, false)
 		return p
 
 	func _title_label(text: String, px: int) -> Label:
@@ -1284,14 +1285,14 @@ class Slot extends Control:
 			p.add_child(stats[i])
 		var line := str(c.get("line", "")).strip_edges()
 		if line != "":
-			var body := STYLE.make_ability_rtl(maxi(16, LEGIBLE.FLOOR_CARD_RULES), Color("e6d7c4"))
+			var body := STYLE.make_ability_rtl(maxi(16, LEGIBLE.FLOOR_CARD_RULES), Color("e6d7c4"), true)
 			body.name = "Ability"
 			body.fit_content = false
 			body.clip_contents = true
 			body.position = Vector2(22, 408)
 			body.size = Vector2(full_size.x - 44, full_size.y - 408 - 14)
 			p.add_child(body)
-			STYLE.fill_ability_block(body, line, false)
+			STYLE.fill_ability_block(body, line, false, null, false)
 			body.text = "[center]%s[/center]" % body.text
 		return p
 

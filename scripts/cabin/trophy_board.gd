@@ -893,11 +893,12 @@ func show_item_tag(card_id: String, screen_anchor: Vector2) -> void:
 	_item_tag_card_id = card_id
 	_item_tag_title.text = title
 	## Option B tinted rounded keyword chips (icon + bold coloured word).
+	## Parchment tag → on_paper so Attack/Keep use brown paper inks on beige.
 	if _item_tag_chips != null and _item_tag_body != null:
-		UNLOCK_STYLE.fill_ability_block(_item_tag_body, body, true, _item_tag_chips)
+		UNLOCK_STYLE.fill_ability_block(_item_tag_body, body, true, _item_tag_chips, true)
 	elif _item_tag_body != null:
 		_item_tag_body.bbcode_enabled = true
-		_item_tag_body.text = UNLOCK_STYLE.painted_ability(body, true)
+		_item_tag_body.text = UNLOCK_STYLE.painted_ability(body, true, true)
 	_item_tag_body.visible = body != ""
 	if _item_tag_chips != null:
 		_item_tag_chips.visible = body != "" and _item_tag_chips.text.strip_edges() != ""

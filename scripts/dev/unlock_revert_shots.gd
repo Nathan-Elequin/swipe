@@ -125,44 +125,33 @@ func _run() -> void:
 	br.visible = false
 	br._playing = false
 
-	## --- Will mid-fly + settled (monster + item) ---
-	if main.will_card == null:
-		main.will_card = (load("res://scripts/ui/will_reveal_card.gd") as GDScript).new()
-		main.add_child(main.will_card)
+	## --- Will mid-fly + settled via real notch path ---
+	const SHELL := preload("res://scripts/campaign_shell.gd")
+	const WILL_RULES := preload("res://scripts/will_rules.gd")
+	main._campaign.rules["will"]["on"] = true
+	main._campaign_on = true
+	main._campaign.state["will"] = WILL_RULES.blank()
+	SHELL.begin_run(main._campaign.state, 0, false, false)
+	main._outing_begin()
+	var plan: Array = main._will_plan()
+	if plan.is_empty():
+		print("UNLOCK_REVERT_SHOTS_FAIL empty will plan")
+		quit(1)
+		return
+	main._outing["will"]["points"] = int(plan[0].get("at", 1))
+	main._outing["will"]["notches"] = 1
+	main._outing["will"]["shown"] = 0
+	main._will_save()
+	main._will_show_notch(plan[0])
+	for _i in 240:
+		await process_frame
+		if main.will_card != null and main.will_card.is_open():
+			break
+	if main.will_card == null or not main.will_card.is_open():
+		print("UNLOCK_REVERT_SHOTS_FAIL will card never opened")
+		quit(1)
+		return
 	var card = main.will_card
-	card.sfx_node = main.sfx
-	var will_cards: Array = [_will_item(loot[0]), _will_monster(foes[0])]
-	var progress := {
-		"n": 1,
-		"total": 12,
-		"left": 11,
-		"area": "Verdant Hollow",
-		"timeline": {
-			"segments": [],
-			"total": 12,
-			"n": 1,
-			"left": 11,
-			"area": "Verdant Hollow",
-			"final": false,
-			"items_before": 0,
-			"monsters_before": 0,
-			"items_total": 1,
-			"monsters_total": 1,
-		},
-	}
-	## Start play without waiting for clicks — we drive summon/skip ourselves.
-	card.play(will_cards, {}, "", func(_n): pass, progress)
-	await _frames(30)
-	## Cut the intro and run a summon we can freeze mid-arc.
-	card._step_gen += 1
-	card._busy = true
-	card._revealing = true
-	var gen: int = card._step_gen
-	var mine: int = card._showing
-	if card._slots.is_empty():
-		card.call("_lay_unlocks", [will_cards[0]], [will_cards[1]])
-		await _frames(4)
-	card.call_deferred("_summon_pair", 0, gen, mine)
 	await _frames(12)
 	await _shot("03_will_mid_fly.png")
 	Engine.time_scale = 8.0
@@ -183,37 +172,13 @@ func _run() -> void:
 			break
 	await _frames(8)
 	await _shot("05_will_settled_hover.png")
+	if card.has_method("close_card"):
+		card.close_card()
+	await _frames(6)
 
 	_copy_out()
 	print("UNLOCK_REVERT_SHOTS_OK")
 	OS.kill(OS.get_process_id())
-
-
-func _will_item(e: Dictionary) -> Dictionary:
-	return {
-		"id": str(e.get("id", "")),
-		"kind": "item",
-		"name": str(e.get("name", "")),
-		"rank": clampi(int(e.get("tier", 1)), 1, 3),
-		"tex": e.get("tex", null),
-		"line": str(e.get("ability", "")),
-		"frames": [],
-	}
-
-
-func _will_monster(e: Dictionary) -> Dictionary:
-	return {
-		"id": str(e.get("id", "")),
-		"kind": "monster",
-		"name": str(e.get("name", "")),
-		"rank": clampi(int(e.get("tier", 1)), 1, 3),
-		"tex": e.get("tex", null),
-		"line": str(e.get("ability", "")),
-		"call": str(e.get("call", "")),
-		"hp": str(e.get("hp", "")),
-		"atk": str(e.get("atk", "")),
-		"frames": [],
-	}
 
 
 func _frames(n: int) -> void:
