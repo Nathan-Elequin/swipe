@@ -1,11 +1,12 @@
 extends "res://scripts/ui/parchment_card.gd"
 ## Unlock Reveal (Wave 3 Batch 3, Nathan's locked design).
 ## Items and monsters: Grandpa's Will fills to this notch on one long scroll (a stretch per
-## area, in that area's colour), then summons the new cards out of a small heirloom chest
-## as card backs. The player turns them over one at a time, item then monster: the item
-## with a swirl and a sparkle into its real in-game card, the monster with a heavy hit as
-## it steps forward into its live idle. Each pair is put away beside its counter before
-## the next comes out, so the screen never holds more than two cards.
+## area, in that area's colour), then the new cards appear as card backs and swell into
+## place. The player turns them over one at a time, item then monster: the item with a
+## swirl and a sparkle into its real in-game card, the monster with a heavy hit as it
+## steps forward into its live idle. Each pair is put away beside its counter before the
+## next comes out, so the screen never holds more than two cards.
+## No Heirloom Trunk, no monster spotlights, no caption line under the cards.
 ## Biomes: Portal Ignition Cinemascope with a "Stirring Next" forecast strip (unchanged).
 ## Mechanics / unlock math stay in will_rules + main. This screen draws.
 ##
@@ -27,7 +28,6 @@ const MODEL := preload("res://scripts/ui/unlock_reveal_model.gd")
 const BAR := preload("res://scripts/ui/unlock_reveal_bar.gd")
 const SFX := preload("res://scripts/ui/unlock_reveal_sfx.gd")
 const BURST := "res://assets/ui/icons/atk_burst_single_s24_2x.png"
-const CHEST_SHUT := "res://assets/dungeon/home/props/trunk.png"
 const SKULL := "res://assets/icons/skull.svg"
 const LEGIBLE := preload("res://scripts/ui/text_legibility.gd")
 
@@ -39,9 +39,6 @@ const MON_SIZE := Vector2(420, 520)
 const TILE := ITEM_SIZE
 const CHIP := Vector2(48, 48)
 const BAR_AT := Vector2(120, 84)
-const CHEST_AT := Vector2(840, 262)
-## Native trunk_open.png (168×112) at 1× integer scale, Nearest.
-const CHEST_SIZE := Vector2(168, 112)
 const STAGE_Y := 566.0
 const PAIR_X := [600.0, 1090.0]
 const LONE_X := 840.0
@@ -50,6 +47,8 @@ const SWIRL_S := 0.6
 const RUMBLE_S := 0.34
 const REST_S := 0.4
 const HEAD_PX := 42
+## Got it sits closer once the under-card caption is gone.
+const BTN_Y := 860.0
 
 var _back: Backdrop
 var _row: Control
@@ -61,10 +60,8 @@ var _btn: Button
 var _stirring: Control
 var _portal_frame: Control
 var _bar: Control
-var _chest: Chest
 var _prompt: Label
 var _sfx: Node
-var _stage_beams: Control = null
 var _showing: int = 0
 var _revealing: bool = false
 ## Every card of this page, in the order they are turned over.
@@ -88,7 +85,7 @@ var _busy: bool = false
 ## Bumped whenever the sequence is cut short, so a step in flight stops touching things.
 var _step_gen: int = 0
 var _tweens: Array = []
-## How many times the chest has brought cards out since the page opened.
+## How many times a pair has been brought out since the page opened.
 var summons: int = 0
 ## The game's sound node (main sets it): the bar's ticks use the game's own Will cues.
 var sfx_node: Node = null:
@@ -149,20 +146,9 @@ func setup() -> void:
 	_bar.position = BAR_AT
 	_bar.visible = false
 	stage.add_child(_bar)
-	_chest = Chest.new()
-	_chest.name = "HeirloomChest"
-	_chest.position = CHEST_AT - CHEST_SIZE * 0.5
-	_chest.visible = false
-	stage.add_child(_chest)
 	_heads = Control.new()
 	_heads.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_heads)
-	_stage_beams = WillStageBeams.new()
-	_stage_beams.name = "WillStageBeams"
-	_stage_beams.position = Vector2.ZERO
-	_stage_beams.size = VIEW
-	_stage_beams.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(_stage_beams)
 	_row = Control.new()
 	_row.name = "Cards"
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -205,11 +191,14 @@ func setup() -> void:
 	_foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	## Caption under the cards is gone — keep the label node but never show it.
+	_foot.visible = false
+	_foot.text = ""
 	_btn = Button.new()
 	_btn.focus_mode = Control.FOCUS_NONE
 	dress_button(_btn, 260.0, true, 26)
 	_btn.pressed.connect(_hurry_or_close)
-	_btn.position = Vector2((VIEW.x - 260.0) * 0.5, 910)
+	_btn.position = Vector2((VIEW.x - 260.0) * 0.5, BTN_Y)
 	_btn.size = Vector2(260, 64)
 	stage.add_child(_btn)
 
@@ -328,7 +317,6 @@ func _play_page(page: Dictionary, still: bool, cue: Callable, mine: int, later: 
 	_back.gold = gold_page or not _area.is_empty()
 	_back.portal = gold_page
 	_bar.visible = not gold_page
-	_chest.visible = not gold_page and not _page_cards.is_empty()
 	_prompt.visible = false
 	card_unhovered.emit()
 	if gold_page:
@@ -427,20 +415,17 @@ func _timeline() -> Dictionary:
 
 
 func _set_progress_foot() -> void:
-	var bits: PackedStringArray = []
-	if _where.strip_edges() != "":
-		bits.append(_where)
-	var n: int = int(_progress.get("n", 0))
-	var total: int = int(_progress.get("total", 0))
-	if total > 0:
-		bits.append(COPY.fill("will.reveal.progress", {"n": n, "total": total}, "Unlock {n} of {total}."))
-	## The unlocks page says how far the next area is on the Will bar itself; the area
-	## page has no bar, so it keeps the line down here.
+	## Under-card caption removed (threats / finds / Unlock N of total). Copy strings stay
+	## in data; this screen simply does not show the foot label. Area pages still need the
+	## next-area line because they have no Will bar.
 	if page_kind() == "locations":
 		var line: String = BAR.callout_of(_timeline())
-		if line != "":
-			bits.append(line)
-	set_foot("  ".join(bits))
+		set_foot(line)
+		return
+	set_foot("")
+	if _foot != null:
+		_foot.visible = false
+		_foot.text = ""
 
 
 func _live(mine: int) -> bool:
@@ -511,93 +496,42 @@ func _tray_of(s: Slot) -> Vector2:
 	return Vector2(BAR_AT.x + BAR.ROLL_W + 18.0 + BAR.BADGE_SIZE.x + 14.0 + gap * s.index, y)
 
 
-## Grandpa's Will summons: sparks run from the bar's tip down to the open trunk; item
-## cards arc out of the mouth (ease-out + overshoot). Monsters land with a spotlight beam.
+## Grandpa's Will summons: sparks run from the bar's tip to the table, then the pair's
+## card backs appear in place and swell (no trunk fly-out, no spotlight).
 func _summon_pair(p: int, gen: int, mine: int) -> void:
 	_pair_now = p
 	var group: Array = _pair_slots(p)
-	_fx.stream(_bar.position + _bar.tip_local(), CHEST_AT, BAR.GOLD_HOT, 14)
+	var aim := Vector2(LONE_X, STAGE_Y)
+	if group.size() >= 2:
+		aim = Vector2((PAIR_X[0] + PAIR_X[1]) * 0.5, STAGE_Y)
+	_fx.stream(_bar.position + _bar.tip_local(), aim, BAR.GOLD_HOT, 14)
 	await _wait(0.3)
 	if not _step_ok(gen, mine):
 		return
-	_chest.modulate.a = 1.0
-	_chest.open_up(true)
-	_fx.burst(CHEST_AT, BAR.GOLD, 14)
+	_fx.burst(aim, BAR.GOLD, 14)
 	_sfx.cue("summon")
 	summons += 1
-	## Mouth sits near the top-center of the open trunk sprite.
-	var mouth: Vector2 = CHEST_AT + Vector2(0, -CHEST_SIZE.y * 0.18)
-	var i: int = 0
 	for s in group:
 		var seat: Vector2 = _seat_of(s)
 		s.visible = true
-		s.position = mouth - s.full_size * 0.5
-		s.scale = Vector2(0.12, 0.12)
-		s.rotation = -0.35 if s.kind == "item" else 0.35
+		s.position = seat
+		s.scale = Vector2(0.82, 0.82)
+		s.rotation = 0.0
 		s.modulate.a = 0.0
-		if s.kind == "monster":
-			s.fade_spotlight(0.0)
-		var from: Vector2 = mouth - s.full_size * 0.5
-		var land: Vector2 = seat
-		var arc_h: float = 90.0 if s.kind == "item" else 50.0
-		var dur: float = 0.46 if s.kind == "item" else 0.40
 		var tw: Tween = _tween()
-		tw.tween_property(s, "modulate:a", 1.0, 0.12)
-		tw.parallel().tween_method(_make_summon_arc(s, from, land, arc_h), 0.0, 1.0, dur)
-		tw.parallel().tween_property(s, "scale", Vector2(1.06, 1.06), dur * 0.72).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(s, "rotation", 0.0, dur * 0.75)
+		tw.tween_property(s, "modulate:a", 1.0, 0.16)
+		tw.parallel().tween_property(s, "scale", Vector2(1.06, 1.06), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(s, "scale", Vector2.ONE, 0.10)
-		if s.kind == "monster":
-			s.fade_spotlight(1.0, dur * 0.7)
 		_safe_cue("cab_item_whoosh")
-		await _wait(0.10 if s.kind == "item" else 0.14)
+		await _wait(0.12)
 		if not _step_ok(gen, mine):
 			return
-		i += 1
-	await _wait(0.36)
-	_refresh_will_beams()
-	## Trunk slides/fades once cards have landed so it never covers a face-up card.
-	if _chest != null and _chest.visible:
-		var hide_tw: Tween = _tween()
-		hide_tw.tween_property(_chest, "modulate:a", 0.35, 0.2)
+	await _wait(0.28)
 
 
 func _safe_cue(name: String) -> void:
 	if _cue.is_valid():
 		_cue.call(name)
-
-
-## Stage-level cone + floor pool behind monster plaques (reads even when the card face is opaque).
-func _refresh_will_beams() -> void:
-	if _stage_beams == null or not is_instance_valid(_stage_beams):
-		return
-	var centers: Array = []
-	for s in _slots:
-		if s == null or not is_instance_valid(s):
-			continue
-		if str(s.kind) != "monster":
-			continue
-		if not s.visible or s.chipped:
-			continue
-		var r: Rect2 = s.get_global_rect()
-		var local: Vector2 = _stage_beams.get_global_transform_with_canvas().affine_inverse() * (r.position + Vector2(r.size.x * 0.5, r.size.y * 0.88))
-		centers.append(local)
-	(_stage_beams as WillStageBeams).spot_centers = centers
-	(_stage_beams as WillStageBeams).queue_redraw()
-
-
-func _make_summon_arc(s: Control, from: Vector2, land: Vector2, arc_h: float) -> Callable:
-	return func(t: float) -> void:
-		if s == null or not is_instance_valid(s):
-			return
-		var p2: float = clampf(t, 0.0, 1.0)
-		var over: float = 1.08
-		var u: float = 1.0 - pow(1.0 - minf(p2 / 0.85, 1.0), 2.4)
-		if p2 > 0.85:
-			u = lerpf(over, 1.0, (p2 - 0.85) / 0.15)
-		var mid: Vector2 = from.lerp(land, minf(u, over))
-		mid.y -= arc_h * sin(PI * minf(p2, 1.0))
-		s.position = mid
 
 
 ## The pair that has been looked at goes back toward the Will: each card shrinks into a
@@ -620,7 +554,6 @@ func _settle_pair(p: int, gen: int, mine: int) -> void:
 		return
 	for s in group:
 		s.become_chip(_tray_of(s))
-	_chest.shut()
 
 
 ## An item: the swirl gathers over the card back, then it turns over in a burst of
@@ -784,10 +717,7 @@ func _snap_to(k: int) -> void:
 	summons = maxi(summons, now_pair + 1)
 	_bar.item_badge.set_value(int(tl.get("items_before", 0)) + items)
 	_bar.monster_badge.set_value(int(tl.get("monsters_before", 0)) + monsters)
-	if not _slots.is_empty():
-		_chest.open_up(false)
 	_prompt.visible = false
-	_refresh_will_beams()
 
 
 func _finish_reveal() -> void:
@@ -797,13 +727,16 @@ func _finish_reveal() -> void:
 		_seal.visible = true
 		_stirring.visible = not _stirring_cards.is_empty()
 		_portal_frame.visible = true
+		_tween().tween_property(_foot, "modulate:a", 1.0, 0.25)
 	else:
 		_snap_all()
 		if not _banner.visible:
 			_seal.visible = false
+		if _foot != null:
+			_foot.visible = false
+			_foot.text = ""
 	_btn.text = COPY.text("will.reveal.close", "Got it") if _page_i >= _pages.size() - 1 else COPY.text("will.reveal.next", "Next")
 	_btn.visible = true
-	_tween().tween_property(_foot, "modulate:a", 1.0, 0.25)
 
 
 func revealing() -> bool:
@@ -972,8 +905,8 @@ func _lay_unlocks(items: Array, monsters: Array) -> void:
 	_banner.visible = false
 	_portal_frame.visible = false
 	var skull: Texture2D = load(SKULL) as Texture2D if ResourceLoader.exists(SKULL) else null
-	_bar.show_timeline(_timeline(), STYLE.trunk_texture(), skull)
-	_chest.shut()
+	## Keep trunk_open.png unused — item counter needs no trunk icon.
+	_bar.show_timeline(_timeline(), null, skull)
 	for step in MODEL.flip_order(items.size(), monsters.size()):
 		var is_monster: bool = str(step["kind"]) == "monster"
 		var c: Dictionary = (monsters if is_monster else items)[int(step["i"])]
@@ -1108,8 +1041,6 @@ class Slot extends Control:
 	var _clock: float = 0.0
 	var _step_tw: Tween
 
-	var _spotlight: Control = null
-
 	func build(c: Dictionary, p_kind: String, p_index: int = 0, p_pair: int = 0) -> void:
 		kind = p_kind
 		rank = clampi(int(c.get("rank", 1)), 1, 3)
@@ -1123,18 +1054,6 @@ class Slot extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		clip_contents = false
-		if kind == "monster":
-			_spotlight = MonsterSpotlight.new()
-			_spotlight.name = "MonsterSpotlight"
-			## Cone starts well above the plaque; floor pool under the feet. Never covers Ability text.
-			_spotlight.position = Vector2(-full_size.x * 0.45, -full_size.y * 0.70)
-			_spotlight.size = Vector2(full_size.x * 1.9, full_size.y * 1.85)
-			_spotlight.z_index = -2
-			_spotlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_spotlight.show_behind_parent = true
-			(_spotlight as MonsterSpotlight).strength = 0.0
-			add_child(_spotlight)
-			move_child(_spotlight, 0)
 		_crate = _monster_back(c) if kind == "monster" else _item_back(c)
 		_crate.name = "CardBack"
 		add_child(_crate)
@@ -1212,22 +1131,6 @@ class Slot extends Control:
 		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(seal)
 
-	func _spot(col: Color, r: Rect2, strength: float) -> TextureRect:
-		var g := Gradient.new()
-		g.colors = PackedColorArray([Color(col, strength), Color(col, 0.0)])
-		var gt := GradientTexture2D.new()
-		gt.gradient = g
-		gt.fill = GradientTexture2D.FILL_RADIAL
-		gt.fill_from = Vector2(0.5, 0.5)
-		gt.fill_to = Vector2(1.0, 0.5)
-		var t := TextureRect.new()
-		t.texture = gt
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.position = r.position
-		t.size = r.size
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return t
-
 	## An item face down: its rarity's colour and badge, and its small picture in a medal.
 	func _item_back(c: Dictionary) -> Control:
 		var p := _back_panel(Color("21160f"))
@@ -1252,7 +1155,6 @@ class Slot extends Control:
 		art.col = rim()
 		art.size = full_size
 		p.add_child(art)
-		p.add_child(_spot(rim().lightened(0.25), Rect2(-10, 50, full_size.x + 20, full_size.y - 110), 0.85))
 		p.add_child(_badge_strip(26.0))
 		_shade = AnimSprite.new()
 		_shade.frames = _frames_of(c)
@@ -1358,7 +1260,6 @@ class Slot extends Control:
 			call_lab.size = Vector2(full_size.x - 24, 22)
 			call_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			p.add_child(call_lab)
-		p.add_child(_spot(Color(0.95, 0.82, 0.45), Rect2(40, 96, full_size.x - 80, 250), 0.28))
 		_sprite = AnimSprite.new()
 		_sprite.frames = _frames_of(c)
 		_sprite.position = Vector2(70, 116)
@@ -1418,18 +1319,6 @@ class Slot extends Control:
 	func pointed_at() -> bool:
 		return _hot
 
-	func fade_spotlight(to: float, dur: float = 0.28) -> void:
-		if _spotlight == null:
-			return
-		_spotlight.visible = true
-		if dur <= 0.01:
-			(_spotlight as MonsterSpotlight).strength = to
-			return
-		var tw := create_tween()
-		tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tw.set_ignore_time_scale(true)
-		tw.tween_property(_spotlight, "strength", to, dur)
-
 	func show_face() -> void:
 		flipped = true
 		rotation = 0.0
@@ -1437,22 +1326,16 @@ class Slot extends Control:
 		_crate.modulate = Color.WHITE
 		_face.visible = not chipped
 		_fit_real()
-		if kind == "monster":
-			fade_spotlight(1.0, 0.18)
 
 	## Older callers: face up or face down.
 	func shown(on: bool) -> void:
 		if on:
 			show_face()
-			if kind == "monster":
-				fade_spotlight(1.0, 0.0)
 			return
 		flipped = false
 		_face.visible = false
 		_crate.visible = not chipped
 		_crate.modulate = Color.WHITE
-		if kind == "monster" and not chipped:
-			fade_spotlight(1.0, 0.0)
 
 	func set_active(on: bool) -> void:
 		_active = on
@@ -1504,9 +1387,6 @@ class Slot extends Control:
 		_face.visible = false
 		_crate.visible = false
 		_chip.visible = true
-		if _spotlight != null:
-			_spotlight.visible = false
-			fade_spotlight(0.0, 0.0)
 		size = CHIP
 		custom_minimum_size = CHIP
 		pivot_offset = CHIP * 0.5
@@ -1692,116 +1572,6 @@ class BackArt extends Control:
 			draw_arc(mid, medal - 4.0, 0.0, TAU, 56, Color(col, 0.45), 1.5, true)
 
 
-## Stage beams behind Will monster cards (same StageCanvas look as UnlockRevealView).
-class WillStageBeams extends Control:
-	var pulse: float = 0.5
-	var spot_centers: Array = []
-	var _clock: float = 0.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_process(true)
-
-	func _process(delta: float) -> void:
-		if not is_visible_in_tree() or spot_centers.is_empty():
-			return
-		_clock += delta
-		pulse = 0.5 + 0.5 * sin(_clock * 1.6)
-		queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 4.0 or size.y < 4.0:
-			return
-		for c in spot_centers:
-			if typeof(c) != TYPE_VECTOR2:
-				continue
-			var floor_c: Vector2 = c
-			STYLE.draw_spotlight_beam(self, floor_c, maxf(220.0, floor_c.y - 40.0), pulse)
-			draw_circle(floor_c, 70.0, Color(1.0, 0.92, 0.7, 0.14 + 0.06 * pulse))
-			draw_arc(floor_c, 60.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.38 + 0.12 * pulse), 3.0, true)
-
-
-## Soft light cone + floor pool behind a monster card (ported from UnlockRevealView).
-## Cone must read above/around the plaque — not only a radial glow on the art.
-class MonsterSpotlight extends Control:
-	var strength: float = 0.0:
-		set(v):
-			strength = clampf(v, 0.0, 1.0)
-			queue_redraw()
-	var pulse: float = 0.5
-	var _clock: float = 0.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_process(true)
-
-	func _process(delta: float) -> void:
-		if not is_visible_in_tree() or strength <= 0.01:
-			return
-		_clock += delta
-		pulse = 0.5 + 0.5 * sin(_clock * 1.6)
-		queue_redraw()
-
-	func _draw() -> void:
-		if strength <= 0.01 or size.x < 2.0 or size.y < 2.0:
-			return
-		modulate = Color(1, 1, 1, clampf(strength * 1.45, 0.0, 1.0))
-		## Floor under the card feet; beam reaches well above the plaque top.
-		var floor_c := Vector2(size.x * 0.5, size.y * 0.78)
-		STYLE.draw_spotlight_beam(self, floor_c, maxf(180.0, floor_c.y - 8.0), pulse)
-		draw_circle(floor_c, 64.0, Color(1.0, 0.92, 0.7, 0.14 + 0.06 * pulse))
-		draw_arc(floor_c, 56.0, 0.0, TAU, 48, Color(0.95, 0.8, 0.4, 0.36 + 0.12 * pulse), 3.0, true)
-
-
-## The small heirloom chest the cards come out of.
-class Chest extends Control:
-	var is_open: bool = false
-	var _shut_tex: Texture2D
-	var _open_tex: Texture2D
-	var _hop: float = 0.0
-	var _clock: float = 0.0
-
-	func _init() -> void:
-		size = CHEST_SIZE
-		custom_minimum_size = CHEST_SIZE
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		process_mode = Node.PROCESS_MODE_ALWAYS
-		_open_tex = STYLE.trunk_texture()
-		_shut_tex = load(CHEST_SHUT) as Texture2D if ResourceLoader.exists(CHEST_SHUT) else _open_tex
-
-	func open_up(lively: bool) -> void:
-		is_open = true
-		_hop = 1.0 if lively else 0.0
-		queue_redraw()
-
-	func shut() -> void:
-		is_open = false
-		_hop = 0.0
-		queue_redraw()
-
-	func _process(delta: float) -> void:
-		if not is_visible_in_tree():
-			return
-		var step: float = delta / maxf(0.01, Engine.time_scale)
-		_clock += step
-		_hop = maxf(0.0, _hop - step * 3.0)
-		if is_open or _hop > 0.0:
-			queue_redraw()
-
-	func _draw() -> void:
-		var tex: Texture2D = _open_tex if is_open else _shut_tex
-		if tex == null:
-			return
-		if is_open:
-			var glow: float = 0.16 + 0.07 * sin(_clock * 3.0)
-			draw_circle(Vector2(size.x * 0.5, size.y * 0.3), 70.0, Color(0.95, 0.76, 0.3, glow))
-			draw_circle(Vector2(size.x * 0.5, size.y * 0.3), 40.0, Color(1.0, 0.94, 0.7, glow))
-		var k: float = minf(size.x / tex.get_width(), size.y / tex.get_height()) * (1.0 + 0.2 * sin(PI * _hop))
-		var d: Vector2 = tex.get_size() * k
-		draw_texture_rect(tex, Rect2(Vector2((size.x - d.x) * 0.5, size.y - d.y), d), false)
-
-
 ## Screen back: solid with slow rays; portal mode warms the glow.
 class Backdrop extends Control:
 	var gold: bool = false
@@ -1852,7 +1622,7 @@ class PortalFrame extends Control:
 
 
 ## Sparks, flashes, the item's gathering swirl, the monster's shockwave, and the motes
-## that run from the Will bar to the chest.
+## that run from the Will bar to the table.
 class BurstFx extends Control:
 	var _bits: Array = []
 	var _flash: Array = []

@@ -187,7 +187,7 @@ const STOPS := [
 	{
 		"id": "will_area_reveal",
 		"title": "Homecoming: Area Unlock Reveal",
-		"look": "Unlock reveal title must read as an inheritance beat (Grandpa's Will fills…), not 'The dungeon grows more dangerous'. Gold page says the area is open. Chest still summons cards.",
+		"look": "Unlock reveal title must read as an inheritance beat (Grandpa's Will fills…), not 'The dungeon grows more dangerous'. Gold page says the area is open. Cards swell in place — no trunk, no spotlights, no under-card caption.",
 		"scene": "cabin",
 		"room": "main",
 		"after": [

@@ -75,19 +75,19 @@ func _copy_contract() -> bool:
 		"src.has_headline_const",
 		src.find(NEW_TITLE) >= 0 or src.find(FALLBACK_TITLE) >= 0 or src.find("bucket.title") >= 0
 	) or failed
-	failed = _check(failed, "src.trunk_fly", src.find("_fly_items_from_trunk") >= 0) or failed
-	failed = _check(failed, "src.stage_beams", src.find("class StageBeams") >= 0) or failed
+	## Trunk fly-out + stage spotlights removed (Jan 1 strip). Assert absence.
+	failed = _check(failed, "src.no_trunk_fly", src.find("_fly_items_from_trunk") < 0) or failed
+	failed = _check(failed, "src.no_stage_beams", src.find("class StageBeams") < 0) or failed
 	failed = _check(failed, "src.monster_clip", src.find("wrap.clip_contents = true") >= 0) or failed
-	failed = _check(failed, "src.fly_ghost_backs", src.find("_make_fly_ghost") >= 0) or failed
-	var style_src := FileAccess.get_file_as_string("res://scripts/ui/unlock_reveal_style.gd")
-	failed = _check(failed, "src.plaque_spotlight", style_src.find("draw_plaque_spotlight") >= 0) or failed
+	failed = _check(failed, "src.no_fly_ghost_backs", src.find("_make_fly_ghost") < 0) or failed
+	failed = _check(failed, "src.no_item_trunk", src.find("ItemTrunk") < 0 and src.find("_item_trunk") < 0) or failed
 	failed = _check(failed, "src.no_unlock_view", src.find("unlock_reveal_view") < 0) or failed
 	failed = _check(failed, "src.monster_plaque", src.find("_make_monster_card") >= 0) or failed
 	failed = _check(failed, "src.item_card", src.find("_make_item_card") >= 0) or failed
 	failed = _check(failed, "src.force_close", src.find("func force_close(") >= 0) or failed
 	failed = _check(failed, "src.force_continue", src.find("func force_continue(") >= 0) or failed
-	## Visual Picker: Heirloom Trunk + Spotlight Stage + Portal Ignition / Stirring Next.
-	failed = _check(failed, "src.trunk_style", src.find("unlock_reveal_style") >= 0) or failed
+	## Shared unlock style helpers + Portal Ignition / Stirring Next remain.
+	failed = _check(failed, "src.unlock_style", src.find("unlock_reveal_style") >= 0) or failed
 	failed = _check(failed, "src.rarity_badge", src.find("rarity_badge") >= 0) or failed
 	failed = _check(failed, "src.stirring", src.find("Stirring") >= 0 or src.find("stirring") >= 0) or failed
 	failed = _check(failed, "src.portal_mode", src.find("_portal_mode") >= 0) or failed

@@ -69,10 +69,11 @@ func _initialize() -> void:
 	_check("Nib says what it is, then the notch is turned over", await _card_up())
 	_check("Nib's line is marked said", not main._run_lesson_unseen("nib.lesson.will"))
 	_check("the pot waits", main._will_showing() and not main.soup_waiting())
-	## Visual Picker: items + monsters share one 2-panel unlocks page (Heirloom Trunk + Spotlight).
+	## Unlocks page: item + monster slots swell in place (no trunk / spotlights / under-card caption).
 	_check("unlocks page is the 2-panel split", main.will_card.page_kind() == "unlocks" and not main.will_card._banner.visible)
 	_check("both halves or slots are built", main.will_card._slots.size() >= 1 and main.will_card._row.get_child_count() >= 1)
-	_check("the foot names unlock progress", main.will_card.foot_text().contains("Unlock") or main.will_card.foot_text().contains(" of "))
+	_check("no under-card caption", main.will_card.foot_text().strip_edges() == "")
+	_check("Will bar still counts unlocks", main.will_card._bar != null and str(main.will_card._bar.progress_text()).contains("Unlock"))
 	main.will_card.skip_to(main.will_card._slots.size())
 	for s in main.will_card._slots:
 		s.pointed.emit(s, true)

@@ -73,34 +73,30 @@ func _run() -> void:
 	var cards: Array = []
 	cards.append_array(br.call("_fill_tiers", br._loot_grids, loot, 1))
 	cards.append_array(br.call("_fill_tiers", br._foe_grids, foes, 1))
-	if br._item_trunk_host != null:
-		br._item_trunk_host.visible = true
-	if br._item_trunk != null:
-		br._item_trunk.modulate.a = 1.0
-		br._item_trunk.visible = true
 	br._fitted = Vector2(-1, -1)
 	br.call("_fit_cards")
-	if br.has_method("_place_trunk_overlay"):
-		br.call("_place_trunk_overlay")
-	if br._foe_beams != null:
-		br._foe_beams.strength = 1.0
-	if br.has_method("_refresh_foe_beams"):
-		br.call("_refresh_foe_beams")
 	await _frames(12)
-	## Kick fly and freeze mid-arc (card-back ghosts + open trunk still up).
-	br._fly_items_from_trunk(cards)
-	## Sample while several ghosts are still arcing (staggered starts).
-	await _frames(22)
-	if br.has_method("_refresh_foe_beams"):
-		br.call("_refresh_foe_beams")
-	await _frames(2)
+	## Historical mid-fly shot: trunk fly-out removed — capture mid swell instead.
+	if br.has_method("_fly_items_from_trunk"):
+		br._fly_items_from_trunk(cards)
+		await _frames(22)
+	else:
+		for c in cards:
+			var slot: Control = c.get("slot")
+			if slot == null:
+				continue
+			if str(slot.get_meta("card_kind", "")) != "item":
+				continue
+			slot.modulate.a = 0.5
+			slot.scale = Vector2(0.9, 0.9)
+		await _frames(8)
 	await _shot("01_pool1_mid_fly.png")
 
 	## Finish fly, clear any leftover ghosts, then force settled readable state.
 	Engine.time_scale = 12.0
 	await _frames(220)
 	Engine.time_scale = 1.0
-	if br._fly_layer != null:
+	if br.get("_fly_layer") != null and br._fly_layer != null:
 		for g in br._fly_layer.get_children():
 			g.queue_free()
 	await _frames(2)
@@ -122,12 +118,6 @@ func _run() -> void:
 			(slot.get_meta("stats") as CanvasItem).modulate.a = 1.0
 		if slot.has_meta("chips"):
 			(slot.get_meta("chips") as CanvasItem).modulate.a = 1.0
-	if br._item_trunk_host != null:
-		br._item_trunk_host.visible = false
-	if br._foe_beams != null:
-		br._foe_beams.strength = 1.0
-	if br.has_method("_refresh_foe_beams"):
-		br.call("_refresh_foe_beams")
 	br._next.modulate.a = 1.0
 	br._next.disabled = false
 	await _frames(14)
@@ -172,27 +162,16 @@ func _run() -> void:
 	if card._slots.is_empty():
 		card.call("_lay_unlocks", [will_cards[0]], [will_cards[1]])
 		await _frames(4)
-	card._chest.visible = true
-	card._chest.modulate.a = 1.0
 	card.call_deferred("_summon_pair", 0, gen, mine)
 	await _frames(12)
 	await _shot("03_will_mid_fly.png")
 	Engine.time_scale = 8.0
 	await _frames(100)
 	Engine.time_scale = 1.0
-	## Settled face-up — force monster cone + floor pool on.
+	## Settled face-up (spotlights removed).
 	if card.has_method("skip_to"):
 		card.skip_to(card._slots.size())
-	await _frames(10)
-	for cand in card._slots:
-		if str(cand.kind) == "monster" and cand.has_method("fade_spotlight"):
-			cand.fade_spotlight(1.0, 0.0)
-			if cand._spotlight != null:
-				cand._spotlight.visible = true
-				cand._spotlight.queue_redraw()
-	if card.has_method("_refresh_will_beams"):
-		card.call("_refresh_will_beams")
-	await _frames(10)
+	await _frames(14)
 	await _shot("04_will_settled.png")
 	## Hover a face-up card.
 	for cand2 in card._slots:

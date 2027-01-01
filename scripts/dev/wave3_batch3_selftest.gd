@@ -7,7 +7,7 @@ extends SceneTree
 ##  #22 face-up cards print Ability, so hover does not open the fight inspect plate;
 ##      no pale sheet behind cards or text
 ##  #23 HP and Attack right under the monster, the number inside each icon
-##  #24 the Will bar fills to the notch; the scroll summons the cards out of a small chest
+##  #24 the Will bar fills to the notch; the scroll summons the cards onto the table
 ##  #25 item, monster, item, monster; pairs are put away; odd counts, single cards and
 ##      hammered clicks lose nothing, repeat nothing and never hang
 ##  #26 one stretch of the bar per area, in that area's colour
@@ -285,10 +285,11 @@ func _check_flow() -> void:
 	_check("it is the unlocks page", card.page_kind() == "unlocks" and card.revealing())
 	_check("every card of the notch is tracked once", card.card_count() == item_n + monster_n)
 
-	## Restored click-to-flip Will reveal: Will bar + heirloom chest summons (no UnlockRevealView).
+	## Click-to-flip Will reveal: Will bar + in-place card swell (no trunk, no UnlockRevealView).
 	_check("the Will bar is on screen", bar != null and bar.is_visible_in_tree())
 	_check("the bar starts one notch short", bar.fill_shown() < float(notch_i + 1) - 0.2, "fill=%.2f" % bar.fill_shown())
-	_check("the heirloom chest is present", card._chest != null and card._chest.visible)
+	_check("no heirloom chest", card.get("_chest") == null and card.find_child("HeirloomChest", true, false) == null)
+	_check("no monster spotlight", card.find_child("MonsterSpotlight", true, false) == null and card.find_child("WillStageBeams", true, false) == null)
 	_check("the bar has a stretch for every area", bar.segment_colors().size() == SHELL.biomes_of(main._campaign.rules).size())
 	var cols := {}
 	for c in bar.segment_colors():
@@ -305,7 +306,7 @@ func _check_flow() -> void:
 	_check("the bar filled to this notch", is_equal_approx(bar.fill_shown(), float(notch_i + 1)), "fill=%.2f" % bar.fill_shown())
 	_check("it ticked on the way", bar.tick_hooks >= BAR.TICKS_PER_NOTCH, "ticks=%d" % bar.tick_hooks)
 	counts["bar_ticks"] = bar.tick_hooks
-	_check("the chest summoned the first pair", card._chest.is_open and card.summons >= 1 and card._sfx.count("summon") >= 1)
+	_check("the first pair was summoned", card.summons >= 1 and card._sfx.count("summon") >= 1)
 	_check("every unlock is on the page once", card.card_count() == item_n + monster_n, str(card.card_count()))
 	_check("no star node anywhere", card.find_children("Star", "", true, false).is_empty() and _star_textures(card) == 0)
 	var pale: Array = []
@@ -316,7 +317,9 @@ func _check_flow() -> void:
 	var bad: Array = said.filter(func(t): return str(t).to_lower().contains("tier") or str(t).contains("ATK"))
 	_check("no 'Tier' and no 'ATK' in any text on the screen", bad.is_empty(), str(bad))
 	counts["texts_read"] = said.size()
-	_check("the foot counts the unlock", card.foot_text().contains("Unlock %d of %d" % [notch_i + 1, plan.size()]), card.foot_text())
+	## Under-card caption removed — foot must stay blank on the unlocks page.
+	_check("no under-card caption", card.foot_text().strip_edges() == "", card.foot_text())
+	_check("no threats/finds caption", not str(card.foot_text()).contains("New threats") and not str(card.foot_text()).contains("New finds"))
 
 	card._finish_reveal()
 	await _wait(30)
@@ -436,7 +439,7 @@ func _check_shapes() -> void:
 		if not _check("%s: the screen opens with %d cards" % [shape[0], n], card != null and card.is_open() and card.card_count() == n):
 			continue
 		_check("%s: unlocks page open" % shape[0], card.page_kind() == "unlocks" and card.revealing())
-		_check("%s: heirloom chest present" % shape[0], card._chest != null and card._chest.visible)
+		_check("%s: no heirloom chest" % shape[0], card.get("_chest") == null and card.find_child("HeirloomChest", true, false) == null)
 		card._finish_reveal()
 		await _wait(20)
 		var closed: bool = await _until(func() -> bool:
@@ -467,7 +470,7 @@ func _check_shapes() -> void:
 	await _wait(40)
 	main._will_show_notch({"items": [items[2]], "monsters": [], "opens": "", "pool": "b2", "rank": 1, "cost": 1, "at": 1})
 	await _until(func() -> bool: return card.is_open() and card.page_kind() == "unlocks", 2000)
-	_check("Space / unlock page still opens", card.is_open() and card.page_kind() == "unlocks" and card._chest != null)
+	_check("Space / unlock page still opens", card.is_open() and card.page_kind() == "unlocks" and card.find_child("HeirloomChest", true, false) == null)
 	card._finish_reveal()
 	card.close_card()
 	await _wait(20)
