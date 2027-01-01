@@ -1603,7 +1603,7 @@
 			"tier": 3
 		},
 		{
-			"ability": "Gain Block equal to the last Block you gained.",
+			"ability": "Gain Block equal to the highest Block you've gained.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -1611,8 +1611,8 @@
 			"card_color": "blk",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "(Last Block)",
-			"flow": "Click during a fight. Gain Block equal to the last Block you gained this dungeon. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up. Counts as an item use.",
+			"explainer": "(Highest Block gained this dungeon)",
+			"flow": "Click during a fight. Gain Block equal to the highest single Block gain this dungeon. A lower gain never overwrites it. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up when it pays.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "mirror_shard",
@@ -1634,7 +1634,7 @@
 				"hp_formula",
 				"card_color"
 			],
-			"log_hint": "Copy last Block gained",
+			"log_hint": "Copy highest Block gained this dungeon",
 			"mode_pool": "all",
 			"name": "Mirror Shard",
 			"notes": "Last Block is the amount from the last time you gained Block, not your current Block total.",
@@ -1648,7 +1648,8 @@
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 2,
+			"defined": "Click during a fight. Gain Block equal to the highest single Block gain this dungeon. A lower gain never overwrites it. If you have not gained Block yet this dungeon, the click does nothing and the card stays. Used up when it pays."
 		},
 		{
 			"ability": "Create a copy of the last Item you Discarded",
@@ -3212,7 +3213,7 @@
 			"usable_when": "enemy_hp < blood_bank_n"
 		},
 		{
-			"ability": "Block 3 if no other playable Item in your hand Blocks. Attack 3 if no other playable Item Attacks. Both can happen.",
+			"ability": "Block equal to all Attack damage you've dealt since your last Spin.",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -3220,12 +3221,12 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "(Block 3 if no playable Block Items) (Attack 3 if no playable Attack Items)",
-			"flow": "Click during a fight. Used up. Realtime check of the rest of the hotbar: if no other item Grants Block, Gain 3 Block. If no other item deals Attack, deal 3 Attack. One click can do one or both. Other Chakrams do not count. Frozen items and Bushido dummy (or similar silencing) do not count. Marble counts as both, including at 0. Buckler counts when it is playable. An item that would Block or Attack for 0 still counts. Grey / unplayable only when both a Block item and an Attack item are sitting unmuted in the hotbar.",
+			"explainer": "(Block = Attack damage dealt since last Spin).",
+			"flow": "Hotbar shows Block 0 after each Spin. Grows by actual Attack HP lost to targets from your Attacks (no overkill leftover; Wrecking Ball leftover that hits you counts; Spiky/Short Fuse do not). Grey at 0. Click spends the card for that Block. Resets to 0 on Spin.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "chakram",
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -3246,7 +3247,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Block 3 and/or Attack 3 if the rest of the hand has none",
+			"log_hint": "Block = Attack damage since last Spin",
 			"mode_pool": "all",
 			"name": "Chakram",
 			"notes": "Tier 2. Circular throwing blade. Needs unique art at assets/dungeon/items/chakram.png.",
@@ -3262,7 +3263,8 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 2,
+			"defined": "Hotbar shows Block 0 after each Spin. Grows by actual Attack HP lost to targets from your Attacks (no overkill leftover; Wrecking Ball leftover that hits you counts; Spiky/Short Fuse do not). Grey at 0. Click spends the card for that Block. Resets to 0 on Spin."
 		},
 		{
 			"ability": "Block 7, then choose a Neighbor to Attack you",
@@ -5058,7 +5060,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "Gain 1 Move, Lose 2 HP, and Keep this",
+			"ability": "Gain 1 Move, Lose 1 HP, and Keep this",
 			"atk_base": null,
 			"atk_formula": "",
 			"author_lock": true,
@@ -5066,8 +5068,8 @@
 			"card_color": "egg",
 			"contradiction_ids": [],
 			"count": 0,
-			"explainer": "Gain 1 Move, Lose 2 HP, Keep",
-			"flow": "Token Curse. Click during a fight: Gain 1 Move, Lose 2 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it.",
+			"explainer": "Gain 1 Move, Lose 1 HP, Keep",
+			"flow": "Token Curse. Click during a fight: Gain 1 Move, Lose 1 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "exhaustion",
@@ -5093,7 +5095,7 @@
 				"log_hint",
 				"pool"
 			],
-			"log_hint": "Gain 1 Move, Lose 2 HP, Keep. Curse.",
+			"log_hint": "Gain 1 Move, Lose 1 HP, Keep. Curse.",
 			"mode_pool": "all",
 			"name": "Exhaustion",
 			"notes": "Token Curse. Lurker grants it. Paper Fight 2026-12-11. Unique art required.",
@@ -5107,7 +5109,8 @@
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 0
+			"tier": 0,
+			"defined": "Token Curse. Click during a fight: Gain 1 Move, Lose 1 HP, Keep. Once per Spin. Cannot toss over cap. Cube/Worm/Beggar/Hired Hand can still take it."
 		},
 		{
 			"ability": "Temporarily Silence the ability of a Neighboring Monster until your next Spin, then Keep this.",
@@ -5441,15 +5444,19 @@
 			"tier": 1
 		},
 		{
-			"ability": "Select any Monster. Flee and spin onto that selected Monster.",
+			"ability": "Select any Monster. Flee and spin onto that selected Monster. Draw 1 Item",
 			"card_color": "utility",
-			"explainer": "Pick any Monster. Flee. The Spin lands on them.",
+			"explainer": "Pick any Monster. Flee. The Spin lands on them. Draw 1 Item.",
 			"id": "flare_gun",
 			"name": "Flare Gun",
 			"pool": 2,
 			"status": "live",
 			"tier": 1,
-			"type": "I"
+			"type": "I",
+			"log_hint": "Flee any Monster. Spin lands. Draw 1 Item.",
+			"flow": "Click during a fight, then click any living Monster. The item is used up. Flee and Spin so the wheel lands on that Monster. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Monster: cannot use. This does not cancel other Flees and does not deal Attack.",
+			"defined": "Click during a fight, then click any living Monster. The item is used up. Flee and Spin so the wheel lands on that Monster. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Monster: cannot use. This does not cancel other Flees and does not deal Attack.",
+			"locked_at": "2026-12-22"
 		},
 		{
 			"ability": "Unplayable. When you Move, Poison 2 to the Monster you left behind.",
@@ -7327,7 +7334,7 @@
 			"tier": 0
 		},
 		{
-			"ability": "When I am Defeated, my lower-HP Neighbor gains HP up to the other's HP, then the lower-Attack Neighbor gains Attack up to the other's Attack.",
+			"ability": "When I am Defeated, raise my Neighbor's HP and Attack until they are equal.",
 			"atk_base": 4,
 			"atk_formula": "",
 			"author_lock": true,
@@ -7340,7 +7347,7 @@
 			"hp_base": 5,
 			"hp_formula": "",
 			"id": "clockwork_knight",
-			"locked_at": "2026-11-02",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7375,7 +7382,8 @@
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
-			"tier": 3
+			"tier": 3,
+			"defined": "5 HP and 4 Attack. When I am Defeated (HP to 0, a defeat item, or Block), the two living neighbors match. The lower HP is healed 1 at a time up to the higher, and that max stays. Then the lower Attack is raised 1 at a time up to the higher. One pass on the numbers showing at that moment. Lich and Commander may change them again on the usual refresh. Dire Wolf's Attack then returns to your HP. Slime Boss's Attack then becomes its HP, even if that raises it. If that changes the number, \"Reset due to ability\" shows over that monster. Wick loses 2 HP after this match. Quiet Bell turns this off. Eject, Polymorph, and Flee do not count. If I live, nothing replaces me."
 		},
 		{
 			"ability": "On Spin, I gain 1 Additional Attack. When my number of Attacks equals my health, I Die.",
@@ -7959,7 +7967,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "When I lose HP, I die. When I die or am Defeated, my Neighbors gain HP equal to my remaining HP.",
+			"ability": "When I lose HP, I die. When I am Defeated, my Neighbors gain HP equal to my remaining HP.",
 			"atk_base": 0,
 			"atk_formula": "",
 			"author_lock": true,
@@ -7967,12 +7975,12 @@
 			"card_color": "",
 			"contradiction_ids": [],
 			"count": 1,
-			"explainer": "On HP loss or Defeat: I die. Neighbors gain my remaining HP",
+			"explainer": "When I lose HP, I die. Neighbors gain my remaining HP (after the loss).",
 			"flow": "SP-24 (2026-11-04). 6 HP / 0 Attack. I die on any HP loss (including poison ticks) or when I would be Defeated. Attacking does not kill me. On death: each living Neighbor gains HP equal to my remaining HP measured after the loss that killed me (Defeat with HP still up uses the HP I still have). Gain grows max HP like Vampire. Empty seats skipped. Quiet Bell turns this off.",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "martyr",
-			"locked_at": "2026-12-09",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"name",
 				"ability",
@@ -7993,7 +8001,7 @@
 				"card_color",
 				"log_hint"
 			],
-			"log_hint": "Dies on HP loss or Defeat; Neighbors gain remaining HP",
+			"log_hint": "Dies on HP loss; Neighbors gain remaining HP after the loss",
 			"mode_pool": "all",
 			"name": "Martyr",
 			"notes": "SP-24. Bucket 6. Wick, Berserker, Victory Flask, Mimic count this Defeat. Mimic does not gift because I already Attacked.",
@@ -8001,11 +8009,12 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "On HP loss or Defeat: I die. Neighbors gain my remaining HP.",
+			"reminder": "When I lose HP, I die. Neighbors gain my remaining HP.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 1
+			"tier": 1,
+			"defined": "SP-24 (2026-11-04). 6 HP / 0 Attack. I die on any HP loss (including poison ticks) or when I would be Defeated. Attacking does not kill me. On death: each living Neighbor gains HP equal to my remaining HP measured after the loss that killed me (Defeat with HP still up uses the HP I still have). Gain grows max HP like Vampire. Empty seats skipped. Quiet Bell turns this off."
 		},
 		{
 			"ability": "When I would take Attack damage, both of my Neighbors take it instead.",
@@ -9191,7 +9200,7 @@
 			"tier": 2
 		},
 		{
-			"ability": "On Spin, I give 1 Poison to my Neighbors. When any Monster dies to Poison, you gain the Poison they had.",
+			"ability": "On Spin, I apply 2 Poison to my Neighbors. When another Monster dies to Poison, they turn into an exact Copy of me.",
 			"atk_base": 3,
 			"atk_formula": "",
 			"author_lock": true,
@@ -9199,15 +9208,15 @@
 			"card_color": "auto",
 			"contradiction_ids": [],
 			"count": 1,
-			"defined": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 1 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
+			"defined": "On a real Spin, every living unsilenced Fungal Colony gives 2 Poison to its Neighbors. When another monster dies to a Poison tick, if a living unsilenced Colony is on the wheel, that seat becomes a Polymorph-style copy of that Colony (current HP, max HP, Attack minus aura, Poison). Not a Defeat. The Colony itself dying to Poison does not copy. Quiet Bell turns this off.",
 			"designed_with": "Logan",
-			"explainer": "On Spin: 1 Poison to Neighbors. If a Monster dies to Poison, you gain that Poison",
+			"explainer": "On Spin: 2 Poison to Neighbors. When another Monster dies to Poison, they become a copy of this Colony (current HP, Attack, and Poison).",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "On a real Spin, every living unsilenced Fungal Colony on the wheel gives 1 Poison to its Neighbors. When any monster dies to a Poison tick, if a living unsilenced Fungal Colony is still on the wheel, you Gain the Poison they had at that tick. Quiet Bell turns this off. Infect-on-hit is gone.",
+			"flow": "On a real Spin, every living unsilenced Fungal Colony gives 2 Poison to its Neighbors. When another monster dies to a Poison tick, if a living unsilenced Colony is on the wheel, that seat becomes a Polymorph-style copy of that Colony (current HP, max HP, Attack minus aura, Poison). Not a Defeat. The Colony itself dying to Poison does not copy. Quiet Bell turns this off.",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "fungal_colony",
@@ -9218,7 +9227,7 @@
 				"call_name",
 				"card_color"
 			],
-			"log_hint": "On Spin: 1 Poison to Neighbors. Poison death: you gain it",
+			"log_hint": "On Spin: 2 Poison to Neighbors. Poison death: copy me",
 			"mode_pool": "all",
 			"name": "Fungal Colony",
 			"notes": "Pool 3, tier 2. Live 2026-11-04. Cordycepticide was already in main.gd. HP 6 / ATK 3 stay the stub numbers. Myconid sprite is the card art.",
@@ -9227,7 +9236,7 @@
 			"pool": 3,
 			"priority": 1,
 			"rarity": "uncommon",
-			"reminder": "",
+			"reminder": "On Spin: 2 Poison to Neighbors. Poison death: they become a Copy of me.",
 			"review": "refined",
 			"review_note": "",
 			"status": "live",
@@ -9714,7 +9723,7 @@
 			"tier": 1
 		},
 		{
-			"ability": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
+			"ability": "When I Enter, swap 2 Items for a higher Rarity. You may only Use your highest-Rarity items.",
 			"atk_base": 5,
 			"atk_formula": "",
 			"author_lock": true,
@@ -9723,21 +9732,21 @@
 			"contradiction_ids": [],
 			"count": 1,
 			"exceptions": "Bucket 9, tier 2. No other card moved.",
-			"explainer": "On entry: swap up to 2 Items for higher rarity. On Spin: Freeze everything but your rarest playable Items.",
+			"explainer": "On entry: swap up to 2 Items for higher rarity. While I live, you may only click-Use items at your highest currently usable rarity. Spent Keep and non-click Rares do not lock lower ranks.",
 			"flags": {
 				"art": true,
 				"dev": true,
 				"hide": false
 			},
-			"flow": "When she enters, after the opening six are in the hand if she started on the wheel (immediately if she enters mid-dungeon), if alive and not silenced: prompt the player to pick up to 2 hotbar Items and swap each for a higher rarity using Merchant's upgrade ladder (Curse→Common, Common→Uncommon, Uncommon→Rare, Rare→Rare sidegrade). Fewer than 2 legal Items: swap as many as exist (1 or 0). Do not pick the same Item twice. Blocks Spin and normal Item use until the swaps finish. On every Spin, after other On Spin effects, if she is alive and not silenced: among currently playable hotbar Items (unspent, not frozen, can_use), find the highest rarity tier; Freeze every unspent, not-already-frozen Item whose tier is lower. Items at that highest playable tier or above stay free (including unplayable/passive Items at or above that tier). Freeze lasts for the fight until the next Spin clears it; spending your last Rare mid-fight does not free lower-tier Items early. At most once per Spin.",
+			"flow": "When she enters, after the opening six are in the hand if she started on the wheel (immediately if she enters mid-dungeon), if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done.",
 			"hp_base": 6,
 			"hp_formula": "",
 			"id": "oligarch",
-			"locked_at": "2026-10-28",
+			"locked_at": "2026-12-29",
 			"locked_fields": [
 				"pool"
 			],
-			"log_hint": "Swaps up to 2 Items on Enter, then Freezes lower-rarity Items On Spin",
+			"log_hint": "Enter: swap 2 up. Only highest clickable rarity is usable",
 			"mode_pool": "all",
 			"name": "Oligarch",
 			"notes": "Bucket 9, tier 2. Bucket 9 had one tier-2 monster and four cards, so she fills the open tier-2 seat. No other card was moved. assets/dungeon/extra/oligarch.png.",
@@ -9745,11 +9754,12 @@
 			"pool": 4,
 			"priority": 3,
 			"rarity": "uncommon",
-			"reminder": "When I Enter, swap 2 Items for a higher Rarity. On Spin, I Freeze everything but your Rarest Items.",
+			"reminder": "When I Enter, swap 2 Items for a higher Rarity. You may only Use your highest-Rarity items.",
 			"review": "rough",
 			"review_note": "",
 			"status": "live",
-			"tier": 2
+			"tier": 2,
+			"defined": "When she enters, after the opening six are in the hand if she started on the wheel (immediately if she enters mid-dungeon), if alive and not silenced: pick up to 2 hotbar Items and swap each for a higher rarity (Merchant ladder). While any living unsilenced Oligarch is on the wheel: among currently clickable Uses, only the highest rarity may be Used. Spent Use-Keep, Frozen, grey, and non-click Rares (Revival Potion) do not lock lower ranks. Grey + Oligarch badge on locked cards; when the lock drops a rank, those cards ungrey. Silence turns the lock off. Enter swap still blocks Spin until done."
 		},
 		{
 			"ability": "When you Spin me, you Gain 4 Poison. When I lose HP, you lose Equal Poison",

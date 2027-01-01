@@ -42,11 +42,24 @@ Two “preserve Nathan’s local Cherry edits” waves (Dec 29 `#1059` / `efe6e0
 4. Freeze Ray board pool `2`.
 5. Sprout run-home — side-run for cabin exterior walk; Rope Exit / clear-parade land scale matches hub.
 
-## Needs Nathan
+## Needs Nathan — answered 2027-01-01
 
-1. **Will-order bank move** for love_potion / recycler / shrapnel_gun — keep tip-smoke bank placement, or put them back on numbered checkpoint pairs?
-2. **`tithe_lantern` rarity** — keep `unique` (tip-smoke), or restore `starter`?
-3. **Catalog vs board Ability mismatches** listed above — which side is the Saved truth for each card?
+1. **Will-order** — restored `love_potion` / `recycler` / `shrapnel_gun` to packets `n` 89 / 91 / 93 (`monster: ""`), removed from bank (pre–tip-smoke `2374d61a1`). `will_rules_selftest` now skips incomplete packets (blank monster/item) so the test follows that numbered-seat design instead of forcing tip-smoke’s bank move.
+2. **`tithe_lantern` rarity** — kept `unique` (no change).
+3. **Catalog vs board Ability** — newest intentional design edit wins (Nathan Save / preserve of local edits / design PR). Tip-smoke test-shaped edits ignored. Per-card table:
+
+| Card | Chosen Ability (summary) | Newest intentional commit | Date | Winner side |
+|---|---|---|---|---|
+| fungal_colony | On Spin apply **2** Poison to Neighbors; Poison death → exact Copy of me | `efe6e05faa` Preserve Nathan's local Cherry edits (#1059) | 2026-12-29 | catalog → board |
+| martyr | Lose HP → die; **When I am Defeated**, Neighbors gain remaining HP | `efe6e05faa` Preserve (#1059); `locked_at` 2026-12-29 | 2026-12-29 | catalog → board |
+| clockwork_knight | Defeated: raise Neighbors' HP and Attack until equal | `efe6e05faa` Preserve (#1059); `locked_at` 2026-12-29 | 2026-12-29 | catalog → board |
+| oligarch | Enter: swap 2 up; **only Use highest-Rarity** (Freeze On-Spin retired) | `efe6e05faa` Preserve (#1059); runtime already retired Freeze tax | 2026-12-29 | catalog → board |
+| mirror_shard | Block = **highest** Block gained this dungeon | `efe6e05faa` Preserve (#1059); runtime `peak_blk_gain` | 2026-12-29 | catalog → board |
+| chakram | Block = Attack damage dealt since last Spin | `efe6e05faa` Preserve (#1059); `locked_at` 2026-12-29 | 2026-12-29 | catalog → board |
+| exhaustion | Gain 1 Move, Lose **1** HP, Keep | `efe6e05faa` Preserve (#1059); runtime `_bleed(1)` | 2026-12-29 | catalog → board |
+| flare_gun | Select any Monster; Flee/Spin onto them; **Draw 1 Item** | `efe6e05faa` Preserve (#1059); flow/defined updated to any Monster + Draw | 2026-12-29 | catalog → board |
+
+No card had two equally-new conflicting Nathan edits.
 
 ## Verify
 

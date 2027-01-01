@@ -6382,7 +6382,7 @@
 			"call_name": "",
 			"card_color": "utility",
 			"count": 1,
-			"defined": "Click during a fight, then click a living Neighbor of the monster you are facing. The item is used up. The monster you were facing is not Defeated and keeps their current HP. The wheel lands on the Neighbor you clicked. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Neighbor: cannot use. This does not cancel other Flees and does not deal Attack.",
+			"defined": "Click during a fight, then click any living Monster. The item is used up. Flee and Spin so the wheel lands on that Monster. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Monster: cannot use. This does not cancel other Flees and does not deal Attack.",
 			"exceptions": "Utility. Tier 1. Pool stays 5. Flee+Spin on a Neighbor, then Draw a Card. Shared draw-card face glyph. Shopping-list hole 02.",
 			"explainer": "Pick any Monster. Flee. The Spin lands on them. Draw 1 Item.",
 			"flags": {
@@ -6390,7 +6390,7 @@
 				"dev": true,
 				"hide": false
 			},
-			"flow": "Click during a fight, then click a living Neighbor of the monster you are facing. The item is used up. The monster you were facing is not Defeated and keeps their current HP. The wheel lands on the Neighbor you clicked. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Neighbor: cannot use. This does not cancel other Flees and does not deal Attack.",
+			"flow": "Click during a fight, then click any living Monster. The item is used up. Flee and Spin so the wheel lands on that Monster. Then Draw one random Item from the current loot pool (same draw as Smoke Bomb, Catapult, Ale Flagon, Grappling Hook, and Sling). If the hand is full, the new Item lands and you click one card to throw away. No living Monster: cannot use. This does not cancel other Flees and does not deal Attack.",
 			"hp_base": null,
 			"hp_formula": "",
 			"id": "flare_gun",
