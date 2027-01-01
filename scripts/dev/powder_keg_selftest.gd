@@ -5,7 +5,7 @@ extends SceneTree
 ## Expect: POWDER_KEG_OK
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
-const ABILITY := "On Spin, I Lose 1 HP. If you are facing me when I am Defeated, I Attack you twice more."
+const ABILITY := "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you."
 const OK_MARK := "POWDER_KEG_OK"
 const FAIL_MARK := "POWDER_KEG_FAIL"
 
@@ -25,10 +25,13 @@ func _initialize() -> void:
 	failed = _catalog_contracts() or failed
 	failed = _source_wired() or failed
 	failed = _assets_load() or failed
-	failed = await _spin_loses_one_hp() or failed
-	failed = await _facing_defeat_extra_attacks() or failed
-	failed = await _off_facing_no_extra() or failed
-	failed = await _silence_skips_spin_tick() or failed
+	failed = await _lethal_attack_fires_once() or failed
+	failed = await _hit_one_self_chains_three() or failed
+	failed = await _neighbor_powder_keg_chains() or failed
+	failed = await _defeat_does_not_trigger() or failed
+	failed = await _silence_disables() or failed
+	failed = await _player_block_absorbs() or failed
+	failed = await _undo_restores() or failed
 	Engine.time_scale = 1.0
 	if failed:
 		print(FAIL_MARK)
@@ -87,8 +90,8 @@ func _catalog_contracts() -> bool:
 	bad = _check("catalog_ability", str(row.get("ability", "")) == ABILITY) or bad
 	bad = _check("catalog_no_ATK", str(row.get("ability", "")).find("ATK") < 0) or bad
 	bad = _check("catalog_explainer_no_ATK", str(row.get("explainer", "")).find("ATK") < 0) or bad
-	bad = _check("catalog_hp4", int(row.get("hp_base", 0)) == 4) or bad
-	bad = _check("catalog_atk2", int(row.get("atk_base", 0)) == 2) or bad
+	bad = _check("catalog_hp3", int(row.get("hp_base", 0)) == 3) or bad
+	bad = _check("catalog_atk5", int(row.get("atk_base", 0)) == 5) or bad
 	bad = _check("catalog_tier1", int(row.get("tier", 0)) == 1) or bad
 	bad = _check("catalog_pool3", int(row.get("pool", 0)) == 3) or bad
 	bad = _check("catalog_live", str(row.get("status", "")) == "live") or bad
@@ -103,11 +106,18 @@ func _catalog_contracts() -> bool:
 			break
 	bad = _check("board_row", not brow.is_empty()) or bad
 	bad = _check("board_ability", str(brow.get("ability", "")) == ABILITY) or bad
-	bad = _check("will_order", preload("res://scripts/will_rules.gd").line_has("powder_keg")) or bad
+	## will-order.json is packets/checkpoints now (not legacy sets.bN.monsters).
+	var wo: Dictionary = _load_json("res://data/will-order.json")
+	var in_packets := false
+	for p in wo.get("packets", []):
+		if str((p as Dictionary).get("monster", "")) == "powder_keg":
+			in_packets = true
+			break
+	bad = _check("will_order_packet", in_packets) or bad
 	var live: Dictionary = main.monsters_by_id.get("powder_keg", {})
 	bad = _check("monsters_by_id", not live.is_empty()) or bad
-	bad = _check("live_hp4", int(live.get("hp_base", 0)) == 4) or bad
-	bad = _check("live_atk2", int(live.get("atk_base", 0)) == 2) or bad
+	bad = _check("live_hp3", int(live.get("hp_base", 0)) == 3) or bad
+	bad = _check("live_atk5", int(live.get("atk_base", 0)) == 5) or bad
 	return bad
 
 
@@ -115,8 +125,8 @@ func _source_wired() -> bool:
 	var bad := false
 	var src: String = _read_text("res://scripts/main.gd")
 	bad = _check("monster_special", src.find('"powder_keg": {"id": "short_fuse"}') >= 0) or bad
-	bad = _check("helper_on_spin", src.find("func _apply_powder_keg_on_spin(") >= 0) or bad
-	bad = _check("helper_extra_attacks", src.find("func _powder_keg_extra_attacks(") >= 0) or bad
+	bad = _check("helper_short_fuse", src.find("func _powder_keg_short_fuse(") >= 0) or bad
+	bad = _check("hook_deal_atk", src.find('str(m.get("card_id", "")) == "powder_keg"') >= 0) or bad
 	## Web export drops scripts/dev/* — never const-preload it from runtime (existing
 	## optional load() gates for editor tools are separate; do not add preloads).
 	bad = _check("main_no_dev_preload", src.find('preload("res://scripts/dev/') < 0) or bad
@@ -189,83 +199,6 @@ func _neighbor_hps(face: int) -> Array:
 	for ni in main._neighbors_of(face):
 		out.append(int(main.wheel[ni].get("hp", 0)))
 	return out
-
-
-func _spin_loses_one_hp() -> bool:
-	var label := "spin_loses_one_hp"
-	if not lib.stage(
-		["powder_keg", "golem", "wizard", "golem", "wizard", "golem"],
-		"golem",
-		["shield"]
-	):
-		return _fail(label, "stage failed")
-	var keg: int = _index_of("powder_keg")
-	lib.set_face(4, 2)
-	main.hp = 10
-	var hp0: int = int(main.wheel[keg].get("hp", 0))
-	await main._apply_powder_keg_on_spin()
-	keg = _index_of("powder_keg")
-	if keg < 0:
-		return _fail(label, "keg missing")
-	if int(main.wheel[keg].get("hp", 0)) != hp0 - 1:
-		return _fail(label, "want HP %s got %s" % [hp0 - 1, main.wheel[keg].get("hp", 0)])
-	return _pass(label)
-
-
-func _facing_defeat_extra_attacks() -> bool:
-	var label := "facing_defeat_extra_attacks"
-	if not lib.stage(
-		["powder_keg", "golem", "wizard", "golem", "wizard", "golem"],
-		"powder_keg",
-		["shield"]
-	):
-		return _fail(label, "stage failed")
-	var face: int = main.facing_index
-	main.wheel[face]["hp"] = 1
-	main.wheel[face]["atk"] = 2
-	main.hp = 10
-	main.blk = 0
-	var hp0: int = main.hp
-	await main._powder_keg_extra_attacks(face)
-	if main.hp != hp0 - 4:
-		return _fail(label, "two extra Attacks of 2 want −4 HP, got player %s" % main.hp)
-	return _pass(label)
-
-
-func _off_facing_no_extra() -> bool:
-	var label := "off_facing_no_extra"
-	if not lib.stage(
-		["powder_keg", "golem", "wizard", "golem", "wizard", "golem"],
-		"golem",
-		["shield"]
-	):
-		return _fail(label, "stage failed")
-	var keg: int = _index_of("powder_keg")
-	main.hp = 10
-	var hp0: int = main.hp
-	if await main._powder_keg_extra_attacks(keg):
-		return _fail(label, "off-facing Defeat must not extra-Attack")
-	if main.hp != hp0:
-		return _fail(label, "player HP changed")
-	return _pass(label)
-
-
-func _silence_skips_spin_tick() -> bool:
-	var label := "silence_skips_spin_tick"
-	if not lib.stage(
-		["powder_keg", "golem", "wizard", "golem", "wizard", "golem"],
-		"golem",
-		["shield"]
-	):
-		return _fail(label, "stage failed")
-	var keg: int = _index_of("powder_keg")
-	main._mark_silenced(main.wheel[keg], true)
-	var hp0: int = int(main.wheel[keg].get("hp", 0))
-	await main._apply_powder_keg_on_spin()
-	keg = _index_of("powder_keg")
-	if int(main.wheel[keg].get("hp", 0)) != hp0:
-		return _fail(label, "Silenced keg must not lose HP on Spin")
-	return _pass(label)
 
 
 func _lethal_attack_fires_once() -> bool:

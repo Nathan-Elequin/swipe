@@ -277,18 +277,37 @@ func _multi_hit_bounces_all_swings() -> int:
 	if hi < 0 or str(main.wheel[hi].get("card_id", "")) != "hornet_swarm":
 		return _fail("multi: not facing Hornet")
 	var atk_n: int = 2
+	## Pad HP well above 2×ATK so a deferred _refresh that briefly snaps catalog HP
+	## (3) cannot let the bounce Defeat the seat and compact the wheel before we read.
+	var start_hp: int = atk_n * 2 + 12
 	main.wheel[hi]["atk"] = atk_n
 	main.wheel[hi]["atk_innate"] = atk_n
-	main.wheel[hi]["hp"] = atk_n * 2 + 2
-	main.wheel[hi]["hp_max"] = atk_n * 2 + 2
+	main.wheel[hi]["hp"] = start_hp
+	main.wheel[hi]["hp_max"] = start_hp
 	main.wheel[hi]["spin_locked"] = true
 	main.phase = "fighting"
 	main._refresh()
+	## Re-apply after refresh settles (Tip smoke flake: refresh could undo staged HP).
+	for _i in 5:
+		await lib.tree.process_frame
+	hi = main.facing_index
+	if hi < 0 or str(main.wheel[hi].get("card_id", "")) != "hornet_swarm":
+		return _fail("multi: lost facing Hornet after refresh")
+	main.wheel[hi]["atk"] = atk_n
+	main.wheel[hi]["atk_innate"] = atk_n
+	main.wheel[hi]["hp"] = start_hp
+	main.wheel[hi]["hp_max"] = start_hp
+	var hornet_uid: int = int(main.wheel[hi].get("uid", -1))
 	var before: int = int(main.wheel[hi].get("hp", 0))
+	if before != start_hp:
+		return _fail("multi: staged HP did not stick (want %d got %d)" % [start_hp, before])
 	main._rubber_vest_due = true
 	if not await lib.run(func() -> void: await main._grant_rubber_vest_bounce(), 20.0):
 		return _fail("multi: grant stuck")
-	var after: int = int(main.wheel[hi].get("hp", 0))
+	var after_i: int = _seat_uid(main, hornet_uid)
+	if after_i < 0:
+		return _fail("multi: Hornet seat removed (uid %d) — bounce should be non-lethal" % hornet_uid)
+	var after: int = int(main.wheel[after_i].get("hp", 0))
 	var lost: int = before - after
 	if lost < atk_n * 2:
 		return _fail("multi: expected 2 swings (%d), lost %d (before=%d after=%d)" % [atk_n * 2, lost, before, after])

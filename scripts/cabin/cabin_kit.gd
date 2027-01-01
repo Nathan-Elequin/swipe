@@ -36,12 +36,12 @@ const DIALOG_PATCH_NATIVE := 12.0
 ## inside an 8px rim. Frame native (42,16)+(336,196) → bottom at y 848 on 1680×1040.
 const STORY_PANEL_NATIVE := Vector2(50, 24)
 const STORY_FRAME_NATIVE := Vector2(42, 16)
-## Seated so bar top clears frame bottom (848) with an 8px gap on 1680×1040.
 ## Positive trim (Dec 24 audit batch 3): multi-line opening lines like
 ## "I hear you're a biter." must fit — the old −44px trim clipped the 2nd line.
-## Negative trim shortens the shared dialog_bar recipe so the caption sits fully
-## below the 320×180 story picture / frame rim (Wave 2). Positive values overlap it.
-const STORY_BAR_TRIM := -44.0
+## That seats the bar into the bottom of the still (picture end 816 / frame 848).
+## Tip-smoke (#1094) flipped this back to −44 to match a stale story-bar selftest;
+## restore the Dec 24 positive trim (newest intended layout).
+const STORY_BAR_TRIM := 28.0
 const STORY_BAR_BOTTOM := 8.0
 ## Skip / Autoplay over a story still: high enough to clear the frame's top rim.
 const STORY_CHROME_TOP := 8.0

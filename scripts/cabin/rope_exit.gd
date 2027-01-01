@@ -21,6 +21,7 @@ const DELVE_PYLON := preload("res://scripts/ui/delve_score_pylon.gd")
 const DEFEATED_TROPHIES := preload("res://scripts/ui/defeated_boss_trophies.gd")
 const COPY := preload("res://scripts/player_copy.gd")
 const BIOME_COLORS := preload("res://scripts/ui/biome_colors.gd")
+const BossWheel := preload("res://scripts/boss_wheel.gd")
 ## Nib's bar in this room: top left, above the soup pot, clear of the way out and the items.
 ## Nib appears only in that talk bar (bust) — no second floor sprite in the Rest Area.
 const TALK := Rect2(28, 204, 680, 244)
@@ -39,8 +40,14 @@ const POINT_AT := {
 const MAP_PINNED := Rect2(944, 372, 200, 150)
 const PX := 4.0
 const LAYOUT_PATH := "res://design/visual/layouts/rope-exit.layout.json"
-## New Sprout is 64×64. Scale 2 matches the old 128×128 loot hero and the clear-parade land (SCALE_ROPE).
-const SPROUT_SCALE := 2.0
+## Match gameplay hub draw scale (64 × HUB_SPROUT_SCALE ≈ 137px). Old 2.0 (128px)
+## made the clear-parade → Rope Exit handoff shrink Sprout after #1081.
+const SPROUT_SCALE := BossWheel.HUB_SPROUT_SCALE
+## Idle spot was KIT.pt(188, 208) at scale 2.0 (top-left; centered=false).
+## Growing to 2.145 adds 64*(2.145-2.0)=9.28px down/right — nudge so feet stay put.
+const SPROUT_GROW := 64.0 * (SPROUT_SCALE - 2.0)
+const SPROUT_X := 188.0 - SPROUT_GROW * 0.5
+const SPROUT_Y := 208.0 - SPROUT_GROW
 const SPROUT_IDLE_FPS := 5.0
 const SPROUT_IDLE: Array[String] = [
 	"res://assets/dungeon/anim/player/sprout_idle_f0.png",
@@ -931,7 +938,7 @@ func _make_sprout() -> AnimatedSprite2D:
 	sp.name = "Hero"
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sp.centered = false
-	sp.position = KIT.pt(188, 208)
+	sp.position = KIT.pt(SPROUT_X, SPROUT_Y)
 	sp.scale = Vector2(SPROUT_SCALE, SPROUT_SCALE)
 	sp.z_index = 4
 	var sf := SpriteFrames.new()
@@ -1000,7 +1007,7 @@ func hero_land_global() -> Vector2:
 
 func _reset_hero_pose() -> void:
 	if _hero:
-		_hero.position = KIT.pt(188, 208)
+		_hero.position = KIT.pt(SPROUT_X, SPROUT_Y)
 		_hero.scale = Vector2(SPROUT_SCALE, SPROUT_SCALE)
 		_hero.modulate = Color(1, 1, 1, 1)
 		_play_sprout_idle()
@@ -2187,7 +2194,7 @@ func _do_climb() -> void:
 		_ladder.position = _ladder_rest
 		if _ladder.sprite_frames:
 			_ladder.sprite_frames.set_animation_speed("l", LADDER_IDLE_FPS)
-	# Hero already stands under the shaft (KIT.pt 188,208). Keep the idle loop.
+	# Hero already stands under the shaft (SPROUT_X/Y = old 188,208 feet). Keep the idle loop.
 	if _hero:
 		_play_sprout_idle()
 	# 1) Short ladder jiggle (rope shake).

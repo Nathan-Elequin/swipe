@@ -26,8 +26,15 @@ func _init() -> void:
 	for raw in doc.get("packets", []):
 		if typeof(raw) != TYPE_DICTIONARY or int(raw.get("n", 0)) <= starter:
 			continue
-		due["item:" + str(raw.get("item", ""))] = true
-		due["monster:" + str(raw.get("monster", ""))] = true
+		## Incomplete packets (item or monster blank) hold a numbered seat but are
+		## not drip notches yet — will_rules._schedule_line skips them. Do not
+		## count empty sides or unpaired seats as cards that must come out.
+		var due_item := str(raw.get("item", ""))
+		var due_monster := str(raw.get("monster", ""))
+		if due_item == "" or due_monster == "":
+			continue
+		due["item:" + due_item] = true
+		due["monster:" + due_monster] = true
 	var out := {}
 	var bad := ""
 	var last_at := 0
