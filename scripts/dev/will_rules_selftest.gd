@@ -87,9 +87,10 @@ func _init() -> void:
 	_check("Minion 1, Elite 2, Boss 3", W.beaten(rules, will, 1) == 1 and W.beaten(rules, will, 2) == 2 and W.beaten(rules, will, 3) == 3)
 	_check("a clever play is 1", W.clever(rules, will) == 1)
 	_check("home pays 8, 12, 16", W.bring_home(rules, will, "a", 1) == 8 and W.bring_home(rules, will, "b", 2) == 12 and W.bring_home(rules, will, "c", 3) == 16)
-	_check("used and cleared pays half", W.use_and_clear(rules, will, "d", 1) == 4 and W.use_and_clear(rules, will, "e", 3) == 8)
-	_check("an item pays once, whichever way", W.bring_home(rules, will, "a", 1) == 0 and W.bring_home(rules, will, "d", 1) == 0 and W.use_and_clear(rules, will, "b", 2) == 0)
-	_check("points add up", int(will.points) == 1 + 2 + 3 + 1 + 8 + 12 + 16 + 4 + 8)
+	_check("used and cleared pays nothing", W.use_and_clear(rules, will, "d", 1) == 0 and W.use_and_clear(rules, will, "e", 3) == 0)
+	_check("an item pays home once", W.bring_home(rules, will, "a", 1) == 0 and W.bring_home(rules, will, "d", 1) == 8)
+	_check("use_and_clear does not block later home", W.bring_home(rules, will, "e", 3) == 16)
+	_check("points add up", int(will.points) == 1 + 2 + 3 + 1 + 8 + 12 + 16 + 8 + 16)
 
 	## --- Reaching a notch. ---
 	will = W.blank()
@@ -107,7 +108,8 @@ func _init() -> void:
 	will.shown = 1
 	_check("its cards are open and New once watched", W.card_open(rules, will, first_item, "b2") and (will.fresh as Array).has(first_item) and (will.fresh as Array).has(first_monster))
 	_check("first meeting pays 1, once", W.meet(rules, will, first_monster) == 1 and W.meet(rules, will, first_monster) == 0)
-	_check("first use pays 1, once", W.use(rules, will, first_item) == 1 and W.use(rules, will, first_item) == 0)
+	_check("using an item pays nothing", W.use(rules, will, first_item) == 0 and W.use(rules, will, first_item) == 0)
+	_check("use still clears New", not (will.fresh as Array).has(first_item) and (will.used as Array).has(first_item))
 	_check("the opening set is not news", W.meet(rules, will, "wizard") == 0 and W.use(rules, will, "shield") == 0)
 	_check("neither is New any more", (will.fresh as Array).is_empty())
 	## --- New cards on their way. ---
@@ -211,7 +213,7 @@ func _live_cards(rules: Dictionary) -> Array:
 
 
 ## Not a check: a pretend player, to see where the notches land. 9 minutes a dungeon is a
-## guess, and so is two new items settled per dungeon (one home, one used).
+## guess; settles one unused home item per dungeon (used pays nothing now).
 func _table(rules: Dictionary, plan: Array, cards: Array) -> void:
 	for i in plan.size():
 		var n: Dictionary = plan[i]
@@ -227,14 +229,10 @@ func _table(rules: Dictionary, plan: Array, cards: Array) -> void:
 	while int(will.notches) < plan.size() and dungeons < 400:
 		dungeons += 1
 		will.points = int(will.points) + 19
-		var settled := 0
 		for id in rank_of:
-			if settled < 2 and not (will.homed as Dictionary).has(id) and W.card_open(rules, will, id, shut[id]):
-				if settled == 0:
-					W.bring_home(rules, will, id, rank_of[id])
-				else:
-					W.use_and_clear(rules, will, id, rank_of[id])
-				settled += 1
+			if not (will.homed as Dictionary).has(id) and W.card_open(rules, will, id, shut[id]):
+				W.bring_home(rules, will, id, rank_of[id])
+				break
 		for n in W.reveal_due(will, plan):
 			W.open_notch(will, n)
 			will.shown = int(will.shown) + 1

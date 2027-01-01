@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://a9180608d5559"
-path="res://.godot/imported/will-shelf-03-already-silent.png-bb266aeda7bf79436c5e4a20bdda4350.ctex"
+uid="uid://a9180608d5559
+path="res://.godot/imported/will-shelf-03-already-silent.png-5d79ffe063833a52d63b046d6cbde1f8.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://design/visual/will-shelf-labels-2026-01-01/will-shelf-03-already-silent.png"
-dest_files=["res://.godot/imported/will-shelf-03-already-silent.png-bb266aeda7bf79436c5e4a20bdda4350.ctex"]
+dest_files=["res://.godot/imported/will-shelf-03-already-silent.png-5d79ffe063833a52d63b046d6cbde1f8.ctex"]
 
 [params]
 

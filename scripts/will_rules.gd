@@ -107,51 +107,37 @@ static func meet(rules: Dictionary, will: Dictionary, id: String) -> int:
 	return _earn(will, bonus_points(rules))
 
 
-## Using an item, the same way.
+## Using an item clears "New" and records the use. Pays nothing — Will points from
+## items come only from first-time shelf home (bring_home).
 static func use(rules: Dictionary, will: Dictionary, id: String) -> int:
 	(will["fresh"] as Array).erase(id)
-	if not _add(will["used"], id) or not (will["revealed"] as Array).has(id):
-		return 0
-	return _earn(will, bonus_points(rules))
+	_add(will["used"], id)
+	return 0
 
 
-## Climbing home with an item still unused.
+## First time a never-before-shelved item climbs home onto the trophy shelf: full
+## home worth by rank (campaign.will.home). Once-ever via will.homed.
 static func bring_home(rules: Dictionary, will: Dictionary, id: String, rank: int) -> int:
 	return _home(rules, will, id, rank, "full")
 
 
-## Clearing the dungeon an item was used in: half as much.
-static func use_and_clear(rules: Dictionary, will: Dictionary, id: String, rank: int) -> int:
-	return _home(rules, will, id, rank, "half")
-
-
-## Remaining half when a half-homed item first lands on the trophy shelf.
-## Clear half + this remainder equals one full home. Upgrades half → full once.
-## Additive — does not change bring_home / use_and_clear / _home.
-static func shelf_after_half(rules: Dictionary, will: Dictionary, id: String, rank: int) -> int:
+## Removed (2026-01-01): used items no longer pay half on dungeon clear.
+## Kept as a 0-pt stub so older call sites compile; does not touch will.homed.
+static func use_and_clear(_rules: Dictionary, will: Dictionary, id: String, _rank: int) -> int:
 	(will["fresh"] as Array).erase(id)
-	var worth: int = _by_rank(rules, "home", rank)
-	if id == "" or worth <= 0:
-		return 0
-	var homed: Dictionary = will["homed"] as Dictionary
-	if str(homed.get(id, "")) != "half":
-		return 0
-	var paid: int = int(worth / 2.0)
-	var rest: int = worth - paid
-	if rest <= 0:
-		return 0
-	homed[id] = "full"
-	return _earn(will, rest)
+	_add(will["used"], id)
+	return 0
 
 
-## Either way an item pays once, ever.
-static func _home(rules: Dictionary, will: Dictionary, id: String, rank: int, how: String) -> int:
+## First-time full home pay. Legacy saves may still carry "half" in will.homed
+## from older builds; those ids stay already-paid (bring_home returns 0).
+static func _home(rules: Dictionary, will: Dictionary, id: String, rank: int, _how: String) -> int:
 	(will["fresh"] as Array).erase(id)
 	var worth: int = _by_rank(rules, "home", rank)
 	if id == "" or worth <= 0 or (will["homed"] as Dictionary).has(id):
 		return 0
-	will["homed"][id] = how
-	return _earn(will, worth if how == "full" else int(worth / 2.0))
+	will["homed"][id] = "full"
+	return _earn(will, worth)
 
 
 ## --- The notches. ---
