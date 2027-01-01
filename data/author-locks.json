@@ -3280,7 +3280,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-31",
+			"locked_at": "2027-01-01",
 			"name": "Fairweather"
 		},
 		"monster:fairy": {
@@ -4297,7 +4297,7 @@
 				"log_hint",
 				"pool"
 			],
-			"locked_at": "2026-12-25",
+			"locked_at": "2027-01-01",
 			"name": "Powder Keg"
 		},
 		"monster:prism": {
