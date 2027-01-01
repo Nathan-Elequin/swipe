@@ -1318,6 +1318,7 @@ func set_slices(next: Array, face: int, mode: String = "none") -> void:
 	var bonds_before: Dictionary = _bond_prev if _bond_hold_diff else _bond_pair_map()
 	_bond_hold_diff = false
 	var held_close: bool = collapse > 0.001
+	var old_n: int = slices.size()
 	## enter_pending monsters stay empty seats until their clockwise pop-in.
 	## Harden here so callers that pass raw `wheel` cannot dump all six early.
 	var filtered: Array = []
@@ -1367,6 +1368,12 @@ func set_slices(next: Array, face: int, mode: String = "none") -> void:
 				## Living replacement on a collapsing seat — restore nameplate/HP/ATK.
 				clear_slay()
 				collapse = 0.0
+	## Seat count changed → equal wedges are a new layout. Snap the facing
+	## Monster under the pointer so TAU/n spin math matches the painted seats.
+	## Empty-deck collapse used to leave rot from the old n when auto-Spin ran
+	## before a deferred refresh committed the shorter wheel.
+	if face >= 0 and face < slices.size() and slices.size() != old_n:
+		rot = fposmod(rotation_for_index(face), TAU)
 	# Old HP/ATK used to be drawn again on top of the new number for a short fade.
 	# That left a second number on the badge and a loose number on the slice.
 	_pt_ghosts.clear()
