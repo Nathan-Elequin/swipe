@@ -1,0 +1,236 @@
+{
+  "note": "Simplified Godot tween keys. Times are seconds from outro start. Between keys, use the listed easing on the segment that ENDS at that key. Drive a Node2D pivot at the wheel center. scale.x is foreshortening, scale.y is size. Swap face at flip_swap_t while scale.x is near its minimum.",
+  "pivot": {
+    "x": 840,
+    "y": 313,
+    "wheel_rect": {
+      "x": 543,
+      "y": 16,
+      "w": 594,
+      "h": 594
+    }
+  },
+  "duration_s": 4.0,
+  "keys": [
+    {
+      "t": 0.0,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 1.041,
+      "scale_y": 1.041,
+      "rotation_deg": 0,
+      "face": "front",
+      "ease": "linear",
+      "note": "start pose, slightly above and larger than the final seat"
+    },
+    {
+      "t": 1.0,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 1.041,
+      "scale_y": 1.041,
+      "rotation_deg": 0,
+      "face": "front",
+      "ease": "linear",
+      "note": "hold"
+    },
+    {
+      "t": 1.208,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 0.94,
+      "scale_y": 1.041,
+      "rotation_deg": -3,
+      "face": "front",
+      "ease": "ease_in",
+      "trans": "quad"
+    },
+    {
+      "t": 1.333,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 0.6,
+      "scale_y": 1.041,
+      "rotation_deg": -10,
+      "face": "front",
+      "ease": "ease_in",
+      "trans": "quad"
+    },
+    {
+      "t": 1.458,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 0.11,
+      "scale_y": 1.041,
+      "rotation_deg": -6,
+      "face": "front",
+      "ease": "ease_in",
+      "trans": "quad",
+      "note": "first edge-on; swap to seal at this key"
+    },
+    {
+      "t": 1.583,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 0.9,
+      "scale_y": 1.041,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_out",
+      "trans": "quad",
+      "note": "seal opens on the reverse"
+    },
+    {
+      "t": 1.667,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 0.8,
+      "scale_y": 1.041,
+      "rotation_deg": -6,
+      "face": "back",
+      "ease": "linear"
+    },
+    {
+      "t": 1.792,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 0.12,
+      "scale_y": 1.041,
+      "rotation_deg": -11,
+      "face": "back",
+      "ease": "ease_in",
+      "trans": "quad",
+      "note": "second edge-on, the twist"
+    },
+    {
+      "t": 2.0,
+      "offset_x": 0,
+      "offset_y": -32.6,
+      "scale_x": 0.99,
+      "scale_y": 1.02,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_out",
+      "trans": "quad",
+      "note": "seal fully open"
+    },
+    {
+      "t": 2.333,
+      "offset_x": 0,
+      "offset_y": -107.5,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_out",
+      "trans": "sine",
+      "note": "risen to hover"
+    },
+    {
+      "t": 2.458,
+      "offset_x": 0,
+      "offset_y": -107.5,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "linear",
+      "note": "pause"
+    },
+    {
+      "t": 2.5,
+      "offset_x": 0,
+      "offset_y": -101.9,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_in",
+      "trans": "quad",
+      "note": "slam begins"
+    },
+    {
+      "t": 2.583,
+      "offset_x": 0,
+      "offset_y": -10.9,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_in",
+      "trans": "quad",
+      "note": "impact, dust and chips"
+    },
+    {
+      "t": 2.625,
+      "offset_x": 0,
+      "offset_y": 30.2,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_in",
+      "trans": "quad",
+      "note": "lowest overshoot"
+    },
+    {
+      "t": 2.708,
+      "offset_x": 0,
+      "offset_y": 1.2,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_out",
+      "trans": "quad",
+      "note": "bounce back"
+    },
+    {
+      "t": 2.792,
+      "offset_x": 0,
+      "offset_y": 0.0,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "ease_out",
+      "trans": "sine",
+      "note": "seated"
+    },
+    {
+      "t": 3.375,
+      "offset_x": 0,
+      "offset_y": 0.0,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "linear",
+      "note": "glint starts"
+    },
+    {
+      "t": 4.0,
+      "offset_x": 0,
+      "offset_y": 0.0,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "rotation_deg": 0,
+      "face": "back",
+      "ease": "linear",
+      "note": "glint ends, hold"
+    }
+  ],
+  "face_swap": {
+    "t": 1.4583,
+    "from": "front",
+    "to": "back"
+  },
+  "fx": {
+    "dust_and_chips_t": 2.5833,
+    "shake_start_t": 2.5833,
+    "shake_duration_s": 0.38,
+    "shake_amplitude_px": 7,
+    "glint_start_t": 3.375,
+    "glint_end_t": 3.958
+  }
+}

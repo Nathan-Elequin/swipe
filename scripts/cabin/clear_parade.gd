@@ -2,7 +2,7 @@ extends Node
 const JuiceUi := preload("res://scripts/fx/juice_ui.gd")
 const BossWheel := preload("res://scripts/boss_wheel.gd")
 const HeldMap := preload("res://scripts/cabin/held_map.gd")
-## Dungeon-clear resolve v5: Victory seal flip → icon etch → grind → proud → jump → wipe → Rope Exit.
+## Dungeon-clear resolve v5: Victory seal Flow flip/slam → proud → jump → wipe → Rope Exit.
 ## Heavy wood collapse is kept in boss_wheel for reference but not driven on this path.
 ## sprout_victory faces right and is never mirrored. No player-facing text on the seal.
 ## No VICTORY_MARKS dance loop — one proud still, then crouch→jump.
@@ -16,7 +16,7 @@ const GEAR_NATIVE := 96.0
 ## Match Rope Exit / hub draw scale so the fall-in handoff does not shrink Sprout.
 const SCALE_ROPE := BossWheel.HUB_SPROUT_SCALE
 
-## Relative beats after the seal grind ends (~2.20s).
+## Relative beats after the seal outro ends (~4.0s).
 const T_CHROME_END := 0.20
 const POST_PROUD := 0.0
 const POST_CROUCH := 0.35
@@ -29,23 +29,23 @@ const POST_WIPE_END := 1.45
 const POST_LAND := 1.55
 const POST_DONE := 1.70
 
-## Seal beat is fixed ~2.20s (flip + icons + hold + grind).
-var T_FOLD_END := 2.20
-var T_AURA_START := 2.05
-var T_AURA_END := 2.30
-var T_AURA_PEAK := 2.175
-## Proud starts when the seal begins to grind away (spec).
-var T_PROUD_START := 1.54
-var T_CROUCH_START := 2.55
-var T_CROUCH_END := 2.68
-var T_JUMP_UP_END := 2.82
-var T_FALL_OFF_END := 3.25
-var T_WIPE_START := 2.95
-var T_SWAP := 3.30
-var T_WIPE_END := 3.65
-var T_LAND := 3.75
-var T_DONE := 3.90
-var TOTAL := 3.90
+## Seal beat is fixed ~4.0s (Flow flip + twist + rise + slam + glint).
+var T_FOLD_END := 4.0
+var T_AURA_START := 3.85
+var T_AURA_END := 4.10
+var T_AURA_PEAK := 3.975
+## Proud starts at seal impact (VICTORY_SEAL_GRIND_START).
+var T_PROUD_START := 2.583
+var T_CROUCH_START := 4.35
+var T_CROUCH_END := 4.48
+var T_JUMP_UP_END := 4.62
+var T_FALL_OFF_END := 5.05
+var T_WIPE_START := 4.75
+var T_SWAP := 5.10
+var T_WIPE_END := 5.45
+var T_LAND := 5.55
+var T_DONE := 5.70
+var TOTAL := 5.70
 
 ## Most "proud/confident" still among sprout_victory_f0..f3 (arms up).
 const PROUD_FRAME := 2
@@ -107,7 +107,7 @@ func set_collapse_kills(kills: Array) -> void:
 
 func _retarget_timings(seal_s: float) -> void:
 	T_FOLD_END = seal_s
-	## Proud starts at grind (1.54), not after the seal is gone.
+	## Proud starts at seal impact, not after the seal is gone.
 	T_PROUD_START = minf(BossWheel.VICTORY_SEAL_GRIND_START, seal_s)
 	T_CROUCH_START = seal_s + POST_CROUCH
 	T_CROUCH_END = seal_s + POST_CROUCH_END
@@ -135,7 +135,7 @@ func run(wheel, art, on_swap: Callable = Callable(), hold_in_place: bool = false
 	_crack_sfx_fired.clear()
 	_drop_sfx_fired.clear()
 	_weighty_shake_fired = false
-	## Fixed seal beat (~2.2s). Kill count no longer stretches a wood collapse.
+	## Fixed seal beat (~4.0s Flow outro). Kill count no longer stretches a wood collapse.
 	var seal_s: float = BossWheel.VICTORY_SEAL_DURATION
 	_retarget_timings(seal_s)
 	var t0 := Time.get_ticks_msec()
@@ -266,11 +266,11 @@ func _pose(t: float) -> void:
 					_wheel.hide_victory_seal()
 					if _wheel.has_method("clear_wood_atlas_hold"):
 						_wheel.clear_wood_atlas_hold()
-		## Small shake punch when grind starts.
+		## Screen shake at seal impact (7 px, 0.38 s) — mostly vertical punch.
 		if t >= T_PROUD_START and not _weighty_shake_fired:
 			_weighty_shake_fired = true
 			if _punch_rig != null and is_instance_valid(_punch_rig):
-				JuiceUi.camera_punch(self, _punch_rig, 3.0, 0.12)
+				JuiceUi.camera_punch(self, _punch_rig, 7.0, 0.38)
 	## A1 chrome fade — also force-hide so main's spin pulse / _sync_buttons
 	## cannot restore Spin (phase stays ready until the swap).
 	_apply_chrome_fade(t)

@@ -14,6 +14,8 @@ const FPS := 24
 const GIF_W := 480
 const STEM := "victory_seal_exit"
 const SHEET_STEM := "victory_seal_exit_keyframes"
+## Staged capture label (not a full player-input clear of every seat).
+const STAGED_NOTE := "staged capture — campaign delve boot + injected slay + real clear_parade; not a real playthrough"
 const CROP_X0 := 493
 const CROP_Y0 := 0
 const CROP_X1 := 1187
@@ -92,6 +94,7 @@ func _run() -> void:
 	## anims + real clear_parade (no forced Sprout poses). Not a full player-input
 	## clear of every seat — frame 1 is a real death anim on a real campaign wheel.
 	print("VICTORY_SEAL_CAPTURE_MODE campaign_delve+injected_slay+real_clear_parade")
+	print("VICTORY_SEAL_CAPTURE_STAGED %s" % STAGED_NOTE)
 
 	await _capture_seal_exit(abs_out)
 

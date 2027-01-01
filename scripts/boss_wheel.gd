@@ -272,8 +272,11 @@ var _wood_splinter_tex: Array = []
 var wood_hub_drop: float = 0.0
 var _wood_hub_gone: bool = false
 ## End-of-dungeon victory seal (own node; emblem not baked into the wood atlas).
-const VICTORY_SEAL_DURATION := 2.20
-const VICTORY_SEAL_GRIND_START := 1.54
+## Flow outro ~4.0s: flip → twist → fitted rise → slam → stone FX → glint.
+const VICTORY_SEAL_DURATION := 4.0
+## Impact / proud cue (seal hits the seat). Not a wood-grind-away anymore.
+const VICTORY_SEAL_GRIND_START := 2.583
+const VICTORY_SEAL_FACE_SWAP_T := 1.458
 const VICTORY_SEAL_DIR := "res://assets/ui/wheel/victory_seal/"
 var _victory_seal: Control = null
 var victory_seal_t: float = 0.0
@@ -1929,9 +1932,9 @@ func set_victory_seal_t(t: float) -> void:
 	if _victory_seal.has_method("apply_t"):
 		var shake: Vector2 = _victory_seal.apply_t(victory_seal_t)
 		_wood_shake = shake
-	## Seal side open: release wood-atlas hold and blank the base wheel so the
-	## grind reveals only background (no empty disc / + seats / hub hearts).
-	if victory_seal_t >= 0.25:
+	## Seal side open (first edge-on swap): release wood-atlas hold and blank the
+	## base wheel so only the seal face (and later background) remains.
+	if victory_seal_t >= VICTORY_SEAL_FACE_SWAP_T:
 		victory_exit_blank = true
 		if wood_atlas_hold:
 			wood_atlas_hold = false
@@ -1948,41 +1951,27 @@ func _drive_victory_seal_sfx(t: float) -> void:
 	var sfx = host.get("sfx") if host != null else null
 	if sfx == null:
 		return
-	## Flip edge-on (~0.18): quiet crack.
-	if t >= 0.18 and not _victory_seal_sfx.has("flip"):
+	## Stone only on this outro — no wood creaks/cracks/thunks.
+	## First edge-on (face swap): short stone scrape.
+	if t >= VICTORY_SEAL_FACE_SWAP_T and not _victory_seal_sfx.has("flip"):
 		_victory_seal_sfx["flip"] = true
 		if sfx.has_method("play_event"):
-			sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": 0.9, "db_offset": -8.0})
-	## Seal lands (~0.40).
-	if t >= 0.40 and not _victory_seal_sfx.has("land"):
-		_victory_seal_sfx["land"] = true
+			sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": 0.92, "db_offset": -10.0})
+	## Second edge-on (twist): another quiet stone scrape.
+	if t >= 1.792 and not _victory_seal_sfx.has("twist"):
+		_victory_seal_sfx["twist"] = true
 		if sfx.has_method("play_event"):
-			sfx.play_event(&"item.hit.big_boulder", {"pitch_mul": 0.95, "db_offset": -2.0})
-	## Optional quiet tick per icon (skip if busy — keep sparse).
-	var n_icons: int = 0
-	if _victory_seal != null and "icons" in _victory_seal:
-		n_icons = (_victory_seal.icons as Array).size()
-	for i in mini(n_icons, 10):
-		var key: String = "ico%d" % i
-		var at: float = 0.40 + float(i) * 0.06
-		if t >= at and not _victory_seal_sfx.has(key):
-			_victory_seal_sfx[key] = true
-			if i % 2 == 0 and sfx.has_method("play_event"):
-				var pitch: float = 0.95 + float(i) * 0.02
-				sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": pitch, "db_offset": -14.0})
-	## Grind away.
-	if t >= VICTORY_SEAL_GRIND_START and not _victory_seal_sfx.has("grind"):
-		_victory_seal_sfx["grind"] = true
+			sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": 1.05, "db_offset": -12.0})
+	## Impact slam: stone thunk (boulder hit). Face spawns stone dust/chips itself.
+	if t >= VICTORY_SEAL_GRIND_START and not _victory_seal_sfx.has("impact"):
+		_victory_seal_sfx["impact"] = true
 		if sfx.has_method("play_event"):
-			sfx.play_event(&"item.hit.big_boulder", {"pitch_mul": 0.75, "db_offset": -4.0})
-		## Dust along the bottom rim as the seal drops.
-		if has_method("spawn_wheel_dust_puff"):
-			var c: Vector2 = _center()
-			var rad: float = _radius()
-			for k in 5:
-				var ang: float = PI * 0.5 + lerpf(-0.7, 0.7, float(k) / 4.0)
-				var atg: Vector2 = get_global_transform() * (c + Vector2.from_angle(ang) * rad * 0.92)
-				spawn_wheel_dust_puff(atg, 1, false)
+			sfx.play_event(&"item.hit.big_boulder", {"pitch_mul": 0.92, "db_offset": -1.0})
+	## Optional soft shimmer under the gold glint.
+	if t >= 3.375 and not _victory_seal_sfx.has("glint"):
+		_victory_seal_sfx["glint"] = true
+		if sfx.has_method("play_event"):
+			sfx.play_event(&"anchor_petrify_crack", {"pitch_mul": 1.35, "db_offset": -16.0})
 
 
 ## Snapshot the BossWheel with wedge chrome suppressed (wood fills + rim only).

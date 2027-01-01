@@ -44,7 +44,9 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "show_victory_seal", wheel_src.find("func show_victory_seal") >= 0)
 	failed = _check(failed, "hide_victory_seal", wheel_src.find("func hide_victory_seal") >= 0)
 	failed = _check(failed, "set_victory_seal_t", wheel_src.find("func set_victory_seal_t") >= 0)
-	failed = _check(failed, "seal_duration_220", wheel_src.find("VICTORY_SEAL_DURATION := 2.20") >= 0)
+	failed = _check(failed, "seal_duration_400", wheel_src.find("VICTORY_SEAL_DURATION := 4.0") >= 0)
+	failed = _check(failed, "seal_impact_2583", wheel_src.find("VICTORY_SEAL_GRIND_START := 2.583") >= 0)
+	failed = _check(failed, "seal_face_swap_t", wheel_src.find("VICTORY_SEAL_FACE_SWAP_T := 1.458") >= 0)
 	failed = _check(failed, "hub_sprout_draw_px", wheel_src.find("func hub_sprout_draw_px()") >= 0)
 
 	failed = _check(failed, "parade_drives_seal", parade_src.find("show_victory_seal") >= 0)
@@ -63,11 +65,16 @@ func _source_contracts() -> bool:
 	failed = _check(failed, "face_band_inner", face_src.find("BAND_INNER_R := 178.0") >= 0)
 	failed = _check(failed, "face_band_outer", face_src.find("BAND_OUTER_R := 262.0") >= 0)
 	failed = _check(failed, "face_upright", face_src.find("never rotate") >= 0 or face_src.find("Upright") >= 0)
+	failed = _check(failed, "face_pivot_name", face_src.find("VictorySealPivot") >= 0)
+	failed = _check(failed, "face_fit_rise", face_src.find("FIT_RISE_PX := 12.0") >= 0)
+	failed = _check(failed, "face_stone_fx_dir", face_src.find("stone_dust_puff_") >= 0)
 	failed = _check(failed, "no_tier_word", face_src.to_lower().find("tier") < 0)
 	failed = _check(failed, "no_swipe_word", face_src.to_lower().find("swipe") < 0)
 	failed = _check(failed, "no_boss_rush_word", face_src.to_lower().find("boss-rush") < 0 and face_src.to_lower().find("boss_rush") < 0)
 	failed = _check(failed, "victory_exit_blank_flag", wheel_src.find("var victory_exit_blank") >= 0)
 	failed = _check(failed, "draw_blanks_on_exit", wheel_src.find("if victory_exit_blank:") >= 0)
+	failed = _check(failed, "no_shared_wood_dust_on_outro",
+		wheel_src.find("spawn_wheel_dust_puff(atg, 1, false)") < 0)
 
 	## Assets present.
 	for slug in ["verdant_hollow", "crystal_cavern", "ashen_crypt", "cinder_forge", "shadow_abyss", "endless"]:
@@ -76,6 +83,13 @@ func _source_contracts() -> bool:
 	for mid in ["goblin", "dire_wolf", "ogre", "wizard", "mimic", "hornet_swarm"]:
 		var rp: String = "res://assets/ui/wheel/victory_seal/relief/relief_%s.png" % mid
 		failed = _check(failed, "relief_%s" % mid, ResourceLoader.exists(rp))
+	for i in 6:
+		failed = _check(failed, "stone_dust_%d" % i,
+			ResourceLoader.exists("res://assets/fx/wheel/victory_seal/stone_dust_puff_%d.png" % i))
+		failed = _check(failed, "stone_chip_%d" % i,
+			ResourceLoader.exists("res://assets/fx/wheel/victory_seal/stone_chip_%d.png" % i))
+	failed = _check(failed, "motion_keys_json",
+		FileAccess.file_exists("res://data/victory_seal_motion_keys.json"))
 	failed = _check(failed, "bake_script", FileAccess.file_exists("res://tools/art/bake_relief.py"))
 	failed = _check(failed, "pool_slug_b1", str(HeldMap.POOL_SLUG.get("b1", "")) == "verdant_hollow")
 	return failed
@@ -148,12 +162,36 @@ func _runtime_layout() -> bool:
 
 	var face = main.wheel_view.victory_seal_node()
 	failed = _check(failed, "seal_face_named", face != null and str(face.name) == "VictorySealFace") or failed
+	## Before face swap, base wheel still held (front face showing).
+	main.wheel_view.set_victory_seal_t(0.30)
+	await process_frame
+	failed = _check(failed, "not_blank_before_swap", not main.wheel_view.victory_exit_blank) or failed
+
+	## Etchings stay lit on the front during the early hold.
+	var visible_icons := 0
+	var textured_icons := 0
+	if face != null and "icons" in face:
+		failed = _check(failed, "icon_count_10", face.icons.size() == 10) or failed
+		for spr3 in face.icons:
+			if spr3 == null or not is_instance_valid(spr3):
+				continue
+			if spr3.visible and float(spr3.modulate.a) > 0.5:
+				visible_icons += 1
+			if spr3.texture != null:
+				textured_icons += 1
+	failed = _check(failed, "ten_icons_textured", textured_icons == 10) or failed
+	failed = _check(failed, "ten_icons_lit_at_hold", visible_icons == 10) or failed
+
+	## After first edge-on swap, base wheel blanks (no disc/rim/+ seats/hub hearts).
+	main.wheel_view.set_victory_seal_t(1.46)
+	await process_frame
+	failed = _check(failed, "blank_after_seal_open", main.wheel_view.victory_exit_blank) or failed
+
+	## Seated back-face (scale 1) so ring radii match RING_R without flip foreshortening.
+	main.wheel_view.set_victory_seal_t(2.90)
+	await process_frame
 	if face != null and "icons" in face:
 		var icons: Array = face.icons
-		failed = _check(failed, "icon_count_10", icons.size() == 10) or failed
-		## Advance to mid-hold so icons are placed; measure radii from hub.
-		main.wheel_view.set_victory_seal_t(1.0)
-		await process_frame
 		var hub: Vector2 = main.wheel_view.rim_global()
 		var min_r := 9999.0
 		var max_r := 0.0
@@ -179,28 +217,23 @@ func _runtime_layout() -> bool:
 				centers_ok = false
 		failed = _check(failed, "icon_centers_on_ring", centers_ok) or failed
 
-	## Mid-hold: all 10 icons visible with textures (none missing under Sprout —
-	## etchings sit on the band at r=221, Sprout is hub-sized at center).
-	var visible_icons := 0
-	var textured_icons := 0
-	if face != null and "icons" in face:
-		for spr3 in face.icons:
-			if spr3 == null or not is_instance_valid(spr3):
-				continue
-			if spr3.visible and float(spr3.modulate.a) > 0.5:
-				visible_icons += 1
-			if spr3.texture != null:
-				textured_icons += 1
-	failed = _check(failed, "ten_icons_textured", textured_icons == 10) or failed
-	failed = _check(failed, "ten_icons_lit_at_hold", visible_icons == 10) or failed
-
-	## After seal opens, base wheel blanks (no disc/rim/+ seats/hub hearts).
-	main.wheel_view.set_victory_seal_t(0.30)
+	## Final seated frame is exactly the wheel rect center (offset 0, scale 1).
+	main.wheel_view.set_victory_seal_t(4.0)
 	await process_frame
-	failed = _check(failed, "blank_after_seal_open", main.wheel_view.victory_exit_blank) or failed
-	## After grind completes + hide, blank stays (Pixel #1091).
-	main.wheel_view.set_victory_seal_t(2.20)
-	await process_frame
+	if face != null and "pivot" in face and face.pivot != null:
+		var hub_local: Vector2 = main.wheel_view.size * 0.5
+		var seated_ok: bool = (
+			absf(face.pivot.position.x - hub_local.x) < 1.5
+			and absf(face.pivot.position.y - hub_local.y) < 1.5
+			and absf(face.pivot.scale.x - 1.0) < 0.02
+			and absf(face.pivot.scale.y - 1.0) < 0.02
+			and absf(face.pivot.rotation_degrees) < 0.5
+		)
+		failed = _check(failed, "final_frame_seated", seated_ok) or failed
+		failed = _check(failed, "final_face_is_back",
+			face.plate_spr != null and face.plate_spr.visible and (face.front_spr == null or not face.front_spr.visible)
+		) or failed
+	## After outro completes + hide, blank stays (Pixel #1091).
 	main.wheel_view.hide_victory_seal()
 	await process_frame
 	failed = _check(failed, "blank_after_seal_hide", main.wheel_view.victory_exit_blank) or failed
