@@ -5958,12 +5958,9 @@ func _rest_will_tip_line(it: Dictionary) -> void:
 				{"n": pts},
 				"Grandpa's Will: +{n} if you climb home unused. Soup / go deeper: no Will points from this find."
 			)
-		"half":
-			line = PLAYER_COPY.fill(
-				"rest.will.hover_half",
-				{"n": pts},
-				"Grandpa's Will: +{n} once this dungeon is cleared (used find). Climb home to keep it on the shelves."
-			)
+		"used":
+			## Used finds earn no Will — leave the plate without a Will tip line.
+			return
 		"already":
 			line = PLAYER_COPY.text("rest.will.hover_already", "Grandpa's Will already counted this find.")
 		_:
@@ -14871,8 +14868,11 @@ var _will_notes: int = 0
 var _will_tick_queued: bool = false
 var _will_busy: bool = false
 var _will_room_done: bool = false
-## Per-item home Will points from `_will_close(true)` — card_id → pts (0 for already-paid).
+## Per-item home Will points from `_will_close(true)` — card_id → pts (>0 only).
+## Animated shelf placement and Will points always go together: pts > 0 ⇔ animate.
 var _will_shelf_pts: Dictionary = {}
+## Per-item shelf label kind. Only "first" (pts > 0). Empty = no burst / no animate.
+var _will_shelf_kind: Dictionary = {}
 ## Points already in will.points but held off the visual strip until shelf bursts land.
 var _will_visual_hold: int = 0
 ## Hall homecoming ceremony: keep WillStrip slid in at cabin dock despite hall hide.
@@ -15491,7 +15491,9 @@ func _will_used(id: String) -> void:
 		return
 	if not (_outing["will_used"] as Array).has(id):
 		(_outing["will_used"] as Array).append(id)
-	_will_news(id, WILL_RULES.use(_campaign.rules, _outing["will"], id))
+	## Clears "New" / tracks use only — never earns Will points.
+	WILL_RULES.use(_campaign.rules, _outing["will"], id)
+	_will_save()
 
 
 ## An item's rank, or 0 for one the Will does not count (tokens, Curses, the Lantern).
@@ -15503,45 +15505,88 @@ func _will_item_rank(id: String) -> int:
 func _will_dungeon_clear() -> void:
 	if not _will_live():
 		return
+	## Used items pay nothing on clear (design 2026-01-01). Drain the list only.
 	for id in _outing["will_used"]:
-		_will_note("used", WILL_RULES.use_and_clear(_campaign.rules, _outing["will"], str(id), _will_item_rank(str(id))))
+		WILL_RULES.use_and_clear(_campaign.rules, _outing["will"], str(id), _will_item_rank(str(id)))
 	_outing["will_used"] = []
 	_will_note("first", WILL_RULES.keep_first_promise(_outing["will"], _will_plan()))
 
 
-## The outing is over. Points stay whether it ended at home or not; items only pay if
-## they came home, and in full only if they were never used.
-## Home shelf points are recorded per card and held off the visual strip until
-## homecoming `item_placed` bursts release them (`_will_shelf_burst`).
+## Shelf placement and Will points are the same accomplishment.
+## Only a never-before-shelved unused item pays: full home worth + burst + label.
+## Used finds and already-on-shelf finds: no animation, no points.
 func _will_close(home: bool) -> void:
 	if not _will_live():
 		return
 	if home:
 		_will_shelf_pts.clear()
+		_will_shelf_kind.clear()
 		_will_visual_hold = 0
 		var used: Dictionary = _outing.get("used", {})
+		var will: Dictionary = _outing["will"]
 		for it in _home_haul_raw():
-			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)) or used.has(str(int(it.get("uid", -1)))):
+			if typeof(it) != TYPE_DICTIONARY or bool(it.get("spent", false)):
 				continue
 			var id: String = str(it.get("card_id", ""))
-			var pts: int = WILL_RULES.bring_home(_campaign.rules, _outing["will"], id, _will_item_rank(id))
-			if id != "":
-				_will_shelf_pts[id] = pts
+			if id == "":
+				continue
+			## Used this outing: did not come home unused → no Will, no shelf fly.
+			if used.has(str(int(it.get("uid", -1)))):
+				continue
+			## Already on the shelf this save → no second animation / no points.
+			if not _will_shelf_is_new(id):
+				continue
+			var pts: int = WILL_RULES.bring_home(_campaign.rules, will, id, _will_item_rank(id))
+			## Never record a 0-pt shelf outcome — animate ⇔ pts > 0 ⇔ new to shelf.
 			if pts > 0:
+				_will_shelf_pts[id] = pts
+				_will_shelf_kind[id] = "first"
 				_will_visual_hold += pts
-			## Tally + save without kicking the mid-fight tick queue (shelf owns the juice).
 			WILL_TALLY.add(_outing["will_from"], "home", pts)
 			_will_save()
 	_will_note("first", WILL_RULES.keep_first_promise(_outing["will"], _will_plan()))
 	_will_reveal()
 
 
-## True when at least one unused unique item will ring shelf Will points.
+## True when this card has never been on the trophy shelf in this save — or is queued
+## for first presentation this return (bank_pending / _just_mounted after swipe).
+func _will_shelf_is_new(card_id: String) -> bool:
+	if card_id == "":
+		return false
+	if home_cabin == null:
+		return true
+	if home_cabin.bank_pending is Array and (home_cabin.bank_pending as Array).has(card_id):
+		return true
+	if "_just_mounted" in home_cabin and home_cabin._just_mounted is Array \
+			and (home_cabin._just_mounted as Array).has(card_id):
+		return true
+	## After swipe_ids, first-timers are also marked swiped — bank_pending covers them.
+	## Never-shelved test paths (no swipe yet) fall through here.
+	if bool(home_cabin.swiped.get(card_id, false)):
+		return false
+	if _campaign != null:
+		var banked: Dictionary = _campaign.state.get("banked", {}) if typeof(_campaign.state.get("banked", null)) == TYPE_DICTIONARY else {}
+		if banked.has(card_id):
+			return false
+	return true
+
+
+## True when at least one shelf item will ring Will points (and therefore animate).
 func _will_shelf_has_scoring() -> bool:
 	for k in _will_shelf_pts.keys():
 		if int(_will_shelf_pts[k]) > 0:
 			return true
 	return false
+
+
+## Homecoming gate: when Will is on, animate only items with pts > 0.
+## When Will is off, keep the normal collection ceremony.
+func _will_shelf_should_animate(card_id: String) -> bool:
+	if card_id == "":
+		return false
+	if not _will_on():
+		return true
+	return int(_will_shelf_pts.get(card_id, 0)) > 0
 
 
 ## Global point for the shelf +N float. Homecoming slides the trophy board to the
@@ -15590,24 +15635,33 @@ func _will_shelf_prepare() -> void:
 		await _will_tick(size * 0.5)
 
 
-## One shelved item: ring +N, fly gold, impact shake, tick the bar by exact pts.
-## Already-paid / used items (pts == 0) skip cleanly.
+## One shelved item: Will burst + "+N First time home!" only when pts > 0.
+## No zero-point stamps. No animate-with-0-points path — callers must not fly
+## an item onto the shelf unless `_will_shelf_should_animate` is true.
 func _will_shelf_burst(card_id: String) -> void:
 	var pts: int = int(_will_shelf_pts.get(card_id, 0))
 	if pts <= 0:
+		_will_shelf_pts[card_id] = 0
+		_will_shelf_kind[card_id] = ""
 		return
+	var from: Vector2 = _will_float_anchor(card_id)
 	if not _will_hall_ceremony:
 		await _will_shelf_prepare()
 	var strip = _will_scroll()
-	var from: Vector2 = _will_float_anchor(card_id)
-	## Ring out the literal point number over the shelf slot (or strip if off-screen).
+	## Ring out the first-time home line over the shelf slot (or strip if off-screen).
+	var first_line: String = PLAYER_COPY.fill(
+		"will.shelf.first",
+		{"n": pts},
+		"+{n} First time home!"
+	)
 	if strip.has_method("spawn_float_plus"):
-		strip.spawn_float_plus(pts, from, true)
+		strip.spawn_float_plus(pts, from, true, first_line)
 	if sfx != null and sfx.has_method("play_event"):
 		sfx.play_event(&"will.burst_launch")
 	## Release this item's hold so the bar may advance by exact pts.
 	_will_visual_hold = maxi(0, _will_visual_hold - pts)
 	_will_shelf_pts[card_id] = 0
+	_will_shelf_kind[card_id] = ""
 	var target: int = mini(_will_seen + pts, _will_display_points())
 	var still: bool = JuiceUi.reduce_motion_enabled(self)
 	if still:
@@ -15638,6 +15692,7 @@ func _will_shelf_finish() -> void:
 		_will_visual_hold = 0
 	for k in _will_shelf_pts.keys():
 		_will_shelf_pts[k] = 0
+	_will_shelf_kind.clear()
 	var strip = _will_scroll() if will_strip != null or _will_hall_ceremony else null
 	var was_ceremony: bool = _will_hall_ceremony
 	if strip != null:

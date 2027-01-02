@@ -14,16 +14,16 @@ static func home_full(rules: Dictionary, rank: int) -> int:
 	return int(row[rank - 1])
 
 
-## Half pay after using an item and clearing its dungeon (same rule as use_and_clear).
-static func home_half(rules: Dictionary, rank: int) -> int:
-	return int(home_full(rules, rank) / 2.0)
+## Legacy helper. Used items no longer pay half — always 0 under current Will rules.
+static func home_half(_rules: Dictionary, _rank: int) -> int:
+	return 0
 
 
 ## What this item would still pay toward Grandpa's Will.
-## Returns {"pts": int, "mode": "full"|"half"|"already"|"none", "how": "full"|"half"|""}.
-## - unused + never homed → full (rope home)
-## - already in will.homed → already (pts = 0; how remembers full/half)
-## - used this outing but not yet cleared/homed → half (preview before clear lands)
+## Returns {"pts": int, "mode": "full"|"already"|"none"|"used", "how": "full"|""}.
+## - unused + never homed → full (first shelf home)
+## - already in will.homed → already (pts = 0)
+## - used this outing → used (pts = 0; did not come home)
 ## - lantern / empty id / Will off path callers pass rank 0 → none
 static func preview(rules: Dictionary, will: Dictionary, id: String, rank: int, used: bool = false) -> Dictionary:
 	if id == "" or id == "tithe_lantern" or id == "grandpas_lantern" or rank <= 0:
@@ -32,8 +32,8 @@ static func preview(rules: Dictionary, will: Dictionary, id: String, rank: int, 
 	if homed.has(id):
 		return {"pts": 0, "mode": "already", "how": str(homed[id])}
 	if used:
-		var half: int = home_half(rules, rank)
-		return {"pts": half, "mode": "half" if half > 0 else "none", "how": "half"}
+		## Used finds earn nothing — they did not climb home unused.
+		return {"pts": 0, "mode": "used", "how": ""}
 	var full: int = home_full(rules, rank)
 	return {"pts": full, "mode": "full" if full > 0 else "none", "how": "full"}
 

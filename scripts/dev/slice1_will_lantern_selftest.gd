@@ -46,7 +46,7 @@ func _init() -> void:
 	var will: Dictionary = WILL.blank()
 	var full: int = WILL_VALUE.home_full(rules, 1)
 	_check("common home points > 0", full > 0)
-	_check("half is floor of full/2", WILL_VALUE.home_half(rules, 1) == int(full / 2.0))
+	_check("home_half is retired (0)", WILL_VALUE.home_half(rules, 1) == 0)
 	var prev: Dictionary = WILL_VALUE.preview(rules, will, "boot", 1, false)
 	_check("unused unpaid pays full", int(prev.get("pts", 0)) == full and str(prev.get("mode", "")) == "full")
 	will["homed"] = {"boot": "full"}
@@ -54,7 +54,7 @@ func _init() -> void:
 	_check("already homed pays none", int(prev.get("pts", 0)) == 0 and str(prev.get("mode", "")) == "already")
 	will = WILL.blank()
 	prev = WILL_VALUE.preview(rules, will, "boot", 1, true)
-	_check("used unpaid preview pays half", int(prev.get("pts", 0)) == WILL_VALUE.home_half(rules, 1))
+	_check("used preview pays nothing", int(prev.get("pts", 0)) == 0 and str(prev.get("mode", "")) == "used")
 	_check("lantern never pays Will home", int(WILL_VALUE.preview(rules, will, "tithe_lantern", 3, false).get("pts", -1)) == 0)
 
 	## --- Unlock helpers prefer .will for portal cabinet reminders ---
