@@ -975,10 +975,36 @@
 			},
 			"do": [],
 			"expect": {
+				"hp": 6,
 				"face_hp": 4,
 				"face_atk": 3
+			}
+		},
+		{
+			"card": "fairweather",
+			"name": "full HP — no grow",
+			"says": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack.",
+			"scene": {
+				"face": "fairweather",
+				"hand": [],
+				"hp": 6,
+				"blk": 10,
+				"wheel": [
+					"fairweather",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
 			},
-			"todo": "Fairweather On Spin Heal 1 then grow / full HP no grow — scripts/dev/fairweather_selftest.gd"
+			"do": [],
+			"expect": {
+				"hp": 6,
+				"face_hp": 2,
+				"face_atk": 1
+			}
 		},
 		{
 			"card": "bookworm",
@@ -1015,6 +1041,7 @@
 					"shield"
 				],
 				"hp": 6,
+				"blk": 10,
 				"wheel": [
 					"powder_keg",
 					"golem",

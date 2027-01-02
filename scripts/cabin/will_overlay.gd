@@ -784,8 +784,6 @@ func _fill_primer() -> void:
 			bits.append(_earn_line("beaten", int(beaten[0])))
 		if home is Array and home.size() >= 1:
 			bits.append(_earn_line("home", int(home[0])))
-			## Half pay when a find was used and its dungeon cleared (same math as use_and_clear).
-			bits.append(_earn_line("used", int(int(home[0]) / 2.0)))
 		if bonus > 0:
 			bits.append(_earn_line("clever", bonus))
 	_primer.text = "\n".join(bits)
@@ -913,9 +911,9 @@ func _detail_rules() -> String:
 		lines.append("Monsters beaten: %s" % " / ".join(parts))
 	if home is Array and home.size() >= 1:
 		lines.append(_earn_line("home", int(home[0])))
-		lines.append(_earn_line("used", int(home[0]) / 2))
 	if bonus > 0:
 		lines.append(_earn_line("clever", bonus))
+		## News is first meetings only — using an item no longer earns Will.
 		lines.append(_earn_line("news", bonus))
 	## Keep the funny formal clauses available under Rules too.
 	lines.append(KIT.copy_text("will.p5"))

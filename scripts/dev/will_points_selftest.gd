@@ -58,16 +58,19 @@ func _initialize() -> void:
 	var stuck: String = await lib.act(func() -> void: await main._use_item(lib.uid_of("arrow_head")))
 	_check("the kill finished: " + stuck, stuck == "")
 	_check("an exact Minion kill pays 1 and 1 (%s)" % str(main._outing.will_from), _row("beaten") == [1, 1] and _row("clever") == [1, 1])
-	_check("the item is waiting for the clear", main._outing.will_used == ["arrow_head"])
+	_check("using the item did not change Will points beyond the kill", _points() == 2)
+	_check("the item is tracked as used", main._outing.will_used == ["arrow_head"])
 
 	## --- A real full Block: the same, by blocking. ---
 	_check("the second fight is set", lib.stage(["golem", "wizard", "wizard"], "golem", ["shield"]))
 	main.in_delve = true
+	var pts_before_use: int = _points()
 	stuck = await lib.act(func() -> void: await main._use_item(lib.uid_of("shield")))
 	if stuck == "":
 		stuck = await lib.act(func() -> void: await main._on_done())
 	_check("the block finished: " + stuck, stuck == "")
 	_check("a full Block pays 1, and the blocked monster 1 (%s)" % str(main._outing.will_from), _row("beaten") == [2, 2] and _row("clever") == [2, 2])
+	_check("using Shield added no item Will", _points() == 4 and _points() == pts_before_use + 2)
 	_check("the save has the same points", int(main._campaign.state.will.points) == 4)
 
 	## --- Undo. ---
@@ -83,33 +86,41 @@ func _initialize() -> void:
 	main._will_blocked(elite)
 	_check("a full Block pays once per monster", _points() == 5)
 
-	## --- Clearing the dungeon pays half for what was used, once each. ---
+	## --- Clearing the dungeon pays nothing for used items (may still keep first promise). ---
+	var pts_before_clear: int = _points()
 	main._outing_note_clear()
-	_check("Arrow Head (12) and Shield (8) pay half (%s)" % str(main._outing.will_from), _row("used") == [2, 10] and _points() == 15)
-	_check("the first promise was already kept", _row("first") == [0, 0])
+	_check("clear pays no used half (%s)" % str(main._outing.will_from), _row("used") == [0, 0])
+	_check("clear did not add used points", _points() == pts_before_clear + int(_row("first")[1]))
 	main._outing_note_clear()
-	_check("and only once", _points() == 15)
+	_check("second clear adds nothing", _points() == pts_before_clear + int(_row("first")[1]))
+	var after_clear: int = _points()
 
-	## --- Home: only what was never used, and never a token or Grandpa's Lantern. ---
+	## --- Home: unused never-shelved pay full; used / lantern / non-seed pay 0. ---
 	main.hotbar = [main._make_item("sledgehammer"), main._make_item("shield"), main._make_item("marble"), main._make_item("tithe_lantern"), main._make_item("net")]
+	## Net used → no home. Shield unused in this hand → full Common home (8).
 	(main._outing.used as Dictionary)[str(int(main.hotbar[4].uid))] = true
+	for id in ["sledgehammer", "shield", "marble", "tithe_lantern", "net"]:
+		main.home_cabin.swiped.erase(id)
+	main.home_cabin.bank_pending = []
 	main._outing_close("home")
-	_check("a Rare brought home pays 16 (%s)" % str(main._outing.will_from), _row("home") == [1, 16] and int(main._campaign.state.will.points) == 31)
+	## Rare 16 + Common shield 8 = 24 home.
+	_check("unused home pays Rare+Common (%s)" % str(main._outing.will_from), _row("home") == [2, 24] and int(main._campaign.state.will.points) == after_clear + 24)
 	var rec: Dictionary = main._postcard_pending
-	_check("the postcard adds up to the same", T.total(rec) == 31 and _joined(rec).contains("+31") and not _joined(rec).contains("Dungeon Delve Score"))
-	_check("and says where it came from", RECORD.score_breakdown(rec).split("\n").size() == 4)
-	_check("a saved record reads the same", T.total(JSON.parse_string(JSON.stringify(rec))) == 31)
+	var want_total: int = after_clear + 24
+	_check("the postcard adds up to the same", T.total(rec) == want_total and _joined(rec).contains("+%d" % want_total) and not _joined(rec).contains("Dungeon Delve Score"))
+	_check("and says where it came from", RECORD.score_breakdown(rec).split("\n").size() >= 3)
+	_check("a saved record reads the same", T.total(JSON.parse_string(JSON.stringify(rec))) == want_total)
 
 	## --- A new outing starts from there, and falling keeps the points. ---
 	main._campaign_abort()
 	await _set_out()
-	_check("points carry over", _points() == 31 and (main._outing.will_from as Dictionary).is_empty())
+	_check("points carry over", _points() == want_total and (main._outing.will_from as Dictionary).is_empty())
 	main._outing_note_beaten(main._make_monster("vampire"))
 	main.hotbar = [main._make_item("breastplate")]
 	main._campaign_abort()
-	_check("falling keeps the Boss's 3 and pays nothing for the hand", int(main._campaign.state.will.points) == 34)
+	_check("falling keeps the Boss's 3 and pays nothing for the hand", int(main._campaign.state.will.points) == want_total + 3)
 	main._campaign.load_all()
-	_check("and it is on disk", int(main._campaign.state.will.points) == 34)
+	_check("and it is on disk", int(main._campaign.state.will.points) == want_total + 3)
 
 	## --- The promise: one bad outing still reaches the first notch. ---
 	main._campaign.rules["will"]["on"] = true

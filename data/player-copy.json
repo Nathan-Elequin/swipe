@@ -4338,7 +4338,7 @@
 			"cat": "Nib",
 			"draft": true,
 			"key": "nib.lesson.extract_haul_will",
-			"text": "See those? They're new. Get them home and Grandpa's Will fills up faster. Use one first and it only counts for half.",
+			"text": "See those? They're new. Get them home and Grandpa's Will fills up faster.",
 			"where": "Rest room, once: arrows point at the new items in hand, while Grandpa's Will is on"
 		},
 		{
@@ -10862,6 +10862,12 @@
 			"key": "will.ledger.why",
 			"text": "{why}",
 			"where": "Will ledger short why-line from the last outing tally"
+		},
+		{
+			"cat": "Will",
+			"key": "will.shelf.first",
+			"text": "+{n} First time home!",
+			"where": "Homecoming trophy shelf float when an item first lands on the shelf and pays Grandpa's Will (pts > 0). Already-on-shelf items never animate or show a stamp."
 		},
 		{
 			"cat": "Will",

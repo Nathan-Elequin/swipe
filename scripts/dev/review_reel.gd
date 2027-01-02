@@ -1810,6 +1810,8 @@ func _do_will_burst(id: String, pts: int) -> String:
 		stop_notes.append("Grandpa's Will was switched off in the data; it is on for this stop only.")
 	main._will_busy = false
 	main._will_shelf_pts.clear()
+	if "_will_shelf_kind" in main:
+		main._will_shelf_kind.clear()
 	main._will_visual_hold = 0
 	main._will_tick_rise = 0
 	## Stage Will at the start of a notch whose cost ≈ pts so +pts fills all four diamonds
@@ -1855,6 +1857,8 @@ func _do_will_burst(id: String, pts: int) -> String:
 		pts = paid
 		stop_notes.append("Shelf paid +%d for %s (rank home value)." % [paid, id])
 	main._will_shelf_pts = {id: paid}
+	if "_will_shelf_kind" in main:
+		main._will_shelf_kind = {id: "first"}
 	main._will_visual_hold = paid
 	main._campaign.state["will"] = (main._outing["will"] as Dictionary).duplicate(true)
 	## Unbank first so the Rares face starts without this id, then bank + claim so the
@@ -2019,17 +2023,27 @@ func _will_burst_face_home_count(board, face_i: int) -> int:
 	return 0
 
 
-## Drop leftover shelf +N labels from a prior auto/replay (parented on Main).
+## Drop leftover shelf +N labels / stamps from a prior auto/replay (parented on Main).
 func _clear_will_float_labels() -> void:
 	if main == null or not is_instance_valid(main):
 		return
-	for c in main.get_children():
-		if c is Label and (c as Label).has_meta("will_float_plus"):
-			(c as Label).queue_free()
+	_clear_will_float_under(main)
 	if main.will_strip != null and is_instance_valid(main.will_strip):
-		for c in main.will_strip.get_children():
-			if c is Label and (c as Label).has_meta("will_float_plus"):
+		_clear_will_float_under(main.will_strip)
+
+
+func _clear_will_float_under(node: Node) -> void:
+	for c in node.get_children():
+		if c is Label and (c as Label).has_meta("will_float_plus"):
+			## Shelf lines sit inside a parchment PanelContainer — free the wrap.
+			var wrap = (c as Label).get_meta("will_float_wrap", null) if (c as Label).has_meta("will_float_wrap") else null
+			if wrap is Node and is_instance_valid(wrap):
+				(wrap as Node).queue_free()
+			else:
 				(c as Label).queue_free()
+		elif c is Control and ((c as Control).has_meta("will_float_plus") \
+				or (c as Control).has_meta("will_shelf_stamp")):
+			(c as Control).queue_free()
 
 
 ## Face index that holds `card_id` on the trophy board (-1 if missing).
@@ -2803,6 +2817,8 @@ func _quiesce() -> void:
 	_put("_will_visual_hold", 0)
 	if "_will_shelf_pts" in main:
 		main._will_shelf_pts = {}
+	if "_will_shelf_kind" in main:
+		main._will_shelf_kind = {}
 	## Cabin: let go of a hover, step out of Designed with Friends, then close the cabin.
 	_unhover()
 	if main.home_cabin != null:

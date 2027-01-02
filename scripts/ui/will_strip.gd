@@ -445,43 +445,136 @@ func _fire_marks(before: float, after: float, mark: Callable) -> void:
 
 ## Bold floating +N over a global point (shelf ring-out). Returns the label node.
 ## Clamps into the host / viewport so an off-carousel trophy slot never parks +N at x≈3000.
-func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true) -> Label:
+## Optional `label_text` replaces the default "+N" (shelf first-time home line).
+## Shelf lines use parchment + ink — the same contrast as Grandpa's Will strip title —
+## so "+N First time home!" stays readable on the dark Hall shelf.
+func spawn_float_plus(pts: int, at_global: Vector2, punchy: bool = true, label_text: String = "") -> Label:
 	var host: Node = fx_host if fx_host != null else get_parent()
 	var l := Label.new()
-	l.text = "+%d" % pts
+	var msg: String = label_text.strip_edges()
+	var shelf_line: bool = msg != ""
+	l.text = msg if shelf_line else ("+%d" % pts)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.z_index = z_index + 20
-	l.add_theme_font_size_override("font_size", 42 if punchy else 26)
+	l.add_theme_font_size_override("font_size", 28 if shelf_line else (42 if punchy else 26))
 	if _font != null:
 		l.add_theme_font_override("font", _font)
-	l.add_theme_color_override("font_color", GOLD_HOT if punchy else GOLD)
-	l.add_theme_color_override("font_outline_color", EDGE)
-	l.add_theme_constant_override("outline_size", 8 if punchy else 5)
-	l.size = Vector2(160, 56)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	## Review / cleanup can find leftover shelf floats without guessing at Label text.
 	l.set_meta("will_float_plus", true)
-	if host != null:
-		host.add_child(l)
+	var motion: Control = l
+	var wide: float = 360.0 if shelf_line else 160.0
+	var tall: float = 48.0 if shelf_line else 56.0
+	if shelf_line:
+		## Parchment plate + dark ink (matches Will strip title / Unlock count).
+		l.add_theme_color_override("font_color", INK)
+		l.add_theme_constant_override("outline_size", 0)
+		var wrap := PanelContainer.new()
+		wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wrap.z_index = z_index + 20
+		wrap.set_meta("will_float_plus", true)
+		var style := StyleBoxFlat.new()
+		style.bg_color = PAPER
+		style.border_color = EDGE
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(4)
+		style.content_margin_left = 12
+		style.content_margin_right = 12
+		style.content_margin_top = 6
+		style.content_margin_bottom = 6
+		wrap.add_theme_stylebox_override("panel", style)
+		wrap.add_child(l)
+		if host != null:
+			host.add_child(wrap)
+		wrap.reset_size()
+		if wrap.size.x < 8.0:
+			wrap.custom_minimum_size = Vector2(wide, tall)
+			wrap.reset_size()
+		motion = wrap
+		l.set_meta("will_float_wrap", wrap)
+	else:
+		l.add_theme_color_override("font_color", GOLD_HOT if punchy else GOLD)
+		l.add_theme_color_override("font_outline_color", EDGE)
+		l.add_theme_constant_override("outline_size", 8 if punchy else 5)
+		l.size = Vector2(wide, tall)
+		if host != null:
+			host.add_child(l)
 	var at: Vector2 = at_global
 	var view := Rect2(Vector2.ZERO, Vector2(1680, 1040))
 	if is_inside_tree() and get_viewport() != null:
 		view = get_viewport().get_visible_rect()
 	elif host is Control and (host as Control).size.x > 8.0:
 		view = Rect2((host as Control).global_position, (host as Control).size)
-	var half := Vector2(80, 28)
+	var half: Vector2 = motion.size * 0.5
+	if half.x < 8.0:
+		half = Vector2(wide * 0.5, tall * 0.5)
 	at.x = clampf(at.x, view.position.x + half.x, view.position.x + view.size.x - half.x)
 	at.y = clampf(at.y, view.position.y + half.y, view.position.y + view.size.y - half.y)
-	l.global_position = at - half
-	l.pivot_offset = l.size * 0.5
-	l.scale = Vector2.ONE * (1.35 if punchy else 1.1)
-	var tw: Tween = l.create_tween()
+	motion.global_position = at - half
+	motion.pivot_offset = motion.size * 0.5
+	motion.scale = Vector2.ONE * (1.2 if shelf_line else (1.35 if punchy else 1.1))
+	var tw: Tween = motion.create_tween()
 	tw.set_ignore_time_scale(true)
-	tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "global_position:y", l.global_position.y - (70.0 if punchy else 42.0), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN).set_delay(0.18)
-	tw.tween_callback(l.queue_free)
+	tw.tween_property(motion, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(motion, "global_position:y", motion.global_position.y - (70.0 if punchy else 42.0), 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	## Hold readable longer for shelf lines before the fade.
+	var fade_delay: float = 0.35 if shelf_line else 0.18
+	tw.parallel().tween_property(motion, "modulate:a", 0.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN).set_delay(fade_delay)
+	tw.tween_callback(motion.queue_free)
 	return l
+
+
+## Small parchment stamp/tag for zero-point shelf landings (repeat / paid in dungeon).
+## Placeholder styling — Pixel can replace with final art later.
+func spawn_shelf_stamp(text: String, at_global: Vector2) -> Control:
+	var host: Node = fx_host if fx_host != null else get_parent()
+	var wrap := PanelContainer.new()
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.z_index = z_index + 18
+	wrap.set_meta("will_shelf_stamp", true)
+	var style := StyleBoxFlat.new()
+	style.bg_color = PAPER
+	style.border_color = EDGE
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	wrap.add_theme_stylebox_override("panel", style)
+	var l := Label.new()
+	l.text = text.strip_edges()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", 18)
+	if _font != null:
+		l.add_theme_font_override("font", _font)
+	l.add_theme_color_override("font_color", INK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wrap.add_child(l)
+	if host != null:
+		host.add_child(wrap)
+	## Size after enter tree so the panel hugs the label.
+	wrap.reset_size()
+	var at: Vector2 = at_global
+	var view := Rect2(Vector2.ZERO, Vector2(1680, 1040))
+	if is_inside_tree() and get_viewport() != null:
+		view = get_viewport().get_visible_rect()
+	elif host is Control and (host as Control).size.x > 8.0:
+		view = Rect2((host as Control).global_position, (host as Control).size)
+	var half: Vector2 = wrap.size * 0.5
+	if half.x < 8.0:
+		half = Vector2(90, 16)
+	at.x = clampf(at.x, view.position.x + half.x, view.position.x + view.size.x - half.x)
+	at.y = clampf(at.y, view.position.y + half.y, view.position.y + view.size.y - half.y)
+	wrap.global_position = at - half
+	wrap.pivot_offset = wrap.size * 0.5
+	wrap.scale = Vector2.ONE * 1.12
+	var tw: Tween = wrap.create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(wrap, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(wrap, "modulate:a", 0.0, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN).set_delay(0.35)
+	tw.tween_callback(wrap.queue_free)
+	return wrap
 
 
 ## Compact combat +N near the strip (subtle; not the shelf ring-out).

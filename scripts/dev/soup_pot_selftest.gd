@@ -300,7 +300,7 @@ func _long_words() -> void:
 				probe.free()
 				if want_plain != "" and got != want_plain:
 					ability_ok = false
-				if mid == "fairweather" and got.to_lower().find("on spin, i gain") < 0:
+				if mid == "fairweather" and got.to_lower().find("on spin, i heal") < 0:
 					ability_ok = false
 				if mid == "skeleton" and got.to_lower().find("i copy the hp") < 0:
 					ability_ok = false
