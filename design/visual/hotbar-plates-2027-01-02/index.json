@@ -1,0 +1,1557 @@
+{
+	"counts": {
+		"default": 118,
+		"fail": 0
+	},
+	"generated": "2027-01-02",
+	"items": [
+		{
+			"effect": "attack",
+			"files": {
+				"default": "blightblade.png"
+			},
+			"id": "blightblade",
+			"name": "Blightblade",
+			"notes": [],
+			"ops_kind": "atk_1_poison",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "bloody_gauntlets.png"
+			},
+			"id": "bloody_gauntlets",
+			"name": "Bloody Wraps",
+			"notes": [],
+			"ops_kind": "atk_7_hp",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "boomerang.png"
+			},
+			"id": "boomerang",
+			"name": "Boomerang",
+			"notes": [],
+			"ops_kind": "atk_next_spin_keep",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "caltrops.png"
+			},
+			"id": "caltrops",
+			"name": "Caltrops",
+			"notes": [],
+			"ops_kind": "atk_zero",
+			"rarity": "uncommon",
+			"status": "retired",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "iron_chain.png"
+			},
+			"id": "iron_chain",
+			"name": "Chain",
+			"notes": [],
+			"ops_kind": "atk_exact_keep",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "counting_beads.png"
+			},
+			"id": "counting_beads",
+			"name": "Counting Beads",
+			"notes": [],
+			"ops_kind": "atk_empty",
+			"rarity": "uncommon",
+			"status": "retired",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "crowbar.png"
+			},
+			"id": "crowbar",
+			"name": "Crowbar",
+			"notes": [],
+			"ops_kind": "atk_draw_on_defeat",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "fan_knives.png"
+			},
+			"id": "fan_knives",
+			"name": "Fan Knives",
+			"notes": [],
+			"ops_kind": "atk_pick_n",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "ballistic_knives.png"
+			},
+			"id": "ballistic_knives",
+			"name": "Fan Knives",
+			"notes": [],
+			"ops_kind": "atk_pick_n",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "knucklers.png"
+			},
+			"id": "knucklers",
+			"name": "Knucklers",
+			"notes": [],
+			"ops_kind": "atk_discard",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "medium_shard.png"
+			},
+			"id": "medium_shard",
+			"name": "Medium Shard",
+			"notes": [],
+			"ops_kind": "atk",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "sai.png"
+			},
+			"id": "sai",
+			"name": "Sai",
+			"notes": [],
+			"ops_kind": "atk_alt_24",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "shrapnel_crossbow.png"
+			},
+			"id": "shrapnel_crossbow",
+			"name": "Shrapnel Crossbow",
+			"notes": [],
+			"ops_kind": "atk_neighbor",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "shrapnel_longbow.png"
+			},
+			"id": "shrapnel_longbow",
+			"name": "Shrapnel Longbow",
+			"notes": [],
+			"ops_kind": "atk_opposite",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "shuriken.png"
+			},
+			"id": "shuriken",
+			"name": "Shuriken",
+			"notes": [],
+			"ops_kind": "atk_move",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "sling.png"
+			},
+			"id": "sling",
+			"name": "Sling",
+			"notes": [],
+			"ops_kind": "sling",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "small_shard.png"
+			},
+			"id": "small_shard",
+			"name": "Small Shard",
+			"notes": [],
+			"ops_kind": "atk",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "tesla_coil.png"
+			},
+			"id": "tesla_coil",
+			"name": "Tesla Coil",
+			"notes": [],
+			"ops_kind": "tesla_coil",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "arrow_head.png"
+			},
+			"id": "arrow_head",
+			"name": "Arrow Head",
+			"notes": [],
+			"ops_kind": "atk",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "big_shard.png"
+			},
+			"id": "big_shard",
+			"name": "Big Shard",
+			"notes": [],
+			"ops_kind": "atk",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "chakram.png"
+			},
+			"id": "chakram",
+			"name": "Chakram",
+			"notes": [],
+			"ops_kind": "chakram",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "cleaver.png"
+			},
+			"id": "cleaver",
+			"name": "Cleaver",
+			"notes": [],
+			"ops_kind": "atk_cleave_until",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "crossbow.png"
+			},
+			"id": "crossbow",
+			"name": "Crossbow",
+			"notes": [],
+			"ops_kind": "atk_neighbor",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "double_axe.png"
+			},
+			"id": "double_axe",
+			"name": "Great Axe",
+			"notes": [],
+			"ops_kind": "atk_cleave",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "longbow.png"
+			},
+			"id": "longbow",
+			"name": "Longbow",
+			"notes": [],
+			"ops_kind": "atk_opposite",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "ofuda.png"
+			},
+			"id": "ofuda",
+			"name": "Ofuda",
+			"notes": [],
+			"ops_kind": "atk_both_neighbors",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "wrecking_ball.png"
+			},
+			"id": "wrecking_ball",
+			"name": "Wrecking Ball",
+			"notes": [],
+			"ops_kind": "atk_wrecking",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "glass_cannon.png"
+			},
+			"id": "glass_cannon",
+			"name": "Glass Cannon",
+			"notes": [],
+			"ops_kind": "atk",
+			"rarity": "rare",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "napalm.png"
+			},
+			"id": "napalm",
+			"name": "Napalm",
+			"notes": [],
+			"ops_kind": "napalm",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "shrapnel_gun.png"
+			},
+			"id": "shrapnel_gun",
+			"name": "Shrapnel Gun",
+			"notes": [],
+			"ops_kind": "shrapnel_gun",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "attack",
+			"files": {
+				"default": "spiked_flail.png"
+			},
+			"id": "spiked_flail",
+			"name": "Spiked Flail",
+			"notes": [],
+			"ops_kind": "atk_hp_loss",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "ballistic_vest",
+			"files": {
+				"default": "ballistic_knife_vest.png"
+			},
+			"id": "ballistic_knife_vest",
+			"name": "Ballistic Knife Vest",
+			"notes": [],
+			"ops_kind": "ballistic_vest",
+			"rarity": "uncommon",
+			"status": "todo",
+			"tier": 3
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "rust.png"
+			},
+			"id": "rust",
+			"name": "Rust",
+			"notes": [],
+			"ops_kind": "blk",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "abacus.png"
+			},
+			"id": "abacus",
+			"name": "Abacus",
+			"notes": [],
+			"ops_kind": "blk_cycle",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "double_buckler.png"
+			},
+			"id": "double_buckler",
+			"name": "Buckler",
+			"notes": [],
+			"ops_kind": "blk_last_atk",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "shardplate.png"
+			},
+			"id": "shardplate",
+			"name": "Captain's Wheel",
+			"notes": [],
+			"ops_kind": "shardplate",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "helmet.png"
+			},
+			"id": "helmet",
+			"name": "Helmet",
+			"notes": [],
+			"ops_kind": "blk_min_hp",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "left_bracer.png"
+			},
+			"id": "left_bracer",
+			"name": "Left Bracer",
+			"notes": [],
+			"ops_kind": "blk_neighbor",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "medallion.png"
+			},
+			"id": "medallion",
+			"name": "Medallion",
+			"notes": [],
+			"ops_kind": "blk_from_hp",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "bracers.png"
+			},
+			"id": "bracers",
+			"name": "Right Bracer",
+			"notes": [],
+			"ops_kind": "blk_neighbor",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "shield.png"
+			},
+			"id": "shield",
+			"name": "Shield",
+			"notes": [],
+			"ops_kind": "blk",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "spiked_shield.png"
+			},
+			"id": "spiked_shield",
+			"name": "Spiked Shield",
+			"notes": [],
+			"ops_kind": "shield_alt",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "anchor.png"
+			},
+			"id": "anchor",
+			"name": "Anchor",
+			"notes": [],
+			"ops_kind": "anchor",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "lucky_nickel.png"
+			},
+			"id": "lucky_nickel",
+			"name": "Lucky Nickel",
+			"notes": [],
+			"ops_kind": "blk_coin_keep",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "mirror_shard.png"
+			},
+			"id": "mirror_shard",
+			"name": "Mirror Shard",
+			"notes": [],
+			"ops_kind": "blk_last",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "pain_mail.png"
+			},
+			"id": "pain_mail",
+			"name": "Pain Mail",
+			"notes": [],
+			"ops_kind": "blk_pain_mail",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "rubber_vest.png"
+			},
+			"id": "rubber_vest",
+			"name": "Rubber Vest",
+			"notes": [],
+			"ops_kind": "rubber_vest",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "grief_jar.png"
+			},
+			"id": "grief_jar",
+			"name": "Swear Jar",
+			"notes": [],
+			"ops_kind": "blk_siphon",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "block",
+			"files": {
+				"default": "stone_wall.png"
+			},
+			"id": "stone_wall",
+			"name": "Stone Wall",
+			"notes": [],
+			"ops_kind": "blk",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "blood_pact",
+			"files": {
+				"default": "blood_pact.png"
+			},
+			"id": "blood_pact",
+			"name": "Blood Pact",
+			"notes": [],
+			"ops_kind": "blood_pact",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "bounty",
+			"files": {
+				"default": "bounty.png"
+			},
+			"id": "bounty",
+			"name": "Bounty",
+			"notes": [
+				"Uses special bounty face (star), not ItemFace glyph row"
+			],
+			"ops_kind": "bounty",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "chain_flee",
+			"files": {
+				"default": "flare_gun.png"
+			},
+			"id": "flare_gun",
+			"name": "Flare Gun",
+			"notes": [],
+			"ops_kind": "chain_flee",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "chaos_reroll",
+			"files": {
+				"default": "mute_stone.png"
+			},
+			"id": "mute_stone",
+			"name": "Chaos Stone",
+			"notes": [],
+			"ops_kind": "chaos_reroll",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "choose",
+			"files": {
+				"default": "net.png"
+			},
+			"id": "net",
+			"name": "Net",
+			"notes": [],
+			"ops_kind": "choose",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "choose",
+			"files": {
+				"default": "throwing_knife.png"
+			},
+			"id": "throwing_knife",
+			"name": "Throwing Knife",
+			"notes": [],
+			"ops_kind": "choose",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "control",
+			"files": {
+				"default": "bola.png"
+			},
+			"id": "bola",
+			"name": "Bola",
+			"notes": [],
+			"ops_kind": "bola",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "control",
+			"files": {
+				"default": "hex.png"
+			},
+			"id": "hex",
+			"name": "Hex",
+			"notes": [],
+			"ops_kind": "hex",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "control",
+			"files": {
+				"default": "freeze_ray.png"
+			},
+			"id": "freeze_ray",
+			"name": "Freeze Ray",
+			"notes": [],
+			"ops_kind": "freeze_ray",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "control",
+			"files": {
+				"default": "orb.png"
+			},
+			"id": "orb",
+			"name": "Orb",
+			"notes": [],
+			"ops_kind": "orb",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "control",
+			"files": {
+				"default": "quiet_bell.png"
+			},
+			"id": "quiet_bell",
+			"name": "Quiet Bell",
+			"notes": [],
+			"ops_kind": "quiet",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "control",
+			"files": {
+				"default": "echo_bell.png"
+			},
+			"id": "echo_bell",
+			"name": "Echo Bell",
+			"notes": [],
+			"ops_kind": "echo",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "control",
+			"files": {
+				"default": "wand_of_nope.png"
+			},
+			"id": "wand_of_nope",
+			"name": "Wand of Nope",
+			"notes": [],
+			"ops_kind": "nope_silence",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "croc_duster",
+			"files": {
+				"default": "croc_duster.png"
+			},
+			"id": "croc_duster",
+			"name": "Croc Duster",
+			"notes": [],
+			"ops_kind": "croc_duster",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "spinning_top.png"
+			},
+			"id": "spinning_top",
+			"name": "Spinning Top",
+			"notes": [],
+			"ops_kind": "defeat_spins",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "da_boot.png"
+			},
+			"id": "da_boot",
+			"name": "The Boot",
+			"notes": [],
+			"ops_kind": "defeat_hp",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "blood_bank.png"
+			},
+			"id": "blood_bank",
+			"name": "Blood Bank",
+			"notes": [],
+			"ops_kind": "defeat_lost_hp",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "catapult.png"
+			},
+			"id": "catapult",
+			"name": "Catapult",
+			"notes": [],
+			"ops_kind": "eject_draw",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "kiss_of_death.png"
+			},
+			"id": "kiss_of_death",
+			"name": "Kiss of Death",
+			"notes": [],
+			"ops_kind": "kiss_of_death",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "last_match.png"
+			},
+			"id": "last_match",
+			"name": "Paci-Fist",
+			"notes": [],
+			"ops_kind": "defeat_only_item",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "measuring_tape.png"
+			},
+			"id": "measuring_tape",
+			"name": "Scythe",
+			"notes": [],
+			"ops_kind": "defeat_double_hp",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "polymorph.png"
+			},
+			"id": "polymorph",
+			"name": "Polymorph",
+			"notes": [],
+			"ops_kind": "polymorph",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "defeat",
+			"files": {
+				"default": "sledgehammer.png"
+			},
+			"id": "sledgehammer",
+			"name": "Sledgehammer",
+			"notes": [],
+			"ops_kind": "defeat_atk",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "discard_blk",
+			"files": {
+				"default": "wastebasket.png"
+			},
+			"id": "wastebasket",
+			"name": "Wastebasket",
+			"notes": [],
+			"ops_kind": "discard_blk",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "egg_hurt",
+			"files": {
+				"default": "spider_egg.png"
+			},
+			"id": "spider_egg",
+			"name": "Spider Egg",
+			"notes": [],
+			"ops_kind": "egg_hurt",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "flee_then_blk",
+			"files": {
+				"default": "flying_saucer.png"
+			},
+			"id": "flying_saucer",
+			"name": "Flying Saucer",
+			"notes": [],
+			"ops_kind": "flee_then_blk",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "fairy_in_a_bottle.png"
+			},
+			"id": "fairy_in_a_bottle",
+			"name": "Fairy in a Bottle",
+			"notes": [],
+			"ops_kind": "heal",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "blood_chalice.png"
+			},
+			"id": "blood_chalice",
+			"name": "Blood Chalice",
+			"notes": [],
+			"ops_kind": "heal_last_loss",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "cursed_scroll.png"
+			},
+			"id": "cursed_scroll",
+			"name": "Cursed Scroll",
+			"notes": [],
+			"ops_kind": "heal_full",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "hammock.png"
+			},
+			"id": "hammock",
+			"name": "Hammock",
+			"notes": [],
+			"ops_kind": "heal_then_flee",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "ale_flagon.png"
+			},
+			"id": "ale_flagon",
+			"name": "Ale Flagon",
+			"notes": [],
+			"ops_kind": "heal_both_draw",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "love_potion.png"
+			},
+			"id": "love_potion",
+			"name": "Love Potion",
+			"notes": [],
+			"ops_kind": "love_potion",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "victory_flask.png"
+			},
+			"id": "victory_flask",
+			"name": "Victory Flask",
+			"notes": [],
+			"ops_kind": "heal_kills",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "heal",
+			"files": {
+				"default": "lantern.png"
+			},
+			"id": "lantern",
+			"name": "Lantern",
+			"notes": [],
+			"ops_kind": "heal_keep",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "hook_swap",
+			"files": {
+				"default": "grappling_hook.png"
+			},
+			"id": "grappling_hook",
+			"name": "Grappling Hook",
+			"notes": [],
+			"ops_kind": "hook_swap",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "lollipop",
+			"files": {
+				"default": "lollipop.png"
+			},
+			"id": "lollipop",
+			"name": "Lollipop",
+			"notes": [],
+			"ops_kind": "lollipop",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "move2_keep",
+			"files": {
+				"default": "swift_sneaks.png"
+			},
+			"id": "swift_sneaks",
+			"name": "Swift Sneaks",
+			"notes": [],
+			"ops_kind": "move2_keep",
+			"rarity": "uncommon",
+			"status": "todo",
+			"tier": 3
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "bandana.png"
+			},
+			"id": "bandana",
+			"name": "Bandana",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "starter",
+			"status": "retired",
+			"tier": 1
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "dagger.png"
+			},
+			"id": "dagger",
+			"name": "Dagger",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "starter",
+			"status": "retired",
+			"tier": 1
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "helmet_hidden.png"
+			},
+			"id": "helmet_hidden",
+			"name": "Helmet",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "starter",
+			"status": "retired",
+			"tier": 1
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "smoke_bomb.png"
+			},
+			"id": "smoke_bomb",
+			"name": "Smoke Bomb",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "fangs.png"
+			},
+			"id": "fangs",
+			"name": "Fangs",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "grimoire.png"
+			},
+			"id": "grimoire",
+			"name": "Grimoire",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "breastplate.png"
+			},
+			"id": "breastplate",
+			"name": "Breastplate",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "pocketwatch.png"
+			},
+			"id": "pocketwatch",
+			"name": "Pocketwatch",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "other",
+			"files": {
+				"default": "healing_potion.png"
+			},
+			"id": "healing_potion",
+			"name": "Revival Potion",
+			"notes": [],
+			"ops_kind": "",
+			"rarity": "uncommon",
+			"status": "todo",
+			"tier": 3
+		},
+		{
+			"effect": "ouroboros",
+			"files": {
+				"default": "ouroboros_band.png"
+			},
+			"id": "ouroboros_band",
+			"name": "Ouroboros Band",
+			"notes": [
+				"No ItemFace glyph row in this fight state"
+			],
+			"ops_kind": "ouroboros",
+			"rarity": "rare",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "passive",
+			"files": {
+				"default": "pacemaker.png"
+			},
+			"id": "pacemaker",
+			"name": "Pacemaker",
+			"notes": [],
+			"ops_kind": "passive",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "passive",
+			"files": {
+				"default": "big_boulder.png"
+			},
+			"id": "big_boulder",
+			"name": "The Boulder",
+			"notes": [],
+			"ops_kind": "passive",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "poison",
+			"files": {
+				"default": "poison_flask.png"
+			},
+			"id": "poison_flask",
+			"name": "Poison Flask",
+			"notes": [],
+			"ops_kind": "mark_poison",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "poison",
+			"files": {
+				"default": "venom_veins.png"
+			},
+			"id": "venom_veins",
+			"name": "Venom Veins",
+			"notes": [],
+			"ops_kind": "venom_veins",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "poison",
+			"files": {
+				"default": "blight_flight.png"
+			},
+			"id": "blight_flight",
+			"name": "Blight Flight",
+			"notes": [],
+			"ops_kind": "blight_flight",
+			"rarity": "rare",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "poison",
+			"files": {
+				"default": "miasma.png"
+			},
+			"id": "miasma",
+			"name": "Miasma",
+			"notes": [],
+			"ops_kind": "miasma",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "scary_mask",
+			"files": {
+				"default": "scary_mask.png"
+			},
+			"id": "scary_mask",
+			"name": "Scary Mask",
+			"notes": [],
+			"ops_kind": "scary_mask",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "steel_drum",
+			"files": {
+				"default": "steel_drum.png"
+			},
+			"id": "steel_drum",
+			"name": "Steel Drum",
+			"notes": [],
+			"ops_kind": "steel_drum",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "tithe_lantern",
+			"files": {
+				"default": "tithe_lantern.png"
+			},
+			"id": "tithe_lantern",
+			"name": "Grandpa's Lantern",
+			"notes": [],
+			"ops_kind": "tithe_lantern",
+			"rarity": "unique",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "toll",
+			"files": {
+				"default": "toll.png"
+			},
+			"id": "toll",
+			"name": "Toll",
+			"notes": [
+				"Shows live number under art instead of ItemFace glyph row"
+			],
+			"ops_kind": "toll",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "exhaustion.png"
+			},
+			"id": "exhaustion",
+			"name": "Exhaustion",
+			"notes": [],
+			"ops_kind": "exhaustion",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "gelatinous_cube_curse.png"
+			},
+			"id": "gelatinous_cube_curse",
+			"name": "Gelatinous Cube",
+			"notes": [
+				"Cube stats own the face band; ItemFace glyphs hidden"
+			],
+			"ops_kind": "cube_devour",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "marble.png"
+			},
+			"id": "marble",
+			"name": "Marble",
+			"notes": [],
+			"ops_kind": "marble",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 0
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "signpost.png"
+			},
+			"id": "signpost",
+			"name": "Signpost",
+			"notes": [],
+			"ops_kind": "signpost",
+			"rarity": "starter",
+			"status": "live",
+			"tier": 1
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "bag_of_holding.png"
+			},
+			"id": "bag_of_holding",
+			"name": "Bag of Holding",
+			"notes": [],
+			"ops_kind": "bag_hold",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "danger_magnet.png"
+			},
+			"id": "danger_magnet",
+			"name": "Danger Magnet",
+			"notes": [],
+			"ops_kind": "magnet",
+			"rarity": "uncommon",
+			"status": "hold",
+			"tier": 2
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "recycler.png"
+			},
+			"id": "recycler",
+			"name": "Recycler",
+			"notes": [
+				"No ItemFace glyph row in this fight state"
+			],
+			"ops_kind": "recycle_watch",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "bag_of_marbles.png"
+			},
+			"id": "bag_of_marbles",
+			"name": "Bag of Marbles",
+			"notes": [],
+			"ops_kind": "bag_marbles",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "homunculus.png"
+			},
+			"id": "homunculus",
+			"name": "Homunculus",
+			"notes": [],
+			"ops_kind": "homunculus",
+			"rarity": "rare",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "nebula.png"
+			},
+			"id": "nebula",
+			"name": "Nebula",
+			"notes": [],
+			"ops_kind": "nebula",
+			"rarity": "rare",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "utility",
+			"files": {
+				"default": "padlock.png"
+			},
+			"id": "padlock",
+			"name": "Padlock",
+			"notes": [],
+			"ops_kind": "padlock_deck",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 3
+		},
+		{
+			"effect": "warhorn",
+			"files": {
+				"default": "warhorn.png"
+			},
+			"id": "warhorn",
+			"name": "Warhorn",
+			"notes": [],
+			"ops_kind": "warhorn",
+			"rarity": "uncommon",
+			"status": "live",
+			"tier": 2
+		}
+	],
+	"purpose": "audit-only hotbar plate gallery (glyph picture row as drawn in a fight)",
+	"states": {
+		"default": "tight crop of hotbar slot, not hovered, E not held"
+	}
+}
