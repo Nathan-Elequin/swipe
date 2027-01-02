@@ -958,11 +958,11 @@
 		},
 		{
 			"card": "fairweather",
-			"says": "On Spin, I Gain +2 HP and Attack. When you Lose HP, -3 HP and Attack.",
+			"says": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack.",
 			"scene": {
 				"face": "fairweather",
 				"hand": [],
-				"hp": 6,
+				"hp": 5,
 				"wheel": [
 					"fairweather",
 					"golem",
@@ -1008,7 +1008,7 @@
 		},
 		{
 			"card": "powder_keg",
-			"says": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
+			"says": "On Spin, I Lose 1 HP. If you are facing me when I am Defeated, I Attack you twice more.",
 			"scene": {
 				"face": "powder_keg",
 				"hand": [
@@ -1027,10 +1027,10 @@
 			},
 			"do": [],
 			"expect": {
-				"face_hp": 3,
-				"face_atk": 5
+				"face_hp": 4,
+				"face_atk": 2
 			},
-			"name": "Spin alone does not trip Short Fuse"
+			"name": "Printed 4 HP / 2 Attack; Spin fuse is the Short Fuse selftest"
 		},
 		{
 			"card": "snowball",

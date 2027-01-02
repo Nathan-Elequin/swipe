@@ -49,14 +49,21 @@
 			"note": "Rock of Ages Pool 4 Elite shipped"
 		},
 		"fairweather": {
-			"at": "2026-12-31T17:16:09Z",
+			"at": "2027-01-01T21:21:00Z",
 			"fields": [
+				"ability",
+				"explainer",
+				"flow",
+				"defined",
+				"reminder",
+				"log_hint",
 				"atk_base",
-				"hp_base"
+				"hp_base",
+				"status"
 			],
 			"id": "fairweather",
 			"kind": "monster",
-			"note": "Editor Save: 1 Attack / 2 HP"
+			"note": "Newest design: Heal 1 then grow; keep printed 1 Attack / 2 HP"
 		},
 		"item:abacus": 1796972035.76,
 		"item:ale_flagon": 1797546278,
@@ -386,7 +393,7 @@
 			"note": "Editor Save ATK 1→2 applied with Pass 2"
 		},
 		"powder_keg": {
-			"at": "2026-12-25T12:00:00Z",
+			"at": "2027-01-01T21:21:00Z",
 			"fields": [
 				"name",
 				"ability",
@@ -399,7 +406,7 @@
 			],
 			"id": "powder_keg",
 			"kind": "monster",
-			"note": "Short Fuse Pool 3 Minion shipped"
+			"note": "Newest design: On Spin Lose 1 HP; facing Defeat Attacks twice more"
 		},
 		"snowball": {
 			"at": "2026-12-25T12:00:00Z",

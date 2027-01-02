@@ -65,6 +65,7 @@ func _fairweather_frames() -> bool:
 	main.wheel[seat]["atk"] = 1
 	main.wheel[seat]["atk_innate"] = 1
 	main.wheel[seat]["spin_locked"] = true
+	main.hp = 4
 	main._sync_wheel_stats()
 	main._refresh()
 	await _settle_ui()
@@ -83,8 +84,8 @@ func _fairweather_frames() -> bool:
 	await _settle_ui()
 	var hp_lose: int = int(main.wheel[seat].get("hp", 0))
 	var atk_lose: int = int(main.wheel[seat].get("atk", 0))
-	if hp_lose != 1 or atk_lose != 0:
-		print("FAIL after lose want 1/0 got %s/%s" % [hp_lose, atk_lose])
+	if hp_lose != 4 or atk_lose != 3:
+		print("FAIL lose-HP must not shrink Fairweather, want 4/3 got %s/%s" % [hp_lose, atk_lose])
 		return true
 	await _shot("03-fairweather-after-lose-hp.png")
 	print("ok fairweather frames hp/atk spin=%s/%s lose=%s/%s" % [hp_spin, atk_spin, hp_lose, atk_lose])

@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Newest design wins (Nathan, 2027-01-01)
 
-- Nathan's newest saved design for any card, item, monster, animation, or screen supersedes every older version: older card text, older catalog fields (`flow` / `defined` / `explainer` / `reminder` / `log_hint`), older content-board text, older local files, and older tests.
+- Nathan's newest saved design for any card, item, monster, animation, or screen supersedes every older version: older card text, older catalog fields (`flow` / `defined` / `explainer` / `reminder` / `log_hint`), older content-board text, older local files, and older tests. A later chat confirmation that names a rewrite ("use the most recent") is the same as a Save.
 - Tests follow the newest design, never the reverse. Never change game data or behaviour to make a stale test pass; update the test.
 - When merging or preserving local edits, check you are not re-introducing an older version of something changed more recently (the Dec 29 preserve commit and the #1094 tip-smoke fix rolled back Fairweather, Powder Keg, Sprout's run-home, and more). Compare against git history; keep the newest intentional edit.
 - Where catalog and content-board disagree, the side Nathan edited most recently wins, card by card; make all fields and runtime match it.
