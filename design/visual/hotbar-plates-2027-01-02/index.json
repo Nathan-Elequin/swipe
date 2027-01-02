@@ -1,22 +1,15 @@
 {
 	"counts": {
 		"default": 118,
-		"fail": 0,
-		"hover": 118,
-		"inspect": 118
+		"fail": 0
 	},
 	"generated": "2027-01-02",
-	"inspect_note": "E-held alone does not swap formula text onto hotbar plates (_sync_hotbar_formulas forces show_formula off). _inspect.png is still captured with E held while hovered so the tip Ability text is in hover_tip; the slot crop may only differ by hover lift.",
-	"inspect_works": false,
 	"items": [
 		{
 			"effect": "attack",
 			"files": {
-				"default": "blightblade.png",
-				"hover": "blightblade_hover.png",
-				"inspect": "blightblade_inspect.png"
+				"default": "blightblade.png"
 			},
-			"hover_tip": "\u00a0Attack 1 | Attack 1, plus Attack equal to the Monster's Poison. | Blightblade",
 			"id": "blightblade",
 			"name": "Blightblade",
 			"notes": [],
@@ -28,11 +21,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "bloody_gauntlets.png",
-				"hover": "bloody_gauntlets_hover.png",
-				"inspect": "bloody_gauntlets_inspect.png"
+				"default": "bloody_gauntlets.png"
 			},
-			"hover_tip": "\u00a0Attack 1 | 1 Attack, plus 1 for each HP you are missing. | Bloody Wraps",
 			"id": "bloody_gauntlets",
 			"name": "Bloody Wraps",
 			"notes": [],
@@ -44,11 +34,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "boomerang.png",
-				"hover": "boomerang_hover.png",
-				"inspect": "boomerang_inspect.png"
+				"default": "boomerang.png"
 			},
-			"hover_tip": "\u00a0Attack 3 | Attack 3 to the next Monster you Spin, then Keep this if it does not Defeat them | Boomerang",
 			"id": "boomerang",
 			"name": "Boomerang",
 			"notes": [],
@@ -60,11 +47,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "caltrops.png",
-				"hover": "caltrops_hover.png",
-				"inspect": "caltrops_inspect.png"
+				"default": "caltrops.png"
 			},
-			"hover_tip": "\u00a0Attack 0 | The Monster's Attack becomes 0 this fight. | Caltrops",
 			"id": "caltrops",
 			"name": "Caltrops",
 			"notes": [],
@@ -76,11 +60,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "iron_chain.png",
-				"hover": "iron_chain_hover.png",
-				"inspect": "iron_chain_inspect.png"
+				"default": "iron_chain.png"
 			},
-			"hover_tip": "\u00a0Attack 2 | Attack 2. If this perfectly Defeats the Monster, Keep this and it Gains +1 Attack. | Chain",
 			"id": "iron_chain",
 			"name": "Chain",
 			"notes": [],
@@ -92,11 +73,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "counting_beads.png",
-				"hover": "counting_beads_hover.png",
-				"inspect": "counting_beads_inspect.png"
+				"default": "counting_beads.png"
 			},
-			"hover_tip": "\u00a0Attack 1 | (1), (2), (3), (4) or (5) Attack. Changes on Item use | Counting Beads",
 			"id": "counting_beads",
 			"name": "Counting Beads",
 			"notes": [],
@@ -108,11 +86,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "crowbar.png",
-				"hover": "crowbar_hover.png",
-				"inspect": "crowbar_inspect.png"
+				"default": "crowbar.png"
 			},
-			"hover_tip": "\u00a0Attack 2 | Attack 2. If this Defeats the Monster, Draw 1 Item. | Crowbar",
 			"id": "crowbar",
 			"name": "Crowbar",
 			"notes": [],
@@ -124,11 +99,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "fan_knives.png",
-				"hover": "fan_knives_hover.png",
-				"inspect": "fan_knives_inspect.png"
+				"default": "fan_knives.png"
 			},
-			"hover_tip": "\u00a0Attack 1 | Select 3 Monsters. Attack 1 to each. | Fan Knives",
 			"id": "fan_knives",
 			"name": "Fan Knives",
 			"notes": [],
@@ -140,11 +112,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "ballistic_knives.png",
-				"hover": "ballistic_knives_hover.png",
-				"inspect": "ballistic_knives_inspect.png"
+				"default": "ballistic_knives.png"
 			},
-			"hover_tip": "\u00a0Attack 1 | Select 3 Monsters. Attack 1 to each. | Fan Knives",
 			"id": "ballistic_knives",
 			"name": "Fan Knives",
 			"notes": [],
@@ -156,11 +125,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "knucklers.png",
-				"hover": "knucklers_hover.png",
-				"inspect": "knucklers_inspect.png"
+				"default": "knucklers.png"
 			},
-			"hover_tip": "\u00a0Attack 0 | This gains +1 Attack for each Item you discard. | Knucklers",
 			"id": "knucklers",
 			"name": "Knucklers",
 			"notes": [],
@@ -172,11 +138,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "medium_shard.png",
-				"hover": "medium_shard_hover.png",
-				"inspect": "medium_shard_inspect.png"
+				"default": "medium_shard.png"
 			},
-			"hover_tip": "\u00a0Attack 2 | Attack 2. If you lose HP, this splits in half. | Medium Shard",
 			"id": "medium_shard",
 			"name": "Medium Shard",
 			"notes": [],
@@ -188,11 +151,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "sai.png",
-				"hover": "sai_hover.png",
-				"inspect": "sai_inspect.png"
+				"default": "sai.png"
 			},
-			"hover_tip": "\u00a0Attack 2 | Attack 2. After each Item you use, this flips between Attack 2 and Attack 4. | Sai",
 			"id": "sai",
 			"name": "Sai",
 			"notes": [],
@@ -204,11 +164,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "shrapnel_crossbow.png",
-				"hover": "shrapnel_crossbow_hover.png",
-				"inspect": "shrapnel_crossbow_inspect.png"
+				"default": "shrapnel_crossbow.png"
 			},
-			"hover_tip": "\u00a0Attack 4 | Attack 4 to a Neighboring Monster. | Shrapnel Crossbow",
 			"id": "shrapnel_crossbow",
 			"name": "Shrapnel Crossbow",
 			"notes": [],
@@ -220,11 +177,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "shrapnel_longbow.png",
-				"hover": "shrapnel_longbow_hover.png",
-				"inspect": "shrapnel_longbow_inspect.png"
+				"default": "shrapnel_longbow.png"
 			},
-			"hover_tip": "\u00a0Attack 5 | Attack 5 to the Monster directly Across from you. | Can't \u2014 odd number of monsters on the wheel. | Shrapnel Longbow",
 			"id": "shrapnel_longbow",
 			"name": "Shrapnel Longbow",
 			"notes": [],
@@ -236,11 +190,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "shuriken.png",
-				"hover": "shuriken_hover.png",
-				"inspect": "shuriken_inspect.png"
+				"default": "shuriken.png"
 			},
-			"hover_tip": "\u00a0Attack 3 | Move \u2192, then Attack 3. | Shuriken",
 			"id": "shuriken",
 			"name": "Shuriken",
 			"notes": [],
@@ -252,11 +203,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "sling.png",
-				"hover": "sling_hover.png",
-				"inspect": "sling_inspect.png"
+				"default": "sling.png"
 			},
-			"hover_tip": "\u00a0Marble 0 | Discard any Item in your hand and create a Marble, then Draw 1 Item | Sling",
 			"id": "sling",
 			"name": "Sling",
 			"notes": [],
@@ -268,11 +216,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "small_shard.png",
-				"hover": "small_shard_hover.png",
-				"inspect": "small_shard_inspect.png"
+				"default": "small_shard.png"
 			},
-			"hover_tip": "\u00a0Attack 1 | Attack 1. If you lose HP, this breaks. | Small Shard",
 			"id": "small_shard",
 			"name": "Small Shard",
 			"notes": [],
@@ -284,11 +229,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "tesla_coil.png",
-				"hover": "tesla_coil_hover.png",
-				"inspect": "tesla_coil_inspect.png"
+				"default": "tesla_coil.png"
 			},
-			"hover_tip": "\u00a0Defeat Across | Defeat the Monster Across from you if you are fully Blocking them. | Can't \u2014 not  \u00a0fully Blocking  \u00a0Across. | Tesla Coil",
 			"id": "tesla_coil",
 			"name": "Tesla Coil",
 			"notes": [],
@@ -300,11 +242,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "arrow_head.png",
-				"hover": "arrow_head_hover.png",
-				"inspect": "arrow_head_inspect.png"
+				"default": "arrow_head.png"
 			},
-			"hover_tip": "\u00a0Attack 6 | 6 Attack and Lose 2 HP. | Arrow Head | Costs you 2 HP.",
 			"id": "arrow_head",
 			"name": "Arrow Head",
 			"notes": [],
@@ -316,11 +255,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "big_shard.png",
-				"hover": "big_shard_hover.png",
-				"inspect": "big_shard_inspect.png"
+				"default": "big_shard.png"
 			},
-			"hover_tip": "\u00a0Attack 4 | Attack 4. If you lose HP, this splits in half. | Big Shard",
 			"id": "big_shard",
 			"name": "Big Shard",
 			"notes": [],
@@ -332,11 +268,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "chakram.png",
-				"hover": "chakram_hover.png",
-				"inspect": "chakram_inspect.png"
+				"default": "chakram.png"
 			},
-			"hover_tip": "\u00a0Block 0 | Block equal to all Attack damage you've dealt since your last Spin. | Can't \u2014  \u00a0no Attack damage since last  \u00a0Spin. | Chakram | Unplayable",
 			"id": "chakram",
 			"name": "Chakram",
 			"notes": [],
@@ -348,11 +281,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "cleaver.png",
-				"hover": "cleaver_hover.png",
-				"inspect": "cleaver_inspect.png"
+				"default": "cleaver.png"
 			},
-			"hover_tip": "\u00a0Attack 3 | Attack 3. Repeat if the Monster has more HP than you. | Cleaver",
 			"id": "cleaver",
 			"name": "Cleaver",
 			"notes": [],
@@ -364,11 +294,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "crossbow.png",
-				"hover": "crossbow_hover.png",
-				"inspect": "crossbow_inspect.png"
+				"default": "crossbow.png"
 			},
-			"hover_tip": "\u00a0Attack 4 | Attack 4 to a Neighboring Monster. | Crossbow",
 			"id": "crossbow",
 			"name": "Crossbow",
 			"notes": [],
@@ -380,11 +307,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "double_axe.png",
-				"hover": "double_axe_hover.png",
-				"inspect": "double_axe_inspect.png"
+				"default": "double_axe.png"
 			},
-			"hover_tip": "\u00a0Attack 2 | Attack 2 to the Monster you are facing and each Neighboring Monster. The same Monster is only hit once. | Great Axe",
 			"id": "double_axe",
 			"name": "Great Axe",
 			"notes": [],
@@ -396,11 +320,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "longbow.png",
-				"hover": "longbow_hover.png",
-				"inspect": "longbow_inspect.png"
+				"default": "longbow.png"
 			},
-			"hover_tip": "\u00a0Attack 5 | Attack 5 to the Monster directly Across from you. | Can't \u2014 odd number of monsters on the wheel. | Longbow",
 			"id": "longbow",
 			"name": "Longbow",
 			"notes": [],
@@ -412,11 +333,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "ofuda.png",
-				"hover": "ofuda_hover.png",
-				"inspect": "ofuda_inspect.png"
+				"default": "ofuda.png"
 			},
-			"hover_tip": "\u00a0Attack 2 | Lose 1 HP, then Attack 2 to both Neighbors. Heal 2 if you Defeat a Monster. | Ofuda | Costs you 1 HP.",
 			"id": "ofuda",
 			"name": "Ofuda",
 			"notes": [],
@@ -428,11 +346,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "wrecking_ball.png",
-				"hover": "wrecking_ball_hover.png",
-				"inspect": "wrecking_ball_inspect.png"
+				"default": "wrecking_ball.png"
 			},
-			"hover_tip": "\u00a0Attack 5 | Attack 5 repeatedly until Defeating a Monster. Overkill damage hits you. | Wrecking Ball",
 			"id": "wrecking_ball",
 			"name": "Wrecking Ball",
 			"notes": [],
@@ -444,11 +359,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "glass_cannon.png",
-				"hover": "glass_cannon_hover.png",
-				"inspect": "glass_cannon_inspect.png"
+				"default": "glass_cannon.png"
 			},
-			"hover_tip": "\u00a0Attack 8 | Attack 8. If you lose HP, this splits in half. | Glass Cannon",
 			"id": "glass_cannon",
 			"name": "Glass Cannon",
 			"notes": [],
@@ -460,11 +372,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "napalm.png",
-				"hover": "napalm_hover.png",
-				"inspect": "napalm_inspect.png"
+				"default": "napalm.png"
 			},
-			"hover_tip": "HP 1 | Set the HP of the Monster, its Neighbors, and yourself to 1 HP | Napalm | Leaves you at 1 HP.",
 			"id": "napalm",
 			"name": "Napalm",
 			"notes": [],
@@ -476,11 +385,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "shrapnel_gun.png",
-				"hover": "shrapnel_gun_hover.png",
-				"inspect": "shrapnel_gun_inspect.png"
+				"default": "shrapnel_gun.png"
 			},
-			"hover_tip": "Convert | Turn each of your Items that Block into a Crossbow or a Longbow, picked at Random, with Attack equal to its Block. Then Draw 1 Item. | Shrapnel Gun",
 			"id": "shrapnel_gun",
 			"name": "Shrapnel Gun",
 			"notes": [],
@@ -492,11 +398,8 @@
 		{
 			"effect": "attack",
 			"files": {
-				"default": "spiked_flail.png",
-				"hover": "spiked_flail_hover.png",
-				"inspect": "spiked_flail_inspect.png"
+				"default": "spiked_flail.png"
 			},
-			"hover_tip": "\u00a0Attack 0 | This gains +2 Attack each time you lose any HP. | Spiked Flail",
 			"id": "spiked_flail",
 			"name": "Spiked Flail",
 			"notes": [],
@@ -508,11 +411,8 @@
 		{
 			"effect": "ballistic_vest",
 			"files": {
-				"default": "ballistic_knife_vest.png",
-				"hover": "ballistic_knife_vest_hover.png",
-				"inspect": "ballistic_knife_vest_inspect.png"
+				"default": "ballistic_knife_vest.png"
 			},
-			"hover_tip": "On Spin | On Spin, Gain 1 Fan Knives | Ballistic Knife Vest | Unplayable",
 			"id": "ballistic_knife_vest",
 			"name": "Ballistic Knife Vest",
 			"notes": [],
@@ -524,11 +424,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "rust.png",
-				"hover": "rust_hover.png",
-				"inspect": "rust_inspect.png"
+				"default": "rust.png"
 			},
-			"hover_tip": "\u00a0Block 2 | Gain 2 Block, Lose 1 HP. Whenever you Gain Block, Gain 1 Rust. | Rust | Costs you 1 HP.",
 			"id": "rust",
 			"name": "Rust",
 			"notes": [],
@@ -540,11 +437,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "abacus.png",
-				"hover": "abacus_hover.png",
-				"inspect": "abacus_inspect.png"
+				"default": "abacus.png"
 			},
-			"hover_tip": "\u00a0Block 1 | (1), (2), (3), (4) or (5) Block. Changes on Item use | Abacus",
 			"id": "abacus",
 			"name": "Abacus",
 			"notes": [],
@@ -556,11 +450,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "double_buckler.png",
-				"hover": "double_buckler_hover.png",
-				"inspect": "double_buckler_inspect.png"
+				"default": "double_buckler.png"
 			},
-			"hover_tip": "\u00a0Block \u2014 | Gain Block equal to the Attack of the last Monster that Attacked you. | Can't \u2014 no enemy has  \u00a0Attacked you yet. | Buckler | Unplayable",
 			"id": "double_buckler",
 			"name": "Buckler",
 			"notes": [],
@@ -572,11 +463,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "shardplate.png",
-				"hover": "shardplate_hover.png",
-				"inspect": "shardplate_inspect.png"
+				"default": "shardplate.png"
 			},
-			"hover_tip": "\u00a0Block 0 | +2 Block each time you Move Left | Can't \u2014 no  \u00a0Block stored yet. | Captain's Wheel",
 			"id": "shardplate",
 			"name": "Captain's Wheel",
 			"notes": [],
@@ -588,11 +476,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "helmet.png",
-				"hover": "helmet_hover.png",
-				"inspect": "helmet_inspect.png"
+				"default": "helmet.png"
 			},
-			"hover_tip": "\u00a0Block 6 | Block equal to the lower HP between you and the Monster. | Helmet",
 			"id": "helmet",
 			"name": "Helmet",
 			"notes": [],
@@ -604,11 +489,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "left_bracer.png",
-				"hover": "left_bracer_hover.png",
-				"inspect": "left_bracer_inspect.png"
+				"default": "left_bracer.png"
 			},
-			"hover_tip": "\u00a0Block 3 | Block equal to the Neighboring Monster's Attack on the Left. | Left Bracer",
 			"id": "left_bracer",
 			"name": "Left Bracer",
 			"notes": [],
@@ -620,11 +502,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "medallion.png",
-				"hover": "medallion_hover.png",
-				"inspect": "medallion_inspect.png"
+				"default": "medallion.png"
 			},
-			"hover_tip": "\u00a0Block 1 | 1 Block, plus 1 for each HP you are missing. | Medallion",
 			"id": "medallion",
 			"name": "Medallion",
 			"notes": [],
@@ -636,11 +515,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "bracers.png",
-				"hover": "bracers_hover.png",
-				"inspect": "bracers_inspect.png"
+				"default": "bracers.png"
 			},
-			"hover_tip": "\u00a0Block 6 | Block equal to the Neighboring Monster's Attack on the Right. | Right Bracer",
 			"id": "bracers",
 			"name": "Right Bracer",
 			"notes": [],
@@ -652,11 +528,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "shield.png",
-				"hover": "shield_hover.png",
-				"inspect": "shield_inspect.png"
+				"default": "shield.png"
 			},
-			"hover_tip": "\u00a0Block 4 | Gain 4 Block. | Shield",
 			"id": "shield",
 			"name": "Shield",
 			"notes": [],
@@ -668,11 +541,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "spiked_shield.png",
-				"hover": "spiked_shield_hover.png",
-				"inspect": "spiked_shield_inspect.png"
+				"default": "spiked_shield.png"
 			},
-			"hover_tip": "\u00a0Attack 3 | Attack 3 first. After each Item you use, this flips between Attack 3 and Block 3. | Spiked Shield",
 			"id": "spiked_shield",
 			"name": "Spiked Shield",
 			"notes": [],
@@ -684,11 +554,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "anchor.png",
-				"hover": "anchor_hover.png",
-				"inspect": "anchor_inspect.png"
+				"default": "anchor.png"
 			},
-			"hover_tip": "\u00a0Block 0 | When you Move, Freeze this. When this is Frozen, it Gains +3 Block. | Can't \u2014 no  \u00a0Block stored yet. | Anchor",
 			"id": "anchor",
 			"name": "Anchor",
 			"notes": [],
@@ -700,11 +567,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "lucky_nickel.png",
-				"hover": "lucky_nickel_hover.png",
-				"inspect": "lucky_nickel_inspect.png"
+				"default": "lucky_nickel.png"
 			},
-			"hover_tip": "\u00a0Block 2/6 | Gain 2 Block, or Gain 6 Block and Lose 2 HP. Keep. | Lucky Nickel | Coin flip: 2 Block, or 6 Block and lose 2 HP.",
 			"id": "lucky_nickel",
 			"name": "Lucky Nickel",
 			"notes": [],
@@ -716,11 +580,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "mirror_shard.png",
-				"hover": "mirror_shard_hover.png",
-				"inspect": "mirror_shard_inspect.png"
+				"default": "mirror_shard.png"
 			},
-			"hover_tip": "\u00a0Block 0 | Gain Block equal to the highest Block you've gained. | Can't \u2014 you have not gained  \u00a0Block yet this dungeon. | Mirror Shard",
 			"id": "mirror_shard",
 			"name": "Mirror Shard",
 			"notes": [],
@@ -732,11 +593,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "pain_mail.png",
-				"hover": "pain_mail_hover.png",
-				"inspect": "pain_mail_inspect.png"
+				"default": "pain_mail.png"
 			},
-			"hover_tip": "\u00a0Block 4 | Block 4, Keep this, and reduce Block by 1. If you lose HP, Discard this. | Pain Mail",
 			"id": "pain_mail",
 			"name": "Pain Mail",
 			"notes": [],
@@ -748,11 +606,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "rubber_vest.png",
-				"hover": "rubber_vest_hover.png",
-				"inspect": "rubber_vest_inspect.png"
+				"default": "rubber_vest.png"
 			},
-			"hover_tip": "\u00a0Flee | Flee, then the next Monster you Spin Attacks itself. | Rubber Vest",
 			"id": "rubber_vest",
 			"name": "Rubber Vest",
 			"notes": [],
@@ -764,11 +619,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "grief_jar.png",
-				"hover": "grief_jar_hover.png",
-				"inspect": "grief_jar_inspect.png"
+				"default": "grief_jar.png"
 			},
-			"hover_tip": "\u00a0Block 0 | This gains +2 Block each time you lose any HP. | Can't \u2014 no  \u00a0Block stored yet. | Swear Jar",
 			"id": "grief_jar",
 			"name": "Swear Jar",
 			"notes": [],
@@ -780,11 +632,8 @@
 		{
 			"effect": "block",
 			"files": {
-				"default": "stone_wall.png",
-				"hover": "stone_wall_hover.png",
-				"inspect": "stone_wall_inspect.png"
+				"default": "stone_wall.png"
 			},
-			"hover_tip": "\u00a0Block 9 | Block 9. Your leftover Block from this fight stays for the next fight instead of clearing on Spin. | Stone Wall",
 			"id": "stone_wall",
 			"name": "Stone Wall",
 			"notes": [],
@@ -796,11 +645,8 @@
 		{
 			"effect": "blood_pact",
 			"files": {
-				"default": "blood_pact.png",
-				"hover": "blood_pact_hover.png",
-				"inspect": "blood_pact_inspect.png"
+				"default": "blood_pact.png"
 			},
-			"hover_tip": "HP \u22122 | You and your Monster lose 2 HP | Blood Pact",
 			"id": "blood_pact",
 			"name": "Blood Pact",
 			"notes": [],
@@ -812,11 +658,8 @@
 		{
 			"effect": "bounty",
 			"files": {
-				"default": "bounty.png",
-				"hover": "bounty_hover.png",
-				"inspect": "bounty_inspect.png"
+				"default": "bounty.png"
 			},
-			"hover_tip": "\u00a0Unplayable | Defeat  to complete this Bounty. | Bounty: | Unplayable",
 			"id": "bounty",
 			"name": "Bounty",
 			"notes": [
@@ -830,11 +673,8 @@
 		{
 			"effect": "chain_flee",
 			"files": {
-				"default": "flare_gun.png",
-				"hover": "flare_gun_hover.png",
-				"inspect": "flare_gun_inspect.png"
+				"default": "flare_gun.png"
 			},
-			"hover_tip": "\u00a0Flee | Select Any Monster. Flee and Spin onto that selected Monster. Draw 1 Item | Flare Gun",
 			"id": "flare_gun",
 			"name": "Flare Gun",
 			"notes": [],
@@ -846,11 +686,8 @@
 		{
 			"effect": "chaos_reroll",
 			"files": {
-				"default": "mute_stone.png",
-				"hover": "mute_stone_hover.png",
-				"inspect": "mute_stone_inspect.png"
+				"default": "mute_stone.png"
 			},
-			"hover_tip": "\u00a0Swap | Choose 2 other Items. Swap each for a Random Item of the same rarity. | Chaos Stone",
 			"id": "mute_stone",
 			"name": "Chaos Stone",
 			"notes": [],
@@ -862,11 +699,8 @@
 		{
 			"effect": "choose",
 			"files": {
-				"default": "net.png",
-				"hover": "net_hover.png",
-				"inspect": "net_inspect.png"
+				"default": "net.png"
 			},
-			"hover_tip": "\u00a0Attack \u22121 / \u22122 / \u22123 | Reduce the Monster's Attack by 1, 2, or 3. | Net",
 			"id": "net",
 			"name": "Net",
 			"notes": [],
@@ -878,11 +712,8 @@
 		{
 			"effect": "choose",
 			"files": {
-				"default": "throwing_knife.png",
-				"hover": "throwing_knife_hover.png",
-				"inspect": "throwing_knife_inspect.png"
+				"default": "throwing_knife.png"
 			},
-			"hover_tip": "\u00a0Attack 3 | Attack 3, or Attack 1 and Keep this Item | Throwing Knife",
 			"id": "throwing_knife",
 			"name": "Throwing Knife",
 			"notes": [],
@@ -894,11 +725,8 @@
 		{
 			"effect": "control",
 			"files": {
-				"default": "bola.png",
-				"hover": "bola_hover.png",
-				"inspect": "bola_inspect.png"
+				"default": "bola.png"
 			},
-			"hover_tip": "Damage 3 | Attack 3, then if the Monster has less HP than you, Silence them. | Bola",
 			"id": "bola",
 			"name": "Bola",
 			"notes": [],
@@ -910,11 +738,8 @@
 		{
 			"effect": "control",
 			"files": {
-				"default": "hex.png",
-				"hover": "hex_hover.png",
-				"inspect": "hex_inspect.png"
+				"default": "hex.png"
 			},
-			"hover_tip": "\u00a0Defeat 4 | Counts down 1 each Spin from 4. At 0, Defeat the Monster that Spin lands on. | Hex | Unplayable",
 			"id": "hex",
 			"name": "Hex",
 			"notes": [],
@@ -926,11 +751,8 @@
 		{
 			"effect": "control",
 			"files": {
-				"default": "freeze_ray.png",
-				"hover": "freeze_ray_hover.png",
-				"inspect": "freeze_ray_inspect.png"
+				"default": "freeze_ray.png"
 			},
-			"hover_tip": "\u00a0Block | Unfreeze your Items and Gain 2 Block for each. On Spin, Freeze 1 Item. While you have this, your Items never Unfreeze. | Freeze Ray | Unplayable",
 			"id": "freeze_ray",
 			"name": "Freeze Ray",
 			"notes": [],
@@ -942,11 +764,8 @@
 		{
 			"effect": "control",
 			"files": {
-				"default": "orb.png",
-				"hover": "orb_hover.png",
-				"inspect": "orb_inspect.png"
+				"default": "orb.png"
 			},
-			"hover_tip": "\u00a0Unplayable | Defeat your Monster if you are fully Blocking them, and Gain a Marble equal to their Attack | Orb | Unplayable",
 			"id": "orb",
 			"name": "Orb",
 			"notes": [],
@@ -958,11 +777,8 @@
 		{
 			"effect": "control",
 			"files": {
-				"default": "quiet_bell.png",
-				"hover": "quiet_bell_hover.png",
-				"inspect": "quiet_bell_inspect.png"
+				"default": "quiet_bell.png"
 			},
-			"hover_tip": "Quiet | Remove your Monster's unique ability | Quiet Bell",
 			"id": "quiet_bell",
 			"name": "Quiet Bell",
 			"notes": [],
@@ -974,11 +790,8 @@
 		{
 			"effect": "control",
 			"files": {
-				"default": "echo_bell.png",
-				"hover": "echo_bell_hover.png",
-				"inspect": "echo_bell_inspect.png"
+				"default": "echo_bell.png"
 			},
-			"hover_tip": "Create a copy of the last Item you Discarded | Create a copy of the last Item you Discarded | Can't \u2014 you have not Discarded an Item this dungeon. | Echo Bell | Unplayable",
 			"id": "echo_bell",
 			"name": "Echo Bell",
 			"notes": [],
@@ -990,11 +803,8 @@
 		{
 			"effect": "control",
 			"files": {
-				"default": "wand_of_nope.png",
-				"hover": "wand_of_nope_hover.png",
-				"inspect": "wand_of_nope_inspect.png"
+				"default": "wand_of_nope.png"
 			},
-			"hover_tip": "\u00a0Silence | Temporarily Silence the ability of a Neighboring Monster until your next Spin, then Keep this. | Wand Of Nope",
 			"id": "wand_of_nope",
 			"name": "Wand of Nope",
 			"notes": [],
@@ -1006,11 +816,8 @@
 		{
 			"effect": "croc_duster",
 			"files": {
-				"default": "croc_duster.png",
-				"hover": "croc_duster_hover.png",
-				"inspect": "croc_duster_inspect.png"
+				"default": "croc_duster.png"
 			},
-			"hover_tip": "When you Move, Poison 2 to the Monster you left behind. | When you Move, Poison 2 to the Monster you left behind. | Croc Duster | Unplayable",
 			"id": "croc_duster",
 			"name": "Croc Duster",
 			"notes": [],
@@ -1022,11 +829,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "spinning_top.png",
-				"hover": "spinning_top_hover.png",
-				"inspect": "spinning_top_inspect.png"
+				"default": "spinning_top.png"
 			},
-			"hover_tip": "\u00a0Defeat 0 | Defeat a Monster with HP equal to this number. +1 each Spin. | Can't \u2014 no enemy HP equals this number. | Spinning Top",
 			"id": "spinning_top",
 			"name": "Spinning Top",
 			"notes": [],
@@ -1038,11 +842,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "da_boot.png",
-				"hover": "da_boot_hover.png",
-				"inspect": "da_boot_inspect.png"
+				"default": "da_boot.png"
 			},
-			"hover_tip": "\u00a0Defeat | Defeat a Monster with less HP than you. | Can't \u2014 they're as healthy as you, or healthier. | The Boot",
 			"id": "da_boot",
 			"name": "The Boot",
 			"notes": [],
@@ -1054,11 +855,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "blood_bank.png",
-				"hover": "blood_bank_hover.png",
-				"inspect": "blood_bank_inspect.png"
+				"default": "blood_bank.png"
 			},
-			"hover_tip": "\u00a0Defeat 0 | Defeat a Monster with less HP than the total HP you've lost. | Can't \u2014 this enemy has as much  \u00a0HP as the bank, or more. | Blood Bank",
 			"id": "blood_bank",
 			"name": "Blood Bank",
 			"notes": [],
@@ -1070,11 +868,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "catapult.png",
-				"hover": "catapult_hover.png",
-				"inspect": "catapult_inspect.png"
+				"default": "catapult.png"
 			},
-			"hover_tip": "\u00a0Eject | Eject your Monster. Draw an Item. | Can't use this here. | Catapult",
 			"id": "catapult",
 			"name": "Catapult",
 			"notes": [],
@@ -1086,11 +881,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "kiss_of_death.png",
-				"hover": "kiss_of_death_hover.png",
-				"inspect": "kiss_of_death_inspect.png"
+				"default": "kiss_of_death.png"
 			},
-			"hover_tip": "\u00a0Poison 4 | Mark a Neighbor with 4 Poison and change their ability to Lifelink. | Kiss Of Death",
 			"id": "kiss_of_death",
 			"name": "Kiss of Death",
 			"notes": [],
@@ -1102,11 +894,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "last_match.png",
-				"hover": "last_match_hover.png",
-				"inspect": "last_match_inspect.png"
+				"default": "last_match.png"
 			},
-			"hover_tip": "\u00a0Defeat | If you have no playable Items that Attack, Defeat the Monster. | Can't \u2014 you are holding a playable  \u00a0Attack item. | Paci-Fist",
 			"id": "last_match",
 			"name": "Paci-Fist",
 			"notes": [],
@@ -1118,11 +907,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "measuring_tape.png",
-				"hover": "measuring_tape_hover.png",
-				"inspect": "measuring_tape_inspect.png"
+				"default": "measuring_tape.png"
 			},
-			"hover_tip": "\u00a0Defeat | Defeat Any Monster with HP equal to yours | Scythe",
 			"id": "measuring_tape",
 			"name": "Scythe",
 			"notes": [],
@@ -1134,11 +920,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "polymorph.png",
-				"hover": "polymorph_hover.png",
-				"inspect": "polymorph_inspect.png"
+				"default": "polymorph.png"
 			},
-			"hover_tip": "Copy | Turn the Monster into an exact copy of a Neighbor of your choice. | Polymorph",
 			"id": "polymorph",
 			"name": "Polymorph",
 			"notes": [],
@@ -1150,11 +933,8 @@
 		{
 			"effect": "defeat",
 			"files": {
-				"default": "sledgehammer.png",
-				"hover": "sledgehammer_hover.png",
-				"inspect": "sledgehammer_inspect.png"
+				"default": "sledgehammer.png"
 			},
-			"hover_tip": "\u00a0Defeat | Defeat a Monster with 6 or more Attack. | Can't \u2014 they don't hit hard enough. | Sledgehammer",
 			"id": "sledgehammer",
 			"name": "Sledgehammer",
 			"notes": [],
@@ -1166,11 +946,8 @@
 		{
 			"effect": "discard_blk",
 			"files": {
-				"default": "wastebasket.png",
-				"hover": "wastebasket_hover.png",
-				"inspect": "wastebasket_inspect.png"
+				"default": "wastebasket.png"
 			},
-			"hover_tip": "\u00a0Block 3 | Discard up to 3 other Items. Gain 3 Block for each. | Wastebasket",
 			"id": "wastebasket",
 			"name": "Wastebasket",
 			"notes": [],
@@ -1182,11 +959,8 @@
 		{
 			"effect": "egg_hurt",
 			"files": {
-				"default": "spider_egg.png",
-				"hover": "spider_egg_hover.png",
-				"inspect": "spider_egg_inspect.png"
+				"default": "spider_egg.png"
 			},
-			"hover_tip": "\u00a0Attack | Take 1 Attack. If you still hold this when you Spin Spider Queen, discard it; she gains +2 HP and +2 Attack. | Spider Egg",
 			"id": "spider_egg",
 			"name": "Spider Egg",
 			"notes": [],
@@ -1198,11 +972,8 @@
 		{
 			"effect": "flee_then_blk",
 			"files": {
-				"default": "flying_saucer.png",
-				"hover": "flying_saucer_hover.png",
-				"inspect": "flying_saucer_inspect.png"
+				"default": "flying_saucer.png"
 			},
-			"hover_tip": "\u00a0Block | Flee, then Gain 5 Block | Flying Saucer",
 			"id": "flying_saucer",
 			"name": "Flying Saucer",
 			"notes": [],
@@ -1214,11 +985,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "fairy_in_a_bottle.png",
-				"hover": "fairy_in_a_bottle_hover.png",
-				"inspect": "fairy_in_a_bottle_inspect.png"
+				"default": "fairy_in_a_bottle.png"
 			},
-			"hover_tip": "Heal 2 | Heal 2. | Fairy In A Bottle",
 			"id": "fairy_in_a_bottle",
 			"name": "Fairy in a Bottle",
 			"notes": [],
@@ -1230,11 +998,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "blood_chalice.png",
-				"hover": "blood_chalice_hover.png",
-				"inspect": "blood_chalice_inspect.png"
+				"default": "blood_chalice.png"
 			},
-			"hover_tip": "Heal 0 | Heal equal to the amount of HP you most recently lost. | Can't \u2014 you have not lost  \u00a0HP yet. | Blood Chalice",
 			"id": "blood_chalice",
 			"name": "Blood Chalice",
 			"notes": [],
@@ -1246,11 +1011,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "cursed_scroll.png",
-				"hover": "cursed_scroll_hover.png",
-				"inspect": "cursed_scroll_inspect.png"
+				"default": "cursed_scroll.png"
 			},
-			"hover_tip": "Heal 6 | Heal 6. Each time you use an Item, lose 1 HP. | Cursed Scroll",
 			"id": "cursed_scroll",
 			"name": "Cursed Scroll",
 			"notes": [],
@@ -1262,11 +1024,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "hammock.png",
-				"hover": "hammock_hover.png",
-				"inspect": "hammock_inspect.png"
+				"default": "hammock.png"
 			},
-			"hover_tip": "Heal 3 | Heal 3, then Flee. | Hammock",
 			"id": "hammock",
 			"name": "Hammock",
 			"notes": [],
@@ -1278,11 +1037,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "ale_flagon.png",
-				"hover": "ale_flagon_hover.png",
-				"inspect": "ale_flagon_inspect.png"
+				"default": "ale_flagon.png"
 			},
-			"hover_tip": "Heal 3 | Heal yourself and the Monster for 3 HP. Then Draw an Item. | Ale Flagon",
 			"id": "ale_flagon",
 			"name": "Ale Flagon",
 			"notes": [],
@@ -1294,11 +1050,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "love_potion.png",
-				"hover": "love_potion_hover.png",
-				"inspect": "love_potion_inspect.png"
+				"default": "love_potion.png"
 			},
-			"hover_tip": "\u00a0Defeat 2 | Select Any two Monsters with Equal HP. Defeat one at Random and give their HP to the other. | Can't \u2014 no two monsters share  \u00a0HP. | Love Potion",
 			"id": "love_potion",
 			"name": "Love Potion",
 			"notes": [],
@@ -1310,11 +1063,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "victory_flask.png",
-				"hover": "victory_flask_hover.png",
-				"inspect": "victory_flask_inspect.png"
+				"default": "victory_flask.png"
 			},
-			"hover_tip": "Heal 1 | Heal 1, plus 1 for each Monster Defeated | Victory Flask",
 			"id": "victory_flask",
 			"name": "Victory Flask",
 			"notes": [],
@@ -1326,11 +1076,8 @@
 		{
 			"effect": "heal",
 			"files": {
-				"default": "lantern.png",
-				"hover": "lantern_hover.png",
-				"inspect": "lantern_inspect.png"
+				"default": "lantern.png"
 			},
-			"hover_tip": "Heal 1 | Heal 1, then increase this number by 1. Keep this if you are still missing HP. | Lantern",
 			"id": "lantern",
 			"name": "Lantern",
 			"notes": [],
@@ -1342,11 +1089,8 @@
 		{
 			"effect": "hook_swap",
 			"files": {
-				"default": "grappling_hook.png",
-				"hover": "grappling_hook_hover.png",
-				"inspect": "grappling_hook_inspect.png"
+				"default": "grappling_hook.png"
 			},
-			"hover_tip": "\u00a0Move | Move to Any Monster, then Draw 1 Item | Grappling Hook",
 			"id": "grappling_hook",
 			"name": "Grappling Hook",
 			"notes": [],
@@ -1358,11 +1102,8 @@
 		{
 			"effect": "lollipop",
 			"files": {
-				"default": "lollipop.png",
-				"hover": "lollipop_hover.png",
-				"inspect": "lollipop_inspect.png"
+				"default": "lollipop.png"
 			},
-			"hover_tip": "Heal 1 | Heal equal to the HP of the lowest-HP Monster. | Lollipop",
 			"id": "lollipop",
 			"name": "Lollipop",
 			"notes": [],
@@ -1374,11 +1115,8 @@
 		{
 			"effect": "move2_keep",
 			"files": {
-				"default": "swift_sneaks.png",
-				"hover": "swift_sneaks_hover.png",
-				"inspect": "swift_sneaks_inspect.png"
+				"default": "swift_sneaks.png"
 			},
-			"hover_tip": "\u00a0Move 2 | Move 2 in a Random direction, and Keep this. | Swift Sneaks",
 			"id": "swift_sneaks",
 			"name": "Swift Sneaks",
 			"notes": [],
@@ -1390,11 +1128,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "bandana.png",
-				"hover": "bandana_hover.png",
-				"inspect": "bandana_inspect.png"
+				"default": "bandana.png"
 			},
-			"hover_tip": "\u00a0Attack | At the start of each combat, lose 1 HP. | Bandana",
 			"id": "bandana",
 			"name": "Bandana",
 			"notes": [],
@@ -1406,11 +1141,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "dagger.png",
-				"hover": "dagger_hover.png",
-				"inspect": "dagger_inspect.png"
+				"default": "dagger.png"
 			},
-			"hover_tip": "\u00a0Attack | (Attack 2), then return to your hand. | Dagger",
 			"id": "dagger",
 			"name": "Dagger",
 			"notes": [],
@@ -1422,11 +1154,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "helmet_hidden.png",
-				"hover": "helmet_hidden_hover.png",
-				"inspect": "helmet_hidden_inspect.png"
+				"default": "helmet_hidden.png"
 			},
-			"hover_tip": "\u00a0Attack | (Block X), where X is the lowest HP between you and the Monster. | Helmet",
 			"id": "helmet_hidden",
 			"name": "Helmet",
 			"notes": [],
@@ -1438,11 +1167,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "smoke_bomb.png",
-				"hover": "smoke_bomb_hover.png",
-				"inspect": "smoke_bomb_inspect.png"
+				"default": "smoke_bomb.png"
 			},
-			"hover_tip": "Reroll | Flee and gain a Random Item. | Smoke Bomb",
 			"id": "smoke_bomb",
 			"name": "Smoke Bomb",
 			"notes": [],
@@ -1454,11 +1180,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "fangs.png",
-				"hover": "fangs_hover.png",
-				"inspect": "fangs_inspect.png"
+				"default": "fangs.png"
 			},
-			"hover_tip": "\u00a0Defeat | Let the Monster Attack, then Defeat them and Heal equal to their current HP. | Fangs",
 			"id": "fangs",
 			"name": "Fangs",
 			"notes": [],
@@ -1470,11 +1193,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "grimoire.png",
-				"hover": "grimoire_hover.png",
-				"inspect": "grimoire_inspect.png"
+				"default": "grimoire.png"
 			},
-			"hover_tip": "\u00a0Attack 5 | Attack equal to the Attack your Monster had when your last Spin landed on them. | Grimoire",
 			"id": "grimoire",
 			"name": "Grimoire",
 			"notes": [],
@@ -1486,11 +1206,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "breastplate.png",
-				"hover": "breastplate_hover.png",
-				"inspect": "breastplate_inspect.png"
+				"default": "breastplate.png"
 			},
-			"hover_tip": "\u00a0Block 2 | Gain 2 Block. If you lose HP this combat, Keep this Item. | Breastplate",
 			"id": "breastplate",
 			"name": "Breastplate",
 			"notes": [],
@@ -1502,11 +1219,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "pocketwatch.png",
-				"hover": "pocketwatch_hover.png",
-				"inspect": "pocketwatch_inspect.png"
+				"default": "pocketwatch.png"
 			},
-			"hover_tip": "Hypnotize | Target Any Monster. That Monster Attacks the Monster that is Across from them. | Can't \u2014 odd number of monsters. | Pocketwatch",
 			"id": "pocketwatch",
 			"name": "Pocketwatch",
 			"notes": [],
@@ -1518,11 +1232,8 @@
 		{
 			"effect": "other",
 			"files": {
-				"default": "healing_potion.png",
-				"hover": "healing_potion_hover.png",
-				"inspect": "healing_potion_inspect.png"
+				"default": "healing_potion.png"
 			},
-			"hover_tip": "If you would die, discard this and Heal 4. | If you would die, discard this and Heal 4. | Revival Potion | Unplayable",
 			"id": "healing_potion",
 			"name": "Revival Potion",
 			"notes": [],
@@ -1534,11 +1245,8 @@
 		{
 			"effect": "ouroboros",
 			"files": {
-				"default": "ouroboros_band.png",
-				"hover": "ouroboros_band_hover.png",
-				"inspect": "ouroboros_band_inspect.png"
+				"default": "ouroboros_band.png"
 			},
-			"hover_tip": "\u00a0Infinite | On Spin, choose an Item to make Infinite. Discard this once you have a full inventory. | Ouroboros Band | Unplayable",
 			"id": "ouroboros_band",
 			"name": "Ouroboros Band",
 			"notes": [
@@ -1552,11 +1260,8 @@
 		{
 			"effect": "passive",
 			"files": {
-				"default": "pacemaker.png",
-				"hover": "pacemaker_hover.png",
-				"inspect": "pacemaker_inspect.png"
+				"default": "pacemaker.png"
 			},
-			"hover_tip": "When you lose exactly 2 HP, Heal 1. | When you lose exactly 2 HP, Heal 1. | Pacemaker | Unplayable",
 			"id": "pacemaker",
 			"name": "Pacemaker",
 			"notes": [],
@@ -1568,11 +1273,8 @@
 		{
 			"effect": "passive",
 			"files": {
-				"default": "big_boulder.png",
-				"hover": "big_boulder_hover.png",
-				"inspect": "big_boulder_inspect.png"
+				"default": "big_boulder.png"
 			},
-			"hover_tip": "On Spin, Attack 8 to the highest HP Monster and Discard this. | On Spin, Attack 8 to the highest HP Monster and Discard this. | The Boulder | Unplayable",
 			"id": "big_boulder",
 			"name": "The Boulder",
 			"notes": [],
@@ -1584,11 +1286,8 @@
 		{
 			"effect": "poison",
 			"files": {
-				"default": "poison_flask.png",
-				"hover": "poison_flask_hover.png",
-				"inspect": "poison_flask_inspect.png"
+				"default": "poison_flask.png"
 			},
-			"hover_tip": "\u00a0Poison 4 | Give a Neighbor 4 Poison | Poison Flask",
 			"id": "poison_flask",
 			"name": "Poison Flask",
 			"notes": [],
@@ -1600,11 +1299,8 @@
 		{
 			"effect": "poison",
 			"files": {
-				"default": "venom_veins.png",
-				"hover": "venom_veins_hover.png",
-				"inspect": "venom_veins_inspect.png"
+				"default": "venom_veins.png"
 			},
-			"hover_tip": "On Spin: Poison a Random Monster equal to the HP you're missing. Unplayable. | On Spin: Poison a Random Monster equal to the HP you're missing. Unplayable. | Venom Veins | Unplayable",
 			"id": "venom_veins",
 			"name": "Venom Veins",
 			"notes": [],
@@ -1616,11 +1312,8 @@
 		{
 			"effect": "poison",
 			"files": {
-				"default": "blight_flight.png",
-				"hover": "blight_flight_hover.png",
-				"inspect": "blight_flight_inspect.png"
+				"default": "blight_flight.png"
 			},
-			"hover_tip": "\u00a0Poison 6 | Apply 6 Poison and Flee. Keep and Reduce this by 2. | Blight Flight",
 			"id": "blight_flight",
 			"name": "Blight Flight",
 			"notes": [],
@@ -1632,11 +1325,8 @@
 		{
 			"effect": "poison",
 			"files": {
-				"default": "miasma.png",
-				"hover": "miasma_hover.png",
-				"inspect": "miasma_inspect.png"
+				"default": "miasma.png"
 			},
-			"hover_tip": "\u00a0Poison min HP | Apply Poison to all Monsters equal to the lowest HP on Any Monster | Miasma",
 			"id": "miasma",
 			"name": "Miasma",
 			"notes": [],
@@ -1648,11 +1338,8 @@
 		{
 			"effect": "scary_mask",
 			"files": {
-				"default": "scary_mask.png",
-				"hover": "scary_mask_hover.png",
-				"inspect": "scary_mask_inspect.png"
+				"default": "scary_mask.png"
 			},
-			"hover_tip": "UTIL | If you are facing lethal damage, Flee, Lose 1 HP, and Keep. | Scary Mask | Unplayable",
 			"id": "scary_mask",
 			"name": "Scary Mask",
 			"notes": [],
@@ -1664,11 +1351,8 @@
 		{
 			"effect": "steel_drum",
 			"files": {
-				"default": "steel_drum.png",
-				"hover": "steel_drum_hover.png",
-				"inspect": "steel_drum_inspect.png"
+				"default": "steel_drum.png"
 			},
-			"hover_tip": "\u00a0Attack | Lose all Block. Deal that much Attack to both Neighbors. | Steel Drum",
 			"id": "steel_drum",
 			"name": "Steel Drum",
 			"notes": [],
@@ -1680,11 +1364,8 @@
 		{
 			"effect": "tithe_lantern",
 			"files": {
-				"default": "tithe_lantern.png",
-				"hover": "tithe_lantern_hover.png",
-				"inspect": "tithe_lantern_inspect.png"
+				"default": "tithe_lantern.png"
 			},
-			"hover_tip": "\u00a0Defeat | Defeat any three Monsters | Grandpa's Lantern",
 			"id": "tithe_lantern",
 			"name": "Grandpa's Lantern",
 			"notes": [],
@@ -1696,11 +1377,8 @@
 		{
 			"effect": "toll",
 			"files": {
-				"default": "toll.png",
-				"hover": "toll_hover.png",
-				"inspect": "toll_inspect.png"
+				"default": "toll.png"
 			},
-			"hover_tip": "\u00a0Toll 6 | On Item Use, decrease this by 1. When this reaches 0, Die. | Toll | Unplayable",
 			"id": "toll",
 			"name": "Toll",
 			"notes": [
@@ -1714,11 +1392,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "exhaustion.png",
-				"hover": "exhaustion_hover.png",
-				"inspect": "exhaustion_inspect.png"
+				"default": "exhaustion.png"
 			},
-			"hover_tip": "\u00a0Move 1 | Gain 1 Move, Lose 1 HP, and Keep this | Exhaustion | Costs you 1 HP. | Losing HP splits your Glass Cannon.",
 			"id": "exhaustion",
 			"name": "Exhaustion",
 			"notes": [],
@@ -1730,11 +1405,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "gelatinous_cube_curse.png",
-				"hover": "gelatinous_cube_curse_hover.png",
-				"inspect": "gelatinous_cube_curse_inspect.png"
+				"default": "gelatinous_cube_curse.png"
 			},
-			"hover_tip": "\u00a0Defeat 5/5 | Defeat the Monster if it has less HP than this, and replace it with me. On Item use, this Gains +1 Attack and HP. When Discarded or Transformed, gain a copy of this. | Can't \u2014 this enemy has as much  \u00a0HP as this, or more. | Gelatinous Cube",
 			"id": "gelatinous_cube_curse",
 			"name": "Gelatinous Cube",
 			"notes": [
@@ -1748,11 +1420,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "marble.png",
-				"hover": "marble_hover.png",
-				"inspect": "marble_inspect.png"
+				"default": "marble.png"
 			},
-			"hover_tip": "\u00a0Attack 0     \u00a0Block 0 | Gain Attack or Block equal to this number, picked at Random when you Use it. On Spin, this number goes up by 1. | Marble",
 			"id": "marble",
 			"name": "Marble",
 			"notes": [],
@@ -1764,11 +1433,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "signpost.png",
-				"hover": "signpost_hover.png",
-				"inspect": "signpost_inspect.png"
+				"default": "signpost.png"
 			},
-			"hover_tip": "\u00a0Block 7 | Block 7, then choose a Neighbor to Attack you | Signpost | Pick Twins: it hits for 6. Block stops it. | Pick Goblin: it hits for 3. Block stops it.",
 			"id": "signpost",
 			"name": "Signpost",
 			"notes": [],
@@ -1780,11 +1446,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "bag_of_holding.png",
-				"hover": "bag_of_holding_hover.png",
-				"inspect": "bag_of_holding_inspect.png"
+				"default": "bag_of_holding.png"
 			},
-			"hover_tip": "\u00a0Bag | Bag a Monster with less HP than you. | Can't \u2014 they're as healthy as you, or healthier. | Bag Of Holding",
 			"id": "bag_of_holding",
 			"name": "Bag of Holding",
 			"notes": [],
@@ -1796,11 +1459,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "danger_magnet.png",
-				"hover": "danger_magnet_hover.png",
-				"inspect": "danger_magnet_inspect.png"
+				"default": "danger_magnet.png"
 			},
-			"hover_tip": "\u00a0Spin Off | Choose Highest Attack, Lowest Attack, or Off. The next Spin lands on that Monster, then discard this. | Danger Magnet",
 			"id": "danger_magnet",
 			"name": "Danger Magnet",
 			"notes": [],
@@ -1812,11 +1472,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "recycler.png",
-				"hover": "recycler_hover.png",
-				"inspect": "recycler_inspect.png"
+				"default": "recycler.png"
 			},
-			"hover_tip": "Discards 5 | The 5th Item you Discard is copied back into your hand, then Discard this | Recycler | Unplayable",
 			"id": "recycler",
 			"name": "Recycler",
 			"notes": [
@@ -1830,11 +1487,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "bag_of_marbles.png",
-				"hover": "bag_of_marbles_hover.png",
-				"inspect": "bag_of_marbles_inspect.png"
+				"default": "bag_of_marbles.png"
 			},
-			"hover_tip": "\u00a0Marbles 10 | Fill your inventory with Marbles | Bag Of Marbles",
 			"id": "bag_of_marbles",
 			"name": "Bag of Marbles",
 			"notes": [],
@@ -1846,11 +1500,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "homunculus.png",
-				"hover": "homunculus_hover.png",
-				"inspect": "homunculus_inspect.png"
+				"default": "homunculus.png"
 			},
-			"hover_tip": "SKIP | Discard 1-3 Items. For each Item Discarded, select a Random Attack or Block Item and double its effect. | Homunculus",
 			"id": "homunculus",
 			"name": "Homunculus",
 			"notes": [],
@@ -1862,11 +1513,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "nebula.png",
-				"hover": "nebula_hover.png",
-				"inspect": "nebula_inspect.png"
+				"default": "nebula.png"
 			},
-			"hover_tip": "\u00a0Silence | Silence your Enemy, then randomly Discard 1 Item and Swap another. Keep. | Nebula",
 			"id": "nebula",
 			"name": "Nebula",
 			"notes": [],
@@ -1878,11 +1526,8 @@
 		{
 			"effect": "utility",
 			"files": {
-				"default": "padlock.png",
-				"hover": "padlock_hover.png",
-				"inspect": "padlock_inspect.png"
+				"default": "padlock.png"
 			},
-			"hover_tip": "\u00a0Defeat | Defeat the top Monster of the Dungeon Deck | Can't \u2014 the Dungeon Deck is empty. | Padlock",
 			"id": "padlock",
 			"name": "Padlock",
 			"notes": [],
@@ -1894,11 +1539,8 @@
 		{
 			"effect": "warhorn",
 			"files": {
-				"default": "warhorn.png",
-				"hover": "warhorn_hover.png",
-				"inspect": "warhorn_inspect.png"
+				"default": "warhorn.png"
 			},
-			"hover_tip": "\u00a0Block 13 | Give +2 Attack to both Neighbors, then gain Block equal to their combined Attack. | Warhorn",
 			"id": "warhorn",
 			"name": "Warhorn",
 			"notes": [],
@@ -1910,8 +1552,6 @@
 	],
 	"purpose": "audit-only hotbar plate gallery (glyph picture row as drawn in a fight)",
 	"states": {
-		"default": "tight crop of hotbar slot, not hovered, E not held",
-		"hover": "tight crop of hotbar slot while hovered (lift); Ability tip text in hover_tip",
-		"inspect": "E explain held + tip; plate glyphs no longer swap to formula text"
+		"default": "tight crop of hotbar slot, not hovered, E not held"
 	}
 }

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Audit-only: capture every catalog item's real hotbar slot plate (glyph picture row)
-## as drawn in a fight — default, hovered, and E-inspect if feasible.
+## as drawn in a fight — DEFAULT state only (not hovered, E not held).
 ## Never preload from runtime (scripts/dev is web-export excluded).
 ##
 ## Run:
@@ -25,9 +25,7 @@ var lib
 var main
 var dir: String = DEFAULT_DIR
 var index: Array = []
-var counts := {"default": 0, "hover": 0, "inspect": 0, "fail": 0}
-var inspect_works: bool = false
-var inspect_note: String = ""
+var counts := {"default": 0, "fail": 0}
 
 
 func _initialize() -> void:
@@ -59,9 +57,6 @@ func _run() -> void:
 	var ids: Array = _item_ids()
 	print("HOTBAR_PLATE_GALLERY items=", ids.size(), " out=", dir)
 
-	## Probe whether E-held inspect changes anything we can detect.
-	await _probe_inspect()
-
 	var i := 0
 	while i < ids.size():
 		var batch: Array = ids.slice(i, mini(i + BATCH, ids.size()))
@@ -70,11 +65,7 @@ func _run() -> void:
 		print("progress ", mini(i, ids.size()), "/", ids.size())
 
 	_write_index()
-	print("HOTBAR_PLATE_GALLERY_OK default=%d hover=%d inspect=%d fail=%d inspect_works=%s" % [
-		counts["default"], counts["hover"], counts["inspect"], counts["fail"], inspect_works
-	])
-	if inspect_note != "":
-		print("HOTBAR_PLATE_GALLERY_INSPECT_NOTE ", inspect_note)
+	print("HOTBAR_PLATE_GALLERY_OK default=%d fail=%d" % [counts["default"], counts["fail"]])
 	OS.kill(OS.get_process_id())
 	quit(0)
 
@@ -120,35 +111,6 @@ func _quiet_chrome() -> void:
 		main.sfx.item_words = "off"
 
 
-func _probe_inspect() -> void:
-	## E no longer paints formula text onto hotbar cards (_sync_hotbar_formulas).
-	## Still try InputEventKey so we can report honestly.
-	if not lib.stage(MONSTERS, FACE, ["shield"]):
-		inspect_note = "probe stage failed"
-		return
-	_prep_fight()
-	await _wait(12)
-	var card: Control = _card_for("shield")
-	if card == null:
-		inspect_note = "probe card missing"
-		return
-	main._on_item_unhovered()
-	Input.warp_mouse(Vector2(8, 8))
-	await _wait(6)
-	var before: String = _card_sig(card)
-	await _set_explain(true)
-	await _wait(8)
-	var after: String = _card_sig(card)
-	inspect_works = before != after
-	if inspect_works:
-		inspect_note = "E-held changed card signature; capturing _inspect.png"
-	else:
-		inspect_note = "E-held does not change hotbar plate glyphs (show_formula forced off in _sync_hotbar_formulas); still saving _inspect.png for completeness"
-	await _set_explain(false)
-	main._on_item_unhovered()
-	Input.warp_mouse(Vector2(8, 8))
-
-
 func _prep_fight() -> void:
 	_quiet_chrome()
 	main.in_delve = false
@@ -178,27 +140,14 @@ func _capture_batch(ids: Array) -> void:
 	await _wait(16)
 
 	## DEFAULT — mouse away, no tip, no E.
-	await _set_explain(false)
 	main._on_item_unhovered()
 	Input.warp_mouse(Vector2(8, 8))
 	await _wait(6)
 	for id in ids:
-		await _shot_state(str(id), "default", false, false)
-
-	## HOVER — mouse on card, tip up, no E.
-	for id in ids:
-		await _shot_state(str(id), "hover", true, false)
-
-	## INSPECT — E held (and tip on the card so the review has Ability text context).
-	for id in ids:
-		await _shot_state(str(id), "inspect", true, true)
-
-	await _set_explain(false)
-	main._on_item_unhovered()
-	Input.warp_mouse(Vector2(8, 8))
+		await _shot_default(str(id))
 
 
-func _shot_state(id: String, state: String, do_hover: bool, do_explain: bool) -> void:
+func _shot_default(id: String) -> void:
 	var card: Control = _card_for(id)
 	var row: Dictionary = _row_for(id)
 	var files: Dictionary = row.get("files", {})
@@ -209,65 +158,28 @@ func _shot_state(id: String, state: String, do_hover: bool, do_explain: bool) ->
 		_fail_row(id, "missing card", files, notes)
 		return
 
-	await _set_explain(do_explain)
-	if do_hover:
-		var live: Dictionary = main._find_item(int(card.uid)) if main.has_method("_find_item") else {}
-		if live.is_empty():
-			for it in main.hotbar:
-				if str(it.get("card_id", "")) == id:
-					live = it
-					break
-		main._on_item_hovered(live if not live.is_empty() else {"card_id": id}, card)
-		Input.warp_mouse(card.get_global_rect().get_center())
-	else:
-		main._on_item_unhovered()
-		Input.warp_mouse(Vector2(8, 8))
-	await _wait(10)
+	main._on_item_unhovered()
+	Input.warp_mouse(Vector2(8, 8))
+	await _wait(4)
 
-	if do_hover:
-		var tip_txt: String = _tip_text()
-		if tip_txt != "":
-			row["hover_tip"] = tip_txt
-
-	var path: String = _path_for(id, state)
-	## Always tight-crop the hotbar slot itself so glyph rows stay comparable.
+	var path: String = "%s/%s.png" % [dir, id]
 	var ok: bool = await _capture_node(card, path)
 	if ok:
-		files[state] = path.get_file()
-		counts[state] = int(counts[state]) + 1
+		files["default"] = path.get_file()
+		counts["default"] = int(counts["default"]) + 1
 		if _looks_blank(path):
-			notes.append("%s crop looks blank/near-empty" % state)
+			notes.append("default crop looks blank/near-empty")
 	else:
-		notes.append("%s capture failed" % state)
+		notes.append("default capture failed")
 		counts["fail"] = int(counts["fail"]) + 1
 
-	if state == "default":
-		var face: Node = card.find_child("Face", true, false)
-		if face != null and not face.visible:
-			notes.append("Face/glyph row not visible")
+	var face: Node = card.find_child("Face", true, false)
+	if face != null and not face.visible:
+		notes.append("Face/glyph row not visible")
 
 	row["files"] = files
 	row["notes"] = notes
 	_upsert_row(row)
-
-
-func _tip_text() -> String:
-	if main.fly_tip == null or not main.fly_tip.visible:
-		return ""
-	var bits: PackedStringArray = []
-	for n in main.fly_tip.find_children("*", "RichTextLabel", true, false):
-		var rtl := n as RichTextLabel
-		if rtl != null:
-			var t: String = rtl.get_parsed_text().strip_edges()
-			if t != "":
-				bits.append(t)
-	for n2 in main.fly_tip.find_children("*", "Label", true, false):
-		var lab := n2 as Label
-		if lab != null:
-			var t2: String = lab.text.strip_edges()
-			if t2 != "":
-				bits.append(t2)
-	return " | ".join(bits)
 
 
 func _capture_node(card: Control, path: String) -> bool:
@@ -325,10 +237,8 @@ func _card_for(id: String) -> Control:
 				live = main._find_item(int(c.uid))
 			if str(live.get("card_id", "")) == id:
 				return c as Control
-		## Fallback: title / meta.
 		if c.has_meta("card_id") and str(c.get_meta("card_id")) == id:
 			return c as Control
-	## Last resort: match by hotbar order.
 	for i in main.hotbar.size():
 		if str(main.hotbar[i].get("card_id", "")) != id:
 			continue
@@ -336,52 +246,6 @@ func _card_for(id: String) -> Control:
 		if i < cards.size():
 			return cards[i] as Control
 	return null
-
-
-func _card_sig(card: Control) -> String:
-	var bits: PackedStringArray = []
-	bits.append("size=%s" % card.size)
-	bits.append("scale=%s" % card.scale)
-	var face: Node = card.find_child("Face", true, false)
-	if face != null:
-		bits.append("face_vis=%s" % face.visible)
-	for n in card.find_children("*", "Label", true, false):
-		var lab := n as Label
-		if lab != null and lab.visible and lab.text.strip_edges() != "":
-			bits.append("L:%s" % lab.text.strip_edges())
-	for n2 in card.find_children("*", "RichTextLabel", true, false):
-		var rtl := n2 as RichTextLabel
-		if rtl != null and rtl.visible:
-			var t: String = rtl.get_parsed_text().strip_edges()
-			if t != "":
-				bits.append("R:%s" % t)
-	return "|".join(bits)
-
-
-func _set_explain(on: bool) -> void:
-	var e := InputEventKey.new()
-	e.keycode = KEY_E
-	e.physical_keycode = KEY_E
-	e.pressed = on
-	Input.parse_input_event(e)
-	for _i in 3:
-		await process_frame
-	## Mirror for certainty — explain_held() is Input.is_key_pressed(KEY_E).
-	## Under some drivers parse_input_event does not flip is_key_pressed; force the
-	## fight flag the same way logic_qa / matchup tests do for Shift.
-	main._shift_held = on
-	if main.has_method("_sync_hotbar_formulas"):
-		main._sync_hotbar_formulas()
-	if main.wheel_view != null:
-		main.wheel_view.show_shift = on
-		main.wheel_view.queue_redraw()
-	await process_frame
-
-
-func _path_for(id: String, state: String) -> String:
-	if state == "default":
-		return "%s/%s.png" % [dir, id]
-	return "%s/%s_%s.png" % [dir, id, state]
 
 
 func _effect_of(id: String) -> String:
@@ -392,7 +256,6 @@ func _effect_of(id: String) -> String:
 	var kind: String = str(ops.get("kind", "")).strip_edges()
 	if kind == "":
 		return "other"
-	## Bucket by leading verb so Nathan can scan rows by effect family.
 	if kind.begins_with("atk") or kind in ["chakram", "sling", "shrapnel_gun", "napalm", "tesla_coil", "ofuda"]:
 		return "attack"
 	if kind.begins_with("blk") or kind in ["shield_alt", "stone_wall", "medallion", "grief_jar", "anchor", "shardplate", "pain_mail", "flying_saucer", "rubber_vest"]:
@@ -452,7 +315,6 @@ func _fail_row(id: String, why: String, files: Dictionary = {}, notes: PackedStr
 
 
 func _write_index() -> void:
-	## Stable sort: effect → tier → name.
 	index.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var ae: String = str(a.get("effect", ""))
 		var be: String = str(b.get("effect", ""))
@@ -469,11 +331,7 @@ func _write_index() -> void:
 		"purpose": "audit-only hotbar plate gallery (glyph picture row as drawn in a fight)",
 		"states": {
 			"default": "tight crop of hotbar slot, not hovered, E not held",
-			"hover": "tight crop of hotbar slot while hovered (lift); Ability tip text in hover_tip",
-			"inspect": "E explain held + tip; plate glyphs no longer swap to formula text",
 		},
-		"inspect_works": inspect_works,
-		"inspect_note": inspect_note,
 		"counts": counts,
 		"items": index,
 	}
@@ -487,7 +345,6 @@ func _write_index() -> void:
 
 
 func _write_html(payload: Dictionary) -> void:
-	## Simple local gallery so Nathan can scan row-by-row by effect without opening 118 files.
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append("<!DOCTYPE html><html><head><meta charset='utf-8'><title>Hotbar plate gallery 2027-01-02</title>")
 	parts.append("<style>")
@@ -500,8 +357,7 @@ func _write_html(payload: Dictionary) -> void:
 	parts.append(".notes{color:#e0a060;font-size:11px}")
 	parts.append("</style></head><body>")
 	parts.append("<h1>Hotbar plate gallery — audit only</h1>")
-	parts.append("<p>Real fight hotbar slots. Grouped by effect, then tier. Default / hover / inspect.</p>")
-	parts.append("<p>%s</p>" % str(payload.get("inspect_note", "")).xml_escape())
+	parts.append("<p>Real fight hotbar slots (default only). Grouped by effect, then tier.</p>")
 	var by: Dictionary = {}
 	for it in payload.get("items", []):
 		var ef: String = str(it.get("effect", "other"))
@@ -512,12 +368,9 @@ func _write_html(payload: Dictionary) -> void:
 	keys.sort()
 	for ef in keys:
 		parts.append("<h2>%s</h2><div class='row'>" % str(ef).xml_escape())
-		## Within effect, sort by tier then name already applied.
 		for it in by[ef]:
 			var files: Dictionary = it.get("files", {})
 			var def_f: String = str(files.get("default", ""))
-			var hov_f: String = str(files.get("hover", ""))
-			var ins_f: String = str(files.get("inspect", ""))
 			parts.append("<div class='card'>")
 			parts.append("<div><strong>%s</strong></div>" % str(it.get("name", "")).xml_escape())
 			parts.append("<div class='meta'>%s · T%s · %s · <code>%s</code></div>" % [
@@ -527,14 +380,7 @@ func _write_html(payload: Dictionary) -> void:
 				str(it.get("id", "")).xml_escape(),
 			])
 			if def_f != "":
-				parts.append("<div>default</div><img src='%s' alt='%s'>" % [def_f.xml_escape(), str(it.get("id", "")).xml_escape()])
-			if hov_f != "":
-				parts.append("<div>hover</div><img src='%s' alt='%s hover'>" % [hov_f.xml_escape(), str(it.get("id", "")).xml_escape()])
-			if ins_f != "":
-				parts.append("<div>inspect</div><img src='%s' alt='%s inspect'>" % [ins_f.xml_escape(), str(it.get("id", "")).xml_escape()])
-			var tip: String = str(it.get("hover_tip", "")).strip_edges()
-			if tip != "":
-				parts.append("<div class='notes'>tip: %s</div>" % tip.xml_escape())
+				parts.append("<img src='%s' alt='%s'>" % [def_f.xml_escape(), str(it.get("id", "")).xml_escape()])
 			var notes: Array = it.get("notes", [])
 			if notes.size() > 0:
 				var note_bits: PackedStringArray = PackedStringArray()

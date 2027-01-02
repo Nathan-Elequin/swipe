@@ -11,20 +11,19 @@ entry: not in-game — open design/visual/hotbar-plates-2027-01-02/index.html (o
 
 # Hotbar plate gallery (audit)
 
-Cloud agent captured every catalog item's real fight hotbar slot (glyph picture row) as PNGs for Nathan to review how plates represent effects. No gameplay or hotbar code changes.
+Cloud agent captured every catalog item's real fight hotbar slot (default glyph plate only) as PNGs for Nathan to review how plates represent effects. No gameplay or hotbar code changes. Hover/inspect states intentionally omitted.
 
 ## What to verify
 
 - Open `design/visual/hotbar-plates-2027-01-02/index.html` (grouped by effect, then tier).
 - Spot-check that default plates show real icons + live numbers (not blank/clipped).
-- Note any plate whose glyphs feel ambiguous vs the Ability tip text (`hover_tip` in index.json).
 
 ## Screenshots required
 
 | id | room | setup | expect | filename |
 |----|------|-------|--------|----------|
 | 01 | n/a | open index.html | gallery loads; effect groups visible | skip-local-html |
-| 02 | n/a | open shield.png / throwing_knife.png / poison_flask.png | real hotbar slots with glyphs+numbers | skip-local-png |
+| 02 | n/a | open a few default PNGs | real hotbar slots with glyphs+numbers | skip-local-png |
 
 ## Pass criteria
 
