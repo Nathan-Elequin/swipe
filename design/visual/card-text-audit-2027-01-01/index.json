@@ -42,11 +42,11 @@
 			"friendly": "The Keyword Tip",
 			"source": "keyword_defs"
 		},
-		"live_math": {
-			"color": "#ff6a6a",
+		"live_number": {
+			"color": "#888888",
 			"dashed": false,
-			"friendly": "The Live Math",
-			"source": "item_rule.equation"
+			"friendly": "The Live Number",
+			"source": "live_value"
 		},
 		"log_hint": {
 			"color": "#4aa8ff",
@@ -72,12 +72,6 @@
 			"friendly": "The Echo",
 			"source": "special_text"
 		},
-		"stat_pips": {
-			"color": "#a0c4ff",
-			"dashed": false,
-			"friendly": "The Stat Pips",
-			"source": "hp_atk_live"
-		},
 		"unknown": {
 			"color": "#888888",
 			"dashed": false,
@@ -99,33 +93,36 @@
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						399.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1283",
-					"rect": [
+					"bbox": [
 						391.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1287",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_01_hotbar_default.png",
+			"subject": "chakram",
 			"surface": "item.hotbar_default"
 		},
 		{
@@ -135,33 +132,36 @@
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						581.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "shield"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1313",
-					"rect": [
+					"bbox": [
 						573.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1317",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_shield_01_hotbar_default.png",
+			"subject": "shield",
 			"surface": "item.hotbar_default"
 		},
 		{
@@ -171,327 +171,354 @@
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						763.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1350",
-					"rect": [
+					"bbox": [
 						755.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1354",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_01_hotbar_default.png",
+			"subject": "throwing_knife",
 			"surface": "item.hotbar_default"
 		},
 		{
 			"card": "chakram",
 			"file": "item_chakram_02_hotbar_starter_words.png",
-			"how": "Hotbar with The Starter Whisper on (Settings item words = on)",
+			"how": "Hotbar with The Starter Whisper on",
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						399.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Starter Whisper",
-					"node": "NewPlayerWords",
-					"rect": [
+					"bbox": [
 						581.0,
 						781.0,
 						158.0,
 						16.0
 					],
-					"source_field": "item_words",
-					"text": "gain 4 block"
-				},
-				{
+					"color": "#e8d48a",
 					"fallback": false,
+					"field": "item_words",
 					"friendly": "The Starter Whisper",
 					"node": "NewPlayerWords",
-					"rect": [
+					"text_shown": "Gain 4 Block"
+				},
+				{
+					"bbox": [
 						763.0,
 						781.0,
 						158.0,
 						16.0
 					],
-					"source_field": "item_words",
-					"text": "3 attack or 1 and keep"
+					"color": "#e8d48a",
+					"fallback": false,
+					"field": "item_words",
+					"friendly": "The Starter Whisper",
+					"node": "NewPlayerWords",
+					"text_shown": "3 Attack, or 1 and Keep"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1283",
-					"rect": [
+					"bbox": [
 						391.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1287",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_02_hotbar_starter_words.png",
+			"subject": "chakram",
 			"surface": "item.hotbar_starter_words"
 		},
 		{
 			"card": "shield",
 			"file": "item_shield_02_hotbar_starter_words.png",
-			"how": "Hotbar with The Starter Whisper on (Settings item words = on)",
+			"how": "Hotbar with The Starter Whisper on",
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						581.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "shield"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Starter Whisper",
-					"node": "NewPlayerWords",
-					"rect": [
+					"bbox": [
 						581.0,
 						781.0,
 						158.0,
 						16.0
 					],
-					"source_field": "item_words",
-					"text": "gain 4 block"
-				},
-				{
+					"color": "#e8d48a",
 					"fallback": false,
+					"field": "item_words",
 					"friendly": "The Starter Whisper",
 					"node": "NewPlayerWords",
-					"rect": [
+					"text_shown": "Gain 4 Block"
+				},
+				{
+					"bbox": [
 						763.0,
 						781.0,
 						158.0,
 						16.0
 					],
-					"source_field": "item_words",
-					"text": "3 attack or 1 and keep"
+					"color": "#e8d48a",
+					"fallback": false,
+					"field": "item_words",
+					"friendly": "The Starter Whisper",
+					"node": "NewPlayerWords",
+					"text_shown": "3 Attack, or 1 and Keep"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1313",
-					"rect": [
+					"bbox": [
 						573.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1317",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_shield_02_hotbar_starter_words.png",
+			"subject": "shield",
 			"surface": "item.hotbar_starter_words"
 		},
 		{
 			"card": "throwing_knife",
 			"file": "item_throwing_knife_02_hotbar_starter_words.png",
-			"how": "Hotbar with The Starter Whisper on (Settings item words = on)",
+			"how": "Hotbar with The Starter Whisper on",
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Starter Whisper",
-					"node": "NewPlayerWords",
-					"rect": [
+					"bbox": [
 						581.0,
 						781.0,
 						158.0,
 						16.0
 					],
-					"source_field": "item_words",
-					"text": "gain 4 block"
+					"color": "#e8d48a",
+					"fallback": false,
+					"field": "item_words",
+					"friendly": "The Starter Whisper",
+					"node": "NewPlayerWords",
+					"text_shown": "Gain 4 Block"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						763.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Starter Whisper",
-					"node": "NewPlayerWords",
-					"rect": [
+					"bbox": [
 						763.0,
 						781.0,
 						158.0,
 						16.0
 					],
-					"source_field": "item_words",
-					"text": "3 attack or 1 and keep"
+					"color": "#e8d48a",
+					"fallback": false,
+					"field": "item_words",
+					"friendly": "The Starter Whisper",
+					"node": "NewPlayerWords",
+					"text_shown": "3 Attack, or 1 and Keep"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1350",
-					"rect": [
+					"bbox": [
 						755.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1354",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_02_hotbar_starter_words.png",
+			"subject": "throwing_knife",
 			"surface": "item.hotbar_starter_words"
 		},
 		{
 			"card": "chakram",
 			"file": "item_chakram_03_hotbar_shift.png",
-			"how": "Hotbar while Shift held (live: formula paint disabled on hotbar cards)",
+			"how": "Hotbar while Shift held (live: no formula paint on hotbar cards)",
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						399.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1283",
-					"rect": [
+					"bbox": [
 						391.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1287",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_03_hotbar_shift.png",
+			"subject": "chakram",
 			"surface": "item.hotbar_shift"
 		},
 		{
 			"card": "shield",
 			"file": "item_shield_03_hotbar_shift.png",
-			"how": "Hotbar while Shift held (live: formula paint disabled on hotbar cards)",
+			"how": "Hotbar while Shift held (live: no formula paint on hotbar cards)",
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						581.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "shield"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1313",
-					"rect": [
+					"bbox": [
 						573.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1317",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_shield_03_hotbar_shift.png",
+			"subject": "shield",
 			"surface": "item.hotbar_shift"
 		},
 		{
 			"card": "throwing_knife",
 			"file": "item_throwing_knife_03_hotbar_shift.png",
-			"how": "Hotbar while Shift held (live: formula paint disabled on hotbar cards)",
+			"how": "Hotbar while Shift held (live: no formula paint on hotbar cards)",
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						763.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1350",
-					"rect": [
+					"bbox": [
 						755.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1354",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_03_hotbar_shift.png",
+			"subject": "throwing_knife",
 			"surface": "item.hotbar_shift"
 		},
 		{
@@ -501,59 +528,120 @@
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
+					"bbox": [
 						399.0,
 						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "ItemName",
-					"rect": [
-						710.0,
+					"bbox": [
+						1362.0,
 						294.0,
 						220.0,
 						36.0
 					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "ItemName",
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "ItemBody",
-					"rect": [
-						710.0,
+					"bbox": [
+						1362.0,
 						380.0,
 						272.0,
 						44.0
 					],
-					"source_field": "ability",
-					"text": "block equal to all attack damage youve dealt since your last spin"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "ItemBody",
+					"text_shown": "Block equal to all Attack damage you've dealt since your last Spin."
 				},
 				{
+					"bbox": [
+						1060.0,
+						366.0,
+						256.0,
+						30.0
+					],
+					"color": "#2fd4c4",
 					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1283",
-					"rect": [
+					"field": "keyword_tip",
+					"friendly": "The Keyword Tip",
+					"node": "@RichTextLabel@1841",
+					"text_shown": "The wheel lands on a Monster."
+				},
+				{
+					"bbox": [
+						1060.0,
+						512.0,
+						256.0,
+						30.0
+					],
+					"color": "#2fd4c4",
+					"fallback": false,
+					"field": "keyword_tip",
+					"friendly": "The Keyword Tip",
+					"node": "@RichTextLabel@1853",
+					"text_shown": "Cannot be clicked to Use"
+				},
+				{
+					"bbox": [
+						1060.0,
+						366.0,
+						256.0,
+						30.0
+					],
+					"color": "#2fd4c4",
+					"fallback": false,
+					"field": "keyword_defs",
+					"friendly": "The Keyword Tip",
+					"node": "KeywordTip.Def",
+					"text_shown": "The wheel lands on a Monster."
+				},
+				{
+					"bbox": [
+						1060.0,
+						512.0,
+						256.0,
+						30.0
+					],
+					"color": "#2fd4c4",
+					"fallback": false,
+					"field": "keyword_defs",
+					"friendly": "The Keyword Tip",
+					"node": "KeywordTip.Def",
+					"text_shown": "Cannot be clicked to Use"
+				},
+				{
+					"bbox": [
 						391.0,
 						706.0,
 						174.0,
 						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1287",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_04_hotbar_hover.png",
+			"subject": "chakram",
 			"surface": "item.hotbar_hover"
 		},
 		{
@@ -563,72 +651,64 @@
 			"kind": "item",
 			"labels": [
 				{
+					"bbox": [
+						581.0,
+						708.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
-						581.7900390625,
-						708.719970703125,
-						156.419998168945,
-						23.7600002288818
-					],
-					"source_field": "card_title",
-					"text": "shield"
+					"text_shown": "Shield"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "ItemName",
-					"rect": [
-						1166.0,
-						46.0,
+					"bbox": [
+						1362.0,
+						404.0,
 						220.0,
 						36.0
 					],
-					"source_field": "card_title",
-					"text": "shield"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "ItemName",
+					"text_shown": "Shield"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Fine Print",
-					"node": "@RichTextLabel@1963",
-					"rect": [
-						1178.0,
-						96.0,
-						248.0,
-						22.0
-					],
-					"source_field": "explainer",
-					"text": "block 4"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "ItemBody",
-					"rect": [
-						1166.0,
-						132.0,
+					"bbox": [
+						1362.0,
+						490.0,
 						272.0,
 						22.0
 					],
-					"source_field": "ability",
-					"text": "gain 4 block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "ItemBody",
+					"text_shown": "Gain 4 Block."
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1313",
-					"rect": [
-						573.869995117188,
-						706.739990234375,
-						172.259994506836,
-						146.520004272461
+					"bbox": [
+						573.0,
+						706.0,
+						174.0,
+						148.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1317",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_shield_04_hotbar_hover.png",
+			"subject": "shield",
 			"surface": "item.hotbar_hover"
 		},
 		{
@@ -638,384 +718,355 @@
 			"kind": "item",
 			"labels": [
 				{
+					"bbox": [
+						763.7900390625,
+						708.719970703125,
+						156.419998168945,
+						23.7600002288818
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
-						762.2099609375,
-						707.280029296875,
-						159.580001831055,
-						24.2399997711182
-					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"text_shown": "Throwing Knife"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "ItemName",
-					"rect": [
-						1334.0,
-						662.0,
+					"bbox": [
+						1362.0,
+						360.0,
 						220.0,
 						36.0
 					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "ItemName",
+					"text_shown": "Throwing Knife"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "ItemBody",
-					"rect": [
-						1334.0,
-						748.0,
+					"bbox": [
+						1362.0,
+						446.0,
 						272.0,
 						44.0
 					],
-					"source_field": "ability",
-					"text": "attack 3 or attack 1 and keep this item"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "ItemBody",
+					"text_shown": "Attack 3, or Attack 1 and Keep this Item"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Picture Row",
-					"node": "@PanelContainer@1350",
-					"rect": [
-						754.130004882812,
-						705.260009765625,
-						175.740005493164,
-						149.479995727539
+					"bbox": [
+						1060.0,
+						432.0,
+						256.0,
+						60.0
 					],
-					"source_field": "hotbar_icons",
-					"text": "(icon / keyword glyph plate)"
+					"color": "#2fd4c4",
+					"fallback": false,
+					"field": "keyword_tip",
+					"friendly": "The Keyword Tip",
+					"node": "@RichTextLabel@1983",
+					"text_shown": "Stays in your hand when used (Usable once per Spin)"
+				},
+				{
+					"bbox": [
+						1060.0,
+						432.0,
+						256.0,
+						60.0
+					],
+					"color": "#2fd4c4",
+					"fallback": false,
+					"field": "keyword_defs",
+					"friendly": "The Keyword Tip",
+					"node": "KeywordTip.Def",
+					"text_shown": "Stays in your hand when used (Usable once per Spin)"
+				},
+				{
+					"bbox": [
+						755.869995117188,
+						706.739990234375,
+						172.259994506836,
+						146.520004272461
+					],
+					"color": "#ffffff",
+					"fallback": false,
+					"field": "hotbar_icons",
+					"friendly": "The Picture Row",
+					"node": "@PanelContainer@1354",
+					"text_shown": "(icon / keyword glyph plate)"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_04_hotbar_hover.png",
+			"subject": "throwing_knife",
 			"surface": "item.hotbar_hover"
 		},
 		{
 			"card": "chakram",
 			"file": "item_chakram_05_draft_core.png",
-			"how": "Pick-two draft gate (core gameplay)",
+			"how": "Pick-two core delve draft (both relic slabs in the real picker)",
 			"kind": "item",
 			"labels": [
 				{
+					"bbox": [
+						44.0,
+						61.0,
+						190.0,
+						36.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
-						1327.0,
-						325.0,
-						216.0,
-						48.0
-					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@2189",
-					"rect": [
-						1327.0,
-						562.0,
-						216.0,
-						104.0
+					"bbox": [
+						44.0,
+						251.0,
+						190.0,
+						69.0
 					],
-					"source_field": "ability",
-					"text": "block equal to all attack damage youve dealt since your last spin"
+					"color": "#ff9a3c",
+					"fallback": false,
+					"field": "explainer",
+					"friendly": "The Fine Print",
+					"node": "@RichTextLabel@2170",
+					"text_shown": "(  Block =   Attack damage dealt since last   Spin)."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_05_draft_core.png",
+			"subject": "chakram",
 			"surface": "item.draft_core"
 		},
 		{
 			"card": "shield",
 			"file": "item_shield_05_draft_core.png",
-			"how": "Pick-two draft gate (core gameplay)",
+			"how": "Pick-two core delve draft (both relic slabs in the real picker)",
 			"kind": "item",
 			"labels": [
 				{
+					"bbox": [
+						44.0,
+						61.0,
+						190.0,
+						36.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
-						761.0,
-						864.0,
-						158.0,
-						24.0
-					],
-					"source_field": "card_title",
-					"text": "shield"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						1327.0,
-						364.0,
-						216.0,
-						48.0
-					],
-					"source_field": "card_title",
-					"text": "shield"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@2235",
-					"rect": [
-						1327.0,
-						601.0,
-						216.0,
-						26.0
-					],
-					"source_field": "ability",
-					"text": "gain 4 block"
+					"text_shown": "Shield"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_shield_05_draft_core.png",
+			"subject": "shield",
 			"surface": "item.draft_core"
 		},
 		{
 			"card": "throwing_knife",
 			"file": "item_throwing_knife_05_draft_core.png",
-			"how": "Pick-two draft gate (core gameplay)",
+			"how": "Pick-two core delve draft (both relic slabs in the real picker)",
 			"kind": "item",
 			"labels": [
 				{
+					"bbox": [
+						44.0,
+						61.0,
+						190.0,
+						36.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
-						1327.0,
-						351.0,
-						216.0,
-						48.0
-					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"text_shown": "Throwing Knife"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@2281",
-					"rect": [
-						1327.0,
-						588.0,
-						216.0,
-						52.0
+					"bbox": [
+						44.0,
+						251.0,
+						190.0,
+						46.0
 					],
-					"source_field": "ability",
-					"text": "attack 3 or attack 1 and keep this item"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@2342",
+					"text_shown": " Attack 3, or   Attack 1 and   Keep this Item"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_05_draft_core.png",
+			"subject": "throwing_knife",
 			"surface": "item.draft_core"
 		},
 		{
 			"card": "chakram",
-			"file": "item_chakram_06_draft_soup.png",
-			"how": "Soup / pick-two relic slab (Long ability = Fine Print, ability fallback)",
+			"file": "item_chakram_10_log_hover.png",
+			"how": "Combat log item name + hover tooltip (log_hint)",
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						630.0,
-						219.0,
-						190.0,
-						36.0
+					"bbox": [
+						104.0,
+						644.0,
+						52.0,
+						18.0
 					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@2716",
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Fine Print",
-					"node": "@RichTextLabel@2549",
-					"rect": [
-						630.0,
-						409.0,
-						190.0,
-						69.0
-					],
-					"source_field": "explainer",
-					"text": "block attack damage dealt since last spin"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_06_draft_soup.png",
-			"surface": "item.draft_soup"
-		},
-		{
-			"card": "shield",
-			"file": "item_shield_06_draft_soup.png",
-			"how": "Soup / pick-two relic slab (Long ability = Fine Print, ability fallback)",
-			"kind": "item",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						402.184997558594,
-						709.079956054688,
-						155.630004882812,
-						23.6399993896484
-					],
-					"source_field": "card_title",
-					"text": "shield"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						630.0,
-						219.0,
-						190.0,
-						36.0
-					],
-					"source_field": "card_title",
-					"text": "shield"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Fine Print",
-					"node": "@RichTextLabel@2595",
-					"rect": [
-						630.0,
-						409.0,
-						190.0,
-						23.0
-					],
-					"source_field": "explainer",
-					"text": "block 4"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_shield_06_draft_soup.png",
-			"surface": "item.draft_soup"
-		},
-		{
-			"card": "throwing_knife",
-			"file": "item_throwing_knife_06_draft_soup.png",
-			"how": "Soup / pick-two relic slab (Long ability = Fine Print, ability fallback)",
-			"kind": "item",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						630.0,
-						219.0,
-						190.0,
-						36.0
-					],
-					"source_field": "card_title",
-					"text": "throwing knife"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@2641",
-					"rect": [
-						630.0,
-						409.0,
-						190.0,
-						46.0
-					],
-					"source_field": "ability",
-					"text": "attack 3 or attack 1 and keep this item"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_06_draft_soup.png",
-			"surface": "item.draft_soup"
-		},
-		{
-			"card": "chakram",
-			"file": "item_chakram_07_journal.png",
-			"how": "Grandpa's Journal item entry (+ cabin hover tip when shown)",
-			"kind": "item",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_07_journal.png",
-			"surface": "item.journal"
-		},
-		{
-			"card": "shield",
-			"file": "item_shield_07_journal.png",
-			"how": "Grandpa's Journal item entry (+ cabin hover tip when shown)",
-			"kind": "item",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						399.815002441406,
-						20.9199981689453,
-						160.369995117188,
-						24.3600006103516
-					],
-					"source_field": "card_title",
-					"text": "shield"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_shield_07_journal.png",
-			"surface": "item.journal"
-		},
-		{
-			"card": "throwing_knife",
-			"file": "item_throwing_knife_07_journal.png",
-			"how": "Grandpa's Journal item entry (+ cabin hover tip when shown)",
-			"kind": "item",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_07_journal.png",
-			"surface": "item.journal"
-		},
-		{
-			"card": "chakram",
-			"file": "item_chakram_08_trophy_hover.png",
-			"how": "Trophy / cabinet item hover tip (cabin item hover path)",
-			"kind": "item",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_08_trophy_hover.png",
-			"surface": "item.trophy_hover"
-		},
-		{
-			"card": "shield",
-			"file": "item_shield_08_trophy_hover.png",
-			"how": "Trophy / cabinet item hover tip (cabin item hover path)",
-			"kind": "item",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						401.0,
-						22.0,
+					"bbox": [
+						399.0,
+						708.0,
 						158.0,
 						24.0
 					],
-					"source_field": "card_title",
-					"text": "shield"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						220.0,
+						420.0,
+						280.0,
+						48.0
+					],
+					"color": "#4aa8ff",
+					"fallback": false,
+					"field": "log_hint",
+					"friendly": "The Log Line",
+					"node": "log_hover_tip",
+					"text_shown": "Block = Attack damage since last Spin"
 				}
 			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_shield_08_trophy_hover.png",
-			"surface": "item.trophy_hover"
+			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_10_log_hover.png",
+			"subject": "chakram",
+			"surface": "item.log_hover"
+		},
+		{
+			"card": "shield",
+			"file": "item_shield_10_log_hover.png",
+			"how": "Combat log item name + hover tooltip (log_hint)",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						644.0,
+						35.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@2723",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						581.0,
+						708.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						220.0,
+						420.0,
+						280.0,
+						48.0
+					],
+					"color": "#4aa8ff",
+					"fallback": false,
+					"field": "log_hint",
+					"friendly": "The Log Line",
+					"node": "log_hover_tip",
+					"text_shown": "Gain 4 Block"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_shield_10_log_hover.png",
+			"subject": "shield",
+			"surface": "item.log_hover"
 		},
 		{
 			"card": "throwing_knife",
-			"file": "item_throwing_knife_08_trophy_hover.png",
-			"how": "Trophy / cabinet item hover tip (cabin item hover path)",
+			"file": "item_throwing_knife_10_log_hover.png",
+			"how": "Combat log item name + hover tooltip (log_hint)",
 			"kind": "item",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_08_trophy_hover.png",
-			"surface": "item.trophy_hover"
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						644.0,
+						88.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@2730",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						761.815002441406,
+						706.920043945312,
+						160.369995117188,
+						24.3600006103516
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						220.0,
+						420.0,
+						280.0,
+						48.0
+					],
+					"color": "#4aa8ff",
+					"fallback": false,
+					"field": "log_hint",
+					"friendly": "The Log Line",
+					"node": "log_hover_tip",
+					"text_shown": "3 damage, or nick 1"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_10_log_hover.png",
+			"subject": "throwing_knife",
+			"surface": "item.log_hover"
 		},
 		{
 			"card": "chakram",
@@ -1024,33 +1075,64 @@
 			"kind": "item",
 			"labels": [
 				{
+					"bbox": [
+						104.0,
+						560.0,
+						52.0,
+						18.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@2716",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						399.0,
+						708.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
 						473.100006103516,
 						365.074981689453,
 						253.799987792969,
 						56.3999977111816
 					],
-					"source_field": "card_title",
-					"text": "chakram"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@2781",
-					"rect": [
+					"bbox": [
 						473.100006103516,
 						643.549926757812,
 						253.799987792969,
 						122.199996948242
 					],
-					"source_field": "ability",
-					"text": "block equal to all attack damage youve dealt since your last spin"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@2810",
+					"text_shown": " Block equal to all   Attack damage you've dealt since your last   Spin."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_09_unlock_reveal.png",
+			"subject": "chakram",
 			"surface": "item.unlock_reveal"
 		},
 		{
@@ -1060,46 +1142,64 @@
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						401.0,
-						708.0,
-						158.0,
-						24.0
+					"bbox": [
+						104.0,
+						602.0,
+						35.0,
+						18.0
 					],
-					"source_field": "card_title",
-					"text": "shield"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@2723",
+					"text_shown": "Shield"
 				},
 				{
+					"bbox": [
+						579.815002441406,
+						706.920043945312,
+						160.369995117188,
+						24.3600006103516
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
 						473.100006103516,
 						410.899963378906,
 						253.799987792969,
 						56.3999977111816
 					],
-					"source_field": "card_title",
-					"text": "shield"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@2872",
-					"rect": [
+					"bbox": [
 						473.100006103516,
 						689.375,
 						253.799987792969,
 						30.5499992370605
 					],
-					"source_field": "ability",
-					"text": "gain 4 block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@2901",
+					"text_shown": "Gain 4   Block."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/item_shield_09_unlock_reveal.png",
+			"subject": "shield",
 			"surface": "item.unlock_reveal"
 		},
 		{
@@ -1109,142 +1209,687 @@
 			"kind": "item",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						473.100006103516,
-						395.624969482422,
-						253.799987792969,
-						56.3999977111816
-					],
-					"source_field": "card_title",
-					"text": "throwing knife"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@2940",
-					"rect": [
-						473.100006103516,
-						674.099975585938,
-						253.799987792969,
-						61.0999984741211
-					],
-					"source_field": "ability",
-					"text": "attack 3 or attack 1 and keep this item"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_09_unlock_reveal.png",
-			"surface": "item.unlock_reveal"
-		},
-		{
-			"card": "chakram",
-			"file": "item_chakram_10_log_hover.png",
-			"how": "Combat log name hover (log_hint \u2192 keyword tip stack)",
-			"kind": "item",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@3298",
-					"rect": [
-						104.0,
-						644.0,
-						52.0,
-						18.0
-					],
-					"source_field": "card_title",
-					"text": "chakram"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						399.0,
-						708.0,
-						158.0,
-						24.0
-					],
-					"source_field": "card_title",
-					"text": "chakram"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_10_log_hover.png",
-			"surface": "item.log_hover"
-		},
-		{
-			"card": "shield",
-			"file": "item_shield_10_log_hover.png",
-			"how": "Combat log name hover (log_hint \u2192 keyword tip stack)",
-			"kind": "item",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@3305",
-					"rect": [
-						104.0,
-						644.0,
-						35.0,
-						18.0
-					],
-					"source_field": "card_title",
-					"text": "shield"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "Label",
-					"rect": [
-						579.815002441406,
-						706.920043945312,
-						160.369995117188,
-						24.3600006103516
-					],
-					"source_field": "card_title",
-					"text": "shield"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_shield_10_log_hover.png",
-			"surface": "item.log_hover"
-		},
-		{
-			"card": "throwing_knife",
-			"file": "item_throwing_knife_10_log_hover.png",
-			"how": "Combat log name hover (log_hint \u2192 keyword tip stack)",
-			"kind": "item",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@3312",
-					"rect": [
+					"bbox": [
 						104.0,
 						644.0,
 						88.0,
 						18.0
 					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@2730",
+					"text_shown": "Throwing Knife"
 				},
 				{
+					"bbox": [
+						764.184997558594,
+						709.079956054688,
+						155.630004882812,
+						23.6399993896484
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
 					"node": "Label",
-					"rect": [
-						763.394958496094,
-						708.359985351562,
-						157.210006713867,
-						23.8800010681152
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						473.100006103516,
+						395.624969482422,
+						253.799987792969,
+						56.3999977111816
 					],
-					"source_field": "card_title",
-					"text": "throwing knife"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						473.100006103516,
+						674.099975585938,
+						253.799987792969,
+						61.0999984741211
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@2969",
+					"text_shown": " Attack 3, or   Attack 1 and   Keep this Item"
 				}
 			],
-			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_10_log_hover.png",
-			"surface": "item.log_hover"
+			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_09_unlock_reveal.png",
+			"subject": "throwing_knife",
+			"surface": "item.unlock_reveal"
+		},
+		{
+			"card": "chakram",
+			"file": "item_chakram_07_journal.png",
+			"how": "Grandpa's Journal item entry",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						399.0,
+						22.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						114.0,
+						569.0,
+						175.0,
+						22.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@3089",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "SpecimenTitle",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": " Block equal to all   Attack damage you've dealt since your last   Spin.\n\n(  Block =   Attack damage dealt since last   Spin).\n\nIt does not care for company. It will not cut while I have another blade that could do it, nor cover me while I have another shield that could. In an empty pack it does both at once."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_07_journal.png",
+			"subject": "chakram",
+			"surface": "item.journal"
+		},
+		{
+			"card": "shield",
+			"file": "item_shield_07_journal.png",
+			"how": "Grandpa's Journal item entry",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						581.7900390625,
+						22.7199974060059,
+						156.419998168945,
+						23.7600002288818
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						310.0,
+						387.0,
+						170.0,
+						22.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@3125",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "SpecimenTitle",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "Gain   4 Block.\n\n(  Block 4)\n\nA sturdy round shield, painted with my crest: a goblin rampant upon a slightly larger goblin. It has stopped arrows, axes, and one very determined goose. I had it repainted after the goose, out of respect."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_shield_07_journal.png",
+			"subject": "shield",
+			"surface": "item.journal"
+		},
+		{
+			"card": "throwing_knife",
+			"file": "item_throwing_knife_07_journal.png",
+			"how": "Grandpa's Journal item entry",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						761.815002441406,
+						20.9199981689453,
+						160.369995117188,
+						24.3600006103516
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						506.0,
+						387.0,
+						170.0,
+						22.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@3172",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "SpecimenTitle",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": " Attack 3, or   Attack 1 and   Keep this item\n\n3 or (1 and   Keep)\n\nMy first knife, and I am pleased to say I have thrown it at every major landmark in Mount Grumblegut. It mostly comes back. I take the credit for this. Skill, I call it. Others call it a slope."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_07_journal.png",
+			"subject": "throwing_knife",
+			"surface": "item.journal"
+		},
+		{
+			"card": "chakram",
+			"file": "item_chakram_08a_trophy_hover.png",
+			"how": "Trophy cabinet item hover (name tip)",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						399.0,
+						22.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						736.0,
+						307.0,
+						89.0,
+						29.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_08a_trophy_hover.png",
+			"subject": "chakram",
+			"surface": "item.trophy_hover"
+		},
+		{
+			"card": "chakram",
+			"file": "item_chakram_08b_trophy_click.png",
+			"how": "Trophy cabinet item click → parchment ability tag",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						399.0,
+						22.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						824.0,
+						387.100006103516,
+						252.0,
+						31.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Title",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						824.0,
+						450.100006103516,
+						252.0,
+						69.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "Body",
+					"text_shown": " Block equal to all   Attack damage you've dealt since your last   Spin."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_08b_trophy_click.png",
+			"subject": "chakram",
+			"surface": "item.trophy_click"
+		},
+		{
+			"card": "shield",
+			"file": "item_shield_08a_trophy_hover.png",
+			"how": "Trophy cabinet item hover (name tip)",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						580.605041503906,
+						21.6399955749512,
+						158.789993286133,
+						24.1199989318848
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						688.0,
+						207.0,
+						65.0,
+						29.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_shield_08a_trophy_hover.png",
+			"subject": "shield",
+			"surface": "item.trophy_hover"
+		},
+		{
+			"card": "shield",
+			"file": "item_shield_08b_trophy_click.png",
+			"how": "Trophy cabinet item click → parchment ability tag",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						582.184997558594,
+						23.0800018310547,
+						155.630004882812,
+						23.6399993896484
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						776.0,
+						303.200012207031,
+						252.0,
+						31.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Title",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						776.0,
+						366.200012207031,
+						252.0,
+						23.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "Body",
+					"text_shown": "Gain   4 Block."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_shield_08b_trophy_click.png",
+			"subject": "shield",
+			"surface": "item.trophy_click"
+		},
+		{
+			"card": "throwing_knife",
+			"file": "item_throwing_knife_08a_trophy_hover.png",
+			"how": "Trophy cabinet item hover (name tip)",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						764.184997558594,
+						23.0800018310547,
+						155.630004882812,
+						23.6399993896484
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						976.0,
+						207.0,
+						146.0,
+						29.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_08a_trophy_hover.png",
+			"subject": "throwing_knife",
+			"surface": "item.trophy_hover"
+		},
+		{
+			"card": "throwing_knife",
+			"file": "item_throwing_knife_08b_trophy_click.png",
+			"how": "Trophy cabinet item click → parchment ability tag",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						762.2099609375,
+						21.2800025939941,
+						159.580001831055,
+						24.2399997711182
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						1064.0,
+						295.149993896484,
+						252.0,
+						31.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Title",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						1064.0,
+						358.149993896484,
+						252.0,
+						46.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "Body",
+					"text_shown": " Attack 3, or   Attack 1 and   Keep this item"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_08b_trophy_click.png",
+			"subject": "throwing_knife",
+			"surface": "item.trophy_click"
+		},
+		{
+			"card": "chakram",
+			"file": "item_chakram_06_draft_soup.png",
+			"how": "Soup pot item picker (real soup._draft two-card plate)",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						399.0,
+						708.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						24.0,
+						53.0,
+						190.0,
+						36.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Chakram"
+				},
+				{
+					"bbox": [
+						24.0,
+						243.0,
+						190.0,
+						69.0
+					],
+					"color": "#ff9a3c",
+					"fallback": false,
+					"field": "explainer",
+					"friendly": "The Fine Print",
+					"node": "@RichTextLabel@3408",
+					"text_shown": "(  Block =   Attack damage dealt since last   Spin)."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_chakram_06_draft_soup.png",
+			"subject": "chakram",
+			"surface": "item.draft_soup"
+		},
+		{
+			"card": "shield",
+			"file": "item_shield_06_draft_soup.png",
+			"how": "Soup pot item picker (real soup._draft two-card plate)",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						581.0,
+						708.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
+				},
+				{
+					"bbox": [
+						24.0,
+						53.0,
+						190.0,
+						36.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Shield"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_shield_06_draft_soup.png",
+			"subject": "shield",
+			"surface": "item.draft_soup"
+		},
+		{
+			"card": "throwing_knife",
+			"file": "item_throwing_knife_06_draft_soup.png",
+			"how": "Soup pot item picker (real soup._draft two-card plate)",
+			"kind": "item",
+			"labels": [
+				{
+					"bbox": [
+						763.0,
+						708.0,
+						158.0,
+						24.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						24.0,
+						53.0,
+						190.0,
+						36.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "Label",
+					"text_shown": "Throwing Knife"
+				},
+				{
+					"bbox": [
+						24.0,
+						243.0,
+						190.0,
+						46.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@3579",
+					"text_shown": " Attack 3, or   Attack 1 and   Keep this Item"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/item_throwing_knife_06_draft_soup.png",
+			"subject": "throwing_knife",
+			"surface": "item.draft_soup"
 		},
 		{
 			"card": "fairweather",
@@ -1253,33 +1898,36 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@3555",
-					"rect": [
+					"bbox": [
 						1328.0,
 						284.0,
 						140.0,
 						39.0
 					],
-					"source_field": "call_name",
-					"text": "fairweather"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@3892",
+					"text_shown": "Fairweather"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@3563",
-					"rect": [
+					"bbox": [
 						1328.0,
 						284.0,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "on spin i heal you for 1 if i do i gain 2 hp and attack"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@3900",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_01_wheel_slice.png",
+			"subject": "fairweather",
 			"surface": "monster.wheel_slice"
 		},
 		{
@@ -1289,33 +1937,36 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@3601",
-					"rect": [
+					"bbox": [
 						1328.0,
 						284.0,
 						140.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "skeleton"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@3938",
+					"text_shown": "Skeleton"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@3609",
-					"rect": [
+					"bbox": [
 						1328.0,
 						284.0,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@3946",
+					"text_shown": "I copy the HP of the last Monster you faced."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_01_wheel_slice.png",
+			"subject": "skeleton",
 			"surface": "monster.wheel_slice"
 		},
 		{
@@ -1325,33 +1976,36 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@3647",
-					"rect": [
+					"bbox": [
 						1313.0,
 						336.0,
 						140.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@3984",
+					"text_shown": "Dragon"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Echo",
-					"node": "@RichTextLabel@3655",
-					"rect": [
+					"bbox": [
 						1313.0,
 						336.0,
 						308.0,
 						31.0
 					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@3992",
+					"text_shown": "My Attack ignores Block."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_01_wheel_slice.png",
+			"subject": "dragon",
 			"surface": "monster.wheel_slice"
 		},
 		{
@@ -1361,33 +2015,36 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@3725",
-					"rect": [
-						1338.5234375,
-						456.879211425781,
+					"bbox": [
+						1337.39379882812,
+						455.825927734375,
 						308.0,
 						39.0
 					],
-					"source_field": "call_name",
-					"text": "fairweather"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4062",
+					"text_shown": "Fairweather"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@3733",
-					"rect": [
-						1338.5234375,
-						587.879211425781,
+					"bbox": [
+						1337.39379882812,
+						586.825927734375,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "on spin i heal you for 1 if i do i gain 2 hp and attack"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4070",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_02_wheel_hover.png",
+			"subject": "fairweather",
 			"surface": "monster.wheel_hover"
 		},
 		{
@@ -1397,33 +2054,36 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@3789",
-					"rect": [
-						1338.037109375,
-						456.425720214844,
+					"bbox": [
+						1337.85522460938,
+						456.256256103516,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "skeleton"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4126",
+					"text_shown": "Skeleton"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@3797",
-					"rect": [
-						1338.037109375,
-						587.425720214844,
+					"bbox": [
+						1337.85522460938,
+						587.256225585938,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4134",
+					"text_shown": "I copy the HP of the last Monster you faced."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_02_wheel_hover.png",
+			"subject": "skeleton",
 			"surface": "monster.wheel_hover"
 		},
 		{
@@ -1433,208 +2093,196 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@3853",
-					"rect": [
-						1338.12768554688,
-						455.677947998047,
+					"bbox": [
+						1337.6435546875,
+						455.270721435547,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4190",
+					"text_shown": "Dragon"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Echo",
-					"node": "@RichTextLabel@3861",
-					"rect": [
-						1338.12768554688,
-						586.677978515625,
+					"bbox": [
+						1337.6435546875,
+						586.270751953125,
 						308.0,
 						31.0
 					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4198",
+					"text_shown": "My Attack ignores Block."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_02_wheel_hover.png",
+			"subject": "dragon",
 			"surface": "monster.wheel_hover"
 		},
 		{
 			"card": "fairweather",
 			"file": "monster_fairweather_03_wheel_hover_shift.png",
-			"how": "Wheel hover / slice with Shift (reminder replaces call name on plate)",
+			"how": "Wheel hover + Shift (reminder replaces call name on slice)",
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@3931",
-					"rect": [
-						1338.37048339844,
-						456.736572265625,
-						308.0,
-						39.0
+					"bbox": [
+						1379.0,
+						597.0,
+						258.0,
+						26.0
 					],
-					"source_field": "call_name",
-					"text": "fairweather"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "InspectName",
+					"text_shown": "Fairweather"
 				},
 				{
+					"bbox": [
+						1379.0,
+						629.0,
+						258.0,
+						36.0
+					],
+					"color": "#3ecf6e",
 					"fallback": false,
+					"field": "ability",
 					"friendly": "The Sentence",
-					"node": "@RichTextLabel@3939",
-					"rect": [
-						1338.37048339844,
-						587.736572265625,
-						308.0,
-						62.0
-					],
-					"source_field": "ability",
-					"text": "on spin i heal you for 1 if i do i gain 2 hp and attack"
+					"node": "InspectBody",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
 				},
 				{
+					"bbox": [
+						746.981628417969,
+						536.658020019531,
+						178.0,
+						39.9299926757812
+					],
+					"color": "#b070ff",
 					"fallback": false,
+					"field": "reminder",
 					"friendly": "The Shift Whisper",
 					"node": "wheel_shift_draw",
-					"rect": [
-						802.07177734375,
-						549.700012207031,
-						72.0,
-						28.0
-					],
-					"source_field": "reminder",
-					"text": "On Spin: Heal you 1. If that Heal lands, +2 HP and Attack."
+					"text_shown": "On Spin: Heal you 1. If that Heal lands, +2 HP and Attack."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_03_wheel_hover_shift.png",
+			"subject": "fairweather",
 			"surface": "monster.wheel_hover_shift"
 		},
 		{
 			"card": "skeleton",
 			"file": "monster_skeleton_03_wheel_hover_shift.png",
-			"how": "Wheel hover / slice with Shift (reminder replaces call name on plate)",
+			"how": "Wheel hover + Shift (reminder replaces call name on slice)",
 			"kind": "monster",
 			"labels": [
 				{
+					"bbox": [
+						1379.0,
+						597.0,
+						258.0,
+						26.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
-					"node": "@Label@4009",
-					"rect": [
-						1337.59997558594,
-						456.018249511719,
-						308.0,
-						39.0
-					],
-					"source_field": "card_title",
-					"text": "skeleton"
+					"node": "InspectName",
+					"text_shown": "Skeleton"
 				},
 				{
+					"bbox": [
+						1379.0,
+						629.0,
+						258.0,
+						36.0
+					],
+					"color": "#3ecf6e",
 					"fallback": false,
+					"field": "ability",
 					"friendly": "The Sentence",
-					"node": "@RichTextLabel@4017",
-					"rect": [
-						1337.59997558594,
-						587.018249511719,
-						308.0,
-						62.0
-					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
+					"node": "InspectBody",
+					"text_shown": "I copy the HP of the last Monster you faced."
 				},
 				{
+					"bbox": [
+						788.5,
+						550.038024902344,
+						103.0,
+						30.0299682617188
+					],
+					"color": "#b070ff",
 					"fallback": false,
+					"field": "reminder",
 					"friendly": "The Shift Whisper",
 					"node": "wheel_shift_draw",
-					"rect": [
-						818.0,
-						564.699951171875,
-						54.0,
-						28.0
-					],
-					"source_field": "reminder",
-					"text": "last Monster HP"
+					"text_shown": "last Monster HP"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_03_wheel_hover_shift.png",
+			"subject": "skeleton",
 			"surface": "monster.wheel_hover_shift"
 		},
 		{
 			"card": "dragon",
 			"file": "monster_dragon_03_wheel_hover_shift.png",
-			"how": "Wheel hover / slice with Shift (reminder replaces call name on plate)",
+			"how": "Wheel hover + Shift (reminder replaces call name on slice)",
 			"kind": "monster",
 			"labels": [
 				{
+					"bbox": [
+						1379.0,
+						615.0,
+						258.0,
+						26.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
+					"field": "card_title",
 					"friendly": "The Card Title",
-					"node": "@Label@4087",
-					"rect": [
-						1337.66259765625,
-						455.286804199219,
-						308.0,
-						39.0
-					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"node": "InspectName",
+					"text_shown": "Dragon"
 				},
 				{
+					"bbox": [
+						1379.0,
+						647.0,
+						258.0,
+						18.0
+					],
+					"color": "#3ecf6e",
 					"fallback": false,
-					"friendly": "The Echo",
-					"node": "@RichTextLabel@4095",
-					"rect": [
-						1337.66259765625,
-						586.286804199219,
-						308.0,
-						31.0
-					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "InspectBody",
+					"text_shown": "My Attack ignores Block."
 				},
 				{
+					"bbox": [
+						779.564270019531,
+						547.138061523438,
+						149.0,
+						30.030029296875
+					],
+					"color": "#b070ff",
 					"fallback": true,
+					"field": "ability+fallback",
 					"friendly": "The Shift Whisper (fallback)",
 					"node": "wheel_shift_draw",
-					"rect": [
-						832.748718261719,
-						556.700012207031,
-						73.0,
-						28.0
-					],
-					"source_field": "ability+fallback",
-					"text": "My Attack ignores Block."
+					"text_shown": "My Attack ignores Block."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_03_wheel_hover_shift.png",
+			"subject": "dragon",
 			"surface": "monster.wheel_hover_shift"
-		},
-		{
-			"card": "fairweather",
-			"file": "monster_fairweather_04_rest_card.png",
-			"how": "Rest-room monster card / mount hover",
-			"kind": "monster",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_04_rest_card.png",
-			"surface": "monster.rest_card"
-		},
-		{
-			"card": "skeleton",
-			"file": "monster_skeleton_04_rest_card.png",
-			"how": "Rest-room monster card / mount hover",
-			"kind": "monster",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_04_rest_card.png",
-			"surface": "monster.rest_card"
-		},
-		{
-			"card": "dragon",
-			"file": "monster_dragon_04_rest_card.png",
-			"how": "Rest-room monster card / mount hover",
-			"kind": "monster",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_04_rest_card.png",
-			"surface": "monster.rest_card"
 		},
 		{
 			"card": "dragon",
@@ -1643,528 +2291,798 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4352",
-					"rect": [
+					"bbox": [
 						1329.0,
 						448.0,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4387",
+					"text_shown": "Dragon"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Echo",
-					"node": "@RichTextLabel@4360",
-					"rect": [
+					"bbox": [
 						1329.0,
 						579.0,
 						308.0,
 						31.0
 					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4395",
+					"text_shown": "My Attack ignores Block."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_06_boss_preview.png",
+			"subject": "dragon",
 			"surface": "monster.boss_preview"
 		},
 		{
 			"card": "fairweather",
 			"file": "monster_fairweather_06_boss_preview.png",
-			"how": "Facing preview plate (not a Boss; included for field parity)",
+			"how": "Facing preview plate (not a Boss; field parity)",
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4416",
-					"rect": [
-						1337.75708007812,
-						456.164672851562,
+					"bbox": [
+						1338.16027832031,
+						456.540649414062,
 						308.0,
 						39.0
 					],
-					"source_field": "call_name",
-					"text": "fairweather"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4445",
+					"text_shown": "Fairweather"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@4424",
-					"rect": [
-						1337.75708007812,
-						587.164672851562,
+					"bbox": [
+						1338.16027832031,
+						587.540649414062,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "on spin i heal you for 1 if i do i gain 2 hp and attack"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4453",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_06_boss_preview.png",
+			"subject": "fairweather",
 			"surface": "monster.boss_preview"
 		},
 		{
 			"card": "skeleton",
 			"file": "monster_skeleton_06_boss_preview.png",
-			"how": "Facing preview plate (not a Boss; included for field parity)",
+			"how": "Facing preview plate (not a Boss; field parity)",
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4480",
-					"rect": [
-						1337.67932128906,
-						456.092163085938,
+					"bbox": [
+						1337.39379882812,
+						455.825927734375,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "skeleton"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4503",
+					"text_shown": "Skeleton"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@4488",
-					"rect": [
-						1337.67932128906,
-						587.092163085938,
+					"bbox": [
+						1337.39379882812,
+						586.825927734375,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4511",
+					"text_shown": "I copy the HP of the last Monster you faced."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_06_boss_preview.png",
+			"subject": "skeleton",
 			"surface": "monster.boss_preview"
-		},
-		{
-			"card": "dragon",
-			"file": "monster_dragon_07_postcard.png",
-			"how": "Outing postcard (bosses / beaten list)",
-			"kind": "monster",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "BossTitle",
-					"rect": [
-						514.0,
-						799.0,
-						88.0,
-						20.0
-					],
-					"source_field": "card_title",
-					"text": "dragon"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_07_postcard.png",
-			"surface": "monster.postcard"
-		},
-		{
-			"card": "fairweather",
-			"file": "monster_fairweather_07_postcard.png",
-			"how": "Same postcard frame (ability text usually absent; names/list only)",
-			"kind": "monster",
-			"labels": [],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_07_postcard.png",
-			"surface": "monster.postcard"
-		},
-		{
-			"card": "skeleton",
-			"file": "monster_skeleton_07_postcard.png",
-			"how": "Same postcard frame (ability text usually absent; names/list only)",
-			"kind": "monster",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4480",
-					"rect": [
-						1337.67932128906,
-						456.092163085938,
-						308.0,
-						39.0
-					],
-					"source_field": "card_title",
-					"text": "skeleton"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@4488",
-					"rect": [
-						1337.67932128906,
-						587.092163085938,
-						308.0,
-						62.0
-					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_07_postcard.png",
-			"surface": "monster.postcard"
-		},
-		{
-			"card": "fairweather",
-			"file": "monster_fairweather_08_unlock_reveal.png",
-			"how": "Unlock reveal monster card (Will reveal)",
-			"kind": "monster",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4565",
-					"rect": [
-						892.0,
-						354.0,
-						396.0,
-						42.0
-					],
-					"source_field": "call_name",
-					"text": "fairweather"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4566",
-					"rect": [
-						892.0,
-						394.0,
-						396.0,
-						23.0
-					],
-					"source_field": "call_name",
-					"text": "fairweather"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "Ability",
-					"rect": [
-						902.0,
-						714.0,
-						376.0,
-						98.0
-					],
-					"source_field": "ability",
-					"text": "on spin i heal you for 1 if i do i gain 2 hp and attack"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_08_unlock_reveal.png",
-			"surface": "monster.unlock_reveal"
-		},
-		{
-			"card": "skeleton",
-			"file": "monster_skeleton_08_unlock_reveal.png",
-			"how": "Unlock reveal monster card (Will reveal)",
-			"kind": "monster",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4480",
-					"rect": [
-						1337.67932128906,
-						456.092163085938,
-						308.0,
-						39.0
-					],
-					"source_field": "card_title",
-					"text": "skeleton"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@4488",
-					"rect": [
-						1337.67932128906,
-						587.092163085938,
-						308.0,
-						62.0
-					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4633",
-					"rect": [
-						892.0,
-						354.0,
-						396.0,
-						42.0
-					],
-					"source_field": "card_title",
-					"text": "skeleton"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4634",
-					"rect": [
-						892.0,
-						394.0,
-						396.0,
-						23.0
-					],
-					"source_field": "call_name",
-					"text": "hp echo"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "Ability",
-					"rect": [
-						902.0,
-						714.0,
-						376.0,
-						98.0
-					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_08_unlock_reveal.png",
-			"surface": "monster.unlock_reveal"
-		},
-		{
-			"card": "dragon",
-			"file": "monster_dragon_08_unlock_reveal.png",
-			"how": "Unlock reveal monster card (Will reveal)",
-			"kind": "monster",
-			"labels": [
-				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4701",
-					"rect": [
-						892.0,
-						354.0,
-						396.0,
-						42.0
-					],
-					"source_field": "card_title",
-					"text": "dragon"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4702",
-					"rect": [
-						892.0,
-						394.0,
-						396.0,
-						23.0
-					],
-					"source_field": "call_name",
-					"text": "firebreather"
-				},
-				{
-					"fallback": false,
-					"friendly": "The Echo",
-					"node": "Ability",
-					"rect": [
-						902.0,
-						714.0,
-						376.0,
-						98.0
-					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
-				}
-			],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_08_unlock_reveal.png",
-			"surface": "monster.unlock_reveal"
 		},
 		{
 			"card": "fairweather",
 			"file": "monster_fairweather_09_log_hover.png",
-			"how": "Combat log Call-name hover (log_hint \u2192 keyword tip stack)",
+			"how": "Combat log Call-name hover (log_hint tooltip)",
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4899",
-					"rect": [
+					"bbox": [
 						104.0,
 						644.0,
 						68.0,
 						18.0
 					],
-					"source_field": "call_name",
-					"text": "fairweather"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4692",
+					"text_shown": "Fairweather"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4879",
-					"rect": [
+					"bbox": [
 						1344.0,
 						396.0,
 						308.0,
 						39.0
 					],
-					"source_field": "call_name",
-					"text": "fairweather"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4672",
+					"text_shown": "Fairweather"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@4887",
-					"rect": [
+					"bbox": [
 						1344.0,
 						527.0,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "on spin i heal you for 1 if i do i gain 2 hp and attack"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4680",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
+				},
+				{
+					"bbox": [
+						220.0,
+						420.0,
+						280.0,
+						48.0
+					],
+					"color": "#4aa8ff",
+					"fallback": false,
+					"field": "log_hint",
+					"friendly": "The Log Line",
+					"node": "log_hover_tip",
+					"text_shown": "Spin: Heal you 1; if Heal lands +2 HP and Attack"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_09_log_hover.png",
+			"subject": "fairweather",
 			"surface": "monster.log_hover"
 		},
 		{
 			"card": "skeleton",
 			"file": "monster_skeleton_09_log_hover.png",
-			"how": "Combat log Call-name hover (log_hint \u2192 keyword tip stack)",
+			"how": "Combat log Call-name hover (log_hint tooltip)",
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4946",
-					"rect": [
+					"bbox": [
 						104.0,
 						644.0,
 						49.0,
 						18.0
 					],
-					"source_field": "card_title",
-					"text": "skeleton"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4739",
+					"text_shown": "Skeleton"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4949",
-					"rect": [
+					"bbox": [
 						174.0,
 						644.0,
 						47.0,
 						18.0
 					],
-					"source_field": "call_name",
-					"text": "hp echo"
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4742",
+					"text_shown": "HP Echo"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4926",
-					"rect": [
+					"bbox": [
 						1329.0,
 						448.0,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "skeleton"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4719",
+					"text_shown": "Skeleton"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Sentence",
-					"node": "@RichTextLabel@4934",
-					"rect": [
+					"bbox": [
 						1329.0,
 						579.0,
 						308.0,
 						62.0
 					],
-					"source_field": "ability",
-					"text": "i copy the hp of the last monster you faced"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4727",
+					"text_shown": "I copy the HP of the last Monster you faced."
+				},
+				{
+					"bbox": [
+						220.0,
+						420.0,
+						280.0,
+						48.0
+					],
+					"color": "#4aa8ff",
+					"fallback": false,
+					"field": "log_hint",
+					"friendly": "The Log Line",
+					"node": "log_hover_tip",
+					"text_shown": "Copies last Monster HP"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_09_log_hover.png",
+			"subject": "skeleton",
 			"surface": "monster.log_hover"
 		},
 		{
 			"card": "dragon",
 			"file": "monster_dragon_09_log_hover.png",
-			"how": "Combat log Call-name hover (log_hint \u2192 keyword tip stack)",
+			"how": "Combat log Call-name hover (log_hint tooltip)",
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4996",
-					"rect": [
+					"bbox": [
 						104.0,
 						644.0,
 						41.0,
 						18.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4789",
+					"text_shown": "Dragon"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4999",
-					"rect": [
+					"bbox": [
 						166.0,
 						644.0,
 						68.0,
 						18.0
 					],
-					"source_field": "call_name",
-					"text": "firebreather"
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4792",
+					"text_shown": "Firebreather"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4976",
-					"rect": [
+					"bbox": [
 						1329.0,
 						448.0,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4769",
+					"text_shown": "Dragon"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Echo",
-					"node": "@RichTextLabel@4984",
-					"rect": [
+					"bbox": [
 						1329.0,
 						579.0,
 						308.0,
 						31.0
 					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4777",
+					"text_shown": "My Attack ignores Block."
+				},
+				{
+					"bbox": [
+						220.0,
+						420.0,
+						280.0,
+						48.0
+					],
+					"color": "#4aa8ff",
+					"fallback": false,
+					"field": "log_hint",
+					"friendly": "The Log Line",
+					"node": "log_hover_tip",
+					"text_shown": "Attack ignores Block"
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_09_log_hover.png",
+			"subject": "dragon",
 			"surface": "monster.log_hover"
+		},
+		{
+			"card": "fairweather",
+			"file": "monster_fairweather_08_unlock_reveal.png",
+			"how": "Unlock reveal monster card",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						560.0,
+						68.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4692",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						892.0,
+						354.0,
+						396.0,
+						42.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4852",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						892.0,
+						394.0,
+						396.0,
+						23.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4853",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						902.0,
+						714.0,
+						376.0,
+						98.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "Ability",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and   Attack."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_08_unlock_reveal.png",
+			"subject": "fairweather",
+			"surface": "monster.unlock_reveal"
+		},
+		{
+			"card": "skeleton",
+			"file": "monster_skeleton_08_unlock_reveal.png",
+			"how": "Unlock reveal monster card",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						602.0,
+						49.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4739",
+					"text_shown": "Skeleton"
+				},
+				{
+					"bbox": [
+						174.0,
+						602.0,
+						47.0,
+						18.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4742",
+					"text_shown": "HP Echo"
+				},
+				{
+					"bbox": [
+						892.0,
+						354.0,
+						396.0,
+						42.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4920",
+					"text_shown": "Skeleton"
+				},
+				{
+					"bbox": [
+						892.0,
+						394.0,
+						396.0,
+						23.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4921",
+					"text_shown": "HP Echo"
+				},
+				{
+					"bbox": [
+						902.0,
+						714.0,
+						376.0,
+						98.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "Ability",
+					"text_shown": "I copy the   HP of the last Monster you faced."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_08_unlock_reveal.png",
+			"subject": "skeleton",
+			"surface": "monster.unlock_reveal"
+		},
+		{
+			"card": "dragon",
+			"file": "monster_dragon_08_unlock_reveal.png",
+			"how": "Unlock reveal monster card",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						644.0,
+						41.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4789",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						166.0,
+						644.0,
+						68.0,
+						18.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4792",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						1329.0,
+						448.0,
+						308.0,
+						39.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4769",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						1329.0,
+						579.0,
+						308.0,
+						31.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@4777",
+					"text_shown": "My Attack ignores Block."
+				},
+				{
+					"bbox": [
+						892.0,
+						354.0,
+						396.0,
+						42.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4988",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						892.0,
+						394.0,
+						396.0,
+						23.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4989",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						902.0,
+						714.0,
+						376.0,
+						98.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "Ability",
+					"text_shown": "My   Attack   ignores Block."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_08_unlock_reveal.png",
+			"subject": "dragon",
+			"surface": "monster.unlock_reveal"
+		},
+		{
+			"card": "dragon",
+			"file": "monster_dragon_07_postcard.png",
+			"how": "Outing postcard (names/list; ability usually absent)",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						644.0,
+						41.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4789",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						166.0,
+						644.0,
+						68.0,
+						18.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4792",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						1329.0,
+						448.0,
+						308.0,
+						39.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@5007",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						1329.0,
+						579.0,
+						308.0,
+						31.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@5015",
+					"text_shown": "My Attack ignores Block."
+				},
+				{
+					"bbox": [
+						514.0,
+						799.0,
+						88.0,
+						20.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "BossTitle",
+					"text_shown": "dragon"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_07_postcard.png",
+			"subject": "dragon",
+			"surface": "monster.postcard"
+		},
+		{
+			"card": "fairweather",
+			"file": "monster_fairweather_07_postcard.png",
+			"how": "Same postcard frame",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						560.0,
+						68.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4692",
+					"text_shown": "Fairweather"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_07_postcard.png",
+			"subject": "fairweather",
+			"surface": "monster.postcard"
+		},
+		{
+			"card": "skeleton",
+			"file": "monster_skeleton_07_postcard.png",
+			"how": "Same postcard frame",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						104.0,
+						602.0,
+						49.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@4739",
+					"text_shown": "Skeleton"
+				},
+				{
+					"bbox": [
+						174.0,
+						602.0,
+						47.0,
+						18.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@4742",
+					"text_shown": "HP Echo"
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_07_postcard.png",
+			"subject": "skeleton",
+			"surface": "monster.postcard"
 		},
 		{
 			"card": "fairweather",
 			"file": "monster_fairweather_10_journal.png",
 			"how": "Grandpa's Journal monster entry",
 			"kind": "monster",
-			"labels": [],
+			"labels": [
+				{
+					"bbox": [
+						689.0,
+						1007.0,
+						165.0,
+						22.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@5522",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "SpecimenTitle",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and   Attack.\n\nCheerful one moment and wretched the next. Every turn of the wheel fattens her, and every drop of my blood thins her again. I have learned not to bleed near her if I can help it, which is advice I give myself about nearly everything."
+				}
+			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_10_journal.png",
+			"subject": "fairweather",
 			"surface": "monster.journal"
 		},
 		{
@@ -2172,8 +3090,52 @@
 			"file": "monster_skeleton_10_journal.png",
 			"how": "Grandpa's Journal monster entry",
 			"kind": "monster",
-			"labels": [],
+			"labels": [
+				{
+					"bbox": [
+						306.0,
+						1299.0,
+						166.0,
+						22.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@6254",
+					"text_shown": "HP Echo"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "SpecimenTitle",
+					"text_shown": "HP Echo"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "I copy the   HP of the last Monster you faced.\n\nA bony fellow who copies whoever you fought last, out of insecurity. I have tried telling him he is fine as he is. He then became exactly as tough as my compliment. Rattling good listener."
+				}
+			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_10_journal.png",
+			"subject": "skeleton",
 			"surface": "monster.journal"
 		},
 		{
@@ -2183,106 +3145,696 @@
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4976",
-					"rect": [
+					"bbox": [
 						1329.0,
 						448.0,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@5007",
+					"text_shown": "Dragon"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Echo",
-					"node": "@RichTextLabel@4984",
-					"rect": [
+					"bbox": [
 						1329.0,
 						579.0,
 						308.0,
 						31.0
 					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@5015",
+					"text_shown": "My Attack ignores Block."
+				},
+				{
+					"bbox": [
+						689.0,
+						3561.0,
+						165.0,
+						22.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@7143",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "SpecimenTitle",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "My   Attack   ignores Block.\n\nOld Smoulder. His fire goes straight through shields, armour, and excuses. I stole a teaspoon from his hoard in my youth. He has never forgotten. He has also never found it. It is in the cabinet."
 				}
 			],
 			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_10_journal.png",
+			"subject": "dragon",
 			"surface": "monster.journal"
 		},
 		{
-			"card": "dragon",
-			"file": "monster_dragon_11_held_map.png",
-			"how": "Held map / campaign map (monster ability text if any)",
+			"card": "fairweather",
+			"file": "monster_fairweather_11a_trophy_hover.png",
+			"how": "No hall boss mount — journal specimen (hover/inspect path)",
 			"kind": "monster",
 			"labels": [
 				{
-					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@4996",
-					"rect": [
-						104.0,
-						644.0,
-						41.0,
-						18.0
+					"bbox": [
+						689.0,
+						1007.0,
+						165.0,
+						22.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@7691",
+					"text_shown": "Fairweather"
 				},
 				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#f0e6d8",
 					"fallback": false,
-					"friendly": "The Name Tag",
-					"node": "@Label@4999",
-					"rect": [
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "SpecimenTitle",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and   Attack.\n\nCheerful one moment and wretched the next. Every turn of the wheel fattens her, and every drop of my blood thins her again. I have learned not to bleed near her if I can help it, which is advice I give myself about nearly everything."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_11a_trophy_hover.png",
+			"subject": "fairweather",
+			"surface": "monster.trophy_hover"
+		},
+		{
+			"card": "fairweather",
+			"file": "monster_fairweather_11b_trophy_click.png",
+			"how": "Trophy/crest click → Grandpa's Journal monster entry",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						689.0,
+						1007.0,
+						165.0,
+						22.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@8405",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "SpecimenTitle",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and   Attack.\n\nCheerful one moment and wretched the next. Every turn of the wheel fattens her, and every drop of my blood thins her again. I have learned not to bleed near her if I can help it, which is advice I give myself about nearly everything."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_11b_trophy_click.png",
+			"subject": "fairweather",
+			"surface": "monster.trophy_click"
+		},
+		{
+			"card": "skeleton",
+			"file": "monster_skeleton_11a_trophy_hover.png",
+			"how": "No hall boss mount — journal specimen (hover/inspect path)",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						306.0,
+						1299.0,
 						166.0,
-						644.0,
-						68.0,
-						18.0
+						22.0
 					],
-					"source_field": "call_name",
-					"text": "firebreather"
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@9137",
+					"text_shown": "HP Echo"
 				},
 				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#ffd23c",
 					"fallback": false,
-					"friendly": "The Card Title",
-					"node": "@Label@5010",
-					"rect": [
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "SpecimenTitle",
+					"text_shown": "HP Echo"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "I copy the   HP of the last Monster you faced.\n\nA bony fellow who copies whoever you fought last, out of insecurity. I have tried telling him he is fine as he is. He then became exactly as tough as my compliment. Rattling good listener."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_11a_trophy_hover.png",
+			"subject": "skeleton",
+			"surface": "monster.trophy_hover"
+		},
+		{
+			"card": "skeleton",
+			"file": "monster_skeleton_11b_trophy_click.png",
+			"how": "Trophy/crest click → Grandpa's Journal monster entry",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						306.0,
+						1299.0,
+						166.0,
+						22.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@9851",
+					"text_shown": "HP Echo"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "SpecimenTitle",
+					"text_shown": "HP Echo"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "I copy the   HP of the last Monster you faced.\n\nA bony fellow who copies whoever you fought last, out of insecurity. I have tried telling him he is fine as he is. He then became exactly as tough as my compliment. Rattling good listener."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_11b_trophy_click.png",
+			"subject": "skeleton",
+			"surface": "monster.trophy_click"
+		},
+		{
+			"card": "dragon",
+			"file": "monster_dragon_11a_trophy_hover.png",
+			"how": "No hall boss mount — journal specimen (hover/inspect path)",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
 						1329.0,
 						448.0,
 						308.0,
 						39.0
 					],
-					"source_field": "card_title",
-					"text": "dragon"
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@7196",
+					"text_shown": "Dragon"
 				},
 				{
-					"fallback": false,
-					"friendly": "The Echo",
-					"node": "@RichTextLabel@5018",
-					"rect": [
+					"bbox": [
 						1329.0,
 						579.0,
 						308.0,
 						31.0
 					],
-					"source_field": "special_text",
-					"text": "my attack ignores block"
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@7204",
+					"text_shown": "My Attack ignores Block."
+				},
+				{
+					"bbox": [
+						689.0,
+						3561.0,
+						165.0,
+						22.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@10740",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "SpecimenTitle",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "My   Attack   ignores Block.\n\nOld Smoulder. His fire goes straight through shields, armour, and excuses. I stole a teaspoon from his hoard in my youth. He has never forgotten. He has also never found it. It is in the cabinet."
 				}
 			],
-			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_11_held_map.png",
-			"surface": "monster.held_map"
+			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_11a_trophy_hover.png",
+			"subject": "dragon",
+			"surface": "monster.trophy_hover"
+		},
+		{
+			"card": "dragon",
+			"file": "monster_dragon_11b_trophy_click.png",
+			"how": "Trophy/crest click → Grandpa's Journal monster entry",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						1329.0,
+						448.0,
+						308.0,
+						39.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "@Label@7196",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						1329.0,
+						579.0,
+						308.0,
+						31.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "@RichTextLabel@7204",
+					"text_shown": "My Attack ignores Block."
+				},
+				{
+					"bbox": [
+						689.0,
+						3561.0,
+						165.0,
+						22.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "@Label@11454",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						894.0,
+						463.0,
+						616.0,
+						47.0
+					],
+					"color": "#ffd23c",
+					"fallback": false,
+					"field": "call_name",
+					"friendly": "The Name Tag",
+					"node": "SpecimenTitle",
+					"text_shown": "Firebreather"
+				},
+				{
+					"bbox": [
+						894.0,
+						619.0,
+						616.0,
+						247.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "SpecimenBody",
+					"text_shown": "My   Attack   ignores Block.\n\nOld Smoulder. His fire goes straight through shields, armour, and excuses. I stole a teaspoon from his hoard in my youth. He has never forgotten. He has also never found it. It is in the cabinet."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_11b_trophy_click.png",
+			"subject": "dragon",
+			"surface": "monster.trophy_click"
+		},
+		{
+			"card": "fairweather",
+			"file": "monster_fairweather_04_rest_card.png",
+			"how": "Rest-room monster mount hover plate",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						498.0,
+						190.0,
+						113.0,
+						28.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "InspectName",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						432.0,
+						292.0,
+						329.0,
+						40.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "InspectBody",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_04_rest_card.png",
+			"subject": "fairweather",
+			"surface": "monster.rest_card"
+		},
+		{
+			"card": "skeleton",
+			"file": "monster_skeleton_04_rest_card.png",
+			"how": "Rest-room monster mount hover plate",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						498.0,
+						190.0,
+						108.0,
+						28.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "InspectName",
+					"text_shown": "Skeleton"
+				},
+				{
+					"bbox": [
+						432.0,
+						292.0,
+						324.0,
+						20.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "InspectBody",
+					"text_shown": "I copy the HP of the last Monster you faced."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_04_rest_card.png",
+			"subject": "skeleton",
+			"surface": "monster.rest_card"
+		},
+		{
+			"card": "dragon",
+			"file": "monster_dragon_04_rest_card.png",
+			"how": "Rest-room monster mount hover plate",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						502.0,
+						190.0,
+						104.0,
+						28.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "InspectName",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						432.0,
+						292.0,
+						324.0,
+						20.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "InspectBody",
+					"text_shown": "My Attack ignores Block."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_04_rest_card.png",
+			"subject": "dragon",
+			"surface": "monster.rest_card"
+		},
+		{
+			"card": "fairweather",
+			"file": "monster_fairweather_05_soup_picker.png",
+			"how": "Soup Boss/Elite picker (RestMount tiles)",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						-466.0,
+						272.0,
+						944.0,
+						56.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "InspectName",
+					"text_shown": "Fairweather"
+				},
+				{
+					"bbox": [
+						-598.0,
+						476.0,
+						1360.0,
+						40.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "InspectBody",
+					"text_shown": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_fairweather_05_soup_picker.png",
+			"subject": "fairweather",
+			"surface": "monster.soup_picker"
+		},
+		{
+			"card": "skeleton",
+			"file": "monster_skeleton_05_soup_picker.png",
+			"how": "Soup Boss/Elite picker (RestMount tiles)",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						803.333374023438,
+						436.116821289062,
+						213.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "InspectName",
+					"text_shown": "Skeleton"
+				},
+				{
+					"bbox": [
+						737.333374023438,
+						538.116821289062,
+						421.333343505859,
+						14.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "InspectBody",
+					"text_shown": "I copy the HP of the last Monster you faced."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_skeleton_05_soup_picker.png",
+			"subject": "skeleton",
+			"surface": "monster.soup_picker"
+		},
+		{
+			"card": "dragon",
+			"file": "monster_dragon_05_soup_picker.png",
+			"how": "Soup Boss/Elite picker (source Boss tile)",
+			"kind": "monster",
+			"labels": [
+				{
+					"bbox": [
+						807.333374023438,
+						262.0,
+						218.0,
+						18.0
+					],
+					"color": "#f0e6d8",
+					"fallback": false,
+					"field": "card_title",
+					"friendly": "The Card Title",
+					"node": "InspectName",
+					"text_shown": "Dragon"
+				},
+				{
+					"bbox": [
+						737.333374023438,
+						364.0,
+						437.333343505859,
+						14.0
+					],
+					"color": "#3ecf6e",
+					"fallback": false,
+					"field": "ability",
+					"friendly": "The Sentence",
+					"node": "InspectBody",
+					"text_shown": "My Attack ignores Block."
+				}
+			],
+			"path": "design/visual/card-text-audit-2027-01-01/monster_dragon_05_soup_picker.png",
+			"subject": "dragon",
+			"surface": "monster.soup_picker"
 		}
 	],
 	"id": "card-text-audit-2027-01-01",
-	"notes": [
-		"matchup_catalog.gd exists; full matchup UI not mounted in this audit runner"
-	],
+	"notes": [],
+	"rejected": [],
 	"skipped": [
 		{
-			"surface": "monster.*.soup_picker",
-			"why": "soup pot drafts items, not monster cards (no monster soup plate in live UI)"
+			"surface": "monster.*.held_map",
+			"why": "held map shows no ability text; dropped per retake brief"
 		}
 	],
 	"viewport": "1680x1040"
