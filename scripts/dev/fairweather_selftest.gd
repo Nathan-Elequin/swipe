@@ -25,7 +25,7 @@ func _initialize() -> void:
 	failed = _source_wired() or failed
 	failed = _assets_load() or failed
 	failed = _no_player_atk_strings() or failed
-	failed = await _spin_gains_hp_and_atk() or failed
+	failed = await _spin_heals_then_grows() or failed
 	failed = await _heal_at_full_no_grow() or failed
 	failed = await _blocked_zero_no_trigger() or failed
 	failed = await _silence_blocks_both() or failed
