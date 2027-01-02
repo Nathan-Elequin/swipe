@@ -958,11 +958,13 @@
 		},
 		{
 			"card": "fairweather",
-			"says": "On Spin, I Gain +2 HP and Attack. When you Lose HP, -3 HP and Attack.",
+			"name": "missing HP — Heal then grow",
+			"says": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack.",
 			"scene": {
 				"face": "fairweather",
 				"hand": [],
-				"hp": 6,
+				"hp": 5,
+				"blk": 10,
 				"wheel": [
 					"fairweather",
 					"golem",
@@ -975,10 +977,36 @@
 			},
 			"do": [],
 			"expect": {
+				"hp": 6,
 				"face_hp": 4,
 				"face_atk": 3
+			}
+		},
+		{
+			"card": "fairweather",
+			"name": "full HP — no grow",
+			"says": "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack.",
+			"scene": {
+				"face": "fairweather",
+				"hand": [],
+				"hp": 6,
+				"blk": 10,
+				"wheel": [
+					"fairweather",
+					"golem",
+					"wizard",
+					"golem",
+					"wizard",
+					"golem"
+				],
+				"spin": true
 			},
-			"todo": "Fairweather On Spin Heal 1 then grow / full HP no grow — scripts/dev/fairweather_selftest.gd"
+			"do": [],
+			"expect": {
+				"hp": 6,
+				"face_hp": 2,
+				"face_atk": 1
+			}
 		},
 		{
 			"card": "bookworm",
@@ -1008,13 +1036,15 @@
 		},
 		{
 			"card": "powder_keg",
-			"says": "When I take Attack damage, deal 1 damage to my Neighbors, myself, and you.",
+			"name": "On Spin loses 1 HP",
+			"says": "On Spin, I Lose 1 HP. If you are facing me when I am Defeated, I Attack you twice more.",
 			"scene": {
 				"face": "powder_keg",
 				"hand": [
 					"shield"
 				],
 				"hp": 6,
+				"blk": 10,
 				"wheel": [
 					"powder_keg",
 					"golem",
@@ -1028,9 +1058,8 @@
 			"do": [],
 			"expect": {
 				"face_hp": 3,
-				"face_atk": 5
-			},
-			"name": "Spin alone does not trip Short Fuse"
+				"face_atk": 2
+			}
 		},
 		{
 			"card": "snowball",

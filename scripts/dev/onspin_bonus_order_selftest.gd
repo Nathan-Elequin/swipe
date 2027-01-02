@@ -22,6 +22,12 @@ func _lines(text: String) -> PackedStringArray:
 func _is_bonus_boundary(line: String) -> bool:
 	return line.begins_with("Defeated") or line.begins_with("You Spin") or line.find("Sandbag loses") >= 0
 
+## Fairweather On Spin logs Heal 1 + grow, or Heal 0 when you are already full.
+func _is_fairweather_on_spin(line: String) -> bool:
+	if line.find("Fairweather") < 0:
+		return false
+	return line.find("Heal") >= 0 or line.find("+2 HP") >= 0
+
 func _order_ok(lines: PackedStringArray, label: String) -> void:
 	## Walk each Spin segment. A Fairweather On Spin line must appear before that
 	## segment ends in a defeat/flee that starts the next Spin, and Fairweather
@@ -35,7 +41,7 @@ func _order_ok(lines: PackedStringArray, label: String) -> void:
 			if saw_spin:
 				pass
 			saw_spin = true
-		if line.find("Fairweather") >= 0 and line.find("+2 HP") >= 0:
+		if _is_fairweather_on_spin(line):
 			seg_fw += 1
 		if line == "You Spin" and seg_fw >= 0 and saw_spin:
 			if seg_fw != 1 and seg > 0:
@@ -104,7 +110,7 @@ func _hydra_case() -> void:
 					you += 1
 					if you == 2 and first_bonus < 0:
 						first_bonus = i
-				if first_fw < 0 and lines[i].find("Fairweather") >= 0 and lines[i].find("+2 HP") >= 0:
+				if first_fw < 0 and _is_fairweather_on_spin(lines[i]):
 					first_fw = i
 				if first_def < 0 and lines[i].begins_with("Defeated"):
 					first_def = i
@@ -139,7 +145,7 @@ func _sandbag_case() -> void:
 			you += 1
 			if you == 2 and bonus < 0:
 				bonus = i
-		if lines[i].find("Fairweather") >= 0 and lines[i].find("+2 HP") >= 0:
+		if _is_fairweather_on_spin(lines[i]):
 			fw_count += 1
 			if fw < 0:
 				fw = i
@@ -175,7 +181,7 @@ func _mouse_case() -> void:
 			you += 1
 			if you == 2 and bonus < 0:
 				bonus = i
-		if fw < 0 and lines[i].find("Fairweather") >= 0 and lines[i].find("+2 HP") >= 0:
+		if fw < 0 and _is_fairweather_on_spin(lines[i]):
 			fw = i
 	_check(bonus > 0, "mouse produced a bonus Spin")
 	_check(fw >= 0 and bonus > 0 and fw < bonus, "mouse Fairweather before bonus Spin")

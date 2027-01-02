@@ -1,12 +1,11 @@
 extends SceneTree
-## Fairweather — Pool 2 Minion: On Spin +2 HP/+2 Attack; when you Lose HP she loses
-## 3 HP and 3 Attack (Attack floors at 0; -3 can kill); fully Blocked 0 HP loss does
-## not trigger; Silence freezes both halves; Undo restores. Art load; no player-facing ATK.
+## Fairweather — Pool 2 Minion: On Spin Heal you 1; only if that Heal added HP she
+## Gains +2 HP and +2 Attack. No Lose-HP shrink. Silence skips both; Undo restores.
 ## Run: godot --headless --path . --script res://scripts/dev/fairweather_selftest.gd
 ## Expect: FAIRWEATHER_OK
 
 const LIB := preload("res://scripts/dev/every_card_lib.gd")
-const ABILITY := "On Spin, I Gain +2 HP and Attack. When you Lose HP, -3 HP and Attack."
+const ABILITY := "On Spin, I Heal you for 1. If I do, I Gain +2 HP and Attack."
 const OK_MARK := "FAIRWEATHER_OK"
 const FAIL_MARK := "FAIRWEATHER_FAIL"
 
@@ -26,11 +25,10 @@ func _initialize() -> void:
 	failed = _source_wired() or failed
 	failed = _assets_load() or failed
 	failed = _no_player_atk_strings() or failed
-	failed = await _spin_gains_hp_and_atk() or failed
-	failed = await _lose_hp_shrinks() or failed
-	failed = await _blocked_zero_no_trigger() or failed
-	failed = await _lethal_kills() or failed
-	failed = await _silence_blocks_both() or failed
+	failed = await _spin_heals_then_grows() or failed
+	failed = await _heal_at_full_no_grow() or failed
+	failed = await _lose_hp_no_shrink() or failed
+	failed = await _silence_blocks_heal_grow() or failed
 	failed = await _undo_restores_all() or failed
 	Engine.time_scale = 1.0
 	if failed:
@@ -98,6 +96,8 @@ func _catalog_contracts() -> bool:
 	bad = _check("catalog_ability", str(row.get("ability", "")) == ABILITY) or bad
 	bad = _check("catalog_no_ATK", str(row.get("ability", "")).find("ATK") < 0) or bad
 	bad = _check("catalog_explainer_no_ATK", str(row.get("explainer", "")).find("ATK") < 0) or bad
+	bad = _check("catalog_no_shrink", str(row.get("ability", "")).find("-3") < 0) or bad
+	bad = _check("catalog_explainer_no_shrink", str(row.get("explainer", "")).to_lower().find("lose hp") < 0 or str(row.get("explainer", "")).find("no shrink") >= 0) or bad
 	bad = _check("catalog_hp2", int(row.get("hp_base", 0)) == 2) or bad
 	bad = _check("catalog_atk1", int(row.get("atk_base", 0)) == 1) or bad
 	bad = _check("catalog_tier1", int(row.get("tier", 0)) == 1) or bad
@@ -131,8 +131,13 @@ func _source_wired() -> bool:
 	bad = _check("helper_on_hp_lost", src.find("func _fairweather_on_hp_lost(") >= 0) or bad
 	bad = _check("on_spin_call", src.find("await _apply_fairweather_on_spin()") >= 0) or bad
 	bad = _check("on_hp_lost_call", src.find("await _fairweather_on_hp_lost()") >= 0) or bad
+	## Shrink half must stay retired (early return before the old -3 body).
+	var lost_i: int = src.find("func _fairweather_on_hp_lost(")
+	var lost_body: String = src.substr(lost_i, 500) if lost_i >= 0 else ""
+	bad = _check("shrink_retired", lost_body.find("return") >= 0) or bad
 	bad = _check("sticky_atk", src.find("fairweather_bonus") >= 0) or bad
 	bad = _check("sticky_hp", src.find("fairweather_hp_bonus") >= 0) or bad
+	bad = _check("heal_then_grow", src.find("_present_monster_heal(1") >= 0) or bad
 	bad = _check("no_dev_preload", src.find('preload("res://scripts/dev/') < 0) or bad
 	var art := FileAccess.get_file_as_string("res://scripts/dungeon_art.gd")
 	bad = _check(
@@ -213,7 +218,7 @@ func _no_player_atk_strings() -> bool:
 	return bad
 
 
-func _spin_gains_hp_and_atk() -> bool:
+func _spin_heals_then_grows() -> bool:
 	if not lib.stage(
 		["fairweather", "golem", "wizard", "golem", "wizard", "golem"],
 		"golem",
@@ -237,15 +242,15 @@ func _spin_gains_hp_and_atk() -> bool:
 	if int(_fw().get("hp", 0)) != 2 or int(_fw().get("atk", 0)) != 1:
 		return _fail("spin", "precondition want 2/1 got %s/%s" % [_fw().get("hp"), _fw().get("atk")])
 	await main._apply_fairweather_on_spin()
+	if int(main.hp) != 5:
+		return _fail("spin", "player should Heal to 5, got %s" % main.hp)
 	if int(_fw().get("hp", 0)) != 4:
-		return _fail("spin", "after Spin want HP 4 got %s" % _fw().get("hp"))
+		return _fail("spin", "after Heal want HP 4 got %s" % _fw().get("hp"))
 	if int(_fw().get("hp_max", 0)) != 4:
-		return _fail("spin", "after Spin want hp_max 4 got %s" % _fw().get("hp_max"))
+		return _fail("spin", "after Heal want hp_max 4 got %s" % _fw().get("hp_max"))
 	if int(_fw().get("atk", 0)) != 3:
-		return _fail("spin", "after Spin want Attack 3 got %s" % _fw().get("atk"))
-	if main.hp != 4:
-		return _fail("spin", "player HP must stay 4 (no Heal) got %s" % main.hp)
-	return _pass("spin_gains_hp_and_atk")
+		return _fail("spin", "after Heal want Attack 3 got %s" % _fw().get("atk"))
+	return _pass("spin_heals_then_grows")
 
 
 func _heal_at_full_no_grow() -> bool:
@@ -260,16 +265,19 @@ func _heal_at_full_no_grow() -> bool:
 	main.hp = 6
 	main.wheel[seat]["fairweather_bonus"] = 0
 	main.wheel[seat]["fairweather_hp_bonus"] = 0
-	main.wheel[seat]["hp"] = 4
-	main.wheel[seat]["hp_max"] = 4
-	main.wheel[seat]["atk"] = 3
+	main.wheel[seat]["hp"] = 2
+	main.wheel[seat]["hp_max"] = 2
+	main.wheel[seat]["atk"] = 1
+	main.wheel[seat]["atk_innate"] = 1
 	await main._apply_fairweather_on_spin()
-	if int(_fw().get("hp", 0)) != 4 or int(_fw().get("atk", 0)) != 3:
+	if int(main.hp) != 6:
+		return _fail("full", "full HP must stay 6, got %s" % main.hp)
+	if int(_fw().get("hp", 0)) != 2 or int(_fw().get("atk", 0)) != 1:
 		return _fail("full", "no Heal means no grow, got %s/%s" % [_fw().get("hp"), _fw().get("atk")])
 	return _pass("heal_at_full_no_grow")
 
 
-func _lose_hp_shrinks() -> bool:
+func _lose_hp_no_shrink() -> bool:
 	if not lib.stage(
 		["fairweather", "golem", "wizard", "golem", "wizard", "golem"],
 		"golem",
@@ -278,7 +286,7 @@ func _lose_hp_shrinks() -> bool:
 		return _fail("lose", "could not stage")
 	var main: Node = lib.main
 	var seat: int = _fw_seat()
-	## Grown once: 4 HP / 3 Attack, then player Lose HP → 1 / 0.
+	## Grown once: 4 HP / 3 Attack. Lose-HP shrink is retired — stats stay.
 	main.wheel[seat]["fairweather_bonus"] = 2
 	main.wheel[seat]["fairweather_hp_bonus"] = 2
 	main.wheel[seat]["hp"] = 4
@@ -289,92 +297,16 @@ func _lose_hp_shrinks() -> bool:
 	main.wheel[seat]["hp_locked"] = false
 	main._sync_wheel_stats()
 	await main._fairweather_on_hp_lost()
-	if int(_fw().get("hp", 0)) != 1:
-		return _fail("lose", "want HP 1 got %s" % _fw().get("hp"))
-	if int(_fw().get("hp_max", 0)) != 1:
-		return _fail("lose", "want hp_max 1 got %s" % _fw().get("hp_max"))
-	if int(_fw().get("atk", 0)) != 0:
-		return _fail("lose", "want Attack 0 got %s" % _fw().get("atk"))
-	_pass("lose_hp_shrinks")
-	## Floor: Attack 2 with no stacks → -3 floors at 0; HP 4 → 1 (still alive).
-	if not lib.stage(
-		["fairweather", "golem", "wizard", "golem", "wizard", "golem"],
-		"golem",
-		[]
-	):
-		return _fail("floor", "could not stage")
-	seat = _fw_seat()
-	main.wheel[seat]["fairweather_bonus"] = 0
-	main.wheel[seat]["fairweather_hp_bonus"] = 0
-	main.wheel[seat]["hp"] = 4
-	main.wheel[seat]["hp_max"] = 4
-	main.wheel[seat]["atk"] = 2
-	main.wheel[seat]["atk_innate"] = 2
-	main.wheel[seat]["spin_locked"] = true
-	main._sync_wheel_stats()
-	await main._fairweather_on_hp_lost()
-	if int(_fw().get("atk", 0)) != 0:
-		return _fail("floor", "Attack must floor at 0, got %s" % _fw().get("atk"))
-	if int(_fw().get("hp", 0)) != 1:
-		return _fail("floor", "want HP 1 got %s" % _fw().get("hp"))
-	return _pass("lose_hp_floors_atk")
+	if int(_fw().get("hp", 0)) != 4:
+		return _fail("lose", "want HP 4 (no shrink) got %s" % _fw().get("hp"))
+	if int(_fw().get("hp_max", 0)) != 4:
+		return _fail("lose", "want hp_max 4 got %s" % _fw().get("hp_max"))
+	if int(_fw().get("atk", 0)) != 3:
+		return _fail("lose", "want Attack 3 got %s" % _fw().get("atk"))
+	return _pass("lose_hp_no_shrink")
 
 
-func _blocked_zero_no_trigger() -> bool:
-	if not lib.stage(
-		["fairweather", "golem", "wizard", "golem", "wizard", "golem"],
-		"golem",
-		[]
-	):
-		return _fail("blocked", "could not stage")
-	var main: Node = lib.main
-	var seat: int = _fw_seat()
-	main.wheel[seat]["fairweather_bonus"] = 0
-	main.wheel[seat]["fairweather_hp_bonus"] = 0
-	main.wheel[seat]["hp"] = 2
-	main.wheel[seat]["hp_max"] = 2
-	main.wheel[seat]["atk"] = 1
-	main.wheel[seat]["hp_locked"] = false
-	main._sync_wheel_stats()
-	## Fully Blocked hit: _note_hp_lost(0) returns before Fairweather fires.
-	await main._note_hp_lost(0, 0)
-	if int(_fw().get("hp", 0)) != 2 or int(_fw().get("atk", 0)) != 1:
-		return _fail("blocked", "0 HP loss must not shrink Fairweather")
-	return _pass("blocked_zero_no_trigger")
-
-
-func _lethal_kills() -> bool:
-	if not lib.stage(
-		["fairweather", "golem", "wizard", "golem", "wizard", "golem"],
-		"fairweather",
-		[]
-	):
-		return _fail("lethal", "could not stage")
-	var main: Node = lib.main
-	var seat: int = main.facing_index
-	## Damaged to 2 HP so -3 is lethal. spin_locked so sync keeps the chip.
-	main.wheel[seat]["fairweather_bonus"] = 0
-	main.wheel[seat]["fairweather_hp_bonus"] = 0
-	main.wheel[seat]["hp"] = 2
-	main.wheel[seat]["hp_max"] = 2
-	main.wheel[seat]["atk"] = 1
-	main.wheel[seat]["atk_innate"] = 1
-	main.wheel[seat]["spin_locked"] = true
-	main.wheel[seat]["hp_locked"] = false
-	await main._fairweather_on_hp_lost()
-	seat = _fw_seat()
-	## Seat may be vacated (empty) after death sweep, or still present at 0 HP.
-	if seat >= 0:
-		if int(main.wheel[seat].get("hp", 0)) > 0:
-			return _fail("lethal", "Fairweather should be dead, hp=%s" % main.wheel[seat].get("hp"))
-	else:
-		for i in main.wheel.size():
-			if str(main.wheel[i].get("card_id", "")) == "fairweather" and int(main.wheel[i].get("hp", 0)) > 0:
-				return _fail("lethal", "living Fairweather still on wheel")
-	return _pass("lethal_kills_fairweather")
-
-
-func _silence_blocks_both() -> bool:
+func _silence_blocks_heal_grow() -> bool:
 	if not lib.stage(
 		["fairweather", "golem", "wizard", "golem", "wizard", "golem"],
 		"golem",
@@ -389,15 +321,18 @@ func _silence_blocks_both() -> bool:
 	main.wheel[seat]["hp_max"] = 2
 	main.wheel[seat]["atk"] = 1
 	main.wheel[seat]["hp_locked"] = false
+	main.hp = 4
 	main._mark_silenced(main.wheel[seat], true)
 	main._sync_wheel_stats()
 	await main._apply_fairweather_on_spin()
+	if int(main.hp) != 4:
+		return _fail("silence", "Silenced must not Heal, player hp=%s" % main.hp)
 	if int(main.wheel[seat].get("hp", 0)) != 2 or int(main.wheel[seat].get("atk", 0)) != 1:
 		return _fail("silence", "Silenced On Spin must not grow")
 	await main._fairweather_on_hp_lost()
 	if int(main.wheel[seat].get("hp", 0)) != 2 or int(main.wheel[seat].get("atk", 0)) != 1:
-		return _fail("silence", "Silenced Lose HP must not shrink")
-	return _pass("silence_blocks_both")
+		return _fail("silence", "Lose HP path must stay a no-op")
+	return _pass("silence_blocks_heal_grow")
 
 
 func _undo_restores_all() -> bool:
@@ -421,6 +356,8 @@ func _undo_restores_all() -> bool:
 	main._undo_live = main._capture_run()
 	main._undo_inflight = true
 	await main._apply_fairweather_on_spin()
+	if int(main.hp) != 5:
+		return _fail("undo", "precondition Heal want player 5 got %s" % main.hp)
 	if int(main.wheel[seat].get("hp", 0)) != 4 or int(main.wheel[seat].get("atk", 0)) != 3:
 		return _fail("undo", "precondition grow want 4/3 got %s/%s" % [
 			main.wheel[seat].get("hp"), main.wheel[seat].get("atk")
@@ -431,6 +368,8 @@ func _undo_restores_all() -> bool:
 	seat = _fw_seat()
 	if seat < 0:
 		return _fail("undo", "fairweather missing after Undo")
+	if int(main.hp) != 4:
+		return _fail("undo", "Undo must restore player HP 4, got %s" % main.hp)
 	if int(main.wheel[seat].get("hp", 0)) != 2:
 		return _fail("undo", "Undo must restore HP 2, got %s" % main.wheel[seat].get("hp"))
 	if int(main.wheel[seat].get("hp_max", 0)) != 2:

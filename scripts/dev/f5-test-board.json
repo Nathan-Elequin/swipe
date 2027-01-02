@@ -1,7 +1,20 @@
 {
-	"updated_at": "2027-01-01T21:30:00Z",
+	"updated_at": "2027-01-01T23:10:00Z",
 	"readme": "Editor F5 hub notes only. Newest entry first. Cursor, Spin, and Pixel all append here on every ship. Do not put player-facing Nib copy here (that is data/whats-new.json). Do not list itch unless Nathan asked for an upload.",
 	"entries": [
+		{
+			"id": "2027-01-01-fairweather-keg-text",
+			"date": "2027-01-01",
+			"kind": "fix",
+			"status": "in_f5",
+			"agent": "cursor",
+			"title": "Fairweather Heal-grow + Powder Keg Short Fuse text",
+			"try": "Hover Fairweather and Powder Keg. Fairweather Heals you 1 then grows only if Heal landed. Powder Keg loses 1 HP every Spin; facing Defeat Attacks twice more.",
+			"bullets": [
+				"Catalog/board/tests now match tip main.gd (Nathan 2027-01-01).",
+				"No Fairweather shrink on Lose HP. Off-face Keg Short Fuse death still fills the seat."
+			]
+		},
 		{
 			"id": "2027-01-01-keg-off-face-fill",
 			"date": "2027-01-01",
