@@ -143,7 +143,7 @@ func _capture() -> void:
 	], main.hotbar)
 	for _i in 40:
 		await process_frame
-	_check_tile_ability(pot, "fairweather", "On Spin, I Gain")
+	_check_tile_ability(pot, "fairweather", "On Spin, I Heal")
 	_check_tile_ability(pot, "skeleton", "I copy the HP")
 	_check_tile_stats(pot, "skeleton", "?")
 	_assert_no_tile_overlap(pot)
