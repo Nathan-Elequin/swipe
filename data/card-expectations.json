@@ -1050,7 +1050,7 @@
 					"wizard",
 					"golem"
 				],
-				"spin": true
+				"spin": false
 			},
 			"do": [],
 			"expect": {
